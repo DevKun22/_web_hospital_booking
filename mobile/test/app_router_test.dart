@@ -453,7 +453,8 @@ void main() {
 
     expect(find.text('Lịch khám của tôi'), findsWidgets);
     expect(find.text('Đăng nhập người khám'), findsNothing);
-    expect(find.byTooltip('Quay lại'), findsOneWidget);
+    // Lịch hẹn là tab gốc nên không có nút quay lại.
+    expect(find.byTooltip('Quay lại'), findsNothing);
   });
 
   testWidgets('public department routes remain available to guests', (
