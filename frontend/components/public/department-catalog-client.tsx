@@ -10,6 +10,7 @@ import type { PublicDepartmentCatalogItem } from "@/components/public/public-hom
 import { EntityMark } from "@/components/public/entity-mark";
 import { usePublicDepartmentCatalog } from "@/lib/public-lists-query";
 import { openPublicChatbot } from "@/lib/public-ui-events";
+import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
 
 const PAGE_SIZE = 8;
 
@@ -174,7 +175,7 @@ function DepartmentCard({ department, index }: { department: PublicDepartmentCat
       <Link href={detailUrl} tabIndex={-1} aria-hidden="true" className="block aspect-[5/2] overflow-hidden bg-[var(--public-tint-strong)]">
         {department.image ? (
           // eslint-disable-next-line @next/next/no-img-element
-          <img src={department.image} alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover/dept:scale-105" />
+          <img src={resizedImageUrl(department.image, 640)} srcSet={imageSrcSet(department.image, [320, 640, 960])} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" alt="" loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover/dept:scale-105" />
         ) : (
           <EntityMark name={department.name} className="text-4xl" />
         )}

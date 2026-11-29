@@ -53,6 +53,27 @@ export type PendingAppointment = {
 
 export type BookingSlot = PublicSlot;
 
+/**
+ * Đặt lịch có bước OTP (và phải đồng ý điều khoản nếu cơ sở khám đã soạn) không? Chỉ người đã đăng nhập đặt cho CHÍNH MÌNH mới bỏ qua;
+ * khách và người đặt cho người thân thì không. Khớp `canSkipBookingOtp` của máy chủ.
+ */
+export const bookingNeedsOtp = (signedIn: boolean, dependentId: string) => !signedIn || Boolean(dependentId);
+
+export type CreateAppointmentResult =
+  | { kind: "pending"; pending: PendingAppointment }
+  | { kind: "confirmed"; appointment: Appointment };
+
+/** Phản hồi tạo lịch: `otpRequired: false` kèm lịch là đã xác nhận ngay (đã đăng nhập, đặt cho chính mình); còn lại là phiếu chờ OTP. */
+export function classifyCreateResult(raw: unknown): CreateAppointmentResult {
+  const data = raw as { otpRequired?: boolean; appointment?: Appointment; appointmentId?: string; bookingCode?: string } | null;
+  if (data && data.otpRequired === false) {
+    if (data.appointment && data.appointment.id) return { kind: "confirmed", appointment: data.appointment };
+    throw new Error("Phản hồi tạo lịch không đúng định dạng.");
+  }
+  if (!data || !data.appointmentId || !data.bookingCode) throw new Error("Phản hồi tạo lịch không đúng định dạng.");
+  return { kind: "pending", pending: data as PendingAppointment };
+}
+
 export type BookingState = {
   step: BookingStep;
   selection: BookingSelection;

@@ -2,6 +2,7 @@
 import Link from "next/link";
 import { BookOpenText, ShieldCheck } from "lucide-react";
 import type { ArticleSummary } from "@/lib/types";
+import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
 
 const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN") : "");
 
@@ -10,7 +11,7 @@ const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDa
 export function ArticleCard({ article, featured = false, index = 0, className = "" }: { article: ArticleSummary; featured?: boolean; index?: number; className?: string }) {
   const category = article.category || "Kiến thức sức khỏe";
   const cover = article.coverImage ? (
-    <img src={article.coverImage} alt="" width={featured ? 800 : 640} height={featured ? 450 : 256} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+    <img src={resizedImageUrl(article.coverImage, featured ? 800 : 640)} srcSet={imageSrcSet(article.coverImage, [320, 640, 960])} sizes={featured ? "(max-width: 1023px) 100vw, 50vw" : "(max-width: 639px) 100vw, 33vw"} alt="" width={featured ? 800 : 640} height={featured ? 450 : 256} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-300 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
   ) : (
     <span className="flex h-full w-full items-center justify-center bg-[var(--public-primary-soft)] text-[var(--public-primary)]">
       <BookOpenText className={featured ? "h-14 w-14" : "h-9 w-9"} aria-hidden="true" />

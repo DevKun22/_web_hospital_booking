@@ -4,6 +4,7 @@ import { Check, Clock } from "lucide-react";
 import { EntityMark } from "@/components/public/entity-mark";
 import { formatCurrency } from "@/lib/format";
 import type { MedicalPackage } from "@/lib/types";
+import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
 
 const PACKAGE_ITEMS_FEATURED = 4;
 const PACKAGE_ITEMS_STANDARD = 2;
@@ -17,7 +18,7 @@ export function PackageCard({ item, featured }: { item: MedicalPackage; featured
     <>
       <div className={`relative overflow-hidden bg-[var(--public-primary-soft)] ${featured ? "aspect-[16/9] md:aspect-auto md:min-h-[13rem]" : "aspect-[5/2]"}`}>
         {item.image ? (
-          <img src={item.image} alt="" width={800} height={450} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover/pack:scale-105 motion-reduce:transition-none motion-reduce:group-hover/pack:scale-100" />
+          <img src={resizedImageUrl(item.image, 640)} srcSet={imageSrcSet(item.image, [320, 640, 960])} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" alt="" width={800} height={450} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover/pack:scale-105 motion-reduce:transition-none motion-reduce:group-hover/pack:scale-100" />
         ) : (
           <EntityMark name={item.name} className={featured ? "text-5xl" : "text-4xl"} />
         )}

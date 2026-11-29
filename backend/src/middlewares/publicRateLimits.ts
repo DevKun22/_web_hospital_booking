@@ -17,13 +17,17 @@ const bodyEmail = (body: unknown) => {
 // đó do trần số lịch đang chờ OTP theo email (MAX_OPEN_HOLDS_PER_EMAIL) và việc nhả chỗ khi hết hạn giữ. Mọi yêu cầu đều bị tính, kể
 // cả lần bị từ chối, vì lần bị từ chối chính là phép dò email; nên ngưỡng phải đủ rộng để người dùng đúng quy trình (sửa thông tin, đổi
 // giờ, thử lại) không chạm tới, và IP chung của một cơ sở khám (nhiều người cùng mạng) không bị khóa lẫn nhau.
+/** Người đã đăng nhập tính theo tài khoản, khách theo IP (cùng cách với chatbot). */
+export const bookingCreateLimiterKey = (req: { patient?: { userId?: string } | undefined } & Parameters<typeof getClientIp>[0]) =>
+  req.patient?.userId ? `user:${req.patient.userId}` : getClientIp(req);
+
 export const bookingCreateIpLimiter = rateLimit({
   name: "booking-create-ip",
   windowMs: 10 * MINUTE_MS,
   max: 30,
   degraded: { mode: "enforce", max: 15 },
   failureMode: "deny",
-  key: (req) => getClientIp(req),
+  key: (req) => bookingCreateLimiterKey(req),
   message: "Có quá nhiều yêu cầu đặt lịch từ mạng của bạn. Vui lòng thử lại sau ít phút.",
 });
 

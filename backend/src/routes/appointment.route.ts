@@ -23,9 +23,11 @@ const router = Router();
 
 router.post(
   "/",
+  // Nhận diện người đặt trước giới hạn tần suất: người đã đăng nhập (web gọi qua máy chủ Next nên mọi người dùng web cùng một IP) được
+  // tính theo tài khoản, khách tính theo IP. Token sai trả 401 ngay, không tốn lượt giới hạn của ai.
+  optionalAuthPatient,
   bookingCreateIpLimiter,
   bookingCreateEmailLimiter,
-  optionalAuthPatient,
   validate(createAppointmentSchema),
   createAppointmentHandler,
 );

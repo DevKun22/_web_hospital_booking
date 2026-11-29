@@ -63,7 +63,7 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
       <ActionBar
         summary={summary}
         onBack={() => actions.goToStep("schedule")}
-        primaryLabel="Giữ lịch và gửi mã OTP"
+        primaryLabel={flow.skipsOtp ? "Đặt lịch" : "Giữ lịch và gửi mã OTP"}
         onPrimary={() => void actions.submitDetails()}
         loading={state.submitting}
         cooldownUntil={state.cooldownUntil}

@@ -130,7 +130,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
 
       {dependent ? null : <HealthSection flow={flow} />}
 
-      {!flow.patient ? <TermsConsent checked={draft.termsAccepted} onChange={(termsAccepted) => set({ termsAccepted })} invalid={termsInvalid} inputId="booking-terms" /> : null}
+      {flow.termsRequired ? <TermsConsent checked={draft.termsAccepted} onChange={(termsAccepted) => set({ termsAccepted })} invalid={termsInvalid} inputId="booking-terms" /> : null}
     </div>
   );
 }
