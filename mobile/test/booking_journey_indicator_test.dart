@@ -9,17 +9,39 @@ void main() {
     final semantics = tester.ensureSemantics();
     await tester.pumpWidget(
       const MaterialApp(
-        home: Scaffold(body: BookingJourneyIndicator(currentStep: 1)),
+        home: Scaffold(body: BookingJourneyIndicator(currentStep: 2)),
       ),
     );
 
-    expect(find.text('Chọn lịch'), findsOneWidget);
+    expect(find.text('Dịch vụ'), findsOneWidget);
+    expect(find.text('Thời gian'), findsOneWidget);
     expect(find.text('Thông tin'), findsOneWidget);
     expect(find.text('Xác thực'), findsOneWidget);
     expect(
-      find.bySemanticsLabel(RegExp('Bước 2 trên 3: Thông tin')),
+      find.bySemanticsLabel(RegExp('Bước 3 trên 4: Thông tin')),
       findsOneWidget,
     );
     semantics.dispose();
+  });
+
+  testWidgets('người đã đăng nhập thấy bước cuối là Hoàn tất, không có OTP', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      const MaterialApp(
+        home: Scaffold(
+          body: BookingJourneyIndicator(
+            currentStep: 3,
+            finalStepLabel: 'Hoàn tất',
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Hoàn tất'), findsOneWidget);
+    expect(find.text('Xác thực'), findsNothing);
+    expect(
+      find.bySemanticsLabel(RegExp('Bước 4 trên 4: Hoàn tất')),
+      findsOneWidget,
+    );
   });
 }

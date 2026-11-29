@@ -224,7 +224,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
             ),
             children: [
               BookingJourneyIndicator(
-                currentStep: 0,
+                currentStep: state.selectedDoctor == null ? 0 : 1,
                 finalStepLabel:
                     ref.watch(authControllerProvider).isAuthenticated
                     ? 'Hoàn tất'

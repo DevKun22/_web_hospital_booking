@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -135,7 +137,7 @@ class _BookingVerifyOtpScreenState
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              const BookingJourneyIndicator(currentStep: 2),
+              const BookingJourneyIndicator(currentStep: 3),
               const SizedBox(height: AppSpacing.lg),
               const Icon(Icons.mark_email_unread_outlined, size: 58),
               const SizedBox(height: AppSpacing.lg),
@@ -283,8 +285,10 @@ class _BookingVerifyOtpScreenState
   Future<void> _verify() async {
     final otp = _otpController.text.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('OTP phải có đúng 6 chữ số.')),
+      showAppToast(
+        context,
+        'OTP phải có đúng 6 chữ số.',
+        tone: AppStatusTone.warning,
       );
       return;
     }
@@ -300,9 +304,7 @@ class _BookingVerifyOtpScreenState
         .read(bookingSubmissionControllerProvider.notifier)
         .resendOtp();
     if (!mounted || !sent) return;
-    ScaffoldMessenger.of(
-      context,
-    ).showSnackBar(const SnackBar(content: Text('Đã gửi lại mã OTP.')));
+    showAppToast(context, 'Đã gửi lại mã OTP.', tone: AppStatusTone.success);
   }
 
   Future<void> _chooseAgain() async {
@@ -312,26 +314,15 @@ class _BookingVerifyOtpScreenState
   }
 
   Future<void> _confirmDiscard() async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Bỏ lịch đang giữ?'),
-        content: const Text(
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Bỏ lịch đang giữ?',
+      message:
           'Khung giờ sẽ được giải phóng ngay để bạn hoặc người khác có thể đặt lại.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Tiếp tục nhập OTP'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Bỏ lịch'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Bỏ lịch',
+      cancelLabel: 'Tiếp tục nhập OTP',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
     final discarded = await ref
         .read(bookingSubmissionControllerProvider.notifier)
         .discardPending();

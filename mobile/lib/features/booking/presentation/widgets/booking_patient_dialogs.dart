@@ -1,28 +1,19 @@
+import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/features/dependents/domain/dependent_profile.dart';
 
 /// Hộp thoại và bảng chọn của bước nhập thông tin người khám.
-Future<bool?> showNoDependentDialog(BuildContext context) => showDialog<bool>(
-  context: context,
-  builder: (dialogContext) => AlertDialog(
-    icon: const Icon(Icons.group_add_outlined),
-    title: const Text('Chưa có hồ sơ người thân'),
-    content: const Text(
+Future<bool> showNoDependentDialog(
+  BuildContext context,
+) => showAppConfirmDialog(
+  context,
+  title: 'Chưa có hồ sơ người thân',
+  message:
       'Hãy tạo hồ sơ trước để hệ thống liên kết đúng lịch khám và dữ liệu y tế.',
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(dialogContext, false),
-        child: const Text('Để sau'),
-      ),
-      FilledButton(
-        onPressed: () => Navigator.pop(dialogContext, true),
-        child: const Text('Thêm hồ sơ'),
-      ),
-    ],
-  ),
+  confirmLabel: 'Thêm hồ sơ',
+  cancelLabel: 'Để sau',
 );
 
 Future<DependentProfile?> showDependentPicker(

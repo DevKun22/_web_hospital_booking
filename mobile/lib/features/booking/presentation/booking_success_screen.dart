@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_status_visuals.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_zone.dart';
@@ -150,10 +151,10 @@ class BookingSuccessScreen extends ConsumerWidget {
                           ClipboardData(text: appointment.bookingCode),
                         );
                         if (context.mounted) {
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text('Đã sao chép mã lịch.'),
-                            ),
+                          showAppToast(
+                            context,
+                            'Đã sao chép mã lịch.',
+                            tone: AppStatusTone.success,
                           );
                         }
                       },
@@ -216,10 +217,10 @@ class BookingSuccessScreen extends ConsumerWidget {
                       .read(appointmentDeviceActionsProvider)
                       .addBookedToCalendar(appointment);
                   if (!context.mounted || added) return;
-                  ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                      content: Text('Không mở được lịch trên thiết bị.'),
-                    ),
+                  showAppToast(
+                    context,
+                    'Không mở được lịch trên thiết bị.',
+                    tone: AppStatusTone.danger,
                   );
                 },
                 icon: const Icon(Icons.event_available_outlined),
