@@ -37,7 +37,7 @@ class HomeBand extends StatelessWidget {
           AppSpacing.md,
           MediaQuery.paddingOf(context).top + AppSpacing.sm,
           AppSpacing.md,
-          AppSpacing.sm,
+          AppSpacing.xxs,
         ),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,

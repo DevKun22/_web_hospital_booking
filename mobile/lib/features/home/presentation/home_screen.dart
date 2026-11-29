@@ -126,7 +126,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.md,
-                      AppSpacing.xs,
+                      AppSpacing.xxs,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: HomeHeroCarousel(
+                        banners: content?.banners ?? const [],
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
                       AppSpacing.md,
                       0,
                     ),
@@ -227,19 +240,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                       sliver: SliverToBoxAdapter(child: HomeSetupPrompts()),
                     ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      0,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: HomeHeroCarousel(
-                        banners: content?.banners ?? const [],
-                      ),
-                    ),
-                  ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.md,

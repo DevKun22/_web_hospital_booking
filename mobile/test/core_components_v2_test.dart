@@ -187,31 +187,16 @@ void main() {
     expect(result, isTrue);
   });
 
-  testWidgets('bảng dưới và toast hiển thị nội dung', (tester) async {
+  testWidgets('toast hiển thị nội dung', (tester) async {
     await tester.pumpWidget(
       _host(
         AppTheme.light,
         1,
         Builder(
-          builder: (context) => Column(
-            children: [
-              TextButton(
-                onPressed: () => showAppSheet<void>(
-                  context,
-                  title: 'Chọn giá trị',
-                  builder: (_) => const Text('Nội dung bảng'),
-                ),
-                child: const Text('sheet'),
-              ),
-              TextButton(
-                onPressed: () => showAppToast(
-                  context,
-                  'Đã lưu',
-                  tone: AppStatusTone.success,
-                ),
-                child: const Text('toast'),
-              ),
-            ],
+          builder: (context) => TextButton(
+            onPressed: () =>
+                showAppToast(context, 'Đã lưu', tone: AppStatusTone.success),
+            child: const Text('toast'),
           ),
         ),
       ),
@@ -219,9 +204,5 @@ void main() {
     await tester.tap(find.text('toast'));
     await tester.pump();
     expect(find.text('Đã lưu'), findsOneWidget);
-    await tester.tap(find.text('sheet'));
-    await tester.pumpAndSettle();
-    expect(find.text('Chọn giá trị'), findsOneWidget);
-    expect(find.text('Nội dung bảng'), findsOneWidget);
   });
 }

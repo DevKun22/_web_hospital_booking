@@ -234,21 +234,27 @@ class _MainBottomNavigationBar extends StatelessWidget {
                   side: BorderSide(color: context.colors.border),
                 ),
                 shadowColor: context.colors.shadowTint,
-                child: Row(
-                  children: List.generate(_destinations.length, (index) {
-                    if (index == MainNavigationBranch.booking.index) {
-                      return const Expanded(child: SizedBox());
-                    }
-                    return Expanded(
-                      child: _NavigationItem(
-                        key: ValueKey('main-navigation-item-$index'),
-                        destination: _destinations[index],
-                        selected: currentIndex == index,
-                        badgeCount: 0,
-                        onTap: () => onDestinationSelected(index),
-                      ),
-                    );
-                  }),
+                // Chừa lề hai đầu để nhãn "Trang chủ", "Tài khoản" nằm trọn trong khung bo tròn.
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: Row(
+                    children: List.generate(_destinations.length, (index) {
+                      if (index == MainNavigationBranch.booking.index) {
+                        return const Expanded(child: SizedBox());
+                      }
+                      return Expanded(
+                        child: _NavigationItem(
+                          key: ValueKey('main-navigation-item-$index'),
+                          destination: _destinations[index],
+                          selected: currentIndex == index,
+                          badgeCount: 0,
+                          onTap: () => onDestinationSelected(index),
+                        ),
+                      );
+                    }),
+                  ),
                 ),
               ),
             ),
