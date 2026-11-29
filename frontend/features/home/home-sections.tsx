@@ -68,9 +68,12 @@ function Skeleton({ count = 3 }: { count?: number }) {
 
 const timeOf = (value: string) => value.slice(0, 5);
 
+const SLOT_CHIPS = 2;
+
 function HomeDoctorCard({ doctor, today }: { doctor: DoctorProfile; today: string }) {
   const reviews = doctor.reviewSummary;
-  const slots = doctor.todayAvailableSlots?.length ?? 0;
+  const todaySlots = doctor.todayAvailableSlots ?? [];
+  const slots = todaySlots.length;
   const next = doctor.nextAvailableSlot;
   const action = doctorBookingAction(doctor, today);
   return (
@@ -79,9 +82,21 @@ function HomeDoctorCard({ doctor, today }: { doctor: DoctorProfile; today: strin
       title={doctorDisplayName(doctor)}
       image={doctor.user.avatar}
       fallbackName={doctor.user.fullName}
-      meta={[doctor.department.name, reviews?.count ? `${reviews.averageRating.toFixed(1)} sao (${reviews.count})` : ""].filter(Boolean).join(" · ")}
+      portrait
+      meta={doctor.department.name}
+      subline={[reviews?.count ? `★ ${reviews.averageRating.toFixed(1)} (${reviews.count})` : "", doctor.experience ? `${doctor.experience} năm` : ""].filter(Boolean).join(" · ")}
+      chips={
+        slots ? (
+          <>
+            {todaySlots.slice(0, SLOT_CHIPS).map((slot) => (
+              <Link key={slot.id} href={action.slotHref(today, slot.id)} className="inline-flex min-h-8 items-center rounded-full border border-[var(--public-border)] px-2.5 text-sm font-medium tabular-nums hover:border-[var(--public-primary)] hover:text-[var(--public-primary)]">{timeOf(slot.startTime)}</Link>
+            ))}
+            {slots > SLOT_CHIPS ? <span className="inline-flex min-h-8 items-center px-1 text-sm text-[var(--public-muted)]">+{slots - SLOT_CHIPS}</span> : null}
+          </>
+        ) : null
+      }
       highlight={
-        slots ? <span className="text-[var(--public-success)]">Còn {slots} giờ hôm nay</span>
+        slots ? null
         : next ? <span className="text-[var(--public-text-soft)]">Gần nhất {timeOf(next.startTime)}, {formatShortDate(next.date)}</span>
         : <span className="font-normal text-[var(--public-muted)]">Phí khám {formatCurrency(doctor.consultationFee)}</span>
       }

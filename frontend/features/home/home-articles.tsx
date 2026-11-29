@@ -21,7 +21,7 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
         <SectionTitle id="articles-title" title="Kiến thức sức khỏe" description="Bài viết do bác sĩ biên soạn và duyệt, để bạn tham khảo trước khi đi khám." href="/kien-thuc" linkLabel="Xem tất cả" />
 
         {categories.length ? (
-          <nav aria-label="Danh mục bài viết" className="mt-4 flex gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] sm:mt-5 sm:flex-wrap">
+          <nav aria-label="Danh mục bài viết" className="mt-5 flex gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:pr-10 max-sm:[mask-image:linear-gradient(to_right,#000_88%,transparent)] max-sm:[scrollbar-width:none] sm:mt-5 sm:flex-wrap">
             {categories.map((item) => (
               <Link
                 key={item.name}
@@ -34,15 +34,18 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
           </nav>
         ) : null}
 
-        <ul data-reveal-group="up" className="m-hscroll mt-4 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
-          {items.map((article) => (
+        <ul data-reveal-group="up" className="m-hscroll mt-4 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-[2fr_1fr_1fr_1fr]">
+          {items.map((article, index) => (
             <li key={article.id}>
               <HomeCard
                 href={`/kien-thuc/${article.slug}`}
                 title={article.title}
                 image={article.coverImage}
                 tag={article.category || "Kiến thức sức khỏe"}
-                meta={[article.reviewerName ? `${article.reviewerName} duyệt` : "", formatDate(article.reviewedAt ?? article.publishedAt)].filter(Boolean).join(" · ")}
+                meta={formatDate(article.publishedAt ?? article.reviewedAt)}
+                subline={article.reviewerName ? `${article.reviewerName} duyệt` : null}
+                lead={index === 0}
+                summary={article.summary}
                 cta={{ label: "Đọc bài" }}
               />
             </li>
