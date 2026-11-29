@@ -7,6 +7,7 @@ import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_entity_row.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
@@ -63,7 +64,7 @@ class DoctorDetailScreen extends ConsumerWidget {
           loading: () => null,
           error: (_, _) => null,
           data: (doctor) => AppDetailBar(
-            primaryLabel: 'Đặt khám với bác sĩ',
+            primaryLabel: 'Đặt lịch khám',
             onPrimary: () =>
                 openBookingFromCurrentRoute(context, _bookingLocation(doctor)),
             onAssistant: () => context.push(
@@ -90,13 +91,6 @@ class _DoctorDetailContent extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final facts = <(String, String)>[
       (formatVnd(doctor.consultationFee), 'Phí khám'),
-      if (doctor.experience != null)
-        ('${doctor.experience} năm', 'Kinh nghiệm'),
-      if (doctor.reviewCount > 0)
-        (
-          doctor.averageRating.toStringAsFixed(1).replaceAll('.', ','),
-          '${doctor.reviewCount} đánh giá',
-        ),
     ];
     return ListView(
       padding: const EdgeInsets.fromLTRB(
@@ -106,36 +100,45 @@ class _DoctorDetailContent extends StatelessWidget {
         AppSpacing.xl,
       ),
       children: [
-        AppDetailHeader(
-          tint: colors.zone(AppZone.primary),
-          leading: CircleAvatar(
-            radius: 32,
-            backgroundColor: colors.surface,
-            backgroundImage: resizedNetworkImage(
-              context,
-              doctor.avatar,
-              logicalWidth: 64,
-              logicalHeight: 64,
-            ),
-            child: doctor.avatar?.trim().isNotEmpty != true
-                ? Icon(Icons.person_outlined, color: colors.primary)
-                : null,
+        AppDetailHero(
+          image: resizedNetworkImage(
+            context,
+            doctor.avatar,
+            logicalWidth: 360,
+            logicalHeight: 260,
           ),
-          title: doctor.displayName,
-          subtitle:
-              distinctSpecialization(
+        ),
+        const SizedBox(height: AppSpacing.md),
+        Text(doctor.displayName, style: text.headlineSmall),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          distinctSpecialization(
                 doctor.specialization,
                 doctor.departmentName,
               ) ??
               doctor.departmentName,
-          chips: [
-            if (distinctSpecialization(
-                  doctor.specialization,
-                  doctor.departmentName,
-                ) !=
-                null)
-              AppDetailChip(label: doctor.departmentName),
-          ],
+          style: text.bodyMedium?.copyWith(color: colors.textSoft),
+        ),
+        if (distinctSpecialization(
+              doctor.specialization,
+              doctor.departmentName,
+            ) !=
+            null)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.xs),
+            child: Wrap(
+              children: [AppDetailChip(label: doctor.departmentName)],
+            ),
+          ),
+        Padding(
+          padding: const EdgeInsets.only(top: AppSpacing.xs),
+          child: AppRatingLine(
+            rating: doctor.averageRating,
+            count: doctor.reviewCount,
+            extra: doctor.experience != null
+                ? '${doctor.experience} năm kinh nghiệm'
+                : null,
+          ),
         ),
         const SizedBox(height: AppSpacing.sm),
         AppDetailFacts(facts: facts),

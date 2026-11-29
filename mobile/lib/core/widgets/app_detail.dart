@@ -60,6 +60,47 @@ class AppDetailHeader extends StatelessWidget {
   }
 }
 
+/// Ảnh lớn đầu trang chi tiết bác sĩ: ảnh phủ kín, bo góc; thiếu ảnh thì nền nhạt với biểu tượng người.
+class AppDetailHero extends StatelessWidget {
+  const AppDetailHero({super.key, required this.image, this.aspectRatio = 1.4});
+
+  final ImageProvider? image;
+  final double aspectRatio;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return ClipRRect(
+      borderRadius: BorderRadius.circular(AppRadius.xl),
+      child: AspectRatio(
+        aspectRatio: aspectRatio,
+        child: image == null
+            ? ColoredBox(
+                color: colors.primarySoft,
+                child: Icon(
+                  Icons.person_outlined,
+                  size: 96,
+                  color: colors.primary,
+                ),
+              )
+            : Image(
+                image: image!,
+                fit: BoxFit.cover,
+                alignment: Alignment.topCenter,
+                errorBuilder: (_, _, _) => ColoredBox(
+                  color: colors.primarySoft,
+                  child: Icon(
+                    Icons.person_outlined,
+                    size: 96,
+                    color: colors.primary,
+                  ),
+                ),
+              ),
+      ),
+    );
+  }
+}
+
 /// Nhãn trắng viền mảnh trong đầu trang (kinh nghiệm, điểm sao, số bác sĩ).
 class AppDetailChip extends StatelessWidget {
   const AppDetailChip({super.key, required this.label, this.icon});
