@@ -160,7 +160,7 @@ class _DoctorDetailContent extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Xem chuyên khoa ${doctor.departmentName}',
+                  'Xem ${doctor.departmentName}',
                   style: text.labelLarge,
                 ),
               ),
