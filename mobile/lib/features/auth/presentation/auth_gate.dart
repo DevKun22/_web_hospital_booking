@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_result_view.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_state.dart';
@@ -32,17 +33,20 @@ class AuthGate extends ConsumerWidget {
     if (auth.status == AuthStatus.offline ||
         auth.status == AuthStatus.offlineBrowsing) {
       return _GateScaffold(
-        child: AppEmptyState(
+        child: AppResultView(
+          tone: AppStatusTone.warning,
           icon: Icons.cloud_off_outlined,
           title: 'Chưa kết nối được máy chủ',
           message: 'Kiểm tra mạng rồi thử lại để xem $title.',
-          action: FilledButton.icon(
-            onPressed: ref
-                .read(authControllerProvider.notifier)
-                .bootstrapSession,
-            icon: const Icon(Icons.refresh_outlined),
-            label: const Text('Thử lại'),
-          ),
+          actions: [
+            AppPrimaryButton(
+              icon: Icons.refresh_outlined,
+              label: 'Thử lại',
+              onPressed: ref
+                  .read(authControllerProvider.notifier)
+                  .bootstrapSession,
+            ),
+          ],
         ),
       );
     }

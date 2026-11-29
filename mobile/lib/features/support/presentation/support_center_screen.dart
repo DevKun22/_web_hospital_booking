@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -109,11 +110,11 @@ class SupportCenterScreen extends ConsumerWidget {
       opened = false;
     }
     if (!context.mounted || opened) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Chưa thể mở bản đồ trên thiết bị này.')),
-      );
+    showAppToast(
+      context,
+      'Chưa thể mở bản đồ trên thiết bị này.',
+      tone: AppStatusTone.danger,
+    );
   }
 
   Future<void> _confirmAndOpenDialer(
@@ -161,15 +162,11 @@ class SupportCenterScreen extends ConsumerWidget {
       opened = false;
     }
     if (!context.mounted || opened) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Không thể mở trình gọi trên thiết bị này. Vui lòng nhập số thủ công.',
-          ),
-        ),
-      );
+    showAppToast(
+      context,
+      'Không thể mở trình gọi trên thiết bị này. Vui lòng nhập số thủ công.',
+      tone: AppStatusTone.danger,
+    );
   }
 }
 
