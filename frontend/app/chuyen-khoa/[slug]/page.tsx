@@ -1,5 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
-
 import type { Metadata } from "next";
 import { notFound } from "next/navigation";
 import { cache } from "react";
@@ -20,6 +18,7 @@ import type { DoctorProfile, MedicalPackage } from "@/lib/types";
 
 import { formatCurrency } from "@/lib/format";
 import { doctorDisplayName } from "@/lib/doctor";
+import { SmartImage } from "@/components/ui/smart-image";
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
@@ -126,7 +125,7 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
                 {summary.reviewSummary.count ? ` · ${summary.reviewSummary.averageRating.toFixed(1)} sao (${summary.reviewSummary.count} đánh giá)` : ""}
               </p>
               {department.image ? (
-                <img src={department.image} alt={department.name} decoding="async" fetchPriority="high" className="mt-5 aspect-[2/1] w-full rounded-2xl object-cover" />
+                <SmartImage src={department.image} alt={department.name} decoding="async" fetchPriority="high" className="mt-5 aspect-[2/1] w-full rounded-2xl object-cover" />
               ) : null}
             </header>
 
@@ -158,7 +157,7 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
                 <li key={doctor.id}>
                   <Link href={getPublicDoctorPath(doctor)} className="flex items-center gap-3 p-3 hover:bg-[var(--public-surface-muted)] sm:p-4">
                     {doctor.user.avatar ? (
-                      <img src={doctor.user.avatar} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+                      <SmartImage src={doctor.user.avatar} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-full object-cover" />
                     ) : (
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--public-surface-muted)] text-lg font-semibold text-[var(--public-primary-dark)]" aria-hidden="true">{firstLetter(doctor.user.fullName)}</span>
                     )}

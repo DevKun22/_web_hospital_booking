@@ -48,6 +48,7 @@ import {
   buildItemPayload,
   type PaneState,
 } from "./package-model";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Gói khám: danh sách bên trái; chọn một gói thì khung bên phải gom thông tin gói (trái) và các hạng mục cấu thành (phải).
 
@@ -452,8 +453,7 @@ export default function PackagesPage() {
           <DsField label="Ảnh gói khám" htmlFor="pk-image-file" hint="Hiện ở trang chủ, tỉ lệ 16:9. JPG, PNG hoặc WEBP.">
             {form.image ? (
               <div style={{ marginBottom: 8 }}>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={form.image} alt={form.name || "Ảnh gói khám"} style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 6 }} />
+                <SmartImage src={form.image} alt={form.name || "Ảnh gói khám"} style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 6 }} />
                 {canWrite ? (
                   <DsButton variant="ghost" onClick={() => setForm((current) => ({ ...current, image: "", imageAssetId: "" }))}>
                     Gỡ ảnh

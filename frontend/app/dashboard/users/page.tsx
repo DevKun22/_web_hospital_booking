@@ -27,6 +27,7 @@ import { can } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-keys";
 import type { DashboardRole, DashboardUser } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Nhân sự: danh sách bên trái; chọn một tài khoản hoặc bấm "Tạo tài khoản" thì khung bên phải mở cạnh danh sách.
 // Một khung dùng cho tạo, sửa, khóa hoặc mở khóa và đặt mật khẩu tạm.
@@ -93,8 +94,7 @@ const buildUpdatePayload = (form: UserForm) => ({
 
 function Avatar({ person }: { person: DashboardUser }) {
   return person.avatar ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={person.avatar} alt="" loading="lazy" decoding="async" style={{ width: 36, height: 36, borderRadius: 6, objectFit: "cover", flex: "none" }} />
+    <SmartImage src={person.avatar} alt="" loading="lazy" decoding="async" style={{ width: 36, height: 36, borderRadius: 6, objectFit: "cover", flex: "none" }} />
   ) : (
     <span aria-hidden="true" style={{ width: 36, height: 36, borderRadius: 6, flex: "none", display: "inline-flex", alignItems: "center", justifyContent: "center", background: "var(--ds-sunken)", color: "var(--ds-accent)", fontWeight: 600 }}>
       {person.fullName.slice(0, 1).toUpperCase()}
@@ -452,8 +452,7 @@ export default function UsersPage() {
             <div className="ds-card__body">
               {form.avatar ? (
                 <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-                  {/* eslint-disable-next-line @next/next/no-img-element */}
-                  <img src={form.avatar} alt="Xem trước ảnh đại diện" style={{ width: 72, height: 72, borderRadius: 8, objectFit: "cover" }} />
+                  <SmartImage src={form.avatar} alt="Xem trước ảnh đại diện" style={{ width: 72, height: 72, borderRadius: 8, objectFit: "cover" }} />
                   <DsButton variant="ghost" onClick={() => setForm((current) => ({ ...current, avatar: "", avatarAssetId: "" }))}>
                     Gỡ ảnh
                   </DsButton>

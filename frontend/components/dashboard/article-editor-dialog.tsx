@@ -12,6 +12,7 @@ import { formatVietnamDateTime } from "@/lib/date";
 import { slugifyHeading } from "@/lib/markdown";
 import { can } from "@/lib/permissions";
 import type { Article, Department } from "@/lib/types";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Soạn bài trong một hộp thoại gần kín màn hình: tiêu đề lớn và trình soạn chiếm chỗ chính, thông tin bài (trạng thái, đường dẫn,
 // tóm tắt, danh mục, chuyên khoa) nằm ở cột bên. Mọi thao tác theo giai đoạn (lưu, duyệt, xuất bản, gỡ, xóa) ở hàng nút cuối hộp.
@@ -353,8 +354,7 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
           </DsField>
           <DsField label="Ảnh bìa" htmlFor="art-cover-file" hint="JPG, PNG hoặc WEBP · hiện ở trang chủ, danh sách và đầu bài. Đổi ảnh không làm mất dấu duyệt.">
             {meta.coverImage ? (
-              // eslint-disable-next-line @next/next/no-img-element
-              <img src={meta.coverImage} alt="Ảnh bìa của bài viết" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 6, marginBottom: 8 }} />
+              <SmartImage src={meta.coverImage} alt="Ảnh bìa của bài viết" style={{ width: "100%", aspectRatio: "16 / 9", objectFit: "cover", borderRadius: 6, marginBottom: 8 }} />
             ) : null}
             <input
               ref={coverInput}

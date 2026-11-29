@@ -30,6 +30,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { SectionsEditor, cleanSections } from "@/components/dashboard/content-editors";
 import type { ContentSection, Department } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Chuyên khoa: danh sách bên trái; chọn một khoa hoặc bấm "Tạo chuyên khoa" thì biểu mẫu mở cạnh danh sách, không che nội dung.
 
@@ -374,8 +375,7 @@ export default function DepartmentsPage() {
           <div className="ds-card__body">
             {form.image ? (
               <div>
-                {/* eslint-disable-next-line @next/next/no-img-element */}
-                <img src={form.image} alt={form.name || "Ảnh chuyên khoa"} style={{ width: "100%", height: 144, objectFit: "cover", borderRadius: 6 }} />
+                <SmartImage src={form.image} alt={form.name || "Ảnh chuyên khoa"} style={{ width: "100%", height: 144, objectFit: "cover", borderRadius: 6 }} />
                 <DsButton variant="ghost" onClick={() => setForm((current) => ({ ...current, image: "", imageAssetId: "" }))}>
                   Gỡ ảnh
                 </DsButton>

@@ -35,8 +35,8 @@ export function MobileSheet({ open, onClose, title, children }: { open: boolean;
 
   return createPortal(
     // Lớp public-site để nhận bảng màu --public-* (chỉ khai báo trong vùng đó, còn portal nằm ngoài).
-    <div className="public-site fixed inset-0 z-[90] bg-transparent">
-      <button type="button" aria-label="Đóng" tabIndex={-1} onClick={onClose} className="mobile-sheet__backdrop absolute inset-0 bg-black/45" />
+    <div className="public-site fixed inset-0 z-[var(--z-overlay)] bg-transparent">
+      <button type="button" aria-label="Đóng" tabIndex={-1} onClick={onClose} className="mobile-sheet__backdrop absolute inset-0 bg-[var(--scrim)]" />
       <div
         ref={panelRef}
         role="dialog"

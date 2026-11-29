@@ -6,7 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
 import { safeHref } from "@/lib/safe-href";
 import type { Banner } from "@/lib/types";
-import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Trình chiếu ở bên phải hero: các banner "Hero" do quản trị cấu hình (ảnh, tiêu đề, mô tả, đường dẫn, ảnh riêng cho điện thoại).
 // Tự chuyển chậm, dừng khi rê chuột hoặc đang dùng bàn phím trong khung và tắt khi hệ điều hành bật "giảm chuyển động".
@@ -103,9 +103,9 @@ export function HomeHeroSlider({ banners }: { banners: Banner[] }) {
             >
               <picture>
                 {banner.mobileImage ? <source media="(max-width: 639px)" srcSet={banner.mobileImage} /> : null}
-                <img
-                  src={resizedImageUrl(banner.image, 960)}
-                  srcSet={imageSrcSet(banner.image, [480, 800, 1200, 1600])}
+                <SmartImage
+                  src={banner.image}
+                  widths={[480, 800, 1200, 1600]}
                   sizes="(max-width: 1023px) 100vw, 60vw"
                   alt=""
                   width={960}

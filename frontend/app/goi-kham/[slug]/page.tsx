@@ -22,6 +22,7 @@ import {
 import type { MedicalPackage } from "@/lib/types";
 
 import { formatCurrency } from "@/lib/format";
+import { SmartImage } from "@/components/ui/smart-image";
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
@@ -163,8 +164,7 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
           ) : null}
           <StickyAnchorNav items={[...(packageItem.audience?.length ? [{ id: "doi-tuong", label: "Đối tượng nên làm" }] : []), { id: "hang-muc", label: "Hạng mục" }, ...(packageItem.faq?.length ? [{ id: "hoi-dap", label: "Hỏi đáp" }] : []), { id: "quy-trinh", label: "Cách đặt lịch" }]} />
           {packageItem.image ? (
-            // eslint-disable-next-line @next/next/no-img-element
-            <img src={packageItem.image} alt={packageItem.name} width={960} height={540} fetchPriority="high" decoding="async" className="mt-5 aspect-[16/9] w-full max-w-2xl rounded-xl border border-[var(--public-border)] object-cover" />
+            <SmartImage src={packageItem.image} alt={packageItem.name} width={960} height={540} fetchPriority="high" decoding="async" className="mt-5 aspect-[16/9] w-full max-w-2xl rounded-xl border border-[var(--public-border)] object-cover" />
           ) : null}
 
           {packageItem.audience?.length ? (
@@ -262,7 +262,7 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
             <SummaryRow label="Phí dịch vụ" value={formatCurrency(packageItem.serviceFee)} />
             <SummaryRow label="BHYT" value={packageItem.isBHYTSupport ? "Có hỗ trợ" : "Không ghi nhận"} />
           </dl>
-          <p className="mt-3 text-sm leading-5 text-[var(--public-muted)]">Chi phí cuối cùng có thể thay đổi khi chọn thêm hạng mục hoặc theo chính sách tại thời điểm tiếp nhận.</p>
+          <p className="mt-3 text-sm leading-5 text-[var(--public-muted)]">Chi phí cuối cùng có thể đổi khi thêm hạng mục hoặc theo chính sách lúc tiếp nhận.</p>
           <Link href={bookingUrl} className="public-button-primary mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold">Chọn lịch với gói này<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
           {packageItem.department?.slug ? <Link href={`/chuyen-khoa/${packageItem.department.slug}`} className="public-button-secondary mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-sm font-semibold">Xem chuyên khoa</Link> : null}
           <div className="mt-2"><AskKunButton label="Hỏi Kun về gói này" /></div>

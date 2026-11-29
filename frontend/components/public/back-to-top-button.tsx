@@ -37,7 +37,7 @@ export function BackToTopButton() {
   if (!visible || floatingPanelOpen) return null;
 
   return (
-    <div className="public-floating-utility fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.75rem)] right-3 z-[80] flex items-center sm:bottom-[calc(1.5rem+4.25rem)] sm:right-6">
+    <div className="public-floating-utility fixed bottom-[calc(max(1rem,env(safe-area-inset-bottom))+3.75rem)] right-3 z-[var(--z-float-top)] flex items-center sm:bottom-[calc(1.5rem+4.25rem)] sm:right-6">
       <button
         type="button"
         onClick={() => window.scrollTo({ top: 0, behavior: "smooth" })}

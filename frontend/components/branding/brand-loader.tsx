@@ -20,7 +20,7 @@ export function BrandLoader({ size = "md", label = "Đang tải...", fullScreen 
       aria-live="polite"
       className={cn(
         "flex flex-col items-center justify-center gap-3 text-center",
-        fullScreen ? "fixed inset-0 z-[100] bg-[var(--public-canvas,#f2fafc)]" : "py-10",
+        fullScreen ? "fixed inset-0 z-[var(--z-loader)] bg-[var(--public-canvas,#f2fafc)]" : "py-10",
         className,
       )}
     >

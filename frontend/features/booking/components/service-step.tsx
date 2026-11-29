@@ -1,10 +1,10 @@
-/* eslint-disable @next/next/no-img-element */
 import { doctorsFor, packagesFor, type ServiceMode } from "@/features/booking/model";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { PersonPicker } from "@/features/booking/components/person-picker";
 import { Field, GroupLabel, INPUT_CLASS, StepFrame } from "@/features/booking/components/step-frame";
 import { doctorDisplayName, doctorInitial } from "@/lib/doctor";
 import { formatCurrency } from "@/lib/format";
+import { SmartImage } from "@/components/ui/smart-image";
 
 const MODES: { value: Exclude<ServiceMode, "">; label: string }[] = [
   { value: "DOCTOR_ONLY", label: "Khám theo bác sĩ" },
@@ -104,7 +104,7 @@ export function ServiceStep({ flow, loading }: { flow: BookingFlow; loading: boo
                     }}
                   />
                   {item.user.avatar ? (
-                    <img src={item.user.avatar} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-full object-cover" />
+                    <SmartImage src={item.user.avatar} alt="" loading="lazy" className="h-10 w-10 shrink-0 rounded-full object-cover" />
                   ) : (
                     <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-[var(--public-surface-muted)] text-sm font-bold text-[var(--public-primary-dark)]" aria-hidden="true">
                       {doctorInitial(item.user.fullName)}

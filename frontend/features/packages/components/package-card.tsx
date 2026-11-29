@@ -1,10 +1,9 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import { Check, Clock } from "lucide-react";
 import { EntityMark } from "@/components/public/entity-mark";
 import { formatCurrency } from "@/lib/format";
 import type { MedicalPackage } from "@/lib/types";
-import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
+import { SmartImage } from "@/components/ui/smart-image";
 
 const PACKAGE_ITEMS_FEATURED = 4;
 const PACKAGE_ITEMS_STANDARD = 2;
@@ -18,7 +17,7 @@ export function PackageCard({ item, featured }: { item: MedicalPackage; featured
     <>
       <div className={`relative overflow-hidden bg-[var(--public-primary-soft)] ${featured ? "aspect-[16/9] md:aspect-auto md:min-h-[13rem]" : "aspect-[5/2]"}`}>
         {item.image ? (
-          <img src={resizedImageUrl(item.image, 640)} srcSet={imageSrcSet(item.image, [320, 640, 960])} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" alt="" width={800} height={450} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover/pack:scale-105 motion-reduce:transition-none motion-reduce:group-hover/pack:scale-100" />
+          <SmartImage src={item.image} widths={[320, 640, 960]} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 33vw" alt="" width={800} height={450} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover/pack:scale-105 motion-reduce:transition-none motion-reduce:group-hover/pack:scale-100" />
         ) : (
           <EntityMark name={item.name} className={featured ? "text-5xl" : "text-4xl"} />
         )}
@@ -45,7 +44,7 @@ export function PackageCard({ item, featured }: { item: MedicalPackage; featured
         ) : null}
         {more > 0 ? <Link href={detailHref} className="mt-2 inline-flex min-h-8 items-center text-sm font-medium text-[var(--public-primary)] underline-offset-4 hover:underline">+ {more} hạng mục khác</Link> : null}
         {item.resultTime ? (
-          <p className="mt-2 inline-flex items-center gap-1.5 text-sm text-[var(--public-muted)]"><Clock className="h-4 w-4" aria-hidden="true" />Có kết quả: {item.resultTime}</p>
+          <p className="mt-2 flex items-start gap-1.5 text-sm text-[var(--public-muted)]"><Clock className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" /><span className="line-clamp-1 sm:line-clamp-2">Có kết quả: {item.resultTime}</span></p>
         ) : null}
         <div className="mt-auto flex flex-wrap items-end justify-between gap-x-3 gap-y-2 border-t border-[var(--public-divider)] pt-3">
           <p className="text-sm text-[var(--public-muted)]">Chi phí dự kiến<span className="block text-xl font-semibold tabular-nums text-[var(--public-primary-dark)]">{formatCurrency(item.finalPrice)}</span></p>

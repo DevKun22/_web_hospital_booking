@@ -1,7 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -31,6 +29,7 @@ import { formatVietnamDateTime } from "@/lib/date";
 import { can } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-keys";
 import type { MediaAsset } from "@/lib/types";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Thư viện ảnh: lưới ảnh bên trái; chọn một ảnh thì khung bên phải hiện xem trước, thông tin, sao chép đường dẫn và xóa
 // (chỉ ảnh chưa dùng). Công cụ dọn ảnh nhàn rỗi mở trong cùng khung.
@@ -224,7 +223,7 @@ export default function UploadsPage() {
             }}
           >
             <div style={{ position: "relative", height: 110, background: "var(--ds-sunken)" }}>
-              <img src={asset.url} alt={asset.publicId} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
+              <SmartImage src={asset.url} alt={asset.publicId} loading="lazy" style={{ width: "100%", height: "100%", objectFit: "cover", display: "block" }} />
               <span style={{ position: "absolute", left: 6, top: 6 }}>
                 <DsStatusPill tone={asset.isUsed ? "good" : "warn"}>{asset.isUsed ? "Đang dùng" : "Chưa dùng"}</DsStatusPill>
               </span>
@@ -260,7 +259,7 @@ export default function UploadsPage() {
     pane?.kind === "asset" && selected ? (
       <DsPane title={selected.publicId.split("/").pop() || "Ảnh"} badge={<DsStatusPill tone={selected.isUsed ? "good" : "warn"}>{selected.isUsed ? "Đang sử dụng" : "Chưa sử dụng"}</DsStatusPill>} onClose={closePane}>
         <div style={{ display: "grid", gap: 12 }}>
-          <img src={selected.url} alt={selected.publicId} style={{ width: "100%", maxHeight: 260, objectFit: "contain", borderRadius: 6, background: "var(--ds-sunken)" }} />
+          <SmartImage src={selected.url} alt={selected.publicId} style={{ width: "100%", maxHeight: 260, objectFit: "contain", borderRadius: 6, background: "var(--ds-sunken)" }} />
           <DsKeyValue
             items={[
               { label: "Mã ảnh", value: <span className="ds-mono" style={{ wordBreak: "break-all" }}>{selected.publicId}</span> },

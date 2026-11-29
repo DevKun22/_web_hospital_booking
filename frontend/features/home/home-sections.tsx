@@ -1,4 +1,3 @@
-/* eslint-disable @next/next/no-img-element */
 import Link from "next/link";
 import type { ReactNode } from "react";
 import { ArrowRight, ChevronRight, Stethoscope } from "lucide-react";
@@ -8,7 +7,7 @@ import { AskKunBanner } from "@/components/public/ask-kun-banner";
 import { PackageCard } from "@/features/packages/components/package-card";
 import { DoctorCard } from "@/features/doctors/components/doctor-card";
 import type { Banner, DoctorProfile, HomePageConfigValue, HomePageSectionConfig, MedicalPackage, PublicFAQ } from "@/lib/types";
-import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Thông báo chỉ hiện khi đang bật, có nội dung và đang trong khoảng ngày cấu hình (nếu có).
 export function isAnnouncementActive(announcement: HomePageConfigValue["announcement"] | undefined, now = Date.now()) {
@@ -96,7 +95,7 @@ export function DepartmentsSection({ departments, config, loading }: { departmen
                   >
                     <div className="aspect-[4/3] overflow-hidden bg-[var(--public-primary-soft)]">
                       {item.image ? (
-                        <img src={resizedImageUrl(item.image, 640)} srcSet={imageSrcSet(item.image, [320, 640, 960])} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw" alt="" width={640} height={480} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+                        <SmartImage src={item.image} widths={[320, 640, 960]} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw" alt="" width={640} height={480} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-[var(--public-primary-dark)]" aria-hidden="true">
                           <Stethoscope className="h-10 w-10" />
@@ -200,10 +199,10 @@ export function Partners({ banners, config }: { banners: Banner[]; config?: Home
             <li key={banner.id}>
               {banner.linkUrl ? (
                 <a href={safeHref(banner.linkUrl, "#")} target="_blank" rel="noopener noreferrer" aria-label={banner.title}>
-                  <img src={banner.image} alt={banner.title} className="h-9 w-auto max-w-32 object-contain opacity-80 grayscale hover:opacity-100 hover:grayscale-0" loading="lazy" />
+                  <SmartImage src={banner.image} alt={banner.title} className="h-9 w-auto max-w-32 object-contain opacity-80 grayscale hover:opacity-100 hover:grayscale-0" loading="lazy" />
                 </a>
               ) : (
-                <img src={banner.image} alt={banner.title} className="h-9 w-auto max-w-32 object-contain opacity-80 grayscale" loading="lazy" />
+                <SmartImage src={banner.image} alt={banner.title} className="h-9 w-auto max-w-32 object-contain opacity-80 grayscale" loading="lazy" />
               )}
             </li>
           ))}

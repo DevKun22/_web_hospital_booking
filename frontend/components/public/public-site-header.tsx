@@ -255,7 +255,7 @@ export function PublicSiteHeader({
         </div>
       </div>
 
-      <header className="sticky top-0 z-50 border-b border-[var(--public-border)] bg-[var(--public-surface)] shadow-[0_1px_0_rgba(23,43,77,0.05)] backdrop-blur-xl">
+      <header className="sticky top-0 z-[var(--z-header)] border-b border-[var(--public-border)] bg-[var(--public-surface)] shadow-[0_1px_0_rgba(23,43,77,0.05)] backdrop-blur-xl">
         <div className="ui-container flex min-h-14 items-center gap-3 py-1.5 xl:min-h-[4.25rem] xl:gap-6 xl:py-2">
           <Link href="/" onClick={(event) => { setMobileOpen(false); handleSamePageClick(event, pathname, "/"); }} className="group flex shrink-0 items-center" aria-label={`${BRAND_NAME} - Trang chủ`}>
             <BrandLogo variant="horizontal" size="md" className="transition group-hover:-translate-y-0.5" />

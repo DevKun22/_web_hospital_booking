@@ -41,7 +41,7 @@ export default async function KnowledgePage({ searchParams }: PageProps) {
   return (
     <main className="min-h-screen bg-[var(--public-canvas)] text-[var(--public-ink)]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(pageJsonLd) }} />
-      <CatalogHeader brand current="Kiến thức sức khỏe" title="Kiến thức sức khỏe" description="Bài viết do đội ngũ bác sĩ biên soạn và duyệt. Đây là thông tin tham khảo, không thay thế tư vấn của bác sĩ.">
+      <CatalogHeader brand current="Kiến thức sức khỏe" title="Kiến thức sức khỏe" description="Bài viết do bác sĩ biên soạn, chỉ để tham khảo, không thay tư vấn của bác sĩ.">
         <div className="space-y-3">
           <form action="/kien-thuc" method="get" role="search" className="max-w-xl">
             {category ? <input type="hidden" name="category" value={category} /> : null}
