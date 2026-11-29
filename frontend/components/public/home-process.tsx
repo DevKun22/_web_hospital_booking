@@ -57,7 +57,7 @@ export function HomeProcess({ title = "Đặt lịch trong 5 bước" }: { title
   }, []);
 
   return (
-    <section id="quy-trinh" ref={sectionRef} data-proc={phase} aria-labelledby="process-title" className="scroll-mt-24 bg-[var(--public-canvas)]">
+    <section id="quy-trinh" ref={sectionRef} data-proc={phase} aria-labelledby="process-title" className="scroll-mt-24 bg-[var(--public-canvas)] max-sm:hidden">
       <div className="ui-container py-10 sm:py-14">
         <div className="text-center">
           <h2 id="process-title" className="text-xl font-semibold sm:text-2xl">{title}</h2>

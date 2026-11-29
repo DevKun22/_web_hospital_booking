@@ -50,13 +50,13 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
           <div className="min-w-0 flex-1 basis-60">
             <h2 id="articles-title" className="text-xl font-bold sm:text-2xl">Kiến thức sức khỏe</h2>
             <span aria-hidden="true" className="mt-2 block h-[3px] w-10 rounded bg-[var(--public-care-mint)]" />
-            <p className="mt-2 text-base text-[var(--public-muted)]">Bài viết do bác sĩ biên soạn và duyệt, để bạn tham khảo trước khi đi khám.</p>
+            <p className="mt-2 hidden text-base text-[var(--public-muted)] sm:block">Bài viết do bác sĩ biên soạn và duyệt, để bạn tham khảo trước khi đi khám.</p>
           </div>
           <Link href="/kien-thuc" className="shrink-0 py-2 text-sm font-semibold text-[var(--public-primary)] underline underline-offset-4">Xem tất cả bài viết</Link>
         </div>
 
         {categories.length ? (
-          <nav aria-label="Danh mục bài viết" className="mt-5 flex flex-wrap gap-2">
+          <nav aria-label="Danh mục bài viết" className="mt-5 flex gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:[scrollbar-width:none] sm:flex-wrap">
             {categories.map((item) => (
               <Link
                 key={item.name}
@@ -69,7 +69,7 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
           </nav>
         ) : null}
 
-        <div data-reveal-group="sides" className={`mt-6 grid grid-cols-[minmax(0,1fr)] gap-5 ${side.length && hasCover ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : ""}`}>
+        <div data-reveal-group="sides" className={`mt-6 m-hscroll sm:grid sm:grid-cols-[minmax(0,1fr)] sm:gap-5 ${side.length && hasCover ? "lg:grid-cols-[minmax(0,1.15fr)_minmax(0,1fr)]" : ""}`}>
           <article className="flex flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] shadow-sm">
             {featured.coverImage ? (
               <Link href={`/kien-thuc/${featured.slug}`} tabIndex={-1} aria-hidden="true" className="block">
@@ -97,12 +97,12 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
           </article>
 
           {side.length ? (
-            <ul className={`grid grid-cols-[minmax(0,1fr)] gap-4 sm:gap-5 ${hasCover ? "" : "md:grid-cols-3"}`}>
+            <ul className={`max-sm:contents sm:grid sm:grid-cols-[minmax(0,1fr)] sm:gap-5 ${hasCover ? "" : "md:grid-cols-3"}`}>
               {side.map((article) => (
                 <li key={article.id}>
-                  <article className="flex h-full items-center gap-4 overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] p-3 shadow-sm transition hover:border-[var(--public-primary)] sm:p-4">
+                  <article className="flex h-full items-center gap-4 max-sm:flex-col max-sm:items-stretch overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] p-3 shadow-sm transition hover:border-[var(--public-primary)] sm:p-4">
                     {hasCover || article.coverImage ? (
-                      <Link href={`/kien-thuc/${article.slug}`} tabIndex={-1} aria-hidden="true" className="block w-28 shrink-0 overflow-hidden rounded-xl sm:w-40">
+                      <Link href={`/kien-thuc/${article.slug}`} tabIndex={-1} aria-hidden="true" className="block w-full shrink-0 overflow-hidden rounded-xl sm:w-40">
                         <Cover ratio="aspect-[4/3]" src={article.coverImage} />
                       </Link>
                     ) : null}

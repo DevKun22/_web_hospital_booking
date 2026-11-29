@@ -32,7 +32,7 @@ export function FooterFacilities({ fallbackAddress, fallbackMapUrl }: { fallback
   if (!items.length) return null;
 
   return (
-    <div>
+    <div className="col-span-2 sm:col-span-1">
       <p className="text-sm font-semibold text-white">Địa điểm khám</p>
       <ul className="mt-4 space-y-4 text-sm leading-6 text-white/80">
         {items.map((item) => (

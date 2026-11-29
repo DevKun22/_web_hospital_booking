@@ -48,7 +48,7 @@ function SectionTitle({ id, title, description, href, linkLabel, onBlue = false 
       <div className="min-w-0 flex-1 basis-60">
         <h2 id={id} className="text-xl font-bold sm:text-2xl">{title}</h2>
         <span aria-hidden="true" className={`mt-2 block h-[3px] w-10 rounded ${onBlue ? "bg-white/80" : "bg-[var(--public-care-mint)]"}`} />
-        {description ? <p className={`mt-2 text-base ${onBlue ? "text-white/90" : "text-[var(--public-muted)]"}`}>{description}</p> : null}
+        {description ? <p className={`mt-2 hidden text-base sm:block ${onBlue ? "text-white/90" : "text-[var(--public-muted)]"}`}>{description}</p> : null}
       </div>
       {href && linkLabel ? <Link href={href} className={`shrink-0 py-2 text-sm font-semibold underline underline-offset-4 ${onBlue ? "text-white" : "text-[var(--public-primary)]"}`}>{linkLabel}</Link> : null}
     </div>
@@ -69,7 +69,7 @@ export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorPr
     <Band id="doctors" tone="tint" labelledBy="doctors-title">
       <SectionTitle id="doctors-title" title={config?.title || "Bác sĩ đang nhận lịch"} description={config?.description || "Chọn giờ còn trống để đặt lịch ngay."} href="/bac-si" linkLabel="Xem tất cả bác sĩ" />
       <div className="mt-6">
-        {loading ? <Skeleton /> : <ul data-reveal-group="up" className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">{doctors.map((doctor) => <DoctorCard key={doctor.id} doctor={doctor} />)}</ul>}
+        {loading ? <Skeleton /> : <ul data-reveal-group="up" className="m-hscroll sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">{doctors.map((doctor) => <DoctorCard key={doctor.id} doctor={doctor} />)}</ul>}
       </div>
     </Band>
   );
@@ -84,7 +84,7 @@ export function DepartmentsSection({ departments, config, loading }: { departmen
         {loading ? (
           <Skeleton count={4} />
         ) : (
-          <ul data-reveal-group="up" className="grid grid-cols-2 gap-3 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+          <ul data-reveal-group="up" className="m-hscroll sm:grid sm:grid-cols-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
             {departments.map((item) => {
               const keywords = (item.symptomKeywords || []).filter(Boolean).slice(0, 3);
               return (
@@ -93,7 +93,7 @@ export function DepartmentsSection({ departments, config, loading }: { departmen
                     href={item.slug ? `/chuyen-khoa/${item.slug}` : "/chuyen-khoa"}
                     className="group flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] transition hover:-translate-y-0.5 hover:border-[var(--public-primary)] hover:shadow-md motion-reduce:transition-none motion-reduce:hover:translate-y-0"
                   >
-                    <div className="aspect-[4/3] overflow-hidden bg-[var(--public-primary-soft)]">
+                    <div className="aspect-[16/9] overflow-hidden bg-[var(--public-primary-soft)] sm:aspect-[4/3]">
                       {item.image ? (
                         <SmartImage src={item.image} widths={[320, 640, 960]} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw" alt="" width={640} height={480} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
                       ) : (
@@ -148,10 +148,10 @@ export function PackagesSection({ packages, config, loading }: { packages: Medic
           {loading ? (
             <Skeleton />
           ) : (
-            <div data-reveal-group="sides" className="space-y-4 sm:space-y-5">
+            <div data-reveal-group="sides" className="m-hscroll sm:block sm:space-y-5">
               {featured ? <PackageCard item={featured} featured /> : null}
               {others.length ? (
-                <ul className={`grid gap-4 sm:gap-5 ${others.length > 2 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2"}`}>
+                <ul className={`max-sm:contents sm:grid sm:gap-5 ${others.length > 2 ? "sm:grid-cols-2 lg:grid-cols-3" : "sm:grid-cols-2"}`}>
                   {others.map((item) => (
                     <li key={item.id}><PackageCard item={item} /></li>
                   ))}
