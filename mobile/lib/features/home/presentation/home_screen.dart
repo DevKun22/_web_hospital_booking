@@ -264,6 +264,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             const HomeCachedDataIndicator(),
                             const SizedBox(height: AppSpacing.xs),
                           ],
+                          if (content.departments.isNotEmpty)
+                            _Section(
+                              order: order++,
+                              title: 'Chuyên khoa nổi bật',
+                              onAction: () => context.push('/departments'),
+                              child: HomeDepartmentGrid(
+                                items: content.departments.take(6).toList(),
+                              ),
+                            ),
+                          FadeSlideIn(
+                            order: order++,
+                            child: const Padding(
+                              padding: EdgeInsets.only(bottom: AppSpacing.md),
+                              child: HomeAskKunBanner(),
+                            ),
+                          ),
                           if (content.doctors.isNotEmpty)
                             _Section(
                               order: order++,
@@ -271,15 +287,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               onAction: () => context.push('/doctors'),
                               child: HomeDoctorStrip(
                                 items: content.doctors.take(6).toList(),
-                              ),
-                            ),
-                          if (content.departments.isNotEmpty)
-                            _Section(
-                              order: order++,
-                              title: 'Chuyên khoa',
-                              onAction: () => context.push('/departments'),
-                              child: HomeDepartmentGrid(
-                                items: content.departments.take(6).toList(),
                               ),
                             ),
                           if (content.packages.isNotEmpty)

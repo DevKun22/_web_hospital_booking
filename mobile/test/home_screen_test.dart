@@ -177,10 +177,10 @@ void main() {
     expect(find.text('14:30'), findsOneWidget);
     expect(find.text('Khám tổng quát'), findsOneWidget);
     for (final key in [
-      'home-link-departments',
+      'home-link-booking',
       'home-link-doctors',
       'home-link-packages',
-      'home-link-knowledge',
+      'home-link-kun',
     ]) {
       expect(find.byKey(Key(key)), findsOneWidget, reason: key);
     }

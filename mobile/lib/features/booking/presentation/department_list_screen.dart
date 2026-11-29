@@ -124,10 +124,10 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
         ],
         const SizedBox(height: AppSpacing.lg),
         if (state.isLoading && state.items.isEmpty)
-          DepartmentGrid(
+          DepartmentList(
             children: List.generate(
               4,
-              (_) => const AppLoadingSkeleton(height: 132),
+              (_) => const AppLoadingSkeleton(height: 84),
             ),
           )
         else if (state.items.isEmpty)
@@ -152,7 +152,7 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
                   ),
           )
         else
-          DepartmentGrid(
+          DepartmentList(
             children: [
               for (final department in state.items)
                 DepartmentTile(department: department),
