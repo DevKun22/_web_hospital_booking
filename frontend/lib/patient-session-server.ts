@@ -3,6 +3,7 @@ import "server-only";
 import { cookies, headers } from "next/headers";
 import { buildWebDeviceName } from "@/lib/device-label";
 import { NextResponse } from "next/server";
+import type { ApiEnvelope } from "@/lib/api-envelope";
 
 const API_BASE_URL = (
   process.env.INTERNAL_API_URL ||
@@ -13,15 +14,6 @@ const API_BASE_URL = (
 const ACCESS_COOKIE = "hb_patient_access";
 const REFRESH_COOKIE = "hb_patient_refresh";
 const ACCESS_MAX_AGE = 15 * 60;
-
-type ApiEnvelope<T> = {
-  success?: boolean;
-  message?: string;
-  data?: T;
-  meta?: { total?: number };
-  code?: string;
-  retryAfterSeconds?: number;
-};
 
 type PatientSessionTokens = {
   accessToken: string;
