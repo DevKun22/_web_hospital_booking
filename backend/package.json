@@ -21,6 +21,7 @@
     "test:all": "prisma generate && tsc --noEmit -p tsconfig.test.json && tsx --test test/smoke/app.test.ts && npm run test:unit && tsx test/runIntegrationTests.ts",
     "seed:clinic": "tsx src/scripts/seedClinicData.ts",
     "seed:demo": "tsx src/scripts/seedDemoFlows.ts",
+    "seed:load": "tsx src/scripts/seedLoadData.ts",
     "seed:chatbot-faq": "tsx src/scripts/seedChatbotFAQ.ts",
     "eval:chatbot": "tsx src/scripts/evalChatbot.ts",
     "check:queue-redis": "tsx src/scripts/checkQueueRedis.ts",
