@@ -1,10 +1,11 @@
 import Link from "next/link";
+import { AutoScrollRow } from "@/components/public/auto-scroll-row";
 import { ArticleEntityCard } from "@/components/public/entity-cards";
 import { SectionTitle } from "@/features/home/home-sections";
 import type { PublicArticleList } from "@/lib/types";
 
 const MAX_CATEGORIES = 5;
-const MAX_ARTICLES = 4;
+const MAX_ARTICLES = 8;
 
 // Mục kiến thức sức khỏe ở trang chủ: các bài mới nhất dùng chung khung thẻ với chuyên khoa, bác sĩ, gói khám (ảnh bìa, nhãn danh mục, tiêu đề,
 // bác sĩ duyệt và ngày, nút Đọc bài). Nhờ Kun tóm tắt nằm ở trang bài viết. Dữ liệu tải trên máy chủ cùng trang; chưa có bài nào được xuất bản thì ẩn hẳn mục.
@@ -14,7 +15,7 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
   const categories = (articles?.categories ?? []).slice(0, MAX_CATEGORIES);
 
   return (
-    <section id="kien-thuc" aria-labelledby="articles-title" className="scroll-mt-32 bg-[var(--public-surface)]">
+    <section id="kien-thuc" aria-labelledby="articles-title" className="scroll-mt-24 bg-[var(--public-surface)]">
       <div className="ui-container py-6 sm:py-14">
         <SectionTitle id="articles-title" title="Kiến thức sức khỏe" description="Bài viết do bác sĩ biên soạn và duyệt, để bạn tham khảo trước khi đi khám." href="/kien-thuc" linkLabel="Xem tất cả" />
 
@@ -32,9 +33,9 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
           </nav>
         ) : null}
 
-        <ul data-reveal-group="up" className="m-hscroll mt-4 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+        <AutoScrollRow className="mt-4 sm:mt-6">
           {items.map((article) => <li key={article.id}><ArticleEntityCard article={article} /></li>)}
-        </ul>
+        </AutoScrollRow>
       </div>
     </section>
   );

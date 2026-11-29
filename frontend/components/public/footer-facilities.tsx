@@ -34,7 +34,7 @@ export function FooterFacilities({ fallbackAddress, fallbackMapUrl }: { fallback
   return (
     <div className="col-span-2 sm:col-span-1">
       <p className="text-sm font-semibold text-white">Địa điểm khám</p>
-      <ul className="mt-4 space-y-4 text-sm leading-6 text-white/80">
+      <ul className="mt-3 space-y-3 text-sm leading-6 text-white/80">
         {items.map((item, index) => (
           // Điện thoại chỉ hiện cơ sở đầu tiên; các cơ sở còn lại xem ở trang liên hệ.
           <li key={item.key} className={`flex items-start gap-2.5 ${index > 0 ? "max-sm:hidden" : ""}`}>
