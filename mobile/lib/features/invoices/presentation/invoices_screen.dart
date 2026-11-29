@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -269,125 +270,57 @@ class _InvoiceCard extends StatelessWidget {
   final PatientInvoice invoice;
   final VoidCallback onTap;
 
-  Color _accent(AppColors colors) => switch (invoice.status) {
-    PatientInvoiceStatus.unpaid => colors.warning,
-    PatientInvoiceStatus.paid => colors.success,
-    PatientInvoiceStatus.cancelled => colors.danger,
-    _ => colors.info,
-  };
-
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final unpaid = invoice.status == PatientInvoiceStatus.unpaid;
-    return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        onTap: onTap,
-        child: Ink(
-          decoration: BoxDecoration(
-            border: Border(left: BorderSide(color: _accent(colors), width: 4)),
+    return AppRecordCard(
+      onTap: onTap,
+      badge: AppStatusBadge(
+        label: invoice.status.label,
+        tone: invoice.status.tone,
+      ),
+      code: invoice.invoiceCode,
+      title: invoice.doctorName.isEmpty ? 'Chi phí khám' : invoice.doctorName,
+      subtitles: [if (invoice.careUnit.isNotEmpty) invoice.careUnit],
+      meta: [
+        if (invoice.isDependentInvoice && invoice.patientName != null)
+          AppRecordMeta(
+            Icons.family_restroom_outlined,
+            'Người khám: ${invoice.patientName}',
           ),
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                children: [
-                  Expanded(
-                    child: Text(
-                      invoice.invoiceCode,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.labelMedium?.copyWith(color: colors.muted),
-                    ),
-                  ),
-                  Flexible(
-                    child: AppStatusBadge(
-                      label: invoice.status.label,
-                      tone: invoice.status.tone,
-                    ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                invoice.doctorName.isEmpty
-                    ? 'Chi phí khám'
-                    : invoice.doctorName,
-                style: text.titleSmall,
-              ),
-              if (invoice.careUnit.isNotEmpty)
-                Text(
-                  invoice.careUnit,
-                  style: text.bodySmall?.copyWith(color: colors.muted),
-                ),
-              if (invoice.isDependentInvoice && invoice.patientName != null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                  child: Row(
-                    children: [
-                      Icon(
-                        Icons.family_restroom_outlined,
-                        size: 16,
-                        color: colors.primary,
-                      ),
-                      const SizedBox(width: AppSpacing.xs),
-                      Expanded(
-                        child: Text(
-                          'Người khám: ${invoice.patientName}',
-                          style: text.labelMedium,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              const SizedBox(height: AppSpacing.sm),
-              Wrap(
-                alignment: WrapAlignment.spaceBetween,
-                crossAxisAlignment: WrapCrossAlignment.center,
-                runSpacing: AppSpacing.xs,
-                spacing: AppSpacing.sm,
-                children: [
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Text(
-                        formatVnd(invoice.finalAmount),
-                        style: text.titleMedium?.copyWith(
-                          color: colors.primaryDark,
-                        ),
-                      ),
-                      Text(
-                        formatDateVi(invoice.appointmentDate) +
-                            (invoice.bhytDiscount > 0
-                                ? ' · BHYT giảm ${formatVnd(invoice.bhytDiscount)}'
-                                : ''),
-                        style: text.bodySmall?.copyWith(color: colors.muted),
-                      ),
-                    ],
-                  ),
-                  if (unpaid)
-                    FilledButton(
-                      onPressed: onTap,
-                      style: FilledButton.styleFrom(
-                        minimumSize: const Size(0, 38),
-                        padding: const EdgeInsets.symmetric(
-                          horizontal: AppSpacing.lg,
-                        ),
-                      ),
-                      child: const Text('Thanh toán'),
-                    ),
-                ],
-              ),
-            ],
-          ),
+      ],
+      footer: AppRecordFooter(
+        icon: Icons.receipt_long_outlined,
+        label: formatVnd(invoice.finalAmount),
+        trailing: Text(
+          formatDateVi(invoice.appointmentDate),
+          style: text.bodyMedium?.copyWith(color: colors.primaryDark),
         ),
       ),
+      extra: invoice.bhytDiscount > 0 || unpaid
+          ? Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (invoice.bhytDiscount > 0)
+                  Text(
+                    'BHYT giảm ${formatVnd(invoice.bhytDiscount)}',
+                    style: text.bodySmall?.copyWith(color: colors.success),
+                  ),
+                if (unpaid)
+                  Padding(
+                    padding: EdgeInsets.only(
+                      top: invoice.bhytDiscount > 0 ? AppSpacing.xs : 0,
+                    ),
+                    child: FilledButton(
+                      onPressed: onTap,
+                      child: const Text('Thanh toán'),
+                    ),
+                  ),
+              ],
+            )
+          : null,
     );
   }
 }
