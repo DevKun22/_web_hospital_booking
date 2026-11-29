@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_labels.dart';
 
 import 'package:flutter/material.dart';
@@ -134,12 +135,10 @@ class AppointmentNextCard extends ConsumerWidget {
                             opened = false;
                           }
                           if (!context.mounted || opened) return;
-                          ScaffoldMessenger.of(context).showSnackBar(
-                            const SnackBar(
-                              content: Text(
-                                'Không thể mở ứng dụng lịch trên thiết bị này.',
-                              ),
-                            ),
+                          showAppToast(
+                            context,
+                            'Không thể mở ứng dụng lịch trên thiết bị này.',
+                            tone: AppStatusTone.danger,
                           );
                         },
                         style: OutlinedButton.styleFrom(

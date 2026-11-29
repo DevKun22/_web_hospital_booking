@@ -10,12 +10,12 @@ void showAppToast(
   String? actionLabel,
   VoidCallback? onAction,
 }) {
-  final messenger = ScaffoldMessenger.of(context);
+  final host = ScaffoldMessenger.of(context);
   final (:foreground, :background) = tone.colorsOf(context);
   final textStyle = Theme.of(
     context,
   ).textTheme.bodyMedium?.copyWith(color: context.colors.ink);
-  messenger
+  host
     ..hideCurrentSnackBar()
     ..showSnackBar(
       SnackBar(

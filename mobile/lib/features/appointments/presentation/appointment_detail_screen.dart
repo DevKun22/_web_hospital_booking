@@ -1,4 +1,5 @@
-import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
@@ -165,15 +166,11 @@ class AppointmentDetailScreen extends ConsumerWidget {
         .cancel(id: appointment.id, reason: reason);
     if (!context.mounted) return;
     if (!succeeded) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Đã hủy lịch. Khung giờ có thể được mở lại cho người khác.',
-          ),
-        ),
-      );
+    showAppToast(
+      context,
+      'Đã hủy lịch. Khung giờ có thể được mở lại cho người khác.',
+      tone: AppStatusTone.success,
+    );
   }
 
   Future<String?> _showCancellationSheet(

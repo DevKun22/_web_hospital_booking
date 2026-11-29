@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -63,9 +65,11 @@ class DependentDetailScreen extends ConsumerWidget {
           : (ref.read(dependentProfilesControllerProvider).error?.message ??
                 'Chưa lưu được. Vui lòng thử lại.');
       controller.dismissError();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+      showAppToast(
+        context,
+        message,
+        tone: ok ? AppStatusTone.success : AppStatusTone.danger,
+      );
     }
 
     Future<void> text({
@@ -395,34 +399,24 @@ class DependentDetailScreen extends ConsumerWidget {
     WidgetRef ref,
     DependentProfile dependent,
   ) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        icon: const Icon(Icons.person_remove_outlined),
-        title: const Text('Ngừng quản lý hồ sơ?'),
-        content: Text(
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Ngừng quản lý hồ sơ?',
+      message:
           'Hồ sơ ${dependent.fullName} sẽ không còn xuất hiện khi đặt lịch. Các lịch và kết quả đã có vẫn được giữ nguyên.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Giữ lại'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Ngừng quản lý'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Ngừng quản lý',
+      cancelLabel: 'Giữ lại',
     );
-    if (confirmed != true || !context.mounted) return;
+    if (!confirmed || !context.mounted) return;
     final success = await ref
         .read(dependentProfilesControllerProvider.notifier)
         .archive(dependent.id);
     if (!context.mounted || !success) return;
     context.pop();
-    ScaffoldMessenger.of(context).showSnackBar(
-      const SnackBar(content: Text('Đã ngừng quản lý hồ sơ người thân.')),
+    showAppToast(
+      context,
+      'Đã ngừng quản lý hồ sơ người thân.',
+      tone: AppStatusTone.success,
     );
   }
 }

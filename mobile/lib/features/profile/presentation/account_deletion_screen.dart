@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -131,41 +133,34 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
   Future<void> _confirm() async {
     final otp = _otpController.text.trim();
     if (!RegExp(r'^\d{6}$').hasMatch(otp)) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text('Mã xác nhận phải có đúng 6 chữ số.')),
+      showAppToast(
+        context,
+        'Mã xác nhận phải có đúng 6 chữ số.',
+        tone: AppStatusTone.warning,
       );
       return;
     }
-    final sure = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Xóa tài khoản?'),
-        content: const Text(
-          'Tài khoản và thông tin cá nhân sẽ bị xóa, không hoàn tác được.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(dialogContext).pop(false),
-            child: const Text('Giữ tài khoản'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(dialogContext).pop(true),
-            child: const Text('Xóa'),
-          ),
-        ],
-      ),
+    final sure = await showAppConfirmDialog(
+      context,
+      title: 'Xóa tài khoản?',
+      message: 'Tài khoản và thông tin cá nhân sẽ bị xóa, không hoàn tác được.',
+      confirmLabel: 'Xóa',
+      cancelLabel: 'Giữ tài khoản',
+      danger: true,
     );
-    if (sure != true || !mounted) return;
-    final messenger = ScaffoldMessenger.of(context);
+    if (!sure || !mounted) return;
     final router = GoRouter.of(context);
     final deleted = await ref
         .read(accountDeletionControllerProvider.notifier)
         .confirm(otp);
     if (!deleted) return;
-    router.go('/home');
-    messenger.showSnackBar(
-      const SnackBar(content: Text('Đã xóa tài khoản của bạn.')),
+    if (!mounted) return;
+    showAppToast(
+      context,
+      'Đã xóa tài khoản của bạn.',
+      tone: AppStatusTone.success,
     );
+    router.go('/home');
   }
 }
 

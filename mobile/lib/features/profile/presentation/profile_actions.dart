@@ -2,6 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_edit_sheets.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/birth_date_picker.dart';
 import 'package:hospital_booking_mobile/features/profile/application/patient_profile_controller.dart';
 import 'package:hospital_booking_mobile/features/profile/domain/patient_profile.dart';
@@ -20,9 +22,11 @@ Future<bool> saveProfileFields(
       : (ref.read(patientProfileControllerProvider).error?.message ??
             'Chưa lưu được. Vui lòng thử lại.');
   controller.dismissError();
-  ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  showAppToast(
+    context,
+    message,
+    tone: saved ? AppStatusTone.success : AppStatusTone.danger,
+  );
   return saved;
 }
 
