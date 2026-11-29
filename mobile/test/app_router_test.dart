@@ -546,7 +546,7 @@ void main() {
     final router = container.read(appRouterProvider);
     unawaited(router.push('/doctors/doctor-1'));
     await tester.pumpAndSettle();
-    expect(find.text('Hồ sơ bác sĩ'), findsOneWidget);
+    expect(find.text('Thông tin'), findsOneWidget);
 
     final departmentLink = find.text('Xem chuyên khoa Tim mạch');
     await tester.ensureVisible(departmentLink);
@@ -556,7 +556,7 @@ void main() {
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
-    expect(find.text('Hồ sơ bác sĩ'), findsOneWidget);
+    expect(find.text('Thông tin'), findsOneWidget);
     expect(find.text('Xem chuyên khoa Tim mạch'), findsOneWidget);
 
     await tester.binding.handlePopRoute();

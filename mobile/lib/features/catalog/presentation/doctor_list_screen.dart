@@ -1,8 +1,10 @@
+import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/catalog/application/doctor_catalog_controller.dart';
 import 'package:hospital_booking_mobile/features/catalog/presentation/widgets/doctor_catalog_card.dart';
@@ -107,10 +109,10 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
                 final selected =
                     department?.id == state.filter.departmentId ||
                     (department == null && state.filter.departmentId == null);
-                return ChoiceChip(
-                  label: Text(department?.name ?? 'Tất cả'),
+                return AppFilterChip(
+                  label: department?.name ?? 'Tất cả',
                   selected: selected,
-                  onSelected: (_) => controller.load(
+                  onTap: () => controller.load(
                     filter: DoctorCatalogFilter(departmentId: department?.id),
                   ),
                 );
@@ -129,7 +131,17 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
           const SizedBox(height: AppSpacing.sm),
           const LinearProgressIndicator(minHeight: 2),
         ],
-        const SizedBox(height: AppSpacing.lg),
+        if (state.total > 0)
+          Padding(
+            padding: const EdgeInsets.only(top: AppSpacing.md),
+            child: Text(
+              '${state.total} bác sĩ',
+              style: Theme.of(
+                context,
+              ).textTheme.titleSmall?.copyWith(color: context.colors.textSoft),
+            ),
+          ),
+        const SizedBox(height: AppSpacing.sm),
         if (state.isLoading && state.items.isEmpty)
           ...List.generate(
             3,

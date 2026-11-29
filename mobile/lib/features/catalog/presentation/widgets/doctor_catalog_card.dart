@@ -1,7 +1,7 @@
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_row.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
@@ -15,41 +15,46 @@ class DoctorCatalogCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final text = Theme.of(context).textTheme;
     return AppEntityRow(
       onTap: () => context.push('/doctors/${Uri.encodeComponent(doctor.id)}'),
       semanticLabel: 'Hồ sơ ${doctor.displayName}, ${doctor.departmentName}',
-      leading: CircleAvatar(
-        radius: 30,
-        backgroundColor: colors.primarySoft,
-        backgroundImage: resizedNetworkImage(
-          context,
-          doctor.avatar,
-          logicalWidth: 60,
-          logicalHeight: 60,
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: SizedBox.square(
+          dimension: 64,
+          child: doctor.avatar?.trim().isNotEmpty == true
+              ? Image(
+                  image: resizedNetworkImage(
+                    context,
+                    doctor.avatar,
+                    logicalWidth: 64,
+                    logicalHeight: 64,
+                  )!,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                  errorBuilder: (_, _, _) => _AvatarFallback(colors: colors),
+                )
+              : _AvatarFallback(colors: colors),
         ),
-        child: doctor.avatar?.trim().isNotEmpty != true
-            ? Icon(Icons.person_outlined, color: colors.primary)
-            : null,
       ),
       title: doctor.displayName,
       subtitle: doctor.departmentName,
-      meta: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          AppRatingLine(
-            rating: doctor.averageRating,
-            count: doctor.reviewCount,
-            extra: doctor.experience != null
-                ? '${doctor.experience} năm kinh nghiệm'
-                : null,
-          ),
-          Text(
-            'Phí khám ${formatVnd(doctor.consultationFee)}',
-            style: text.bodySmall?.copyWith(color: colors.primaryDark),
-          ),
-        ],
+      meta: AppRatingLine(
+        rating: doctor.averageRating,
+        count: doctor.reviewCount,
       ),
     );
   }
+}
+
+class _AvatarFallback extends StatelessWidget {
+  const _AvatarFallback({required this.colors});
+
+  final AppColors colors;
+
+  @override
+  Widget build(BuildContext context) => ColoredBox(
+    color: colors.primarySoft,
+    child: Icon(Icons.person_outlined, color: colors.primary),
+  );
 }

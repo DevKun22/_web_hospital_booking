@@ -1,6 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 
 /// Khung chung của các màn chi tiết (bác sĩ, chuyên khoa, gói khám): đầu trang màu vùng, thông tin chính,
 /// các khối nội dung và thanh đặt lịch dính đáy. Đổi kiểu một nơi là đổi cả ba màn.
@@ -60,43 +60,60 @@ class AppDetailHeader extends StatelessWidget {
   }
 }
 
-/// Ảnh lớn đầu trang chi tiết bác sĩ: ảnh phủ kín, bo góc; thiếu ảnh thì nền nhạt với biểu tượng người.
+/// Ảnh trải kín đầu trang chi tiết bác sĩ, sát mép màn hình, đáy bo góc; nút quay lại tròn đè lên ảnh.
+/// Thiếu ảnh thì nền nhạt với biểu tượng người.
 class AppDetailHero extends StatelessWidget {
-  const AppDetailHero({super.key, required this.image, this.aspectRatio = 1.4});
+  const AppDetailHero({
+    super.key,
+    required this.image,
+    required this.onBack,
+    this.aspectRatio = 0.95,
+  });
 
   final ImageProvider? image;
+  final VoidCallback onBack;
   final double aspectRatio;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return ClipRRect(
-      borderRadius: BorderRadius.circular(AppRadius.xl),
-      child: AspectRatio(
-        aspectRatio: aspectRatio,
-        child: image == null
-            ? ColoredBox(
-                color: colors.primarySoft,
-                child: Icon(
-                  Icons.person_outlined,
-                  size: 96,
-                  color: colors.primary,
-                ),
-              )
-            : Image(
-                image: image!,
-                fit: BoxFit.cover,
-                alignment: Alignment.topCenter,
-                errorBuilder: (_, _, _) => ColoredBox(
-                  color: colors.primarySoft,
-                  child: Icon(
-                    Icons.person_outlined,
-                    size: 96,
-                    color: colors.primary,
+    final top = MediaQuery.paddingOf(context).top;
+    Widget placeholder() => ColoredBox(
+      color: colors.primarySoft,
+      child: Icon(Icons.person_outlined, size: 120, color: colors.primary),
+    );
+    return Stack(
+      children: [
+        ClipRRect(
+          borderRadius: const BorderRadius.vertical(
+            bottom: Radius.circular(AppRadius.xl),
+          ),
+          child: AspectRatio(
+            aspectRatio: aspectRatio,
+            child: image == null
+                ? placeholder()
+                : Image(
+                    image: image!,
+                    fit: BoxFit.cover,
+                    alignment: Alignment.topCenter,
+                    errorBuilder: (_, _, _) => placeholder(),
                   ),
-                ),
-              ),
-      ),
+          ),
+        ),
+        Positioned(
+          left: AppSpacing.md,
+          top: top + AppSpacing.xs,
+          child: Material(
+            color: colors.surface.withValues(alpha: 0.92),
+            shape: const CircleBorder(),
+            child: IconButton(
+              tooltip: 'Quay lại',
+              onPressed: onBack,
+              icon: Icon(Icons.arrow_back_outlined, color: colors.ink),
+            ),
+          ),
+        ),
+      ],
     );
   }
 }
@@ -251,8 +268,10 @@ class AppDetailBar extends StatelessWidget {
     this.priceLabel,
     this.price,
     this.onAssistant,
+    this.primaryIcon,
   });
 
+  final IconData? primaryIcon;
   final String primaryLabel;
   final VoidCallback onPrimary;
   final String? priceLabel;
@@ -306,9 +325,10 @@ class AppDetailBar extends StatelessWidget {
               const SizedBox(width: AppSpacing.xs),
             ],
             Expanded(
-              child: FilledButton(
+              child: AppPrimaryButton(
+                label: primaryLabel,
+                icon: primaryIcon,
                 onPressed: onPrimary,
-                child: Text(primaryLabel),
               ),
             ),
           ],

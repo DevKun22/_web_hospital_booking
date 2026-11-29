@@ -154,8 +154,8 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
         else
           DepartmentList(
             children: [
-              for (final department in state.items)
-                DepartmentTile(department: department),
+              for (final (index, department) in state.items.indexed)
+                DepartmentTile(department: department, index: index),
             ],
           ),
         if (state.isLoadingMore)

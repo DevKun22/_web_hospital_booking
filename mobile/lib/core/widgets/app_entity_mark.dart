@@ -25,6 +25,15 @@ String entityInitials(String name) {
       .toUpperCase();
 }
 
+const _tones = [
+  AppZone.primary,
+  AppZone.danger,
+  AppZone.care,
+  AppZone.warning,
+  AppZone.success,
+  AppZone.violet,
+];
+
 /// Dấu nhận diện của khoa hoặc gói khám: ảnh do quản trị tải lên, chưa có ảnh (hay ảnh lỗi) thì là chữ viết tắt.
 /// Mọi khoa, gói dùng chung một tông màu của thương hiệu, nên thêm khoa mới không cần chọn biểu tượng hay màu.
 class AppEntityMark extends StatelessWidget {
@@ -34,6 +43,8 @@ class AppEntityMark extends StatelessWidget {
     this.image,
     this.size = AppTileSize.lg,
     this.onTinted = false,
+    this.circle = false,
+    this.toneIndex,
   });
 
   final String name;
@@ -42,6 +53,12 @@ class AppEntityMark extends StatelessWidget {
 
   /// Đặt trên nền đã tô màu (đầu trang chi tiết): nền chữ viết tắt đổi sang màu bề mặt cho nổi.
   final bool onTinted;
+
+  /// Hình tròn thay vì ô bo góc (danh sách chuyên khoa).
+  final bool circle;
+
+  /// Chọn một trong các tông màu của bộ nhận diện cho chữ viết tắt (xoay vòng theo số thứ tự); null dùng tông chính.
+  final int? toneIndex;
 
   @override
   Widget build(BuildContext context) {
@@ -52,17 +69,23 @@ class AppEntityMark extends StatelessWidget {
       logicalWidth: size.box,
       logicalHeight: size.box,
     );
+    final tint = toneIndex == null
+        ? (background: colors.primarySoft, foreground: colors.primaryDark)
+        : colors.zone(_tones[toneIndex! % _tones.length]);
     final monogram = _Monogram(
       label: entityInitials(name),
       size: size,
-      background: onTinted ? colors.surface : colors.primarySoft,
-      foreground: colors.primaryDark,
+      circle: circle,
+      background: onTinted ? colors.surface : tint.background,
+      foreground: tint.foreground,
     );
     return ExcludeSemantics(
       child: picture == null
           ? monogram
           : ClipRRect(
-              borderRadius: BorderRadius.circular(AppRadius.md),
+              borderRadius: BorderRadius.circular(
+                circle ? AppRadius.pill : AppRadius.md,
+              ),
               child: SizedBox(
                 width: size.box,
                 height: size.box,
@@ -83,8 +106,10 @@ class _Monogram extends StatelessWidget {
     required this.size,
     required this.background,
     required this.foreground,
+    required this.circle,
   });
 
+  final bool circle;
   final String label;
   final AppTileSize size;
   final Color background;
@@ -103,7 +128,8 @@ class _Monogram extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.xxs),
       decoration: BoxDecoration(
         color: background,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        shape: circle ? BoxShape.circle : BoxShape.rectangle,
+        borderRadius: circle ? null : BorderRadius.circular(AppRadius.md),
       ),
       child: FittedBox(
         fit: BoxFit.scaleDown,
