@@ -1,7 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import { useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DsButton, DsEditDialog, DsEmptyState, DsField, DsInput, DsLoading, DsNotice, DsPanel, DsSelect, DsStatusPill, DsTextarea, DsToolbar, useConfirm } from "@/components/ds";
@@ -15,6 +13,7 @@ import { queryKeys } from "@/lib/query-keys";
 import type { Banner } from "@/lib/types";
 import { Check, useImageUpload } from "./site-parts";
 import { emptyBannerForm, positionLabels, toBannerForm, toNullable, type BannerForm } from "./site-model";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Nhóm "Ảnh quảng bá": danh sách có lọc và hộp thoại tạo/sửa (tải ảnh máy tính và điện thoại, lịch hiển thị, bật/tắt, xoá có xác nhận).
 // Được gắn khi mở nhóm này nên bộ lọc và hộp thoại luôn bắt đầu sạch.
@@ -150,7 +149,7 @@ export function BannersTab({
         onChange={(event) => void upload(event.target.files?.[0], "banners", `banner-${key}`, (asset) => patch({ [key]: asset.url, [`${key}AssetId`]: asset.id } as Partial<BannerForm>))}
       />
       {uploading === `banner-${key}` ? <DsLoading label="Đang tải ảnh lên..." className="ds-loading--inline" /> : null}
-      {form[key] ? <img src={form[key]} alt={`Xem trước ${label}`} style={{ maxHeight: 120, maxWidth: "100%", objectFit: "contain", borderRadius: 6, background: "var(--ds-sunken)" }} /> : null}
+      {form[key] ? <SmartImage src={form[key]} alt={`Xem trước ${label}`} style={{ maxHeight: 120, maxWidth: "100%", objectFit: "contain", borderRadius: 6, background: "var(--ds-sunken)" }} /> : null}
     </div>
   );
 
@@ -184,7 +183,7 @@ export function BannersTab({
           <div role="listbox" aria-label="Danh sách ảnh quảng bá">
             {banners.map((banner) => (
               <button key={banner.id} type="button" role="option" className="ds-listrow" aria-selected={current?.id === banner.id} onClick={() => openBanner(banner)}>
-                <img src={banner.image} alt="" style={{ width: open ? 56 : 120, height: open ? 36 : 64, objectFit: "cover", borderRadius: 6, flexShrink: 0 }} />
+                <SmartImage src={banner.image} alt="" style={{ width: open ? 56 : 120, height: open ? 36 : 64, objectFit: "cover", borderRadius: 6, flexShrink: 0 }} />
                 <span className="ds-listrow__main">
                   <strong>{banner.title}</strong>
                   <small>{positionLabels[banner.position] || banner.position} · thứ tự {banner.order}{banner.linkUrl && !open ? ` · ${banner.linkUrl}` : ""}</small>

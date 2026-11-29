@@ -92,7 +92,7 @@ export function PatientPortalShell({ children }: { children: React.ReactNode }) 
 
   return (
     <div className="public-site public-has-bottom-nav min-h-screen bg-[var(--public-canvas)] text-[var(--public-ink)]">
-      <header className="sticky top-0 z-40 flex min-h-14 items-center justify-between gap-3 border-b border-[var(--public-border)] bg-[var(--public-surface)] px-4 lg:hidden">
+      <header className="sticky top-0 z-[var(--z-header)] flex min-h-14 items-center justify-between gap-3 border-b border-[var(--public-border)] bg-[var(--public-surface)] px-4 lg:hidden">
         <Link href="/" className="flex min-w-0 items-center" aria-label={`${BRAND_NAME} - Trang chủ`}>
           <BrandLogo variant="horizontal" size="sm" />
         </Link>

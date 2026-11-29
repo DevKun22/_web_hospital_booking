@@ -181,7 +181,7 @@ export function PatientLoginDialog({
 
   return (
     <div
-      className="public-site fixed inset-0 z-[90] flex items-end justify-center bg-slate-950/45 p-0 backdrop-blur-[2px] sm:items-center sm:p-4"
+      className="public-site fixed inset-0 z-[var(--z-overlay)] flex items-end justify-center bg-[var(--scrim)] p-0 sm:items-center sm:p-4"
       onMouseDown={(event) => {
         if (event.target === event.currentTarget) onClose();
       }}

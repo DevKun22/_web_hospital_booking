@@ -1,7 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import {
   Bell,
   ChevronDown,
@@ -45,6 +43,7 @@ import { useTheme } from "@/lib/theme";
 
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { BRAND_NAME } from "@/lib/brand";
+import { SmartImage } from "@/components/ui/smart-image";
 const SIDEBAR_STORAGE_KEY = "hospital-dashboard-sidebar-collapsed";
 const SIDEBAR_CHANGE_EVENT = "hospital-dashboard-sidebar-change";
 
@@ -82,7 +81,7 @@ function getInitials(fullName?: string | null) {
 function Avatar({ name, src }: { name?: string | null; src?: string | null }) {
   return (
     <span className="ds-avatar" aria-hidden="true">
-      {src ? <img src={src} alt="" /> : getInitials(name)}
+      {src ? <SmartImage src={src} alt="" /> : getInitials(name)}
     </span>
   );
 }

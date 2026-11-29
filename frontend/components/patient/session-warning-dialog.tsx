@@ -21,9 +21,9 @@ export function SessionWarningDialog({
     <Dialog.Root open={open} onOpenChange={(next) => (next ? undefined : onContinue())}>
       <Dialog.Portal>
         <div className="public-site">
-          <Dialog.Overlay className="fixed inset-0 z-[100] bg-black/40" />
+          <Dialog.Overlay className="fixed inset-0 z-[var(--z-alert)] bg-[var(--scrim)]" />
           <Dialog.Content
-            className="fixed inset-x-4 bottom-4 z-[101] mx-auto w-auto max-w-md rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] p-6 text-[var(--public-ink)] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2"
+            className="fixed inset-x-4 bottom-4 z-[calc(var(--z-alert)+1)] mx-auto w-auto max-w-md rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] p-6 text-[var(--public-ink)] sm:bottom-auto sm:top-1/2 sm:-translate-y-1/2"
             onInteractOutside={(event) => event.preventDefault()}
             onOpenAutoFocus={(event) => {
               event.preventDefault();

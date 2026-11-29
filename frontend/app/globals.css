@@ -11,6 +11,24 @@
 /* Màu thương hiệu DevKunCare (Brand Kit). Chưa gắn vào giao diện; Đợt 2 và 5 sẽ trỏ --public-* về đây.
    Tỉ lệ tương phản đã kiểm: blue/white 7,6; teal-ink/white 4,9; green-ink/white 5,3.
    teal và green gốc (2,8 và 2,2) chỉ dùng cho nền trang trí, biểu tượng có nhãn, không dùng cho chữ. */
+/* Bảng tầng xếp lớp: mọi z-index của giao diện công khai lấy từ đây, đừng viết số rời. Thứ tự từ dưới lên: thanh dính < đầu trang < thanh dưới < thanh hành động < nút nổi và khung chat < kết quả gợi ý < nút lên đầu trang < hộp thoại < thông báo < cảnh báo < màn hình tải < liên kết bỏ qua. */
+:root {
+  --z-sticky: 30;
+  --z-header: 50;
+  --z-bottom-nav: 60;
+  --z-action-bar: 65;
+  --z-float: 70;
+  --z-popover: 75;
+  --z-float-top: 80;
+  --z-overlay: 90;
+  --z-toast: 95;
+  --z-alert: 100;
+  --z-loader: 110;
+  --z-skip: 120;
+  /* Một màu nền mờ cho mọi hộp thoại và menu phủ toàn màn hình; không làm mờ nền để đỡ nặng trên điện thoại. */
+  --scrim: rgb(2 6 23 / 0.45);
+}
+
 :root {
   --dk-blue: #07549c;
   --dk-teal: #0baf9b;
@@ -625,7 +643,7 @@ body {
   position: fixed;
   left: 1rem;
   top: 1rem;
-  z-index: 120;
+  z-index: var(--z-skip);
   min-height: var(--control-height);
   transform: translateY(calc(-100% - 2rem));
   border-radius: var(--radius-md);
@@ -1306,7 +1324,7 @@ button:disabled {
 .public-bottom-nav {
   position: fixed;
   inset: auto 0 0 0;
-  z-index: 60;
+  z-index: var(--z-bottom-nav);
   border-top: 1px solid var(--public-border);
   background: var(--public-surface);
   padding-bottom: env(safe-area-inset-bottom);
@@ -1354,7 +1372,7 @@ button:disabled {
 .booking-action-bar {
   position: fixed;
   inset: auto 0 0 0;
-  z-index: 65;
+  z-index: var(--z-action-bar);
   border-top: 1px solid var(--public-border);
   background: var(--public-surface);
   padding: 0.625rem 1rem calc(0.625rem + env(safe-area-inset-bottom));
@@ -1389,7 +1407,7 @@ button:disabled {
   .booking-action-bar {
     position: sticky;
     inset: auto 0 0 0;
-    z-index: 35;
+    z-index: calc(var(--z-sticky) + 5);
     border-top: 1px solid transparent;
     background: transparent;
     padding: 1.25rem 0 0;
@@ -1683,3 +1701,8 @@ button:disabled {
 @keyframes login-dialog-rise { from { opacity: 0; transform: translateY(16px); } to { opacity: 1; transform: translateY(0); } }
 .login-dialog-rise { animation: login-dialog-rise 180ms ease-out; }
 @media (prefers-reduced-motion: reduce) { .login-dialog-rise { animation: none; } }
+
+/* Điện thoại: bỏ quầng sáng và lớp sóng phụ của hero (tiết kiệm pin, bớt nhiễu), giữ một lớp sóng. */
+@media (max-width: 639px) {
+  .hero-blob, .hero-wave--b, .hero-wave-top--b { display: none; }
+}

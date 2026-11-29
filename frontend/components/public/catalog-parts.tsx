@@ -29,7 +29,7 @@ export function CatalogHeader({ current, title, description, children, brand = f
             <span className="truncate font-semibold text-white" aria-current="page">{current}</span>
           </nav>
           <h1 className="text-2xl font-bold text-white sm:text-3xl">{title}</h1>
-          {description ? <p className="mt-2 max-w-2xl text-base leading-7 text-white/90">{description}</p> : null}
+          {description ? <p className="mt-2 hidden max-w-2xl text-base leading-7 text-white/90 sm:block">{description}</p> : null}
           {children ? <div className="mt-5">{children}</div> : null}
         </div>
       </header>
@@ -44,7 +44,7 @@ export function CatalogHeader({ current, title, description, children, brand = f
           <span className="font-semibold text-[var(--public-ink)]" aria-current="page">{current}</span>
         </nav>
         <h1 className="text-2xl font-bold sm:text-3xl">{title}</h1>
-        {description ? <p className="mt-2 max-w-2xl text-base leading-7 text-[var(--public-text-soft)]">{description}</p> : null}
+        {description ? <p className="mt-2 hidden max-w-2xl text-base leading-7 text-[var(--public-text-soft)] sm:block">{description}</p> : null}
         {children ? <div className="mt-5">{children}</div> : null}
       </div>
     </header>
@@ -54,7 +54,7 @@ export function CatalogHeader({ current, title, description, children, brand = f
 // Thanh kết quả dính dưới header khi cuộn: số kết quả, các lọc đang bật (mỗi chip bấm × để bỏ) và "Xóa lọc". Đổi lọc không cần cuộn lên đầu trang.
 export function CatalogStatusBar({ status, chips, onReset, extra }: { status: string; chips: { key: string; label: string; onRemove: () => void }[]; onReset: () => void; extra?: ReactNode }) {
   return (
-    <div className="sticky top-14 z-30 border-b border-[var(--public-border)] bg-[var(--public-surface)]/95 backdrop-blur xl:top-[4.25rem]">
+    <div className="sticky top-14 z-[var(--z-sticky)] border-b border-[var(--public-border)] bg-[var(--public-surface)]/95 backdrop-blur xl:top-[4.25rem]">
       <div className="ui-container flex min-h-12 flex-wrap items-center gap-2 py-2">
         <p className="mr-1 text-sm font-semibold text-[var(--public-ink)]" aria-live="polite">{status}</p>
         {chips.map((chip) => (
@@ -85,7 +85,7 @@ export function CatalogStatusBar({ status, chips, onReset, extra }: { status: st
 // Thanh kết quả dính cho trang máy chủ (danh sách bài viết): số kết quả, chip lọc đang bật là liên kết bỏ lọc và liên kết Xóa lọc.
 export function CatalogStatusLinks({ status, chips, resetHref }: { status: string; chips: { key: string; label: string; href: string }[]; resetHref: string }) {
   return (
-    <div className="sticky top-14 z-30 border-b border-[var(--public-border)] bg-[var(--public-surface)]/95 backdrop-blur xl:top-[4.25rem]">
+    <div className="sticky top-14 z-[var(--z-sticky)] border-b border-[var(--public-border)] bg-[var(--public-surface)]/95 backdrop-blur xl:top-[4.25rem]">
       <div className="ui-container flex min-h-12 flex-wrap items-center gap-2 py-2">
         <p className="mr-1 text-sm font-semibold text-[var(--public-ink)]" aria-live="polite">{status}</p>
         {chips.map((chip) => (

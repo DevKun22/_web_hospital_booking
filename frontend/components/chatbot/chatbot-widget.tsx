@@ -84,7 +84,7 @@ export function ChatbotWidget() {
   const mood = chat.sending ? "thinking" : latest?.role === "alert" ? "alert" : "idle";
 
   return (
-    <div className="public-floating-utility fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 z-[70] sm:bottom-6 sm:right-6">
+    <div className="public-floating-utility fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 z-[var(--z-float)] sm:bottom-6 sm:right-6">
       {open ? (
         <section
           ref={dialogRef}

@@ -1,7 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import Link from "next/link";
 import { useState } from "react";
 import { Check, Loader2, MapPin, Star } from "lucide-react";
@@ -12,6 +10,7 @@ import { doctorDisplayName, doctorInitial } from "@/lib/doctor";
 import { formatCurrency } from "@/lib/format";
 import { type PublicSlot, usePublicAvailableSlots } from "@/lib/public-slots-query";
 import type { DoctorProfile } from "@/lib/types";
+import { SmartImage } from "@/components/ui/smart-image";
 export type { PublicSlot };
 
 type DoctorDetailClientProps = {
@@ -58,7 +57,7 @@ export function DoctorDetailClient({ doctor, initialDate, initialSlots }: Doctor
       <article className="min-w-0">
         <header className="flex items-start gap-4">
           {doctor.user.avatar ? (
-            <img src={doctor.user.avatar} alt={doctor.user.fullName} decoding="async" fetchPriority="high" className="h-24 w-24 shrink-0 rounded-full object-cover" />
+            <SmartImage src={doctor.user.avatar} alt={doctor.user.fullName} decoding="async" fetchPriority="high" className="h-24 w-24 shrink-0 rounded-full object-cover" />
           ) : (
             <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-[var(--public-surface-muted)] text-4xl font-semibold text-[var(--public-primary-dark)]" aria-hidden="true">{doctorInitial(doctor.user.fullName)}</span>
           )}

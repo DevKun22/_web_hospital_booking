@@ -34,6 +34,7 @@ import { queryKeys } from "@/lib/query-keys";
 import { StringListEditor, TimelineEditor, cleanStrings, cleanTimeline } from "@/components/dashboard/content-editors";
 import type { DoctorProfile, TimelineEntry } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Bác sĩ: danh sách bên trái; chọn một hồ sơ hoặc bấm "Tạo hồ sơ" thì biểu mẫu mở cạnh danh sách, không che nội dung.
 
@@ -109,8 +110,7 @@ const displayName = (doctor: DoctorProfile) => [doctor.title, doctor.user.fullNa
 
 function Avatar({ doctor }: { doctor: DoctorProfile }) {
   return doctor.user.avatar ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={doctor.user.avatar} alt="" loading="lazy" decoding="async" style={{ width: 36, height: 36, borderRadius: 6, objectFit: "cover", flex: "none" }} />
+    <SmartImage src={doctor.user.avatar} alt="" loading="lazy" decoding="async" style={{ width: 36, height: 36, borderRadius: 6, objectFit: "cover", flex: "none" }} />
   ) : (
     <span
       aria-hidden="true"

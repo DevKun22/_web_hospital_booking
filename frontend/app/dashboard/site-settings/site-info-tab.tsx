@@ -1,7 +1,5 @@
 "use client";
 
-/* eslint-disable @next/next/no-img-element */
-
 import { useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DsField, DsInput, DsLoading, DsNotice, DsPanel, DsTextarea } from "@/components/ds";
@@ -13,6 +11,7 @@ import { queryKeys } from "@/lib/query-keys";
 import type { SiteSettingsRecord, SiteSettingsValue } from "@/lib/types";
 import { SaveBar, useImageUpload } from "./site-parts";
 import { emptySiteForm, toNullable, toSiteForm, type SiteForm } from "./site-model";
+import { SmartImage } from "@/components/ui/smart-image";
 
 // Nhóm "Thông tin hiển thị công khai": tên, liên hệ, mạng xã hội, logo và favicon. Luôn được gắn (chỉ ẩn khi sang nhóm khác) để chỉnh sửa chưa lưu không mất khi đổi nhóm.
 
@@ -116,7 +115,7 @@ export function SiteInfoTab({
         />
       ) : null}
       {uploading === key ? <DsLoading label="Đang tải ảnh lên..." className="ds-loading--inline" /> : null}
-      {form[key] ? <img src={form[key] || ""} alt={`Xem trước ${label}`} style={{ height: 80, maxWidth: "100%", objectFit: "contain", borderRadius: 6, background: "var(--ds-sunken)", padding: 6 }} /> : null}
+      {form[key] ? <SmartImage src={form[key] || ""} alt={`Xem trước ${label}`} style={{ height: 80, maxWidth: "100%", objectFit: "contain", borderRadius: 6, background: "var(--ds-sunken)", padding: 6 }} /> : null}
     </div>
   );
 

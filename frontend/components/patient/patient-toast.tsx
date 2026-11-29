@@ -40,7 +40,7 @@ export function PatientToastProvider({ children }: { children: React.ReactNode }
     <ToastContext.Provider value={api}>
       {children}
       {/* public-site chỉ để nhận biến màu; vùng này không có nền hay bố cục riêng. */}
-      <div className="public-site pointer-events-none fixed right-3 top-3 z-[90] flex w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-2 !bg-transparent sm:right-4 sm:top-4" aria-live="polite">
+      <div className="public-site pointer-events-none fixed right-3 top-3 z-[var(--z-toast)] flex w-[min(24rem,calc(100vw-1.5rem))] flex-col gap-2 !bg-transparent sm:right-4 sm:top-4" aria-live="polite">
         {items.map((item) => {
           const Icon = ICONS[item.tone];
           return (

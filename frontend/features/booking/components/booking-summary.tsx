@@ -4,6 +4,7 @@ import { formatDayShort } from "@/features/booking/dates";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { doctorDisplayName } from "@/lib/doctor";
 import { formatCurrency } from "@/lib/format";
+import { SmartImage } from "@/components/ui/smart-image";
 
 const formatTime = (value: string) => value.slice(0, 5);
 
@@ -64,8 +65,7 @@ export function BookingSummary({ flow, hotline }: { flow: BookingFlow; hotline: 
             {doctor ? (
               <span className="flex items-center gap-2">
                 {doctor.user.avatar ? (
-                  // eslint-disable-next-line @next/next/no-img-element
-                  <img src={doctor.user.avatar} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full object-cover" />
+                  <SmartImage src={doctor.user.avatar} alt="" loading="lazy" className="h-7 w-7 shrink-0 rounded-full object-cover" />
                 ) : (
                   <span aria-hidden="true" className="flex h-7 w-7 shrink-0 items-center justify-center rounded-full bg-[var(--public-primary-soft)] text-xs font-semibold text-[var(--public-primary-dark)]">{doctor.user.fullName.trim().charAt(0)}</span>
                 )}
