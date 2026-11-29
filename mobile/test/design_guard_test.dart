@@ -102,7 +102,7 @@ void main() {
       if (allowed.contains(path)) continue;
       final lines = file.readAsLinesSync();
       for (var i = 0; i < lines.length; i += 1) {
-        if (RegExp(r'SnackBar\(').hasMatch(lines[i])) {
+        if (RegExp(r'(?<![A-Za-z])SnackBar\(').hasMatch(lines[i])) {
           found.add('$path:${i + 1}');
         }
       }
