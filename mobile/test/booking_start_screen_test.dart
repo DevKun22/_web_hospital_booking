@@ -2,7 +2,6 @@ import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities
 import 'dart:ui' show Tristate;
 
 import 'package:flutter/material.dart';
-import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
@@ -165,9 +164,12 @@ void main() {
     expect(find.byKey(const ValueKey('booking-pick-doctor')), findsOneWidget);
     expect(find.byKey(const ValueKey('booking-pick-date')), findsOneWidget);
     expect(find.text('Chọn khung giờ'), findsOneWidget);
-    expect(find.text(formatDateVi(_tomorrowInVietnam())), findsOneWidget);
+    expect(
+      find.byKey(ValueKey('booking-day-${_tomorrowInVietnam()}')),
+      findsOneWidget,
+    );
     expect(find.text('BS. CKI Nguyễn Văn An'), findsWidgets);
-    expect(find.text('09:00 – 09:30'), findsWidgets);
+    expect(find.text('09:00'), findsWidgets);
     expect(find.byKey(const Key('booking-sticky-continue')), findsOneWidget);
 
     final slotSemantics = tester.getSemantics(

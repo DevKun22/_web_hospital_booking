@@ -102,94 +102,67 @@ class _PeriodCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    return Container(
-      padding: const EdgeInsets.fromLTRB(
-        AppSpacing.sm,
-        AppSpacing.sm,
-        AppSpacing.sm,
-        AppSpacing.sm,
-      ),
-      decoration: BoxDecoration(
-        color: style.background,
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              Container(
-                width: 32,
-                height: 32,
-                decoration: BoxDecoration(
-                  color: colors.surface,
-                  shape: BoxShape.circle,
-                ),
-                child: Icon(style.icon, size: 18, color: style.accent),
+    final low = SlotAvailability.of(slots.length) == SlotAvailability.low;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Icon(style.icon, size: AppIconSize.md, color: style.accent),
+            const SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Text(
+                style.title,
+                style: Theme.of(context).textTheme.titleSmall,
               ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  style.title,
-                  style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                    color: style.accent,
-                    fontWeight: AppFontWeight.strong,
-                  ),
-                ),
+            ),
+            Text(
+              low
+                  ? 'Sắp hết · ${slots.length} khung giờ'
+                  : '${slots.length} khung giờ',
+              style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                color: low ? colors.warning : colors.muted,
               ),
-              Text(
-                SlotAvailability.of(slots.length) == SlotAvailability.low
-                    ? 'Sắp hết · ${slots.length} khung giờ'
-                    : '${slots.length} khung giờ',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color:
-                      SlotAvailability.of(slots.length) == SlotAvailability.low
-                      ? colors.warning
-                      : style.accent,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          LayoutBuilder(
-            builder: (context, constraints) {
-              const gap = 8.0;
-              final width = (constraints.maxWidth - gap * 2) / 3;
-              return Wrap(
-                spacing: gap,
-                runSpacing: gap,
-                children: [
-                  for (final slot in slots)
-                    SizedBox(
-                      width: width,
-                      child: _SlotTile(
-                        slot: slot,
-                        selected: slot.id == selectedId,
-                        accent: style.accent,
-                        onTap: () => onSelected(slot.id),
-                      ),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.sm),
+        LayoutBuilder(
+          builder: (context, constraints) {
+            const gap = 8.0;
+            final width = (constraints.maxWidth - gap * 3) / 4;
+            return Wrap(
+              spacing: gap,
+              runSpacing: gap,
+              children: [
+                for (final slot in slots)
+                  SizedBox(
+                    width: width,
+                    child: _SlotTile(
+                      slot: slot,
+                      selected: slot.id == selectedId,
+                      onTap: () => onSelected(slot.id),
                     ),
-                ],
-              );
-            },
-          ),
-        ],
-      ),
+                  ),
+              ],
+            );
+          },
+        ),
+      ],
     );
   }
 }
 
+/// Ô giờ nhỏ: hiện giờ bắt đầu, chọn thì tô màu chính; trình đọc màn hình đọc cả khoảng giờ.
 class _SlotTile extends StatelessWidget {
   const _SlotTile({
     required this.slot,
     required this.selected,
-    required this.accent,
     required this.onTap,
   });
 
   final BookingSlot slot;
   final bool selected;
-  final Color accent;
   final VoidCallback onTap;
 
   @override
@@ -204,78 +177,29 @@ class _SlotTile extends StatelessWidget {
       label: label,
       onTap: onTap,
       child: ExcludeSemantics(
-        child: AnimatedScale(
-          scale: selected ? 1.04 : 1,
-          duration: AppMotion.responsive(context, AppMotion.fast),
-          curve: AppMotion.emphasized,
-          child: Stack(
-            clipBehavior: Clip.none,
-            children: [
-              AnimatedContainer(
-                duration: AppMotion.responsive(context, AppMotion.fast),
-                curve: AppMotion.emphasized,
-                decoration: BoxDecoration(
-                  color: selected ? accent : colors.surface,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                  border: Border.all(
-                    color: selected ? accent : accent.withValues(alpha: 0.35),
-                    width: selected ? 1.5 : 1,
-                  ),
-                  boxShadow: selected ? AppShadow.soft : null,
-                ),
-                child: Material(
-                  type: MaterialType.transparency,
-                  child: InkWell(
-                    onTap: onTap,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.sm,
-                        horizontal: AppSpacing.xxs,
-                      ),
-                      child: Text(
-                        label,
-                        textAlign: TextAlign.center,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: selected
-                                  ? (ThemeData.estimateBrightnessForColor(
-                                              accent,
-                                            ) ==
-                                            Brightness.dark
-                                        ? context.colors.onPrimary
-                                        : colors.ink)
-                                  : colors.ink,
-                              fontWeight: AppFontWeight.strong,
-                            ),
-                      ),
-                    ),
-                  ),
+        child: Material(
+          color: selected ? colors.primary : colors.surface,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.sm),
+            side: BorderSide(color: selected ? colors.primary : colors.border),
+          ),
+          clipBehavior: Clip.antiAlias,
+          child: InkWell(
+            onTap: onTap,
+            child: Padding(
+              padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+              child: Text(
+                formatTimeShort(slot.startTime),
+                textAlign: TextAlign.center,
+                maxLines: 1,
+                style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                  color: selected ? colors.onPrimary : colors.ink,
+                  fontWeight: selected
+                      ? AppFontWeight.strong
+                      : AppFontWeight.medium,
                 ),
               ),
-              if (selected)
-                Positioned(
-                  top: -7,
-                  right: -5,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      color: colors.surface,
-                      shape: BoxShape.circle,
-                      border: Border.all(color: accent, width: 1.5),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.all(AppSpacing.hair),
-                      child: Icon(
-                        Icons.check_outlined,
-                        size: 12,
-                        color: accent,
-                      ),
-                    ),
-                  ),
-                ),
-            ],
+            ),
           ),
         ),
       ),
