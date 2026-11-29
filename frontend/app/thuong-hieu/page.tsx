@@ -21,7 +21,7 @@ export default function BrandPreviewPage() {
     <main className="mx-auto max-w-5xl space-y-10 px-4 py-10 text-[var(--dk-ink)]">
       <h1 className="text-3xl font-bold">Bộ nhận diện DevKunCare</h1>
 
-      <section aria-labelledby="logo-heading" className="grid gap-6 md:grid-cols-2">
+      <section aria-labelledby="logo-heading" className="grid gap-6 md:grid-cols-2 [&>figure]:min-w-0 [&_.brand-logo__img]:!h-auto [&_.brand-logo__img]:max-w-full">
         <h2 id="logo-heading" className="sr-only">Logo</h2>
         <figure className="rounded-2xl border border-slate-200 bg-white p-6">
           <BrandLogo variant="full" size="lg" />
