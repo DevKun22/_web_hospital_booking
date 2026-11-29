@@ -1,14 +1,9 @@
+import type { ApiEnvelope } from "@/lib/api-envelope";
 const API_BASE_URL = (
   process.env.NEXT_PUBLIC_API_URL || "http://localhost:4000/api/v1"
 ).replace(/\/$/, "");
 
 const SERVER_API_TIMEOUT_MS = 12000;
-
-type ApiEnvelope<T> = {
-  success?: boolean;
-  message?: string;
-  data?: T;
-};
 
 type ServerApiOptions = RequestInit & {
   query?: Record<string, string | number | boolean | null | undefined>;

@@ -441,7 +441,7 @@ function ShellFrame({ children, collapsed }: { children: React.ReactNode; collap
                 </>
               )}
             </div>
-            <h1>{currentItem?.label || "Quản trị hệ thống"}</h1>
+            <p className="ds-top__name">{currentItem?.label || "Quản trị hệ thống"}</p>
           </div>
 
           <button type="button" className="ds-search-btn" onClick={() => setSearchOpen(true)} aria-label="Tìm chức năng">

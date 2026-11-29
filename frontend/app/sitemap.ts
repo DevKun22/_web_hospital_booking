@@ -1,10 +1,6 @@
 import type { MetadataRoute } from "next";
 import { SITE_URL } from "@/lib/seo";
-
-type ApiEnvelope<T> = {
-  success: boolean;
-  data?: T;
-};
+import type { ApiEnvelope } from "@/lib/api-envelope";
 
 type PublicDepartment = {
   slug: string | null;

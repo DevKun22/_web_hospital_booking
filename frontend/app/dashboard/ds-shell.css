@@ -86,7 +86,7 @@
 .ds .ds-top__crumb { font-size: 11px; color: var(--ds-muted); }
 .ds .ds-top__crumb a { color: inherit; text-decoration: none; }
 .ds .ds-top__crumb a:hover { color: var(--ds-ink); text-decoration: underline; }
-.ds .ds-top__title h1 { margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.ds .ds-top__name { margin: 0; font-size: 15px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds .ds-search-btn {
   display: inline-flex; align-items: center; gap: 8px; height: 34px; width: 240px; padding: 0 10px; cursor: pointer;
   border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-sm); background: var(--ds-bg); color: var(--ds-muted);

@@ -1,18 +1,10 @@
+import type { ApiEnvelope } from "@/lib/api-envelope";
 const API_BASE_URL =
   process.env.NEXT_PUBLIC_API_URL?.replace(/\/$/, "") ||
   "http://localhost:4000/api/v1";
 
 export const AUTH_EXPIRED_EVENT = "hospital-dashboard:auth-expired";
 const DASHBOARD_REQUEST_HEADER = "X-Hospital-Dashboard-Request";
-
-type ApiEnvelope<T> = {
-  success: boolean;
-  message?: string;
-  data?: T;
-  // Mã lỗi nghiệp vụ của máy chủ (ví dụ EMAIL_UNAVAILABLE, RATE_LIMITED) và, với 429, số giây phải chờ.
-  code?: string;
-  retryAfterSeconds?: number;
-};
 
 type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;

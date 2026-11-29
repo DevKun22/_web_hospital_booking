@@ -549,3 +549,10 @@
 /* Nội dung dài trong hộp thoại cỡ lớn: phần cuộn nằm bên trong, hàng nút dính đáy vùng cuộn. */
 .ds-dialog--xl .ds-dialog-scroll { flex: 1; min-height: 0; overflow-y: auto; margin: 0 -20px; }
 .ds-dialog-scroll .ds-form-actions { bottom: 0; margin: 0; }
+
+/* Phần tử con của lưới không co dưới chiều rộng nội dung nên kéo trang rộng hơn màn hình điện thoại (tràn ngang ở Tổng quan, Phân quyền, Cài đặt). */
+.ds .ds-attn-grid, .ds .ds-panel, .ds .ds-field, .ds .ds-toolbar { min-width: 0; max-width: 100%; }
+.ds .ds-input, .ds .ds-select, .ds .ds-textarea { max-width: 100%; }
+.ds .ds-content > div > * { min-width: 0; }
+.ds .ds-grid-fields > * { min-width: 0; }
+@media (max-width: 640px) { .ds .ds-grid-fields { grid-template-columns: minmax(0, 1fr); } }
