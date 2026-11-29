@@ -1,6 +1,10 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
+import 'package:hospital_booking_mobile/features/booking/presentation/department_list_screen.dart';
+import 'package:hospital_booking_mobile/features/catalog/presentation/doctor_list_screen.dart';
+import 'package:hospital_booking_mobile/features/catalog/presentation/package_list_screen.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/config/app_brand.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -116,7 +120,19 @@ final List<_Group> _groups = [
   ),
 ];
 
-/// Trang Tất cả dịch vụ (tab Dịch vụ): ô tìm, tab theo nhóm, lưới biểu tượng. Gõ vào ô tìm thì hiện kết quả của mọi nhóm.
+enum _ServicesPane {
+  departments('Chuyên khoa'),
+  doctors('Bác sĩ'),
+  packages('Gói khám'),
+  utilities('Tiện ích');
+
+  const _ServicesPane(this.label);
+
+  final String label;
+}
+
+/// Tab Dịch vụ: bộ chọn Chuyên khoa, Bác sĩ, Gói khám nhúng sẵn danh mục (tìm, lọc, đặt khám ngay) và mục Tiện ích giữ các lối tắt cũ.
+/// Các route /departments, /doctors, /packages vẫn dùng riêng cho liên kết sâu và nút xem tất cả.
 class ServicesHubScreen extends StatefulWidget {
   const ServicesHubScreen({super.key});
 
@@ -125,6 +141,62 @@ class ServicesHubScreen extends StatefulWidget {
 }
 
 class _ServicesHubScreenState extends State<ServicesHubScreen> {
+  _ServicesPane _pane = _ServicesPane.departments;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.colors.canvas,
+    appBar: AppBar(
+      title: const Text('Dịch vụ'),
+      automaticallyImplyLeading: false,
+    ),
+    body: Column(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xxs,
+            AppSpacing.md,
+            AppSpacing.xs,
+          ),
+          child: AppFilterTabs<_ServicesPane>(
+            items: _ServicesPane.values,
+            selected: _pane,
+            labelOf: (pane) => pane.label,
+            onChanged: (pane) => setState(() => _pane = pane),
+          ),
+        ),
+        Expanded(
+          child: switch (_pane) {
+            _ServicesPane.departments => const DepartmentListScreen(
+              key: ValueKey('services-departments'),
+              embedded: true,
+            ),
+            _ServicesPane.doctors => const DoctorListScreen(
+              key: ValueKey('services-doctors'),
+              embedded: true,
+            ),
+            _ServicesPane.packages => const PackageListScreen(
+              key: ValueKey('services-packages'),
+              embedded: true,
+            ),
+            _ServicesPane.utilities => const _UtilitiesPane(),
+          },
+        ),
+      ],
+    ),
+  );
+}
+
+/// Lối tắt cũ của tab Dịch vụ: ô tìm, tab theo nhóm, lưới biểu tượng. Gõ vào ô tìm thì hiện kết quả của mọi nhóm.
+class _UtilitiesPane extends StatefulWidget {
+  const _UtilitiesPane();
+
+  @override
+  State<_UtilitiesPane> createState() => _UtilitiesPaneState();
+}
+
+class _UtilitiesPaneState extends State<_UtilitiesPane> {
   String _query = '';
 
   List<_Service> get _matches {
@@ -142,68 +214,61 @@ class _ServicesHubScreenState extends State<ServicesHubScreen> {
     final searching = _query.trim().isNotEmpty;
     return DefaultTabController(
       length: _groups.length,
-      child: Scaffold(
-        backgroundColor: colors.canvas,
-        appBar: AppBar(
-          title: const Text('Tất cả dịch vụ'),
-          automaticallyImplyLeading: false,
-        ),
-        body: Column(
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xxs,
-                AppSpacing.md,
-                AppSpacing.xs,
-              ),
-              child: TextField(
-                key: const Key('services-search'),
-                onChanged: (value) => setState(() => _query = value),
-                decoration: InputDecoration(
-                  hintText: 'Tìm dịch vụ',
-                  prefixIcon: const Icon(Icons.search_outlined, size: 20),
-                  isDense: true,
-                  contentPadding: const EdgeInsets.symmetric(
-                    vertical: AppSpacing.sm,
-                  ),
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    borderSide: BorderSide.none,
-                  ),
-                  enabledBorder: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                    borderSide: BorderSide(color: colors.border, width: 0.5),
-                  ),
+      child: Column(
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.md,
+              AppSpacing.xxs,
+              AppSpacing.md,
+              AppSpacing.xs,
+            ),
+            child: TextField(
+              key: const Key('services-search'),
+              onChanged: (value) => setState(() => _query = value),
+              decoration: InputDecoration(
+                hintText: 'Tìm dịch vụ',
+                prefixIcon: const Icon(Icons.search_outlined, size: 20),
+                isDense: true,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
+                border: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  borderSide: BorderSide.none,
+                ),
+                enabledBorder: OutlineInputBorder(
+                  borderRadius: BorderRadius.circular(AppRadius.pill),
+                  borderSide: BorderSide(color: colors.border, width: 0.5),
                 ),
               ),
             ),
-            if (!searching)
-              TabBar(
-                tabAlignment: TabAlignment.start,
-                isScrollable: true,
-                labelColor: colors.ink,
-                unselectedLabelColor: colors.muted,
-                indicatorColor: colors.primary,
-                dividerColor: colors.border,
-                labelStyle: Theme.of(context).textTheme.labelLarge,
-                tabs: [for (final group in _groups) Tab(text: group.title)],
-              ),
-            Expanded(
-              child: searching
-                  ? _ServiceGrid(
-                      items: _matches,
-                      emptyText: 'Không có dịch vụ phù hợp',
-                    )
-                  : TabBarView(
-                      children: [
-                        for (final group in _groups)
-                          _ServiceGrid(items: group.items),
-                      ],
-                    ),
+          ),
+          if (!searching)
+            TabBar(
+              tabAlignment: TabAlignment.start,
+              isScrollable: true,
+              labelColor: colors.ink,
+              unselectedLabelColor: colors.muted,
+              indicatorColor: colors.primary,
+              dividerColor: colors.border,
+              labelStyle: Theme.of(context).textTheme.labelLarge,
+              tabs: [for (final group in _groups) Tab(text: group.title)],
             ),
-          ],
-        ),
+          Expanded(
+            child: searching
+                ? _ServiceGrid(
+                    items: _matches,
+                    emptyText: 'Không có dịch vụ phù hợp',
+                  )
+                : TabBarView(
+                    children: [
+                      for (final group in _groups)
+                        _ServiceGrid(items: group.items),
+                    ],
+                  ),
+          ),
+        ],
       ),
     );
   }

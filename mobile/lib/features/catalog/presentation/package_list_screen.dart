@@ -9,9 +9,16 @@ import 'package:hospital_booking_mobile/features/catalog/application/package_cat
 import 'package:hospital_booking_mobile/features/catalog/presentation/widgets/package_catalog_card.dart';
 
 class PackageListScreen extends ConsumerStatefulWidget {
-  const PackageListScreen({super.key, this.initialSearch});
+  const PackageListScreen({
+    super.key,
+    this.initialSearch,
+    this.embedded = false,
+  });
 
   final String? initialSearch;
+
+  /// Nhúng trong tab Dịch vụ: không có thanh tiêu đề riêng.
+  final bool embedded;
 
   @override
   ConsumerState<PackageListScreen> createState() => _PackageListScreenState();
@@ -56,18 +63,21 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
     final state = ref.watch(packageCatalogControllerProvider);
     final controller = ref.read(packageCatalogControllerProvider.notifier);
     return AppCatalogScaffold(
+      embedded: widget.embedded,
       title: 'Gói khám sức khỏe',
       onRefresh: () => controller.load(),
       onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('package-catalog-list'),
       children: [
-        AppPageIntro(
-          title: 'Chăm sóc chủ động',
-          subtitle:
-              'So sánh quyền lợi, chi phí và chọn gói phù hợp với nhu cầu.',
-          badge: state.total > 0 ? '${state.total} gói khám' : null,
-        ),
-        const SizedBox(height: AppSpacing.lg),
+        if (!widget.embedded) ...[
+          AppPageIntro(
+            title: 'Chăm sóc chủ động',
+            subtitle:
+                'So sánh quyền lợi, chi phí và chọn gói phù hợp với nhu cầu.',
+            badge: state.total > 0 ? '${state.total} gói khám' : null,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         AppSearchField(
           key: const Key('package-catalog-search'),
           controller: _searchController,

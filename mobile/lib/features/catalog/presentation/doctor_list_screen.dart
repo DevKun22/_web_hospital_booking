@@ -12,10 +12,14 @@ class DoctorListScreen extends ConsumerStatefulWidget {
     super.key,
     this.initialDepartmentId,
     this.initialSearch,
+    this.embedded = false,
   });
 
   final String? initialDepartmentId;
   final String? initialSearch;
+
+  /// Nhúng trong tab Dịch vụ: không có thanh tiêu đề riêng.
+  final bool embedded;
 
   @override
   ConsumerState<DoctorListScreen> createState() => _DoctorListScreenState();
@@ -65,17 +69,20 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
         ref.watch(doctorFilterDepartmentsProvider).value ?? const [];
     final controller = ref.read(doctorCatalogControllerProvider.notifier);
     return AppCatalogScaffold(
+      embedded: widget.embedded,
       title: 'Đội ngũ bác sĩ',
       onRefresh: () => controller.load(),
       onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('doctor-catalog-list'),
       children: [
-        AppPageIntro(
-          title: 'Chọn bác sĩ phù hợp',
-          subtitle: 'Tìm theo tên, chuyên môn hoặc lọc theo chuyên khoa.',
-          badge: state.total > 0 ? '${state.total} bác sĩ' : null,
-        ),
-        const SizedBox(height: AppSpacing.lg),
+        if (!widget.embedded) ...[
+          AppPageIntro(
+            title: 'Chọn bác sĩ phù hợp',
+            subtitle: 'Tìm theo tên, chuyên môn hoặc lọc theo chuyên khoa.',
+            badge: state.total > 0 ? '${state.total} bác sĩ' : null,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         AppSearchField(
           key: const Key('doctor-catalog-search'),
           controller: _searchController,

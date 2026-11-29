@@ -1,15 +1,24 @@
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_brand_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
 
 /// Chiều cao phần nền màu của dải đầu Trang chủ (không tính banner nổi đè lên phía dưới).
 double homeBandHeight(BuildContext context) =>
-    MediaQuery.paddingOf(context).top + 10 + _controlSize + 50;
+    MediaQuery.paddingOf(context).top +
+    10 +
+    _logoRowHeight +
+    AppSpacing.xs +
+    _controlSize +
+    50;
 
 const double _controlSize = 48;
 
-/// Dải đầu Trang chủ: ô tìm kiếm dạng viên có nút hỏi Kun, và chuông thông báo khi đã đăng nhập (khách không thấy).
+/// Hàng logo thương hiệu phía trên ô tìm kiếm.
+const double _logoRowHeight = 28;
+
+/// Dải đầu Trang chủ: logo thương hiệu, ô tìm kiếm dạng viên có nút hỏi Kun, và chuông thông báo khi đã đăng nhập (khách không thấy).
 /// Nền có hai lớp sóng mờ trôi chậm.
 class HomeBand extends StatelessWidget {
   const HomeBand({
@@ -42,18 +51,25 @@ class HomeBand extends StatelessWidget {
               12,
               0,
             ),
-            child: Align(
-              alignment: Alignment.topCenter,
-              child: SizedBox(
-                height: _controlSize,
-                child: HomeSearchRow(
-                  showBell: showBell,
-                  unreadNotificationCount: unreadNotificationCount,
-                  onSearch: onSearch,
-                  onAsk: onAsk,
-                  onNotifications: onNotifications,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const Padding(
+                  padding: EdgeInsets.only(left: AppSpacing.xxs),
+                  child: AppBrandLogo(height: _logoRowHeight, onDark: true),
                 ),
-              ),
+                const SizedBox(height: AppSpacing.xs),
+                SizedBox(
+                  height: _controlSize,
+                  child: HomeSearchRow(
+                    showBell: showBell,
+                    unreadNotificationCount: unreadNotificationCount,
+                    onSearch: onSearch,
+                    onAsk: onAsk,
+                    onNotifications: onNotifications,
+                  ),
+                ),
+              ],
             ),
           ),
         ],
