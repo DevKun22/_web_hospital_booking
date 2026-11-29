@@ -64,7 +64,7 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
 
   return (
     <footer className="bg-[linear-gradient(180deg,var(--footer-from)_0%,var(--footer-to)_100%)] text-white">
-      <div className="ui-container pt-10 sm:pt-12">
+      <div className="ui-container pt-10 max-sm:hidden sm:pt-12">
         <div className="flex flex-col items-start justify-between gap-4 rounded-2xl bg-white/10 p-5 sm:flex-row sm:items-center sm:p-6">
           <div>
             <p className="text-lg font-semibold">Cần đặt lịch khám?</p>
@@ -80,10 +80,10 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
         </div>
       </div>
 
-      <div className="ui-container grid gap-8 py-10 sm:grid-cols-2 sm:gap-10 sm:py-12 lg:grid-cols-[1.3fr_0.8fr_0.8fr_0.8fr_1.2fr]">
-        <div className="sm:col-span-2 lg:col-span-1">
+      <div className="ui-container grid grid-cols-2 gap-x-6 gap-y-8 py-8 sm:grid-cols-2 sm:gap-10 sm:py-12 lg:grid-cols-[1.3fr_0.8fr_0.8fr_0.8fr_1.2fr]">
+        <div className="col-span-2 lg:col-span-1">
           <BrandLogo variant="light" size="lg" />
-          <p className="mt-5 max-w-md text-sm leading-7 text-white/80">
+          <p className="mt-5 hidden max-w-md text-sm leading-7 text-white/80 sm:block">
             Khám phá chuyên khoa, bác sĩ và gói chăm sóc phù hợp. Đặt lịch trực tuyến và theo dõi hành trình khám bằng thông tin minh bạch.
           </p>
           <ul className="mt-5 space-y-2.5 text-sm text-white/80">

@@ -100,14 +100,14 @@ export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pi
           <h1 id="home-title" className="text-[1.75rem] font-semibold leading-tight text-white sm:text-4xl lg:text-[2.6rem] lg:leading-[1.15]">
             Đặt lịch khám bệnh trực tuyến, biết giờ trống và chi phí trước khi đến
           </h1>
-          <p className="mt-3 max-w-xl text-base leading-7 text-white/90 sm:text-lg">
+          <p className="mt-3 max-w-xl text-base leading-7 text-white/90 max-sm:line-clamp-2 sm:text-lg">
             Chọn bác sĩ và giờ khám còn trống, xác nhận bằng mã OTP. Quý khách không cần tạo tài khoản.
           </p>
 
           <div className="relative z-20 mt-6 max-w-xl">
             <PublicGlobalSearch large />
             {chips.length ? (
-              <p className="mt-3 flex flex-wrap items-center gap-2 text-sm text-white/90">
+              <p className="mt-3 hidden flex-wrap items-center gap-2 text-sm text-white/90 sm:flex">
                 <span>Gợi ý:</span>
                 {chips.map((item) => (
                   <Link key={item.id} href={`/chuyen-khoa/${item.slug}`} className="rounded-full border border-white/40 px-3 py-1 transition hover:bg-white/15">
@@ -127,7 +127,7 @@ export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pi
           </div>
         </div>
 
-        <div>
+        <div className={data.heroBanners.length ? undefined : "hidden lg:block"}>
           {data.heroBanners.length ? <HomeHeroSlider banners={data.heroBanners} /> : <TodayCard doctors={data.doctors} />}
         </div>
       </div>

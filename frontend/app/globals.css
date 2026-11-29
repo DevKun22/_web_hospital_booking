@@ -1706,3 +1706,12 @@ button:disabled {
 @media (max-width: 639px) {
   .hero-blob, .hero-wave--b, .hero-wave-top--b { display: none; }
 }
+
+/* Điện thoại: danh sách thẻ ở trang chủ thành một hàng cuộn ngang bám từng thẻ, để mỗi mục chỉ chiếm khoảng một phần màn hình. Từ khổ sm trở lên giữ lưới như cũ.
+   Lề âm bằng lề của .ui-container (1rem ở khổ điện thoại) để hàng chạm mép màn hình; thẻ ngoài màn hình không chờ hiệu ứng hiện dần. */
+@media (max-width: 639px) {
+  .m-hscroll { position: relative; display: flex; gap: 0.75rem; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -1rem; padding-inline: 1rem; padding-bottom: 0.25rem; scroll-padding-inline: 1rem; scrollbar-width: none; overscroll-behavior-x: contain; }
+  .m-hscroll::-webkit-scrollbar { display: none; }
+  .m-hscroll > * { flex: 0 0 76%; scroll-snap-align: start; min-width: 0; }
+  [data-motion="armed"] .m-hscroll > [data-reveal] { opacity: 1; transform: none; transition: none; }
+}
