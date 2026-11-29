@@ -1705,11 +1705,16 @@ button:disabled {
   .hero-blob, .hero-wave--b, .hero-wave-top--b { display: none; }
 }
 
-/* Điện thoại: danh sách thẻ ở trang chủ thành một hàng cuộn ngang bám từng thẻ, để mỗi mục chỉ chiếm khoảng một phần màn hình. Từ khổ sm trở lên giữ lưới như cũ.
+/* Hàng thẻ cuộn ngang ở trang chủ (chuyên khoa, bác sĩ, gói khám, kiến thức): mọi khổ màn hình đều là một hàng bám từng thẻ, số thẻ thấy được tùy khổ
+   (điện thoại 76% để lộ mép thẻ kế, máy tính bảng 2, máy tính 4). Thẻ ít hơn số vừa khung thì giãn đều, không chừa ô trống. Máy tính tự trượt (xem AutoScrollRow).
    Lề âm bằng lề của .ui-container (1rem ở khổ điện thoại) để hàng chạm mép màn hình; thẻ ngoài màn hình không chờ hiệu ứng hiện dần. */
+.hscroll { position: relative; display: flex; gap: 1rem; overflow-x: auto; scroll-snap-type: x mandatory; overscroll-behavior-x: contain; scrollbar-width: none; --card-w: calc((100% - 1rem) / 2); }
+.hscroll::-webkit-scrollbar { display: none; }
+.hscroll > * { flex: 1 0 var(--card-w); min-width: 0; scroll-snap-align: start; }
+[data-motion="armed"] .hscroll > [data-reveal] { opacity: 1; transition: none; }
 @media (max-width: 639px) {
-  .m-hscroll { position: relative; display: flex; gap: 0.75rem; overflow-x: auto; scroll-snap-type: x mandatory; margin-inline: -1rem; padding-inline: 1rem; padding-bottom: 0.25rem; scroll-padding-inline: 1rem; scrollbar-width: none; overscroll-behavior-x: contain; }
-  .m-hscroll::-webkit-scrollbar { display: none; }
-  .m-hscroll > * { flex: 0 0 76%; scroll-snap-align: start; min-width: 0; }
-  [data-motion="armed"] .m-hscroll > [data-reveal] { opacity: 1; transform: none; transition: none; }
+  .hscroll { gap: 0.75rem; margin-inline: -1rem; padding-inline: 1rem; padding-bottom: 0.25rem; scroll-padding-inline: 1rem; --card-w: 76%; }
+}
+@media (min-width: 1024px) {
+  .hscroll { --card-w: calc((100% - 3rem) / 4); }
 }

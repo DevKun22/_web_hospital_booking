@@ -4,6 +4,7 @@ import { ChevronRight } from "lucide-react";
 import type { PublicHomeData } from "@/components/public/public-home-types";
 import { safeHref } from "@/lib/safe-href";
 import { AskKunBanner } from "@/components/public/ask-kun-banner";
+import { AutoScrollRow } from "@/components/public/auto-scroll-row";
 import { DepartmentEntityCard, DoctorEntityCard, PackageEntityCard } from "@/components/public/entity-cards";
 import { getVietnamDateInput } from "@/lib/date";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -35,7 +36,7 @@ export function Notice({ announcement }: { announcement?: HomePageConfigValue["a
 function Band({ id, tone = "plain", labelledBy, children }: { id?: string; tone?: "plain" | "tint" | "blue"; labelledBy?: string; children: ReactNode }) {
   const toneClass = tone === "tint" ? "bg-[var(--public-canvas)]" : tone === "blue" ? "bg-[var(--public-solid)] text-white" : "bg-[var(--public-surface)]";
   return (
-    <section id={id} aria-labelledby={labelledBy} className={`scroll-mt-32 ${toneClass}`}>
+    <section id={id} aria-labelledby={labelledBy} className={`scroll-mt-24 ${toneClass}`}>
       <div className="ui-container py-6 sm:py-12">{children}</div>
     </section>
   );
@@ -44,13 +45,13 @@ function Band({ id, tone = "plain", labelledBy, children }: { id?: string; tone?
 // Tiêu đề mục: tên bên trái, liên kết "Xem tất cả" bên phải trên cùng một dòng. Gạch nhấn và mô tả chỉ hiện từ khổ sm (điện thoại cần gọn).
 export function SectionTitle({ id, title, description, href, linkLabel, onBlue = false }: { id: string; title: string; description?: string; href?: string; linkLabel?: string; onBlue?: boolean }) {
   return (
-    <div data-reveal="up" className="flex items-end justify-between gap-x-4">
+    <div data-reveal="up" className="flex items-start justify-between gap-x-4">
       <div className="min-w-0 flex-1">
         <h2 id={id} className="text-xl font-bold sm:text-2xl">{title}</h2>
         <span aria-hidden="true" className={`mt-2 block h-[3px] w-10 rounded max-sm:hidden ${onBlue ? "bg-white/80" : "bg-[var(--public-care-mint)]"}`} />
         {description ? <p className={`mt-2 hidden text-base sm:block ${onBlue ? "text-white/90" : "text-[var(--public-muted)]"}`}>{description}</p> : null}
       </div>
-      {href && linkLabel ? <Link href={href} className={`shrink-0 whitespace-nowrap py-2 text-sm font-semibold underline underline-offset-4 ${onBlue ? "text-white" : "text-[var(--public-primary)]"}`}>{linkLabel}</Link> : null}
+      {href && linkLabel ? <Link href={href} className={`shrink-0 whitespace-nowrap py-1 text-sm font-semibold underline underline-offset-4 ${onBlue ? "text-white" : "text-[var(--public-primary)]"}`}>{linkLabel}</Link> : null}
     </div>
   );
 }
@@ -70,7 +71,7 @@ export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorPr
     <Band id="doctors" tone="tint" labelledBy="doctors-title">
       <SectionTitle id="doctors-title" title={config?.title || "Bác sĩ đang nhận lịch"} description={config?.description || "Chọn giờ còn trống để đặt lịch ngay."} href="/bac-si" linkLabel="Xem tất cả" />
       <div className="mt-4 sm:mt-6">
-        {loading ? <Skeleton /> : <ul data-reveal-group="up" className="m-hscroll sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">{doctors.map((doctor) => <li key={doctor.id}><DoctorEntityCard doctor={doctor} today={today} /></li>)}</ul>}
+        {loading ? <Skeleton /> : <AutoScrollRow>{doctors.map((doctor) => <li key={doctor.id}><DoctorEntityCard doctor={doctor} today={today} /></li>)}</AutoScrollRow>}
       </div>
     </Band>
   );
@@ -85,9 +86,9 @@ export function DepartmentsSection({ departments, config, loading }: { departmen
         {loading ? (
           <Skeleton count={4} />
         ) : (
-          <ul data-reveal-group="up" className="m-hscroll sm:grid sm:grid-cols-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
+          <AutoScrollRow>
             {departments.map((item) => <li key={item.id}><DepartmentEntityCard department={item} /></li>)}
-          </ul>
+          </AutoScrollRow>
         )}
         {!loading ? <AskKunBanner /> : null}
       </div>
@@ -100,16 +101,16 @@ export function DepartmentsSection({ departments, config, loading }: { departmen
 export function PackagesSection({ packages, config, loading }: { packages: MedicalPackage[]; config?: HomePageSectionConfig; loading: boolean }) {
   if (!loading && !packages.length) return null;
   return (
-    <section id="packages" aria-labelledby="packages-title" className="scroll-mt-32 bg-[linear-gradient(180deg,var(--public-canvas)_0%,var(--public-primary-soft)_100%)]">
+    <section id="packages" aria-labelledby="packages-title" className="scroll-mt-24 bg-[linear-gradient(180deg,var(--public-canvas)_0%,var(--public-primary-soft)_100%)]">
       <div className="ui-container py-6 sm:py-14">
         <SectionTitle id="packages-title" title={config?.title || "Gói khám"} description={config?.description || "Chi phí dự kiến được hiển thị trước khi đặt lịch."} href="/goi-kham" linkLabel="Xem tất cả" />
         <div className="mt-4 sm:mt-6">
           {loading ? (
             <Skeleton />
           ) : (
-            <ul data-reveal-group="up" className="m-hscroll sm:grid sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
+            <AutoScrollRow>
               {packages.map((item) => <li key={item.id}><PackageEntityCard item={item} /></li>)}
-            </ul>
+            </AutoScrollRow>
           )}
         </div>
       </div>

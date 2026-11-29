@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { Clock, ShieldCheck, Star } from "lucide-react";
 import { EntityCard } from "@/components/public/entity-card";
 import { doctorBookingAction, doctorDisplayName } from "@/lib/doctor";
 import { formatCurrency, formatShortDate } from "@/lib/format";
@@ -12,37 +13,56 @@ const timeOf = (value: string) => value.slice(0, 5);
 const dateOf = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN") : "");
 const SLOT_CHIPS = 2;
 
+// Màu theo ý nghĩa, dùng chung mọi thẻ: xanh lá là sẵn sàng, vàng cam là sao và nổi bật, xanh dương là thông tin, xám là không có.
+const Rating = ({ value, count, extra }: { value: number; count: number; extra?: string }) => (
+  <>
+    <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-[var(--public-warning)] text-[var(--public-warning)]" aria-hidden="true" />
+    <b className="font-semibold text-[var(--public-ink)]">{value.toFixed(1)}</b>
+    <span className="sr-only"> sao</span> ({count}){extra ? ` · ${extra}` : ""}
+  </>
+);
+const Ready = ({ children }: { children: React.ReactNode }) => (
+  <span className="inline-flex items-center gap-1.5 text-[var(--public-success)]"><span className="h-2 w-2 shrink-0 rounded-full bg-[var(--public-success)]" aria-hidden="true" />{children}</span>
+);
+const Nothing = ({ children }: { children: React.ReactNode }) => (
+  <span className="inline-flex items-center gap-1.5 font-normal text-[var(--public-muted)]"><span className="h-2 w-2 shrink-0 rounded-full bg-[var(--public-border)]" aria-hidden="true" />{children}</span>
+);
+
 export function DoctorEntityCard({ doctor, today }: { doctor: DoctorProfile; today: string }) {
   const reviews = doctor.reviewSummary;
   const todaySlots = doctor.todayAvailableSlots ?? [];
   const slots = todaySlots.length;
   const next = doctor.nextAvailableSlot;
   const action = doctorBookingAction(doctor, today);
+  const profileHref = getPublicDoctorPath(doctor);
   return (
     <EntityCard
-      href={getPublicDoctorPath(doctor)}
+      href={profileHref}
       title={doctorDisplayName(doctor)}
       image={doctor.user.avatar}
       fallbackName={doctor.user.fullName}
       portrait
       tag={doctor.department.name}
-      meta={[reviews?.count ? `★ ${reviews.averageRating.toFixed(1)} (${reviews.count})` : "", doctor.experience ? `${doctor.experience} năm` : ""].filter(Boolean).join(" · ")}
+      meta={
+        reviews?.count ? <Rating value={reviews.averageRating} count={reviews.count} extra={doctor.experience ? `${doctor.experience} năm` : undefined} />
+        : doctor.experience ? `${doctor.experience} năm kinh nghiệm` : null
+      }
       chips={
         slots ? (
           <>
             {todaySlots.slice(0, SLOT_CHIPS).map((slot) => (
-              <Link key={slot.id} href={action.slotHref(today, slot.id)} className="inline-flex min-h-8 items-center rounded-full border border-[var(--public-border)] px-2.5 text-sm font-medium tabular-nums hover:border-[var(--public-primary)] hover:text-[var(--public-primary)]">{timeOf(slot.startTime)}</Link>
+              <Link key={slot.id} href={action.slotHref(today, slot.id)} className="inline-flex min-h-8 items-center rounded-full border border-[var(--public-success)] px-2.5 text-sm font-medium tabular-nums text-[var(--public-success)] hover:bg-[var(--public-success-soft)]">{timeOf(slot.startTime)}</Link>
             ))}
             {slots > SLOT_CHIPS ? <span className="inline-flex min-h-8 items-center px-1 text-sm text-[var(--public-muted)]">+{slots - SLOT_CHIPS}</span> : null}
           </>
         ) : null
       }
       highlight={
-        slots ? null
-        : next ? <span className="text-[var(--public-text-soft)]">Gần nhất {timeOf(next.startTime)}, {formatShortDate(next.date)}</span>
-        : <span className="font-normal text-[var(--public-muted)]">Phí khám {formatCurrency(doctor.consultationFee)}</span>
+        slots ? <Ready>Còn {slots} giờ hôm nay</Ready>
+        : next ? <span className="inline-flex items-center gap-1.5 text-[var(--public-info)]"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Gần nhất {timeOf(next.startTime)}, {formatShortDate(next.date)}</span>
+        : <Nothing>Chưa có lịch trống</Nothing>
       }
-      cta={{ label: action.label, href: action.href }}
+      cta={slots || next ? { label: action.label, href: action.href } : { label: "Xem hồ sơ" }}
     />
   );
 }
@@ -56,8 +76,8 @@ export function PackageEntityCard({ item }: { item: MedicalPackage }) {
       image={item.image}
       badges={
         <>
-          {item.isPopular ? <span className="rounded-full bg-[var(--public-solid)] px-2.5 py-0.5 text-white shadow">Nổi bật</span> : null}
-          {item.isBHYTSupport ? <span className="rounded-full bg-[var(--public-surface)] px-2.5 py-0.5 text-[var(--public-success)] shadow">BHYT</span> : null}
+          {item.isPopular ? <span className="rounded-full bg-[var(--public-warning-soft)] px-2.5 py-0.5 text-[var(--public-warning)] shadow-sm">Nổi bật</span> : null}
+          {item.isBHYTSupport ? <span className="rounded-full bg-[var(--public-success-soft)] px-2.5 py-0.5 text-[var(--public-success)] shadow-sm">BHYT</span> : null}
         </>
       }
       tag={item.department?.name}
@@ -84,14 +104,14 @@ type DepartmentLike = {
 export function DepartmentEntityCard({ department }: { department: DepartmentLike }) {
   const keywords = (department.symptomKeywords || []).filter(Boolean).slice(0, 3);
   const counts = [department.doctorCount ? `${department.doctorCount} bác sĩ` : "", department.packageCount ? `${department.packageCount} gói khám` : ""].filter(Boolean).join(" · ");
-  const rating = department.reviewSummary?.count ? ` · ★ ${department.reviewSummary.averageRating.toFixed(1)}` : "";
   return (
     <EntityCard
       href={department.slug ? `/chuyen-khoa/${department.slug}` : `/bac-si?departmentId=${department.id}`}
       title={department.name}
       image={department.image}
-      meta={counts ? `${counts}${rating}` : keywords.length ? keywords.join(", ") : department.description}
-      highlight={department.availableSlotCount ? <span className="text-[var(--public-success)]">Còn giờ trống</span> : keywords.length && counts ? <span className="font-normal text-[var(--public-muted)]">{keywords.join(", ")}</span> : null}
+      meta={counts || (keywords.length ? keywords.join(", ") : department.description)}
+      subline={department.reviewSummary?.count ? <Rating value={department.reviewSummary.averageRating} count={department.reviewSummary.count} /> : null}
+      highlight={department.availableSlotCount ? <Ready>Còn giờ trống</Ready> : counts ? <Nothing>Chưa có giờ trống</Nothing> : null}
       cta={{ label: "Xem khoa" }}
     />
   );
@@ -105,7 +125,7 @@ export function ArticleEntityCard({ article }: { article: ArticleSummary }) {
       image={article.coverImage}
       tag={article.category || "Kiến thức sức khỏe"}
       meta={dateOf(article.publishedAt ?? article.reviewedAt)}
-      highlight={article.reviewerName ? <span className="font-normal text-[var(--public-success)]">Bác sĩ duyệt</span> : null}
+      highlight={article.reviewerName ? <span className="inline-flex items-center gap-1.5 font-normal text-[var(--public-success)]"><ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />Bác sĩ duyệt</span> : null}
       cta={{ label: "Đọc bài" }}
     />
   );

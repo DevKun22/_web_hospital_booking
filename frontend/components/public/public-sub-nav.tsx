@@ -3,14 +3,15 @@
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
 import { scrollProgress } from "@/lib/scroll-progress";
+import { scrollToSection } from "@/lib/scroll-top";
 
 // Bốn mục dịch vụ nằm ngay trong hàng điều hướng chính (không gọi API). Ở trang chủ là liên kết cuộn tới đúng mục (mục đang xem tô đậm, vạch dưới header
 // chạy theo tiến độ cuộn); ở các trang khác dẫn tới trang tương ứng. Dưới 1280px các mục này nằm ở nhóm Dịch vụ của thanh dưới và trong menu.
 
 const ITEMS = [
   { key: "departments", label: "Chuyên khoa", href: "/chuyen-khoa", anchor: "departments" },
-  { key: "packages", label: "Gói khám", href: "/goi-kham", anchor: "packages" },
   { key: "doctors", label: "Bác sĩ", href: "/bac-si", anchor: "doctors" },
+  { key: "packages", label: "Gói khám", href: "/goi-kham", anchor: "packages" },
   { key: "articles", label: "Kiến thức", href: "/kien-thuc", anchor: "kien-thuc" },
 ] as const;
 
@@ -58,11 +59,23 @@ export function useServiceNav(pathname: string): ServiceNavState {
       if (!frame) frame = window.requestAnimationFrame(compute);
     };
     compute();
+    const hash = window.location.hash.slice(1);
+    const realign = hash && found.some((item) => item.anchor === hash)
+      ? window.setTimeout(() => scrollToSection(hash, "auto"), 600)
+      : 0;
+    // Đổi địa chỉ sang #mục (gõ địa chỉ, nút Quay lại): trình duyệt cuộn theo lề riêng của nó, nên căn lại theo chiều cao đầu trang thật.
+    const onHash = () => {
+      const id = window.location.hash.slice(1);
+      if (found.some((item) => item.anchor === id)) scrollToSection(id, "auto");
+    };
+    window.addEventListener("hashchange", onHash);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
 
     return () => {
       window.clearTimeout(timer);
+      if (realign) window.clearTimeout(realign);
+      window.removeEventListener("hashchange", onHash);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (frame) window.cancelAnimationFrame(frame);
@@ -77,7 +90,17 @@ function NavLink({ nav, item }: { nav: ServiceNavState; item: (typeof ITEMS)[num
   const current = nav.home ? nav.active === item.key : isActivePath(nav.pathname, item.href);
   const className = `${INLINE_CLASS} ${current ? INLINE_ACTIVE : INLINE_IDLE}`;
   return nav.home ? (
-    <a href={`#${item.anchor}`} aria-current={current ? "location" : undefined} className={className}>{item.label}</a>
+    <a
+      href={`#${item.anchor}`}
+      aria-current={current ? "location" : undefined}
+      className={className}
+      onClick={(event) => {
+        if (event.defaultPrevented || event.button !== 0 || event.metaKey || event.ctrlKey || event.shiftKey || event.altKey) return;
+        if (scrollToSection(item.anchor)) event.preventDefault();
+      }}
+    >
+      {item.label}
+    </a>
   ) : (
     <Link href={item.href} aria-current={current ? "page" : undefined} className={className}>{item.label}</Link>
   );

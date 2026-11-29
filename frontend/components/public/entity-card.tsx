@@ -43,7 +43,7 @@ export function EntityCard({ href, title, image, fallbackName, badges, tag, meta
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3 sm:p-3.5">
         {tag ? <span className="w-fit max-w-full truncate rounded-full bg-[var(--public-primary-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--public-primary-dark)]">{tag}</span> : null}
-        <h3 className="line-clamp-2 min-h-[2.5em] text-base font-semibold leading-tight text-[var(--public-ink)]">
+        <h3 className="line-clamp-2 text-base font-semibold leading-tight text-[var(--public-ink)]">
           <Link href={href} className="after:absolute after:inset-0 after:content-[''] group-hover:text-[var(--public-primary)]">{title}</Link>
         </h3>
         {meta ? <p className="line-clamp-1 text-sm text-[var(--public-muted)]">{meta}</p> : null}
