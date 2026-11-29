@@ -128,10 +128,11 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
           ) : null}
         </div>
 
-        {LINK_GROUPS.map((group) => (
-          <nav key={group.title} aria-label={group.title}>
-            <p className="text-sm font-semibold text-white">{group.title}</p>
-            <ul className="mt-4 text-sm">
+        {LINK_GROUPS.map((group, groupIndex) => (
+          // Điện thoại: hai nhóm đầu đứng cạnh nhau, nhóm "Thông tin" thành một dòng liên kết ngang để chân trang không dài.
+          <nav key={group.title} aria-label={group.title} className={groupIndex === LINK_GROUPS.length - 1 ? "col-span-2 sm:col-span-1" : undefined}>
+            <p className={`text-sm font-semibold text-white ${groupIndex === LINK_GROUPS.length - 1 ? "max-sm:sr-only" : ""}`}>{group.title}</p>
+            <ul className={`mt-4 text-sm ${groupIndex === LINK_GROUPS.length - 1 ? "max-sm:mt-0 max-sm:flex max-sm:flex-wrap max-sm:gap-x-5" : ""}`}>
               {group.links.map((link) => (
                 <li key={link.href}>
                   {"lookup" in link ? <FooterLookupLink className={linkClass} /> : <Link href={link.href} className={linkClass}>{link.label}</Link>}

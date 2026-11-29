@@ -34,7 +34,7 @@ export function SuccessStep({ flow }: { flow: BookingFlow }) {
       <div className="mt-5 rounded-lg border border-[var(--public-border)] p-3">
         <p className="text-xs font-semibold uppercase tracking-wide text-[var(--public-muted)]">Mã lịch</p>
         <div className="mt-1 flex items-center justify-between gap-3">
-          <span className="break-all font-mono text-xl font-semibold tracking-wide text-[var(--public-ink)]">{verified.bookingCode}</span>
+          <span className="whitespace-nowrap font-mono text-base font-semibold text-[var(--public-ink)] sm:text-xl sm:tracking-wide">{verified.bookingCode}</span>
           <button
             type="button"
             onClick={() => void copyBookingCode(verified.bookingCode, (message) => flow.dispatch({ type: "notice", message }))}
@@ -47,6 +47,7 @@ export function SuccessStep({ flow }: { flow: BookingFlow }) {
         <p className="mt-2 text-xs leading-5 text-[var(--public-muted)]">Mã dùng để báo cho cơ sở khám khi cần hỗ trợ.</p>
       </div>
 
+      {signedInEmail ? null : (
       <div className="mt-5 rounded-lg border border-dashed border-[var(--public-primary)] p-4">
         <p className="flex flex-wrap items-center gap-2 text-sm font-semibold text-[var(--public-ink)]">
           <UserRound className="h-4 w-4 text-[var(--public-primary)]" aria-hidden="true" />
@@ -55,6 +56,7 @@ export function SuccessStep({ flow }: { flow: BookingFlow }) {
         </p>
         <p className="mt-1.5 text-sm leading-6 text-[var(--public-text-soft)]">Đăng nhập bằng email đã đặt lịch để xem trạng thái hoặc hủy lịch. Cần đổi giờ khám, bạn liên hệ nhân viên hỗ trợ. Hóa đơn và thanh toán trực tuyến có sau khi cơ sở khám hoàn tất khám.</p>
       </div>
+      )}
 
       <div className="mt-5 flex flex-col gap-2 sm:flex-row">
         <Link href={primaryHref} className="public-button-primary inline-flex min-h-12 items-center justify-center rounded-lg px-5 text-sm font-semibold">

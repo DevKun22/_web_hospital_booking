@@ -18,7 +18,7 @@ export function CatalogHeader({ current, title, description, children, brand = f
         </div>
         <div className={`ui-container relative z-10 pt-5 sm:pt-7 ${overlap ? "pb-9 sm:pb-11 lg:pb-28" : "pb-9 sm:pb-11"}`}>
           <nav aria-label="Đường dẫn trang" className="mb-3 flex items-center gap-1.5 text-sm text-white/80">
-            <Link href="/" className="hover:text-white hover:underline">Trang chủ</Link>
+            <Link href="/" className="-my-2 inline-block py-2 hover:text-white hover:underline">Trang chủ</Link>
             {trail.map((crumb) => (
               <span key={crumb.href} className="contents">
                 <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
@@ -39,7 +39,7 @@ export function CatalogHeader({ current, title, description, children, brand = f
     <header className="border-b border-[var(--public-border)] bg-[var(--public-surface)]">
       <div className="ui-container py-5 sm:py-7">
         <nav aria-label="Đường dẫn trang" className="mb-3 flex items-center gap-1.5 text-sm text-[var(--public-muted)]">
-          <Link href="/" className="hover:text-[var(--public-primary)]">Trang chủ</Link>
+          <Link href="/" className="-my-2 inline-block py-2 hover:text-[var(--public-primary)]">Trang chủ</Link>
           <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
           <span className="font-semibold text-[var(--public-ink)]" aria-current="page">{current}</span>
         </nav>

@@ -11,7 +11,7 @@ export function DoctorPagination({ pagination, onChange }: { pagination: Paginat
   return (
     <nav className="mt-8 flex flex-wrap items-center justify-between gap-4 border-t border-[var(--public-divider)] pt-5" aria-label="Phân trang danh sách bác sĩ">
       <p className="text-sm text-[var(--public-muted)]">Trang {page} / {totalPages}</p>
-      <div className="flex items-center gap-1.5">
+      <div className="flex flex-wrap items-center gap-1.5">
         <PageButton label="Trang trước" disabled={page <= 1} onClick={() => onChange(Math.max(1, page - 1))}>
           <ChevronLeft className="h-4 w-4" aria-hidden="true" />
         </PageButton>
