@@ -67,7 +67,7 @@ class AppDetailHero extends StatelessWidget {
     super.key,
     required this.image,
     required this.onBack,
-    this.aspectRatio = 0.95,
+    this.aspectRatio = 1.1,
   });
 
   final ImageProvider? image;

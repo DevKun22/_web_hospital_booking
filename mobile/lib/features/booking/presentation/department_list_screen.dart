@@ -124,10 +124,13 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
         ],
         const SizedBox(height: AppSpacing.lg),
         if (state.isLoading && state.items.isEmpty)
-          DepartmentList(
+          Column(
             children: List.generate(
               4,
-              (_) => const AppLoadingSkeleton(height: 84),
+              (_) => const Padding(
+                padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                child: AppLoadingSkeleton(height: 84),
+              ),
             ),
           )
         else if (state.items.isEmpty)

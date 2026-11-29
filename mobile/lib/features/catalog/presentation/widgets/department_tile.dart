@@ -65,7 +65,7 @@ class DepartmentTile extends StatelessWidget {
                       padding: const EdgeInsets.only(top: AppSpacing.hair),
                       child: Text(
                         description?.isNotEmpty == true ? description! : _meta,
-                        maxLines: 2,
+                        maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: text.bodySmall?.copyWith(color: colors.muted),
                       ),
