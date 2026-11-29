@@ -1,53 +1,38 @@
-import 'package:hospital_booking_mobile/core/widgets/app_zone.dart';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
-
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_strip_parts.dart';
 
-/// Dải bác sĩ nổi bật: ảnh (hoặc chữ cái đầu có màu), sao đánh giá, tên, khoa và số năm kinh nghiệm, giờ trống hôm nay, giá khám.
+/// Bác sĩ nổi bật: tối đa ba dòng gọn trong một khối, mỗi dòng có ảnh vuông, tên, khoa và kinh nghiệm,
+/// sao đánh giá cùng phí khám, và nút "Đặt" vào thẳng đặt lịch với bác sĩ đó.
 class HomeDoctorStrip extends StatelessWidget {
   const HomeDoctorStrip({super.key, required this.items});
 
   final List<CatalogDoctor> items;
 
   @override
-  Widget build(BuildContext context) => SizedBox(
-    height: homeStripHeight(context, 246),
-    child: homeClampedStrip(
-      context,
-      ListView.separated(
-        scrollDirection: Axis.horizontal,
-        itemCount: items.length,
-        separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.sm),
-        itemBuilder: (context, index) => _DoctorCard(
-          doctor: items[index],
-          tint: context.colors.zone(AppZone.primary),
-        ),
-      ),
-    ),
+  Widget build(BuildContext context) => HomeListGroup(
+    children: [
+      for (final doctor in items.take(homeListMaxRows))
+        _DoctorRow(doctor: doctor),
+    ],
   );
 }
 
-class _DoctorCard extends StatelessWidget {
-  const _DoctorCard({required this.doctor, required this.tint});
+class _DoctorRow extends StatelessWidget {
+  const _DoctorRow({required this.doctor});
 
   final CatalogDoctor doctor;
-  final ({Color background, Color foreground}) tint;
 
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
-    final slots = doctor.todayAvailableSlots;
-    final shown = slots.take(2).toList();
-    final more = slots.length - shown.length;
     final details = [
       doctor.departmentName,
       if (doctor.experience != null) '${doctor.experience} năm',
@@ -55,44 +40,58 @@ class _DoctorCard extends StatelessWidget {
     final avatar = resizedNetworkImage(
       context,
       doctor.avatar,
-      logicalWidth: 52,
-      logicalHeight: 52,
+      logicalWidth: 48,
+      logicalHeight: 48,
     );
-    return HomeStripCard(
-      width: 204,
+    final rating = doctor.reviewCount > 0
+        ? doctor.averageRating.toStringAsFixed(1).replaceAll('.', ',')
+        : null;
+    return HomeListRow(
       onTap: () => context.push('/doctors/${Uri.encodeComponent(doctor.id)}'),
+      semanticLabel: '${doctor.displayName}, $details',
+      leading: ClipRRect(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: SizedBox.square(
+          dimension: 48,
+          child: avatar == null
+              ? ColoredBox(
+                  color: colors.primarySoft,
+                  child: Center(
+                    child: Text(
+                      homeInitials(doctor.fullName),
+                      style: text.titleSmall?.copyWith(
+                        color: colors.primaryDark,
+                      ),
+                    ),
+                  ),
+                )
+              : Image(
+                  image: avatar,
+                  fit: BoxFit.cover,
+                  alignment: Alignment.topCenter,
+                ),
+        ),
+      ),
+      trailing: FilledButton(
+        onPressed: () => openBookingFromCurrentRoute(
+          context,
+          Uri(
+            path: '/booking',
+            queryParameters: {'doctorId': doctor.id},
+          ).toString(),
+        ),
+        style: FilledButton.styleFrom(
+          minimumSize: const Size(0, 34),
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+        ),
+        child: const Text('Đặt'),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: tint.background,
-                backgroundImage: avatar,
-                child: avatar == null
-                    ? Text(
-                        homeInitials(doctor.fullName),
-                        style: text.titleSmall?.copyWith(
-                          color: tint.foreground,
-                        ),
-                      )
-                    : null,
-              ),
-              const Spacer(),
-              if (doctor.reviewCount > 0)
-                AppPill(
-                  label:
-                      '★ ${doctor.averageRating.toStringAsFixed(1).replaceAll('.', ',')}',
-                  tint: colors.zone(AppZone.warning),
-                ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.xs),
           Text(
             doctor.displayName,
-            maxLines: 2,
+            maxLines: 1,
             overflow: TextOverflow.ellipsis,
             style: text.titleSmall?.copyWith(color: colors.ink),
           ),
@@ -102,65 +101,39 @@ class _DoctorCard extends StatelessWidget {
             overflow: TextOverflow.ellipsis,
             style: text.bodySmall?.copyWith(color: colors.muted),
           ),
-          const SizedBox(height: AppSpacing.xs),
-          if (shown.isEmpty)
-            Text(
-              'Chọn ngày khám',
-              style: text.labelMedium?.copyWith(color: colors.muted),
-            )
-          else
+          if (rating != null || doctor.consultationFee > 0)
             Wrap(
-              spacing: 5,
+              spacing: AppSpacing.xs,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                for (final slot in shown)
-                  AppPill(
-                    label: formatTimeShort(slot.startTime),
-                    tint: (
-                      background: colors.primarySoft,
-                      foreground: colors.primaryDark,
-                    ),
+                if (rating != null)
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.star_outlined,
+                        size: AppIconSize.sm,
+                        color: AppPalette.star,
+                      ),
+                      const SizedBox(width: AppSpacing.xxs),
+                      Text(
+                        rating,
+                        style: text.labelMedium?.copyWith(
+                          color: colors.textSoft,
+                        ),
+                      ),
+                    ],
                   ),
-                if (more > 0)
-                  AppPill(
-                    label: '+$more',
-                    tint: (
-                      background: colors.surfaceMuted,
-                      foreground: colors.muted,
+                if (doctor.consultationFee > 0)
+                  Text(
+                    formatVnd(doctor.consultationFee),
+                    style: text.labelMedium?.copyWith(
+                      color: colors.primaryDark,
+                      fontWeight: AppFontWeight.strong,
                     ),
                   ),
               ],
             ),
-          const Spacer(),
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  doctor.consultationFee > 0
-                      ? formatVnd(doctor.consultationFee)
-                      : '',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleSmall?.copyWith(color: colors.primaryDark),
-                ),
-              ),
-              FilledButton(
-                onPressed: () => openBookingFromCurrentRoute(
-                  context,
-                  Uri(
-                    path: '/booking',
-                    queryParameters: {'doctorId': doctor.id},
-                  ).toString(),
-                ),
-                style: FilledButton.styleFrom(
-                  minimumSize: const Size(0, 34),
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.md,
-                  ),
-                ),
-                child: const Text('Đặt'),
-              ),
-            ],
-          ),
         ],
       ),
     );
