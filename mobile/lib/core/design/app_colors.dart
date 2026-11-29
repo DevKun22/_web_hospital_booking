@@ -30,6 +30,8 @@ class AppColors extends ThemeExtension<AppColors> {
     required this.onPrimary,
     required this.primaryDark,
     required this.primarySoft,
+    required this.secondary,
+    required this.navy,
     required this.care,
     required this.careSoft,
     required this.ink,
@@ -58,6 +60,12 @@ class AppColors extends ThemeExtension<AppColors> {
   final Color onPrimary;
   final Color primaryDark;
   final Color primarySoft;
+
+  /// Xanh ngọc nhấn cho hình, biểu tượng, viền, chữ lớn (3,7:1 trên trắng): không dùng cho chữ nhỏ, chữ nhỏ dùng [care].
+  final Color secondary;
+
+  /// Xanh navy thương hiệu cho nền đậm và nhấn mạnh; chữ thân vẫn là [ink].
+  final Color navy;
   final Color care;
   final Color careSoft;
   final Color ink;
@@ -87,6 +95,8 @@ class AppColors extends ThemeExtension<AppColors> {
     onPrimary: Color(0xFFFFFFFF),
     primaryDark: Color(0xFF0C4A6E),
     primarySoft: Color(0xFFE0F2FE),
+    secondary: Color(0xFF0D9488),
+    navy: Color(0xFF12334B),
     care: Color(0xFF0F766E),
     careSoft: Color(0xFFE0F5F2),
     ink: Color(0xFF0F172A),
@@ -103,8 +113,8 @@ class AppColors extends ThemeExtension<AppColors> {
     warningContainer: Color(0xFFFEF3C7),
     danger: Color(0xFFB91C1C),
     dangerContainer: Color(0xFFFEE2E2),
-    info: Color(0xFF07549C),
-    infoContainer: Color(0xFFE3EEF9),
+    info: Color(0xFF1D4ED8),
+    infoContainer: Color(0xFFDBEAFE),
     violet: Color(0xFF5B4A9E),
     violetContainer: Color(0xFFF0ECFA),
     shadowTint: Color(0x120B1F3A),
@@ -115,6 +125,8 @@ class AppColors extends ThemeExtension<AppColors> {
     onPrimary: Color(0xFF082F49),
     primaryDark: Color(0xFF7DD3FC),
     primarySoft: Color(0xFF0C2A40),
+    secondary: Color(0xFF2DD4BF),
+    navy: Color(0xFF0F2A3F),
     care: Color(0xFF2DD4BF),
     careSoft: Color(0xFF0F3A36),
     ink: Color(0xFFF1F5F9),
@@ -131,8 +143,8 @@ class AppColors extends ThemeExtension<AppColors> {
     warningContainer: Color(0xFF3A2A10),
     danger: Color(0xFFFF9090),
     dangerContainer: Color(0xFF3D1B1B),
-    info: Color(0xFF86BDF2),
-    infoContainer: Color(0xFF16304A),
+    info: Color(0xFF93C5FD),
+    infoContainer: Color(0xFF1E3A5F),
     violet: Color(0xFFBBAEF2),
     violetContainer: Color(0xFF2A2447),
     shadowTint: Color(0x66000000),
@@ -160,6 +172,8 @@ class AppColors extends ThemeExtension<AppColors> {
       onPrimary: mix(onPrimary, other.onPrimary),
       primaryDark: mix(primaryDark, other.primaryDark),
       primarySoft: mix(primarySoft, other.primarySoft),
+      secondary: mix(secondary, other.secondary),
+      navy: mix(navy, other.navy),
       care: mix(care, other.care),
       careSoft: mix(careSoft, other.careSoft),
       ink: mix(ink, other.ink),

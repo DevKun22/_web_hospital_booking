@@ -29,10 +29,30 @@ Map<String, (Color, Color)> _pairs(AppColors c) => {
   'danger on dangerContainer': (c.danger, c.dangerContainer),
   'danger on surface': (c.danger, c.surface),
   'info on infoContainer': (c.info, c.infoContainer),
+  'info on surface': (c.info, c.surface),
   'violet on violetContainer': (c.violet, c.violetContainer),
 };
 
 void main() {
+  test('secondary và navy: đồ họa 3:1, navy mang chữ trắng 4.5:1', () {
+    expect(
+      _contrast(AppColors.light.secondary, AppColors.light.surface),
+      greaterThanOrEqualTo(3),
+    );
+    expect(
+      _contrast(AppColors.dark.secondary, AppColors.dark.surface),
+      greaterThanOrEqualTo(3),
+    );
+    expect(
+      _contrast(const Color(0xFFFFFFFF), AppColors.light.navy),
+      greaterThanOrEqualTo(4.5),
+    );
+    expect(
+      _contrast(AppColors.dark.ink, AppColors.dark.navy),
+      greaterThanOrEqualTo(4.5),
+    );
+  });
+
   for (final entry in {
     'sáng': AppColors.light,
     'tối': AppColors.dark,
