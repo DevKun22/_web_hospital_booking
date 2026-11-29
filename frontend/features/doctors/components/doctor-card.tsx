@@ -6,6 +6,7 @@ import { getVietnamDateInput } from "@/lib/date";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { getPublicDoctorPath } from "@/lib/public-routes";
 import type { DoctorProfile } from "@/lib/types";
+import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
 
 const formatTime = (value: string) => value.slice(0, 5);
 
@@ -32,7 +33,7 @@ export function DoctorCard({ doctor, index = 0 }: { doctor: DoctorProfile; index
         <Link href={profileHref} tabIndex={-1} aria-hidden="true" className="relative block w-28 shrink-0 self-start overflow-hidden bg-[var(--public-primary-soft)] sm:w-32 md:w-full">
           <div className="aspect-[4/5] md:aspect-[2/1]">
             {doctor.user.avatar ? (
-              <img src={doctor.user.avatar} alt="" width={480} height={600} loading="lazy" decoding="async" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+              <img src={resizedImageUrl(doctor.user.avatar, 480)} srcSet={imageSrcSet(doctor.user.avatar, [240, 480, 720])} sizes="(max-width: 639px) 50vw, (max-width: 1023px) 33vw, 25vw" alt="" width={480} height={600} loading="lazy" decoding="async" className="h-full w-full object-cover object-top transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
             ) : (
               <span className="flex h-full w-full items-center justify-center bg-[linear-gradient(160deg,var(--public-primary-soft),var(--public-tint-strong))] text-4xl font-semibold text-[var(--public-primary-dark)]">{doctorInitial(doctor.user.fullName)}</span>
             )}

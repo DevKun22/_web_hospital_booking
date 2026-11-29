@@ -3,6 +3,7 @@ import Link from "next/link";
 import { ArrowRight, BookOpenText, ShieldCheck } from "lucide-react";
 import { SummarizeWithKun } from "@/components/public/summarize-with-kun";
 import type { ArticleSummary, PublicArticleList } from "@/lib/types";
+import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
 
 const MAX_CATEGORIES = 5;
 const SIDE_ARTICLES = 3;
@@ -13,7 +14,7 @@ const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDa
 function Cover({ ratio, src }: { ratio: string; src?: string | null }) {
   return (
     <div className={`${ratio} flex items-center justify-center overflow-hidden bg-[var(--public-primary-soft)] text-[var(--public-primary-dark)]`} aria-hidden="true">
-      {src ? <img src={src} alt="" width={800} height={450} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <BookOpenText className="h-10 w-10" />}
+      {src ? <img src={resizedImageUrl(src, 640)} srcSet={imageSrcSet(src, [320, 640, 960])} sizes="(max-width: 639px) 100vw, 33vw" alt="" width={800} height={450} loading="lazy" decoding="async" className="h-full w-full object-cover" /> : <BookOpenText className="h-10 w-10" />}
     </div>
   );
 }

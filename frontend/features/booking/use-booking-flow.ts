@@ -4,6 +4,7 @@ import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { releaseAppointmentHold, resendAppointmentOtp, verifyAppointmentOtp, createAppointment } from "@/features/booking/api";
 import {
+  bookingNeedsOtp,
   createInitialDraft,
   estimateAmount,
   todayInVietnam,
@@ -213,8 +214,9 @@ export function useBookingFlow(catalog: BookingCatalog) {
     // Thiếu lựa chọn ở các bước trước là hiếm (đã chặn ở từng bước): báo bằng thông báo nổi. Lỗi nhập liệu thì hiện tại từng ô.
     const earlier = validateService(selection) || validateSchedule(draft, today);
     if (earlier) return fail(earlier);
-    // Khách chưa đăng nhập phải đồng ý điều khoản (nếu cơ sở đã soạn) trước khi nhận OTP; người đã đăng nhập đã đồng ý lúc đăng nhập.
-    const needsTerms = !patient && Boolean(terms);
+    // Đặt lịch có bước OTP (khách, hoặc người đã đăng nhập đặt cho người thân) phải đồng ý điều khoản (nếu cơ sở đã soạn) trước khi nhận OTP;
+    // người đã đăng nhập đặt cho chính mình đã đồng ý lúc đăng nhập.
+    const needsTerms = bookingNeedsOtp(Boolean(patient), selection.dependentId) && Boolean(terms);
     if (Object.keys(validateDetailFields(draft, today)).length > 0 || (needsTerms && !draft.termsAccepted)) {
       dispatch({ type: "submit_failed" });
       return;
@@ -223,13 +225,19 @@ export function useBookingFlow(catalog: BookingCatalog) {
     submitInFlight.current = true;
     dispatch({ type: "submitting", value: true });
     try {
-      const result = await createAppointment(selection, draft, needsTerms ? { termsAccepted: true, termsVersion: terms!.version } : undefined);
-      dispatch({
-        type: "hold_created",
-        pending: result,
-        notice: otpNotice(result.bookingCode, result.otpDeliveryStatus),
-        resendAt: Date.now() + RESEND_COOLDOWN_SECONDS * 1000,
-      });
+      const created = await createAppointment(selection, draft, needsTerms ? { termsAccepted: true, termsVersion: terms!.version } : undefined, Boolean(patient));
+      if (created.kind === "confirmed") {
+        // Đã đăng nhập, đặt cho chính mình: lịch được xác nhận ngay, không có bước OTP.
+        void queryClient.invalidateQueries({ queryKey: portalKeys.all });
+        dispatch({ type: "verified", appointment: created.appointment, notice: "" });
+      } else {
+        dispatch({
+          type: "hold_created",
+          pending: created.pending,
+          notice: otpNotice(created.pending.bookingCode, created.pending.otpDeliveryStatus),
+          resendAt: Date.now() + RESEND_COOLDOWN_SECONDS * 1000,
+        });
+      }
       void refreshSlots();
     } catch (err) {
       if (err instanceof ApiError && err.code === "TERMS_OUTDATED") {
@@ -331,7 +339,8 @@ export function useBookingFlow(catalog: BookingCatalog) {
     dependents,
     dependentsLoading: dependentsQuery.isLoading,
     profilePrefilled,
-    termsRequired: !patient && Boolean(terms),
+    termsRequired: bookingNeedsOtp(Boolean(patient), selection.dependentId) && Boolean(terms),
+    skipsOtp: !bookingNeedsOtp(Boolean(patient), selection.dependentId),
     holdSeconds,
     resendCooldown,
     amount: estimateAmount(selection, catalog),

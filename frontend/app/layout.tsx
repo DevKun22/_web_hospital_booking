@@ -87,7 +87,11 @@ export const viewport: Viewport = {
   width: "device-width",
   initialScale: 1,
   colorScheme: "light dark",
-  themeColor: "#07549c",
+  // Thanh trình duyệt trên điện thoại theo đúng chế độ sáng/tối của trang (màu nền tối lấy từ token --public-canvas).
+  themeColor: [
+    { media: "(prefers-color-scheme: light)", color: "#07549c" },
+    { media: "(prefers-color-scheme: dark)", color: "#0a1726" },
+  ],
 };
 
 const themeInitializationScript = `

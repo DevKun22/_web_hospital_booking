@@ -8,6 +8,7 @@ import { AskKunBanner } from "@/components/public/ask-kun-banner";
 import { PackageCard } from "@/features/packages/components/package-card";
 import { DoctorCard } from "@/features/doctors/components/doctor-card";
 import type { Banner, DoctorProfile, HomePageConfigValue, HomePageSectionConfig, MedicalPackage, PublicFAQ } from "@/lib/types";
+import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
 
 // Thông báo chỉ hiện khi đang bật, có nội dung và đang trong khoảng ngày cấu hình (nếu có).
 export function isAnnouncementActive(announcement: HomePageConfigValue["announcement"] | undefined, now = Date.now()) {
@@ -95,7 +96,7 @@ export function DepartmentsSection({ departments, config, loading }: { departmen
                   >
                     <div className="aspect-[4/3] overflow-hidden bg-[var(--public-primary-soft)]">
                       {item.image ? (
-                        <img src={item.image} alt="" width={640} height={480} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
+                        <img src={resizedImageUrl(item.image, 640)} srcSet={imageSrcSet(item.image, [320, 640, 960])} sizes="(max-width: 639px) 100vw, (max-width: 1023px) 50vw, 25vw" alt="" width={640} height={480} loading="lazy" decoding="async" className="h-full w-full object-cover transition-transform duration-500 group-hover:scale-105 motion-reduce:transition-none motion-reduce:group-hover:scale-100" />
                       ) : (
                         <div className="flex h-full w-full items-center justify-center text-[var(--public-primary-dark)]" aria-hidden="true">
                           <Stethoscope className="h-10 w-10" />
