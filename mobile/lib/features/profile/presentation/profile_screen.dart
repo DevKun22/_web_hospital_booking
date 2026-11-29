@@ -25,7 +25,15 @@ class ProfileScreen extends ConsumerWidget {
     final pushState = ref.watch(pushNotificationsControllerProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Tài khoản')),
+      appBar: AppBar(
+        title: const Text('Tài khoản'),
+        actions: const [
+          Padding(
+            padding: EdgeInsets.only(right: AppSpacing.md),
+            child: AppBrandMark(size: 28),
+          ),
+        ],
+      ),
       body: SafeArea(
         child: state.isInitialLoading && state.profile == null
             ? const ProfileLoading()

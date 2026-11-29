@@ -1,20 +1,21 @@
 <?xml version="1.0" encoding="utf-8"?>
-<!-- Sinh từ hình học của favicon.svg (web): dấu cộng và bong bóng trò chuyện, đặt trong vùng an toàn 66% của biểu tượng thích ứng. -->
+<!-- Biểu tượng DK (Brand Kit) màu trắng, dựng từ adaptive-foreground.svg: nằm trong vùng an toàn 66% của biểu tượng thích ứng, nền là ic_launcher_background. -->
 <vector xmlns:android="http://schemas.android.com/apk/res/android"
     android:width="108dp"
     android:height="108dp"
     android:viewportWidth="108"
     android:viewportHeight="108">
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M44.28,42.3 H50.52 A2.88,2.88 0 0 1 53.4,45.18 V75.42 A2.88,2.88 0 0 1 50.52,78.3 H44.28 A2.88,2.88 0 0 1 41.4,75.42 V45.18 A2.88,2.88 0 0 1 44.28,42.3 Z M32.28,54.3 H62.52 A2.88,2.88 0 0 1 65.4,57.18 V63.42 A2.88,2.88 0 0 1 62.52,66.3 H32.28 A2.88,2.88 0 0 1 29.4,63.42 V57.18 A2.88,2.88 0 0 1 32.28,54.3 Z" />
-    <path
-        android:fillColor="#FF07549C"
-        android:pathData="M51.6,42.3 a13.8,13.8 0 1 0 27.6,0 a13.8,13.8 0 1 0 -27.6,0 Z" />
-    <path
-        android:fillColor="#FF0BAF9B"
-        android:pathData="M53.4,42.3 a12,12 0 1 0 24,0 a12,12 0 1 0 -24,0 Z" />
-    <path
-        android:fillColor="#FFFFFFFF"
-        android:pathData="M59.4,42.3 a1.92,1.92 0 1 0 3.84,0 a1.92,1.92 0 1 0 -3.84,0 Z M63.48,42.3 a1.92,1.92 0 1 0 3.84,0 a1.92,1.92 0 1 0 -3.84,0 Z M67.56,42.3 a1.92,1.92 0 1 0 3.84,0 a1.92,1.92 0 1 0 -3.84,0 Z" />
+    <group
+        android:translateX="24.5"
+        android:translateY="33.3"
+        android:scaleX="0.36"
+        android:scaleY="0.36">
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:fillType="evenOdd"
+            android:pathData="M 12 8 Q 12 5 16 5 H 61 C 88 5 103 21 103 43 C 103 67 86 88 64 101 Q 49 110 32 110 H 4 Q 1 110 2 106 Z M 49 27 Q 47 27 47 29 V 44 H 32 Q 30 44 30 46 V 60 Q 30 62 32 62 H 47 V 77 Q 47 79 49 79 H 63 Q 65 79 65 77 V 62 H 80 Q 82 62 82 60 V 46 Q 82 44 80 44 H 65 V 29 Q 65 27 63 27 Z" />
+        <path
+            android:fillColor="#FFFFFFFF"
+            android:pathData="M 112 28 L 120 12 Q 123 7 129 7 H 158 Q 164 7 160 13 L 139 43 Q 133 51 119 57 Q 132 63 139 73 L 161 103 Q 166 110 158 110 H 130 Q 119 110 111 101 L 94 91 Q 118 61 112 28 Z" />
+    </group>
 </vector>
