@@ -102,7 +102,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
           <input value={draft.patientName} readOnly={Boolean(dependent)} onChange={(event) => set({ patientName: event.target.value })} onBlur={touch("patientName")} className={INPUT_CLASS} autoComplete="name" />
         </Field>
 
-        <Field label="Email" required fieldId="patientEmail" hint="Mã OTP gửi tới email này. Email cũng dùng để đăng nhập xem lại lịch hẹn." error={errorOf("patientEmail")} success={successOf("patientEmail", draft.patientEmail)}>
+        <Field label="Email" required fieldId="patientEmail" hint={flow.skipsOtp ? "Email cũng dùng để đăng nhập xem lại lịch hẹn." : "Mã OTP gửi tới email này. Email cũng dùng để đăng nhập xem lại lịch hẹn."} error={errorOf("patientEmail")} success={successOf("patientEmail", draft.patientEmail)}>
           <input value={draft.patientEmail} onChange={(event) => set({ patientEmail: event.target.value })} onBlur={touch("patientEmail")} type="email" autoComplete="email" inputMode="email" className={INPUT_CLASS} />
         </Field>
         {emailOtpAvailable ? null : (

@@ -53,7 +53,8 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
   const error = state.error || (state.step === "schedule" ? slotsError : "");
   // Lỗi và thông báo của luồng hiện thành thông báo nổi góc trên phải (lỗi có role=alert nên trình đọc màn hình vẫn đọc ngay).
   useMessageToast(error, "error");
-  useMessageToast(state.notice ?? "", "success");
+  // "Chưa gửi được OTP" là cảnh báo, không được hiện bằng thông báo thành công.
+  useMessageToast(state.notice ?? "", /^Chưa gửi được/.test(state.notice ?? "") ? "error" : "success");
 
   const summary = <MobileSummaryLine flow={flow} />;
   const bar = {
@@ -63,7 +64,7 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
       <ActionBar
         summary={summary}
         onBack={() => actions.goToStep("schedule")}
-        primaryLabel={flow.skipsOtp ? "Đặt lịch" : "Giữ lịch và gửi mã OTP"}
+        primaryLabel={flow.skipsOtp ? "Đặt lịch" : "Gửi mã OTP"}
         onPrimary={() => void actions.submitDetails()}
         loading={state.submitting}
         cooldownUntil={state.cooldownUntil}
