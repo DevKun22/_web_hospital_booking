@@ -13,6 +13,38 @@ const double appMainContentBottomInset = 24;
 
 enum AppStatusTone { success, warning, danger, info }
 
+/// Cặp màu chữ/nền theo tông trạng thái, dùng chung cho nhãn, thông báo, màn kết quả.
+extension AppStatusToneColors on AppStatusTone {
+  ({Color foreground, Color background}) colorsOf(BuildContext context) {
+    final c = context.colors;
+    return switch (this) {
+      AppStatusTone.success => (
+        foreground: c.success,
+        background: c.successContainer,
+      ),
+      AppStatusTone.warning => (
+        foreground: c.warning,
+        background: c.warningContainer,
+      ),
+      AppStatusTone.danger => (
+        foreground: c.danger,
+        background: c.dangerContainer,
+      ),
+      AppStatusTone.info => (foreground: c.info, background: c.infoContainer),
+    };
+  }
+
+  IconData get icon => switch (this) {
+    AppStatusTone.success => Icons.check_circle_outlined,
+    AppStatusTone.warning => Icons.error_outlined,
+    AppStatusTone.danger => Icons.cancel_outlined,
+    AppStatusTone.info => Icons.info_outline,
+  };
+}
+
+/// Kiểu nút hành động: chính (nền đặc), phụ (viền), nguy hiểm (nền đỏ).
+enum AppButtonVariant { primary, secondary, danger }
+
 class AppPrimaryButton extends StatelessWidget {
   const AppPrimaryButton({
     required this.label,
@@ -20,20 +52,19 @@ class AppPrimaryButton extends StatelessWidget {
     super.key,
     this.icon,
     this.loading = false,
+    this.variant = AppButtonVariant.primary,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool loading;
+  final AppButtonVariant variant;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
-    onPressed: loading ? null : onPressed,
-    style: FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(AppSize.primaryControlHeight),
-    ),
-    child: loading
+  Widget build(BuildContext context) {
+    final size = const Size.fromHeight(AppSize.primaryControlHeight);
+    final content = loading
         ? const SizedBox.square(
             dimension: 22,
             child: CircularProgressIndicator(strokeWidth: 2),
@@ -46,11 +77,36 @@ class AppPrimaryButton extends StatelessWidget {
                 Icon(icon),
                 const SizedBox(width: AppSpacing.xs),
               ],
-              Text(label),
+              Flexible(child: Text(label, textAlign: TextAlign.center)),
             ],
-          ),
-  );
+          );
+    final handler = loading ? null : onPressed;
+    return switch (variant) {
+      AppButtonVariant.primary => FilledButton(
+        onPressed: handler,
+        style: FilledButton.styleFrom(minimumSize: size),
+        child: content,
+      ),
+      AppButtonVariant.secondary => OutlinedButton(
+        onPressed: handler,
+        style: OutlinedButton.styleFrom(minimumSize: size),
+        child: content,
+      ),
+      AppButtonVariant.danger => FilledButton(
+        onPressed: handler,
+        style: FilledButton.styleFrom(
+          minimumSize: size,
+          backgroundColor: context.colors.danger,
+          foregroundColor: context.colors.surface,
+        ),
+        child: content,
+      ),
+    };
+  }
 }
+
+/// Mức bề mặt của thẻ: phẳng (nhóm thông tin), viền (mặc định), nổi (nội dung cần tách khỏi nền).
+enum AppSurfaceLevel { flat, outlined, raised }
 
 /// Consistent white content surface used by feature screens.
 class AppSurfaceCard extends StatelessWidget {
@@ -62,8 +118,10 @@ class AppSurfaceCard extends StatelessWidget {
     this.semanticLabel,
     this.backgroundColor,
     this.borderColor,
+    this.level = AppSurfaceLevel.outlined,
   });
 
+  final AppSurfaceLevel level;
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
@@ -73,20 +131,34 @@ class AppSurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = Card(
+    final colors = context.colors;
+    final radius = BorderRadius.circular(AppRadius.card);
+    final tinted = level == AppSurfaceLevel.flat;
+    Widget card = Card(
       clipBehavior: Clip.antiAlias,
-      color: backgroundColor,
-      shape: borderColor == null
+      color: backgroundColor ?? (tinted ? colors.surfaceMuted : null),
+      shape: (borderColor == null && !tinted)
           ? null
           : RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              side: BorderSide(color: borderColor!),
+              borderRadius: radius,
+              side: tinted && borderColor == null
+                  ? BorderSide.none
+                  : BorderSide(color: borderColor!),
             ),
       child: InkWell(
         onTap: onTap,
         child: Padding(padding: padding, child: child),
       ),
     );
+    if (level == AppSurfaceLevel.raised) {
+      card = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: AppShadow.soft,
+        ),
+        child: card,
+      );
+    }
     if (semanticLabel == null) return card;
     return Semantics(
       button: onTap != null,
@@ -282,21 +354,7 @@ class AppStatusBadge extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final (foreground, background) = switch (tone) {
-      AppStatusTone.success => (
-        context.colors.success,
-        context.colors.successContainer,
-      ),
-      AppStatusTone.warning => (
-        context.colors.warning,
-        context.colors.warningContainer,
-      ),
-      AppStatusTone.danger => (
-        context.colors.danger,
-        context.colors.dangerContainer,
-      ),
-      AppStatusTone.info => (context.colors.info, context.colors.infoContainer),
-    };
+    final (:foreground, :background) = tone.colorsOf(context);
 
     return DecoratedBox(
       decoration: BoxDecoration(
