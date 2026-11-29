@@ -186,7 +186,9 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(child: AppBrandMark(size: 56)),
+        const Center(
+          child: AppBrandLogo(variant: AppBrandLogoVariant.full, width: 200),
+        ),
         const SizedBox(height: AppSpacing.md),
         Text(
           onOtpStep ? 'Nhập mã 6 số' : 'Đăng nhập người khám',

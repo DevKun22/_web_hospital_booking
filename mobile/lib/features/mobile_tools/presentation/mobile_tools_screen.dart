@@ -117,7 +117,7 @@ class _DigitalPatientCard extends StatelessWidget {
       children: [
         Row(
           children: [
-            const AppBrandMark(size: 42),
+            const AppBrandMark(size: 42, onDark: true),
             const SizedBox(width: AppSpacing.sm),
             Expanded(
               child: Column(

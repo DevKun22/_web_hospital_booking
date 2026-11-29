@@ -18,7 +18,8 @@ const swatches = [
 // Trang xem thử bộ nhận diện để duyệt trước khi dùng rộng; không có trong điều hướng và không được lập chỉ mục.
 export default function BrandPreviewPage() {
   return (
-    <main className="mx-auto max-w-5xl space-y-10 px-4 py-10 text-[var(--dk-ink)]">
+    <main className="min-h-screen bg-[var(--dk-surface)] [&_.brand-logo__on-dark]:!hidden [&_.brand-logo__on-light]:!block">
+      <div className="mx-auto max-w-5xl space-y-10 px-4 py-10 text-[var(--dk-ink)]">
       <h1 className="text-3xl font-bold">Bộ nhận diện DevKunCare</h1>
 
       <section aria-labelledby="logo-heading" className="grid gap-6 md:grid-cols-2 [&>figure]:min-w-0 [&_.brand-logo__img]:!h-auto [&_.brand-logo__img]:max-w-full">
@@ -33,7 +34,7 @@ export default function BrandPreviewPage() {
           <BrandLogo variant="horizontal" size="sm" />
           <figcaption className="text-sm text-slate-600">logo-horizontal: thanh đầu trang (không kèm khẩu hiệu)</figcaption>
         </figure>
-        <figure className="rounded-2xl bg-[var(--footer-to)] p-6">
+        <figure className="rounded-2xl bg-[var(--dk-ink)] p-6">
           <BrandLogo variant="light" size="lg" />
           <figcaption className="mt-3 text-sm text-slate-200">logo-light: nền tối</figcaption>
         </figure>
@@ -66,6 +67,7 @@ export default function BrandPreviewPage() {
           ))}
         </ul>
       </section>
+    </div>
     </main>
   );
 }
