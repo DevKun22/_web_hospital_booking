@@ -29,3 +29,35 @@ export async function loadOptionalPatientSession(): Promise<PatientUser | null> 
     throw error;
   }
 }
+
+// Kết quả một lần hỏi "phiên còn không". Chỉ 401 mới nghĩa là đã đăng xuất; lỗi mạng hay lỗi máy chủ là "chưa biết", không được
+// coi như đăng xuất (người dùng đang nhập dở sẽ bị đưa về trang đăng nhập chỉ vì một lần mạng chập).
+export type SessionOutcome =
+  | { kind: "user"; user: PatientUser }
+  | { kind: "signed-out" }
+  | { kind: "unavailable" };
+
+/** Trạng thái phiên đang hiển thị. `unavailable` chỉ đúng khi chưa có người dùng nào được biết và lần kiểm tra đầu không trả lời được. */
+export type SessionSnapshot = { user: PatientUser | null; unavailable: boolean };
+
+export const initialSessionSnapshot: SessionSnapshot = { user: null, unavailable: false };
+
+export async function checkPatientSession(): Promise<SessionOutcome> {
+  try {
+    return { kind: "user", user: (await patientApiRequest<PatientUser>("/phien")).data };
+  } catch (error) {
+    return error instanceof PatientApiError && error.status === 401 ? { kind: "signed-out" } : { kind: "unavailable" };
+  }
+}
+
+export function applySessionOutcome(current: SessionSnapshot, outcome: SessionOutcome): SessionSnapshot {
+  switch (outcome.kind) {
+    case "user":
+      return { user: outcome.user, unavailable: false };
+    case "signed-out":
+      return { user: null, unavailable: false };
+    case "unavailable":
+      // Đã biết người dùng thì giữ nguyên, lần kiểm tra sau sẽ thử lại; chưa biết thì báo để giao diện cho thử lại.
+      return { user: current.user, unavailable: current.user === null };
+  }
+}

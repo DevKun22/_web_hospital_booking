@@ -42,6 +42,8 @@ export default function PatientLoginPage() {
           Đang kiểm tra phiên đăng nhập...
         </p>
       ) : (
+        <>
+        <h1 className="sr-only">Đăng nhập người khám</h1>
         <PatientLoginDialog
           open
           onClose={close}
@@ -49,6 +51,7 @@ export default function PatientLoginPage() {
           initialEmail={initialEmail}
           onSuccess={() => router.replace(readSafeNextPath())}
         />
+        </>
       )}
     </main>
   );

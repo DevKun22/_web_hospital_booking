@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect } from "react";
+import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, Loader2, LogOut } from "lucide-react";
@@ -42,12 +42,37 @@ function SidebarLink({ item, pathname, unread }: { item: PortalNavItem; pathname
 export function PatientPortalShell({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, loading, logout } = usePatientAuth();
+  const { user, loading, logout, sessionUnavailable, refreshUser } = usePatientAuth();
+  const [retrying, setRetrying] = useState(false);
   const unread = useUnreadNotificationCount(Boolean(user)).data ?? 0;
 
   useEffect(() => {
-    if (!loading && !user) router.replace(`/tai-khoan/dang-nhap?next=${encodeURIComponent(pathname)}`);
-  }, [loading, pathname, router, user]);
+    // Chưa kiểm tra được phiên (mất mạng, máy chủ lỗi) thì chưa đưa về đăng nhập: người dùng có thể vẫn đang đăng nhập.
+    if (!loading && !user && !sessionUnavailable) router.replace(`/tai-khoan/dang-nhap?next=${encodeURIComponent(pathname)}`);
+  }, [loading, pathname, router, sessionUnavailable, user]);
+
+  if (!loading && !user && sessionUnavailable) {
+    return (
+      <main className="public-site flex min-h-screen items-center justify-center bg-[var(--public-canvas)] px-4 text-[var(--public-ink)]">
+        <div className="w-full max-w-sm text-center" role="alert">
+          <p className="text-base font-semibold">Chưa kiểm tra được phiên đăng nhập</p>
+          <p className="mt-2 text-sm leading-6 text-[var(--public-text-soft)]">Bạn kiểm tra kết nối mạng rồi thử lại. Thông tin của bạn không bị mất.</p>
+          <button
+            type="button"
+            disabled={retrying}
+            onClick={async () => {
+              setRetrying(true);
+              await refreshUser();
+              setRetrying(false);
+            }}
+            className="public-button-primary mt-4 inline-flex min-h-11 items-center justify-center rounded-lg px-5 text-sm font-semibold disabled:opacity-60"
+          >
+            {retrying ? "Đang thử lại…" : "Thử lại"}
+          </button>
+        </div>
+      </main>
+    );
+  }
 
   if (loading || !user) {
     return (

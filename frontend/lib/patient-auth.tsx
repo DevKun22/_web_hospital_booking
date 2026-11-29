@@ -5,7 +5,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import type { PatientUser } from "@/lib/patient-portal-types";
 import { portalKeys } from "@/features/portal/keys";
 import { patientApiRequest } from "@/lib/patient-portal-api";
-import { patientSessionQueryKey } from "@/lib/patient-session-client";
+import {
+  applySessionOutcome,
+  checkPatientSession,
+  initialSessionSnapshot,
+  patientSessionQueryKey,
+  type SessionSnapshot,
+} from "@/lib/patient-session-client";
+import { SessionWarningDialog } from "@/components/patient/session-warning-dialog";
 import { clearStoredChatbotConversation } from "@/lib/chatbot-ui";
 
 type OtpChallenge = {
@@ -19,6 +26,8 @@ type OtpChallenge = {
 type PatientAuthContextValue = {
   user: PatientUser | null;
   loading: boolean;
+  /** Lần kiểm tra phiên đầu tiên không trả lời được (mất mạng, máy chủ lỗi): chưa biết đã đăng nhập hay chưa, không phải đã đăng xuất. */
+  sessionUnavailable: boolean;
   requestOtp: (email: string, terms?: PatientTermsPayload) => Promise<OtpChallenge>;
   verifyOtp: (challengeId: string, otp: string) => Promise<PatientUser>;
   logout: () => Promise<void>;
@@ -52,27 +61,33 @@ export const verifyPatientOtp = async (challengeId: string, otp: string) =>
 
 export function PatientAuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  const [user, setUser] = useState<PatientUser | null>(null);
+  const [session, setSession] = useState<SessionSnapshot>(initialSessionSnapshot);
   const [loading, setLoading] = useState(true);
   const [idleWarning, setIdleWarning] = useState(false);
   const [idleResetVersion, setIdleResetVersion] = useState(0);
   const lastServerActivityRef = useRef(0);
+  const sessionRef = useRef(session);
+  const user = session.user;
 
+  const commitSession = useCallback((next: SessionSnapshot) => {
+    sessionRef.current = next;
+    setSession(next);
+  }, []);
+
+  // Chỉ 401 mới là đã đăng xuất. Lỗi mạng hay lỗi máy chủ giữ nguyên người dùng đang biết (hoặc báo "chưa kiểm tra được" nếu chưa biết ai),
+  // để một lần mạng chập không đưa người dùng ra khỏi cổng và làm mất dữ liệu đang nhập.
   const refreshUser = useCallback(async () => {
-    try {
-      const profile = await patientFetch<PatientUser>("/phien");
-      setUser(profile);
+    const outcome = await checkPatientSession();
+    commitSession(applySessionOutcome(sessionRef.current, outcome));
+    if (outcome.kind === "user") {
       lastServerActivityRef.current = Date.now();
-      queryClient.setQueryData(patientSessionQueryKey, profile);
-      return profile;
-    } catch {
-      setUser(null);
+      queryClient.setQueryData(patientSessionQueryKey, outcome.user);
+    } else if (outcome.kind === "signed-out") {
       queryClient.setQueryData(patientSessionQueryKey, null);
-      return null;
-    } finally {
-      setLoading(false);
     }
-  }, [queryClient]);
+    setLoading(false);
+    return sessionRef.current.user;
+  }, [commitSession, queryClient]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => void refreshUser(), 0);
@@ -83,23 +98,23 @@ export function PatientAuthProvider({ children }: { children: React.ReactNode })
 
   const verifyOtp = useCallback(async (challengeId: string, otp: string) => {
     const user = await verifyPatientOtp(challengeId, otp);
-    setUser(user);
+    commitSession({ user, unavailable: false });
     setIdleWarning(false);
     lastServerActivityRef.current = Date.now();
     queryClient.setQueryData(patientSessionQueryKey, user);
     return user;
-  }, [queryClient]);
+  }, [commitSession, queryClient]);
 
   const logout = useCallback(async () => {
     // Dù máy chủ không phản hồi, vẫn xóa phiên phía trình duyệt.
     await patientApiRequest("/auth/logout", { method: "POST", allowEmpty: true }).catch(() => undefined);
     clearStoredChatbotConversation();
-    setUser(null);
+    commitSession({ user: null, unavailable: false });
     setIdleWarning(false);
     queryClient.setQueryData(patientSessionQueryKey, null);
     // Máy dùng chung: người đăng nhập kế tiếp không được thấy dữ liệu của người trước.
     queryClient.removeQueries({ queryKey: portalKeys.all });
-  }, [queryClient]);
+  }, [commitSession, queryClient]);
 
   useEffect(() => {
     if (!user) return;
@@ -156,50 +171,14 @@ export function PatientAuthProvider({ children }: { children: React.ReactNode })
   }, [refreshUser]);
 
   const value = useMemo(
-    () => ({ user, loading, requestOtp, verifyOtp, logout, refreshUser }),
-    [loading, logout, refreshUser, requestOtp, user, verifyOtp],
+    () => ({ user, loading, sessionUnavailable: session.unavailable, requestOtp, verifyOtp, logout, refreshUser }),
+    [loading, logout, refreshUser, requestOtp, session.unavailable, user, verifyOtp],
   );
 
   return (
     <PatientAuthContext.Provider value={value}>
       {children}
-      {user && idleWarning ? (
-        <div
-          className="fixed inset-0 z-[100] flex items-end justify-center bg-slate-950/35 p-4 backdrop-blur-[2px] sm:items-center"
-          role="dialog"
-          aria-modal="true"
-          aria-labelledby="patient-session-warning-title"
-        >
-          <div className="w-full max-w-md rounded-3xl border border-slate-200 bg-white p-6 text-slate-950 shadow-2xl dark:border-slate-700 dark:bg-slate-900 dark:text-slate-50">
-            <p
-              id="patient-session-warning-title"
-              className="text-lg font-bold"
-            >
-              Phiên sắp tự động đăng xuất
-            </p>
-            <p className="mt-2 text-sm leading-6 text-slate-600 dark:text-slate-300">
-              Bạn không thao tác trong một thời gian. Phiên sẽ kết thúc sau
-              khoảng 2 phút để bảo vệ thông tin sức khỏe.
-            </p>
-            <div className="mt-5 flex flex-col-reverse gap-2 sm:flex-row sm:justify-end">
-              <button
-                type="button"
-                onClick={() => void logout()}
-                className="min-h-11 rounded-xl border border-slate-200 px-4 text-sm font-semibold dark:border-slate-700"
-              >
-                Đăng xuất ngay
-              </button>
-              <button
-                type="button"
-                onClick={() => void continueSession()}
-                className="min-h-11 rounded-xl bg-blue-600 px-5 text-sm font-bold text-white hover:bg-blue-700"
-              >
-                Tiếp tục sử dụng
-              </button>
-            </div>
-          </div>
-        </div>
-      ) : null}
+      <SessionWarningDialog open={Boolean(user) && idleWarning} onContinue={() => void continueSession()} onLogout={() => void logout()} />
     </PatientAuthContext.Provider>
   );
 }
