@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 
-/// Một dòng thông tin ngắn trong [AppRecordCard].
+/// Một dòng thông tin ngắn (biểu tượng và chữ) trong [AppRecordCard].
 class AppRecordMeta {
   const AppRecordMeta(this.icon, this.label);
 
@@ -10,27 +10,44 @@ class AppRecordMeta {
   final String label;
 }
 
-/// Thẻ một bản ghi cá nhân (lịch hẹn, kết quả, đơn thuốc, hóa đơn, thông báo, người thân):
-/// ô dẫn đầu, tiêu đề, dòng phụ, nhãn trạng thái và các dòng thông tin ngắn.
+/// Dải nền nhạt cuối thẻ: biểu tượng, nội dung chính, phần phụ bên phải (ngày, biểu tượng tệp) và mũi tên.
+class AppRecordFooter {
+  const AppRecordFooter({
+    required this.icon,
+    required this.label,
+    this.trailing,
+  });
+
+  final IconData icon;
+  final String label;
+  final Widget? trailing;
+}
+
+/// Thẻ một bản ghi cá nhân (kết quả khám, đơn thuốc, hóa đơn, lịch hẹn...): hàng đầu có nhãn trạng thái và mã,
+/// tiêu đề, dòng phụ, các dòng thông tin ngắn, nội dung thêm tùy ý và dải cuối.
 class AppRecordCard extends StatelessWidget {
   const AppRecordCard({
     required this.title,
     super.key,
-    this.subtitle,
-    this.leading,
     this.badge,
+    this.code,
+    this.subtitles = const [],
     this.meta = const [],
+    this.extra,
+    this.footer,
     this.onTap,
     this.semanticLabel,
   });
 
   final String title;
-  final String? subtitle;
-  final Widget? leading;
   final Widget? badge;
 
-  /// Dòng thông tin ngắn (ngày giờ, nơi khám, số tiền...), tự xuống dòng khi chữ lớn.
+  /// Mã bản ghi hiện bên phải hàng đầu.
+  final String? code;
+  final List<String> subtitles;
   final List<AppRecordMeta> meta;
+  final Widget? extra;
+  final AppRecordFooter? footer;
   final VoidCallback? onTap;
   final String? semanticLabel;
 
@@ -41,68 +58,108 @@ class AppRecordCard extends StatelessWidget {
     return AppSurfaceCard(
       onTap: onTap,
       semanticLabel: semanticLabel,
-      child: Row(
+      child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (leading != null) ...[
-            leading!,
-            const SizedBox(width: AppSpacing.sm),
-          ],
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
+          if (badge != null || code != null)
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              spacing: AppSpacing.xs,
+              runSpacing: AppSpacing.xxs,
               children: [
-                Text(
-                  title,
-                  maxLines: 2,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleMedium,
-                ),
-                if (subtitle != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                    child: Text(
-                      subtitle!,
-                      maxLines: 2,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(color: colors.muted),
-                    ),
-                  ),
-                if (badge != null)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xs),
-                    child: badge!,
-                  ),
-                for (final item in meta)
-                  Padding(
-                    padding: const EdgeInsets.only(top: AppSpacing.xs),
-                    child: Row(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Icon(
-                          item.icon,
-                          size: AppIconSize.sm,
-                          color: colors.muted,
-                        ),
-                        const SizedBox(width: AppSpacing.xs),
-                        Expanded(
-                          child: Text(
-                            item.label,
-                            style: text.bodySmall?.copyWith(
-                              color: colors.textSoft,
-                            ),
-                          ),
-                        ),
-                      ],
+                ?badge,
+                if (code != null)
+                  Text(
+                    code!,
+                    style: text.labelMedium?.copyWith(
+                      color: colors.muted,
+                      fontWeight: AppFontWeight.strong,
                     ),
                   ),
               ],
             ),
+          if (badge != null || code != null)
+            const SizedBox(height: AppSpacing.sm),
+          Text(
+            title,
+            maxLines: 2,
+            overflow: TextOverflow.ellipsis,
+            style: text.titleMedium,
           ),
-          if (onTap != null)
+          for (final line in subtitles)
             Padding(
-              padding: const EdgeInsets.only(left: AppSpacing.xs),
-              child: Icon(Icons.chevron_right_outlined, color: colors.muted),
+              padding: const EdgeInsets.only(top: AppSpacing.hair),
+              child: Text(
+                line,
+                style: text.bodySmall?.copyWith(color: colors.muted),
+              ),
+            ),
+          for (final item in meta)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.xs),
+              child: Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Icon(item.icon, size: AppIconSize.sm, color: colors.primary),
+                  const SizedBox(width: AppSpacing.xs),
+                  Expanded(
+                    child: Text(
+                      item.label,
+                      style: text.labelMedium?.copyWith(
+                        color: colors.textSoft,
+                        fontWeight: AppFontWeight.strong,
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          if (footer != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: DecoratedBox(
+                decoration: BoxDecoration(
+                  color: colors.primarySoft,
+                  borderRadius: BorderRadius.circular(AppRadius.md),
+                ),
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Row(
+                    children: [
+                      Icon(
+                        footer!.icon,
+                        size: AppIconSize.md,
+                        color: colors.primaryDark,
+                      ),
+                      const SizedBox(width: AppSpacing.sm),
+                      Expanded(
+                        child: Text(
+                          footer!.label,
+                          style: text.bodyMedium?.copyWith(
+                            color: colors.primaryDark,
+                            fontWeight: AppFontWeight.strong,
+                          ),
+                        ),
+                      ),
+                      if (footer!.trailing != null) ...[
+                        const SizedBox(width: AppSpacing.xs),
+                        footer!.trailing!,
+                      ],
+                      if (onTap != null)
+                        Icon(
+                          Icons.chevron_right_outlined,
+                          color: colors.primaryDark,
+                        ),
+                    ],
+                  ),
+                ),
+              ),
+            ),
+          if (extra != null)
+            Padding(
+              padding: const EdgeInsets.only(top: AppSpacing.sm),
+              child: extra!,
             ),
         ],
       ),

@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -147,131 +149,38 @@ class _MedicalRecordCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: InkWell(
-      onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
-              children: [
-                const AppStatusBadge(
-                  label: 'Đã công bố',
-                  tone: AppStatusTone.success,
-                  icon: Icons.verified_outlined,
-                ),
-                const Spacer(),
-                Text(
-                  record.recordCode,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: AppFontWeight.strong,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              record.diagnosis ?? 'Kết quả khám đã được công bố',
-              maxLines: 2,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: AppFontWeight.strong,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xxs),
-            Text(
-              record.doctorName.isEmpty
-                  ? 'Bác sĩ phụ trách'
-                  : record.doctorName,
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (record.careUnit.isNotEmpty) ...[
-              const SizedBox(height: AppSpacing.hair),
-              Text(
-                record.careUnit,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-            if (record.isDependentRecord && record.patientName != null) ...[
-              const SizedBox(height: AppSpacing.xs),
-              _CareRecipientLabel(name: record.patientName!),
-            ],
-            const SizedBox(height: AppSpacing.md),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: Theme.of(context).colorScheme.primaryContainer,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.sm),
-                child: Row(
-                  children: [
-                    Icon(
-                      Icons.calendar_today_outlined,
-                      size: 20,
-                      color: Theme.of(context).colorScheme.primary,
-                    ),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
-                      child: Text(
-                        '${formatDateVi(record.appointmentDate)} · ${formatTimeRange(record.startTime, record.endTime)}',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                          fontWeight: AppFontWeight.strong,
-                        ),
-                      ),
-                    ),
-                    if (record.resultFile.available ||
-                        record.labResults.isNotEmpty)
-                      Icon(
-                        Icons.attach_file_outlined,
-                        size: 18,
-                        color: Theme.of(context).colorScheme.primary,
-                      ),
-                    const SizedBox(width: AppSpacing.xxs),
-                    const Icon(Icons.chevron_right_outlined),
-                  ],
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
+  Widget build(BuildContext context) => AppRecordCard(
+    onTap: onTap,
+    badge: const AppStatusBadge(
+      label: 'Đã công bố',
+      tone: AppStatusTone.success,
+      icon: Icons.verified_outlined,
     ),
-  );
-}
-
-class _CareRecipientLabel extends StatelessWidget {
-  const _CareRecipientLabel({required this.name});
-
-  final String name;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Icon(
-        Icons.family_restroom_outlined,
-        size: 17,
-        color: Theme.of(context).colorScheme.primary,
-      ),
-      const SizedBox(width: AppSpacing.xs),
-      Expanded(
-        child: Text(
-          'Người khám: $name',
-          style: Theme.of(
-            context,
-          ).textTheme.labelMedium?.copyWith(fontWeight: AppFontWeight.strong),
-        ),
-      ),
+    code: record.recordCode,
+    title: record.diagnosis ?? 'Kết quả khám đã được công bố',
+    subtitles: [
+      record.doctorName.isEmpty ? 'Bác sĩ phụ trách' : record.doctorName,
+      if (record.careUnit.isNotEmpty) record.careUnit,
     ],
+    meta: [
+      if (record.isDependentRecord && record.patientName != null)
+        AppRecordMeta(
+          Icons.family_restroom_outlined,
+          'Người khám: ${record.patientName}',
+        ),
+    ],
+    footer: AppRecordFooter(
+      icon: Icons.calendar_today_outlined,
+      label:
+          '${formatDateVi(record.appointmentDate)} · ${formatTimeRange(record.startTime, record.endTime)}',
+      trailing: record.resultFile.available || record.labResults.isNotEmpty
+          ? Icon(
+              Icons.attach_file_outlined,
+              size: AppIconSize.md,
+              color: context.colors.primaryDark,
+            )
+          : null,
+    ),
   );
 }
 

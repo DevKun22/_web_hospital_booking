@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -180,120 +182,65 @@ class _PrescriptionCard extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: InkWell(
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final items = prescription.items;
+    return AppRecordCard(
       onTap: onTap,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Row(
+      badge: const AppStatusBadge(
+        label: 'Đã phát hành',
+        tone: AppStatusTone.success,
+        icon: Icons.verified_outlined,
+      ),
+      code: prescription.prescriptionCode,
+      title: prescription.doctorName.isEmpty
+          ? 'Bác sĩ kê đơn'
+          : prescription.doctorName,
+      subtitles: [?prescription.specialization],
+      meta: [
+        if (prescription.isDependentPrescription &&
+            prescription.patientName != null)
+          AppRecordMeta(
+            Icons.family_restroom_outlined,
+            'Người khám: ${prescription.patientName}',
+          ),
+      ],
+      footer: AppRecordFooter(
+        icon: Icons.medication_liquid_outlined,
+        label: '${items.length} loại thuốc',
+        trailing: Text(
+          formatDateVi(prescription.appointmentDate),
+          style: text.bodyMedium?.copyWith(color: colors.primaryDark),
+        ),
+      ),
+      extra: items.isEmpty
+          ? null
+          : Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const AppStatusBadge(
-                  label: 'Đã phát hành',
-                  tone: AppStatusTone.success,
-                  icon: Icons.verified_outlined,
-                ),
-                const Spacer(),
-                Text(
-                  prescription.prescriptionCode,
-                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
-                    fontWeight: AppFontWeight.strong,
-                  ),
-                ),
-              ],
-            ),
-            const SizedBox(height: AppSpacing.md),
-            Text(
-              prescription.doctorName.isEmpty
-                  ? 'Bác sĩ kê đơn'
-                  : prescription.doctorName,
-              style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                fontWeight: AppFontWeight.strong,
-              ),
-            ),
-            if (prescription.specialization != null) ...[
-              const SizedBox(height: AppSpacing.xxs),
-              Text(
-                prescription.specialization!,
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                  color: Theme.of(context).colorScheme.onSurfaceVariant,
-                ),
-              ),
-            ],
-            if (prescription.isDependentPrescription &&
-                prescription.patientName != null) ...[
-              const SizedBox(height: AppSpacing.xs),
-              Row(
-                children: [
-                  Icon(
-                    Icons.family_restroom_outlined,
-                    size: 17,
-                    color: Theme.of(context).colorScheme.primary,
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  Expanded(
+                for (final item in items.take(2))
+                  Padding(
+                    padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
                     child: Text(
-                      'Người khám: ${prescription.patientName}',
-                      style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                        fontWeight: AppFontWeight.strong,
-                      ),
+                      '• ${item.medicineName}${item.usageSummary == null ? '' : ' — ${item.usageSummary}'}',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.bodyMedium?.copyWith(color: colors.textSoft),
                     ),
                   ),
-                ],
-              ),
-            ],
-            const SizedBox(height: AppSpacing.sm),
-            Row(
-              children: [
-                Icon(
-                  Icons.medication_liquid_outlined,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(
-                  child: Text(
-                    '${prescription.items.length} loại thuốc',
-                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                if (items.length > 2)
+                  Text(
+                    '+ ${items.length - 2} thuốc khác',
+                    style: text.bodySmall?.copyWith(
+                      color: colors.primary,
                       fontWeight: AppFontWeight.strong,
                     ),
                   ),
-                ),
-                Text(formatDateVi(prescription.appointmentDate)),
-                const SizedBox(width: AppSpacing.xxs),
-                const Icon(Icons.chevron_right_outlined),
               ],
             ),
-            if (prescription.items.isNotEmpty) ...[
-              const Divider(height: 24),
-              for (final item in prescription.items.take(2))
-                Padding(
-                  padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
-                  child: Text(
-                    '• ${item.medicineName}${item.usageSummary == null ? '' : ' — ${item.usageSummary}'}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                  ),
-                ),
-              if (prescription.items.length > 2)
-                Text(
-                  '+ ${prescription.items.length - 2} thuốc khác',
-                  style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: AppFontWeight.strong,
-                  ),
-                ),
-            ],
-          ],
-        ),
-      ),
-    ),
-  );
+    );
+  }
 }
 
 class _PrescriptionsLoading extends StatelessWidget {

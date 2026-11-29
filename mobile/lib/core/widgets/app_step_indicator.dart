@@ -99,19 +99,13 @@ class _Line extends StatelessWidget {
   Widget build(BuildContext context) => SizedBox(
     height: AppStepIndicator._circle,
     child: visible
-        ? Center(
-            child: Container(height: 2, color: reached ? color : idle),
-          )
+        ? Center(child: Container(height: 2, color: reached ? color : idle))
         : null,
   );
 }
 
 class _Dot extends StatelessWidget {
-  const _Dot({
-    required this.number,
-    required this.done,
-    required this.current,
-  });
+  const _Dot({required this.number, required this.done, required this.current});
 
   final int number;
   final bool done;

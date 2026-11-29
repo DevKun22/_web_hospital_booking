@@ -2,9 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_entity_card.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_entity_row.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_menu_group.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_result_view.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_step_indicator.dart';
@@ -30,8 +29,8 @@ Widget _gallery() => SingleChildScrollView(
     children: [
       AppRecordCard(
         title: _longText,
-        subtitle: _longText,
-        leading: const AppEntityMark(name: 'Khoa Tim mạch'),
+        subtitles: const [_longText],
+        code: 'HS-2026-0001',
         badge: const AppStatusBadge(
           label: 'Đang chờ xác nhận lịch khám',
           tone: AppStatusTone.warning,
@@ -41,22 +40,21 @@ Widget _gallery() => SingleChildScrollView(
           AppRecordMeta(Icons.event_outlined, _longText),
           AppRecordMeta(Icons.place_outlined, _longText),
         ],
+        footer: const AppRecordFooter(
+          icon: Icons.calendar_today_outlined,
+          label: _longText,
+          trailing: Icon(Icons.attach_file_outlined),
+        ),
+        extra: const Text(_longText),
         onTap: () {},
       ),
       const SizedBox(height: 12),
-      AppEntityCard(
+      AppEntityRow(
         leading: const AppEntityMark(name: 'Khoa Nhi'),
         title: _longText,
         subtitle: _longText,
-        chips: const [
-          AppStatusBadge(
-            label: 'Còn lịch hôm nay',
-            tone: AppStatusTone.success,
-          ),
-          AppStatusBadge(label: 'Có bảo hiểm y tế', tone: AppStatusTone.info),
-        ],
-        actionLabel: 'Đặt khám',
-        onAction: () {},
+        meta: const AppRatingLine(rating: 4.9, count: 128, extra: _longText),
+        onTap: () {},
       ),
       const SizedBox(height: 12),
       const AppStepIndicator(
@@ -64,29 +62,6 @@ Widget _gallery() => SingleChildScrollView(
         current: 2,
       ),
       const SizedBox(height: 12),
-      AppMenuGroup(
-        title: 'Y tế của tôi',
-        items: [
-          AppMenuItem(
-            icon: Icons.event_outlined,
-            label: _longText,
-            value: 'Giá trị dài của mục',
-            onTap: () {},
-          ),
-          AppMenuItem(
-            icon: Icons.notifications_outlined,
-            label: 'Nhận thông báo',
-            switchValue: true,
-            onSwitch: (_) {},
-          ),
-          AppMenuItem(
-            icon: Icons.logout,
-            label: 'Đăng xuất',
-            danger: true,
-            onTap: () {},
-          ),
-        ],
-      ),
       const SizedBox(height: 12),
       const AppSurfaceCard(level: AppSurfaceLevel.flat, child: Text('Phẳng')),
       const SizedBox(height: 12),
