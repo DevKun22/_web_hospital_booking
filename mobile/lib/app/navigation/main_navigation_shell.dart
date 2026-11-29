@@ -337,19 +337,22 @@ class _NavigationItem extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: selected
-                        ? context.colors.primary
-                        : context.colors.muted,
-                    height: 1.15,
-                    fontWeight: selected
-                        ? AppFontWeight.strong
-                        : AppFontWeight.medium,
+                // Thu nhỏ vừa đủ thay vì cắt mép: nhãn "Trang chủ", "Tài khoản" sát mép thanh ở cỡ chữ chú thích 12.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    destination.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: selected
+                          ? context.colors.primary
+                          : context.colors.muted,
+                      height: 1.15,
+                      fontWeight: selected
+                          ? AppFontWeight.strong
+                          : AppFontWeight.medium,
+                    ),
                   ),
                 ),
               ],
