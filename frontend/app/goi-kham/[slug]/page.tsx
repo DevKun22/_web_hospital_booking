@@ -7,7 +7,7 @@ import { CatalogHeader } from "@/components/public/catalog-parts";
 import { BookingSteps } from "@/components/public/booking-steps";
 import { StickyAnchorNav } from "@/components/public/sticky-anchor-nav";
 import { AskKunButton } from "@/components/public/ask-kun-button";
-import { PackageCard } from "@/features/packages/components/package-card";
+import { PackageEntityCard } from "@/components/public/entity-cards";
 import type { PublicPackageCatalogResponse } from "@/components/public/public-home-types";
 import { serverApiRequest } from "@/lib/server-api";
 import {
@@ -89,12 +89,6 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
   );
   const includedItems = packageItem.items.filter((item) => item.included);
   const additionalItems = packageItem.items.filter((item) => !item.included);
-  // Ô số liệu thật dưới dải xanh; ô nào không có dữ liệu thì không hiện.
-  const facts = [
-    includedItems.length ? { label: "Hạng mục đã gồm", value: String(includedItems.length) } : null,
-    packageItem.resultTime ? { label: "Có kết quả", value: packageItem.resultTime } : null,
-    packageItem.audience?.length ? { label: "Nên làm", value: packageItem.audience[0] } : null,
-  ].filter((fact): fact is { label: string; value: string } => fact !== null);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "MedicalWebPage",
@@ -152,19 +146,9 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
 
       <div className="ui-container relative z-10 grid grid-cols-[minmax(0,1fr)] min-w-0 gap-6 pb-8 pt-5 sm:pb-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8 lg:pt-0">
         <div className="min-w-0 lg:-mt-20">
-          {facts.length ? (
-            <ul className="flex flex-wrap gap-3">
-              {facts.map((fact) => (
-                <li key={fact.label} className="min-w-[9rem] flex-1 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-3 shadow-sm">
-                  <p className="text-sm text-[var(--public-muted)]">{fact.label}</p>
-                  <p className="mt-0.5 line-clamp-2 text-base font-semibold text-[var(--public-ink)]">{fact.value}</p>
-                </li>
-              ))}
-            </ul>
-          ) : null}
           <StickyAnchorNav items={[...(packageItem.audience?.length ? [{ id: "doi-tuong", label: "Đối tượng nên làm" }] : []), { id: "hang-muc", label: "Hạng mục" }, ...(packageItem.faq?.length ? [{ id: "hoi-dap", label: "Hỏi đáp" }] : []), { id: "quy-trinh", label: "Cách đặt lịch" }]} />
           {packageItem.image ? (
-            <SmartImage src={packageItem.image} alt={packageItem.name} width={960} height={540} fetchPriority="high" decoding="async" className="mt-5 aspect-[16/9] w-full max-w-2xl rounded-xl border border-[var(--public-border)] object-cover" />
+            <SmartImage src={packageItem.image} alt={packageItem.name} width={960} height={540} fetchPriority="high" decoding="async" className="mt-5 aspect-[21/9] max-h-72 w-full rounded-xl object-cover border border-[var(--public-border)] object-cover" />
           ) : null}
 
           {packageItem.audience?.length ? (
@@ -247,7 +231,7 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
                 <Link href={`/goi-kham?chuyen-khoa=${packageItem.department?.id || ""}`} className="text-sm font-semibold text-[var(--public-primary)] underline underline-offset-4">Xem tất cả</Link>
               </div>
               <ul className="mt-3 grid gap-4 sm:grid-cols-2">
-                {relatedPackages.map((item) => <li key={item.id}><PackageCard item={item} /></li>)}
+                {relatedPackages.map((item) => <li key={item.id}><PackageEntityCard item={item} /></li>)}
               </ul>
             </section>
           ) : null}

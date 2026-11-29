@@ -6,7 +6,7 @@ import Link from "next/link";
 import { AskKunButton } from "@/components/public/ask-kun-button";
 import { AnchorNav, IntroSections, TrustLine } from "@/components/public/catalog-content";
 import { sectionAnchors } from "@/lib/section-anchors";
-import { PublicBreadcrumb } from "@/components/public/public-page-layout";
+import { CatalogHeader } from "@/components/public/catalog-parts";
 import type {
   PublicDepartment,
   PublicDepartmentOverview,
@@ -111,23 +111,27 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd) }} />
 
-      <section className="ui-container py-5 sm:py-8">
-        <PublicBreadcrumb current={department.name} />
+      <CatalogHeader
+        brand
+        current={department.name}
+        title={department.name}
+        description={description}
+        trail={[{ label: "Chuyên khoa", href: "/chuyen-khoa" }]}
+      >
+        <div className="flex flex-wrap gap-2 text-sm font-medium">
+          <span className="rounded-full border border-white/50 px-3 py-1">{summary.doctorCount} bác sĩ có lịch</span>
+          {summary.packageCount ? <span className="rounded-full border border-white/50 px-3 py-1">{summary.packageCount} gói khám</span> : null}
+          {summary.reviewSummary.count ? <span className="rounded-full border border-white/50 px-3 py-1">★ {summary.reviewSummary.averageRating.toFixed(1)} ({summary.reviewSummary.count})</span> : null}
+        </div>
+      </CatalogHeader>
 
+      <section className="ui-container py-5 sm:py-8">
         <div className="grid grid-cols-[minmax(0,1fr)] gap-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
           <div className="min-w-0">
-            <header>
-              <h1 className="text-2xl font-bold sm:text-3xl">{department.name}</h1>
-              <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--public-text-soft)]">{description}</p>
-              <TrustLine updatedAt={department.contentUpdatedAt} reviewerName={department.contentReviewerName} />
-              <p className="mt-3 text-sm text-[var(--public-muted)]">
-                {summary.doctorCount} bác sĩ có lịch · {summary.packageCount} gói khám · {summary.availableSlotCount} khung giờ trong 14 ngày
-                {summary.reviewSummary.count ? ` · ${summary.reviewSummary.averageRating.toFixed(1)} sao (${summary.reviewSummary.count} đánh giá)` : ""}
-              </p>
-              {department.image ? (
-                <SmartImage src={department.image} alt={department.name} decoding="async" fetchPriority="high" className="mt-5 aspect-[2/1] w-full rounded-2xl object-cover" />
-              ) : null}
-            </header>
+            <TrustLine updatedAt={department.contentUpdatedAt} reviewerName={department.contentReviewerName} />
+            {department.image ? (
+              <SmartImage src={department.image} alt={department.name} decoding="async" fetchPriority="high" className="mt-4 aspect-[21/9] max-h-72 w-full rounded-2xl object-cover" />
+            ) : null}
 
         <AnchorNav items={[...anchors.map((item) => ({ id: item.id, label: item.title })), { id: "goi-kham", label: "Gói khám" }, { id: "bac-si", label: "Bác sĩ" }]} />
         <IntroSections sections={department.sections} />

@@ -6,11 +6,8 @@ import { Check, Loader2, MapPin, Star } from "lucide-react";
 import { TrustLine } from "@/components/public/catalog-content";
 import { DayStrip } from "@/features/booking/components/day-strip";
 import { groupSlotsByPeriod } from "@/features/booking/dates";
-import { doctorDisplayName, doctorInitial } from "@/lib/doctor";
-import { formatCurrency } from "@/lib/format";
 import { type PublicSlot, usePublicAvailableSlots } from "@/lib/public-slots-query";
 import type { DoctorProfile } from "@/lib/types";
-import { SmartImage } from "@/components/ui/smart-image";
 export type { PublicSlot };
 
 type DoctorDetailClientProps = {
@@ -55,20 +52,7 @@ export function DoctorDetailClient({ doctor, initialDate, initialSlots }: Doctor
   return (
     <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
       <article className="min-w-0">
-        <header className="flex items-start gap-4">
-          {doctor.user.avatar ? (
-            <SmartImage src={doctor.user.avatar} alt={doctor.user.fullName} decoding="async" fetchPriority="high" className="h-24 w-24 shrink-0 rounded-full object-cover" />
-          ) : (
-            <span className="flex h-24 w-24 shrink-0 items-center justify-center rounded-full bg-[var(--public-surface-muted)] text-4xl font-semibold text-[var(--public-primary-dark)]" aria-hidden="true">{doctorInitial(doctor.user.fullName)}</span>
-          )}
-          <div className="min-w-0">
-            <h1 className="text-2xl font-bold sm:text-3xl">{doctorDisplayName(doctor)}</h1>
-            <p className="mt-1 text-base text-[var(--public-text-soft)]">{doctor.department.name}{doctor.specialization ? ` · ${doctor.specialization}` : ""}</p>
-            <p className="mt-0.5 text-sm text-[var(--public-muted)]">{doctor.experience || 0} năm kinh nghiệm</p>
-            <TrustLine updatedAt={doctor.profileUpdatedAt} reviewerName={doctor.profileReviewerName} subject="Hồ sơ" />
-            <p className="mt-2 text-xl font-bold tabular-nums text-[var(--public-primary-dark)]">{formatCurrency(doctor.consultationFee)} <span className="text-sm font-normal text-[var(--public-muted)]">phí khám</span></p>
-          </div>
-        </header>
+        <TrustLine updatedAt={doctor.profileUpdatedAt} reviewerName={doctor.profileReviewerName} subject="Hồ sơ" />
 
         {doctor.motto ? (
           <blockquote className="mt-6 border-l-4 border-[var(--public-primary)] bg-[var(--public-primary-soft)] px-4 py-3 text-base text-[var(--public-ink)]">

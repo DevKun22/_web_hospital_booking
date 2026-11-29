@@ -2,7 +2,9 @@ import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { DoctorDetailClient, type PublicSlot } from "@/components/public/doctor-detail-client";
-import { PublicBreadcrumb } from "@/components/public/public-page-layout";
+import { CatalogHeader } from "@/components/public/catalog-parts";
+import { SmartImage } from "@/components/ui/smart-image";
+import { formatCurrency } from "@/lib/format";
 import { getVietnamDateInput } from "@/lib/date";
 import { serverApiRequest } from "@/lib/server-api";
 import { absoluteUrl, buildBreadcrumbJsonLd, buildNoIndexMetadata, buildOpenGraph, cleanText, jsonLdString, truncateText } from "@/lib/seo";
@@ -58,6 +60,9 @@ export default async function PublicDoctorDetailPage({ params }: PageProps) {
   }).catch(() => []);
   const name = doctorDisplayName(doctor);
   const canonicalPath = `/bac-si/${canonicalSlug}`;
+  // Khoa và chuyên môn hay trùng nhau ("Khoa nhi" và "nhi"): chỉ nêu chuyên môn khi nó thêm thông tin.
+  const specialty = doctor.specialization?.trim();
+  const specialtyLine = specialty && !doctor.department.name.toLowerCase().includes(specialty.toLowerCase()) ? `${doctor.department.name} · ${specialty}` : doctor.department.name;
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "Physician",
@@ -87,8 +92,18 @@ export default async function PublicDoctorDetailPage({ params }: PageProps) {
     <main className="min-h-screen bg-[var(--public-canvas)] text-[var(--public-ink)]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd) }} />
+      <CatalogHeader brand current={name} title={name} trail={[{ label: "Bác sĩ", href: "/bac-si" }]}>
+        <div className="flex flex-wrap items-center gap-3">
+          {doctor.user.avatar ? <SmartImage src={doctor.user.avatar} alt="" decoding="async" fetchPriority="high" className="h-16 w-16 shrink-0 rounded-full border-2 border-white/60 object-cover object-top" /> : null}
+          <div className="flex flex-wrap gap-2 text-sm font-medium">
+            <span className="rounded-full border border-white/50 px-3 py-1">{specialtyLine}</span>
+            {doctor.experience ? <span className="rounded-full border border-white/50 px-3 py-1">{doctor.experience} năm kinh nghiệm</span> : null}
+            {doctor.reviewSummary?.count ? <span className="rounded-full border border-white/50 px-3 py-1">★ {doctor.reviewSummary.averageRating.toFixed(1)} ({doctor.reviewSummary.count})</span> : null}
+            <span className="rounded-full border border-white/50 px-3 py-1">Phí khám {formatCurrency(doctor.consultationFee)}</span>
+          </div>
+        </div>
+      </CatalogHeader>
       <section className="ui-container py-5 sm:py-7">
-        <PublicBreadcrumb current={name} />
         <DoctorDetailClient doctor={doctor} initialDate={today} initialSlots={slots} />
       </section>
     </main>
