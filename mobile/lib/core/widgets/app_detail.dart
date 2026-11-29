@@ -185,7 +185,12 @@ class AppDetailSection extends StatelessWidget {
             children: [
               Expanded(child: Text(title, style: text.titleSmall)),
               if (actionLabel != null)
-                TextButton(onPressed: onAction, child: Text(actionLabel!)),
+                Flexible(
+                  child: TextButton(
+                    onPressed: onAction,
+                    child: Text(actionLabel!, textAlign: TextAlign.center),
+                  ),
+                ),
             ],
           ),
           const SizedBox(height: AppSpacing.xs),
