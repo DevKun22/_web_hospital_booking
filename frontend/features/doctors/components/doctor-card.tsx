@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { Star } from "lucide-react";
-import { doctorInitial } from "@/lib/doctor";
+import { doctorBookingAction, doctorInitial } from "@/lib/doctor";
 import { getVietnamDateInput } from "@/lib/date";
 import { formatCurrency, formatShortDate } from "@/lib/format";
 import { getPublicDoctorPath } from "@/lib/public-routes";
@@ -15,17 +15,11 @@ export function DoctorCard({ doctor, index = 0 }: { doctor: DoctorProfile; index
   const slots = doctor.todayAvailableSlots || [];
   const total = doctor.todayAvailableSlots?.length || 0;
   const next = doctor.nextAvailableSlot;
-  const bookingBase = `/dat-lich?departmentId=${doctor.department.id}&doctorId=${doctor.id}`;
+  const today = getVietnamDateInput();
+  const { href: primaryHref, label: primaryLabel, slotHref } = doctorBookingAction(doctor, today);
+  const primary = { href: primaryHref, label: primaryLabel };
   const reviews = doctor.reviewSummary;
   const profileHref = getPublicDoctorPath(doctor);
-  // Đặt thẳng một giờ: luồng đặt lịch đọc sẵn ngày và giờ từ địa chỉ (chỉ nhận khi có trong danh mục).
-  const slotHref = (date: string, slotId: string) => `${bookingBase}&date=${date}&timeSlotId=${slotId}`;
-  const today = getVietnamDateInput();
-  const primary = slots.length
-    ? { href: slotHref(today, slots[0].id), label: `Đặt giờ ${formatTime(slots[0].startTime)}` }
-    : next
-      ? { href: next.id ? slotHref(next.date.slice(0, 10), next.id) : `${bookingBase}&date=${next.date.slice(0, 10)}`, label: "Đặt sớm nhất" }
-      : { href: bookingBase, label: "Đặt lịch" };
   return (
     <li style={{ "--i": index } as React.CSSProperties} className="catalog-rise group flex flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] shadow-sm transition hover:border-[var(--public-primary)] hover:shadow-md motion-reduce:transition-none">
       <div className="flex md:flex-col">

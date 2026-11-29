@@ -48,11 +48,11 @@ export function PublicHomeView({ data, loading, error, articles }: PublicHomeVie
   if (on(sections?.departments) && (loading || data.departments.length)) {
     blocks.push({ key: "departments", top: SURFACE, bottom: SURFACE, node: <DepartmentsSection departments={data.departments.slice(0, limit(sections?.departments.limit, 8))} config={sections?.departments} loading={loading} /> });
   }
-  if (on(sections?.packages) && (loading || data.packages.length)) {
-    blocks.push({ key: "packages", top: CANVAS, bottom: SOFT, node: <PackagesSection packages={data.packages.slice(0, limit(sections?.packages.limit, 3))} config={sections?.packages} loading={loading} /> });
-  }
   if (on(sections?.doctors) && (loading || data.doctors.length)) {
     blocks.push({ key: "doctors", top: CANVAS, bottom: CANVAS, node: <DoctorsSection doctors={data.doctors.slice(0, limit(sections?.doctors.limit, 6))} config={sections?.doctors} loading={loading} /> });
+  }
+  if (on(sections?.packages) && (loading || data.packages.length)) {
+    blocks.push({ key: "packages", top: CANVAS, bottom: SOFT, node: <PackagesSection packages={data.packages.slice(0, limit(sections?.packages.limit, 3))} config={sections?.packages} loading={loading} /> });
   }
   if (articles?.items?.length) blocks.push({ key: "articles", top: SURFACE, bottom: SURFACE, node: <HomeArticles articles={articles} /> });
   if (data.faqs.length) blocks.push({ key: "faq", top: SURFACE, bottom: SURFACE, node: <SupportSection faqs={data.faqs} /> });
