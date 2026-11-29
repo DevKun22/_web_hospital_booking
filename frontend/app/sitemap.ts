@@ -62,6 +62,10 @@ async function fetchPublicData<T>(path: string): Promise<T | null> {
   }
 }
 
+// Dựng lại mỗi giờ. Khi lúc đó API không trả lời (gói miễn phí hay ngủ), ném lỗi để Next giữ bản sitemap tốt gần nhất thay vì
+// lưu một bản thiếu toàn bộ URL động trong cả giờ. Lúc build thì không ném để không làm hỏng việc triển khai.
+export const revalidate = 3600;
+
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const [articles, departments, doctors, packages] = await Promise.all([
     fetchPublicData<PublicArticleList>("/articles?limit=30"),
@@ -69,6 +73,11 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     fetchPublicData<PublicDoctor[]>("/doctors?seo=slug-v1"),
     fetchPublicData<PublicPackage[]>("/packages"),
   ]);
+
+  const incomplete = !articles || !departments || !doctors || !packages;
+  if (incomplete && process.env.NEXT_PHASE !== "phase-production-build") {
+    throw new Error("Không tải đủ dữ liệu để dựng sitemap");
+  }
 
   const staticRoutes: MetadataRoute.Sitemap = [
     route("/", "daily", 1),

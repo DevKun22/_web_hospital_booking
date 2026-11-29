@@ -13,11 +13,13 @@ export default async function PaymentReturnPage({ searchParams }: PaymentReturnP
   // Trạng thái do backend gắn vào sau khi đã xác thực chữ ký cổng thanh toán.
   // Đây chỉ là gợi ý hiển thị; trạng thái chuẩn nằm ở mục Hóa đơn.
   const status = firstValue(params.status);
+  // Tham số trên đường dẫn ai cũng dựng được nên trang này không khẳng định "đã thanh toán": chỉ nói cổng báo gì và dẫn tới Hóa đơn,
+  // nơi có trạng thái chính thức.
   const heading =
-    status === "success" ? "Thanh toán thành công" : status === "failed" ? "Thanh toán chưa thành công" : status === "error" ? "Chưa xác nhận được giao dịch" : "Đã quay lại từ cổng thanh toán";
+    status === "success" ? "Cổng thanh toán báo giao dịch thành công" : status === "failed" ? "Thanh toán chưa thành công" : status === "error" ? "Chưa xác nhận được giao dịch" : "Đã quay lại từ cổng thanh toán";
   const description =
     status === "success"
-      ? "Hóa đơn của bạn đã được ghi nhận thanh toán."
+      ? "Hóa đơn sẽ được cập nhật sau khi hệ thống đối soát xong. Bạn xem trạng thái chính thức trong mục Hóa đơn."
       : status === "failed"
         ? "Giao dịch bị hủy hoặc bị từ chối. Bạn có thể thử lại trong mục Hóa đơn."
         : status === "error"
