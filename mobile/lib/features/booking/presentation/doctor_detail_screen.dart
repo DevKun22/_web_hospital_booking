@@ -160,7 +160,9 @@ class _DoctorDetailContent extends StatelessWidget {
             children: [
               Expanded(
                 child: Text(
-                  'Xem ${doctor.departmentName}',
+                  doctor.departmentName.toLowerCase().startsWith('khoa')
+                      ? 'Xem ${doctor.departmentName}'
+                      : 'Xem chuyên khoa ${doctor.departmentName}',
                   style: text.labelLarge,
                 ),
               ),
