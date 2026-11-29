@@ -3,7 +3,8 @@
 import { useMemo } from "react";
 import { CatalogHeader, CatalogStatusBar, ChatbotHint } from "@/components/public/catalog-parts";
 import { PublicEmptyState } from "@/components/public/public-page-layout";
-import { DoctorCard } from "@/features/doctors/components/doctor-card";
+import { DoctorEntityCard } from "@/components/public/entity-cards";
+import { getVietnamDateInput } from "@/lib/date";
 import { DoctorFilterBar } from "@/features/doctors/components/doctor-filter-bar";
 import { DoctorPagination } from "@/features/doctors/components/doctor-pagination";
 import { PAGE_SIZE } from "@/features/doctors/filters";
@@ -13,6 +14,7 @@ import { usePublicDepartments, usePublicDoctorCatalog } from "@/lib/public-lists
 const messageOf = (error: unknown) => (error instanceof Error ? error.message : "");
 
 export function DoctorCatalog() {
+  const today = getVietnamDateInput();
   const state = useDoctorFilters();
   const { filters, setPage, reset, update, setSearchInput } = state;
 
@@ -69,7 +71,7 @@ export function DoctorCatalog() {
             </ul>
           ) : doctors.length ? (
             <ul aria-busy={refreshing} className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${refreshing ? "opacity-70" : ""}`}>
-              {doctors.map((doctor, index) => <DoctorCard key={doctor.id} doctor={doctor} index={index} />)}
+              {doctors.map((doctor, index) => <li key={doctor.id} style={{ "--i": index } as React.CSSProperties} className="catalog-rise"><DoctorEntityCard doctor={doctor} today={today} /></li>)}
             </ul>
           ) : (
             <PublicEmptyState>Chưa tìm thấy bác sĩ phù hợp. Thử từ khóa hoặc chuyên khoa khác.</PublicEmptyState>

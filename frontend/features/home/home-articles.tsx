@@ -1,12 +1,10 @@
 import Link from "next/link";
-import { HomeCard } from "@/features/home/home-card";
+import { ArticleEntityCard } from "@/components/public/entity-cards";
 import { SectionTitle } from "@/features/home/home-sections";
 import type { PublicArticleList } from "@/lib/types";
 
 const MAX_CATEGORIES = 5;
 const MAX_ARTICLES = 4;
-
-const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN") : "");
 
 // Mục kiến thức sức khỏe ở trang chủ: các bài mới nhất dùng chung khung thẻ với chuyên khoa, bác sĩ, gói khám (ảnh bìa, nhãn danh mục, tiêu đề,
 // bác sĩ duyệt và ngày, nút Đọc bài). Nhờ Kun tóm tắt nằm ở trang bài viết. Dữ liệu tải trên máy chủ cùng trang; chưa có bài nào được xuất bản thì ẩn hẳn mục.
@@ -34,22 +32,8 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
           </nav>
         ) : null}
 
-        <ul data-reveal-group="up" className="m-hscroll mt-4 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-[2fr_1fr_1fr_1fr]">
-          {items.map((article, index) => (
-            <li key={article.id}>
-              <HomeCard
-                href={`/kien-thuc/${article.slug}`}
-                title={article.title}
-                image={article.coverImage}
-                tag={article.category || "Kiến thức sức khỏe"}
-                meta={formatDate(article.publishedAt ?? article.reviewedAt)}
-                subline={article.reviewerName ? `${article.reviewerName} duyệt` : null}
-                lead={index === 0}
-                summary={article.summary}
-                cta={{ label: "Đọc bài" }}
-              />
-            </li>
-          ))}
+        <ul data-reveal-group="up" className="m-hscroll mt-4 sm:mt-6 sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">
+          {items.map((article) => <li key={article.id}><ArticleEntityCard article={article} /></li>)}
         </ul>
       </div>
     </section>

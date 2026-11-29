@@ -4,11 +4,8 @@ import { ChevronRight } from "lucide-react";
 import type { PublicHomeData } from "@/components/public/public-home-types";
 import { safeHref } from "@/lib/safe-href";
 import { AskKunBanner } from "@/components/public/ask-kun-banner";
-import { HomeCard } from "@/features/home/home-card";
-import { doctorBookingAction, doctorDisplayName } from "@/lib/doctor";
+import { DepartmentEntityCard, DoctorEntityCard, PackageEntityCard } from "@/components/public/entity-cards";
 import { getVietnamDateInput } from "@/lib/date";
-import { getPublicDoctorPath } from "@/lib/public-routes";
-import { formatCurrency, formatShortDate } from "@/lib/format";
 import { SmartImage } from "@/components/ui/smart-image";
 import type { Banner, DoctorProfile, HomePageConfigValue, HomePageSectionConfig, MedicalPackage, PublicFAQ } from "@/lib/types";
 
@@ -66,45 +63,6 @@ function Skeleton({ count = 3 }: { count?: number }) {
   );
 }
 
-const timeOf = (value: string) => value.slice(0, 5);
-
-const SLOT_CHIPS = 2;
-
-function HomeDoctorCard({ doctor, today }: { doctor: DoctorProfile; today: string }) {
-  const reviews = doctor.reviewSummary;
-  const todaySlots = doctor.todayAvailableSlots ?? [];
-  const slots = todaySlots.length;
-  const next = doctor.nextAvailableSlot;
-  const action = doctorBookingAction(doctor, today);
-  return (
-    <HomeCard
-      href={getPublicDoctorPath(doctor)}
-      title={doctorDisplayName(doctor)}
-      image={doctor.user.avatar}
-      fallbackName={doctor.user.fullName}
-      portrait
-      meta={doctor.department.name}
-      subline={[reviews?.count ? `★ ${reviews.averageRating.toFixed(1)} (${reviews.count})` : "", doctor.experience ? `${doctor.experience} năm` : ""].filter(Boolean).join(" · ")}
-      chips={
-        slots ? (
-          <>
-            {todaySlots.slice(0, SLOT_CHIPS).map((slot) => (
-              <Link key={slot.id} href={action.slotHref(today, slot.id)} className="inline-flex min-h-8 items-center rounded-full border border-[var(--public-border)] px-2.5 text-sm font-medium tabular-nums hover:border-[var(--public-primary)] hover:text-[var(--public-primary)]">{timeOf(slot.startTime)}</Link>
-            ))}
-            {slots > SLOT_CHIPS ? <span className="inline-flex min-h-8 items-center px-1 text-sm text-[var(--public-muted)]">+{slots - SLOT_CHIPS}</span> : null}
-          </>
-        ) : null
-      }
-      highlight={
-        slots ? null
-        : next ? <span className="text-[var(--public-text-soft)]">Gần nhất {timeOf(next.startTime)}, {formatShortDate(next.date)}</span>
-        : <span className="font-normal text-[var(--public-muted)]">Phí khám {formatCurrency(doctor.consultationFee)}</span>
-      }
-      cta={{ label: action.label, href: action.href }}
-    />
-  );
-}
-
 export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorProfile[]; config?: HomePageSectionConfig; loading: boolean }) {
   if (!loading && !doctors.length) return null;
   const today = getVietnamDateInput();
@@ -112,7 +70,7 @@ export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorPr
     <Band id="doctors" tone="tint" labelledBy="doctors-title">
       <SectionTitle id="doctors-title" title={config?.title || "Bác sĩ đang nhận lịch"} description={config?.description || "Chọn giờ còn trống để đặt lịch ngay."} href="/bac-si" linkLabel="Xem tất cả" />
       <div className="mt-4 sm:mt-6">
-        {loading ? <Skeleton /> : <ul data-reveal-group="up" className="m-hscroll sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">{doctors.map((doctor) => <li key={doctor.id}><HomeDoctorCard doctor={doctor} today={today} /></li>)}</ul>}
+        {loading ? <Skeleton /> : <ul data-reveal-group="up" className="m-hscroll sm:grid sm:grid-cols-2 sm:gap-4 lg:grid-cols-4">{doctors.map((doctor) => <li key={doctor.id}><DoctorEntityCard doctor={doctor} today={today} /></li>)}</ul>}
       </div>
     </Band>
   );
@@ -128,20 +86,7 @@ export function DepartmentsSection({ departments, config, loading }: { departmen
           <Skeleton count={4} />
         ) : (
           <ul data-reveal-group="up" className="m-hscroll sm:grid sm:grid-cols-2 sm:gap-4 md:grid-cols-3 lg:grid-cols-4">
-            {departments.map((item) => {
-              const keywords = (item.symptomKeywords || []).filter(Boolean).slice(0, 3);
-              return (
-                <li key={item.id}>
-                  <HomeCard
-                    href={item.slug ? `/chuyen-khoa/${item.slug}` : "/chuyen-khoa"}
-                    title={item.name}
-                    image={item.image}
-                    meta={keywords.length ? keywords.join(", ") : item.description}
-                    cta={{ label: "Xem khoa" }}
-                  />
-                </li>
-              );
-            })}
+            {departments.map((item) => <li key={item.id}><DepartmentEntityCard department={item} /></li>)}
           </ul>
         )}
         {!loading ? <AskKunBanner /> : null}
@@ -163,27 +108,7 @@ export function PackagesSection({ packages, config, loading }: { packages: Medic
             <Skeleton />
           ) : (
             <ul data-reveal-group="up" className="m-hscroll sm:grid sm:grid-cols-2 sm:gap-5 lg:grid-cols-3">
-              {packages.map((item) => {
-                const included = (item.items || []).filter((entry) => entry.included).length;
-                return (
-                  <li key={item.id}>
-                    <HomeCard
-                      href={`/goi-kham/${item.slug || item.id}`}
-                      title={item.name}
-                      image={item.image}
-                      badges={
-                        <>
-                          {item.isPopular ? <span className="rounded-full bg-[var(--public-solid)] px-2.5 py-0.5 text-white shadow">Nổi bật</span> : null}
-                          {item.isBHYTSupport ? <span className="rounded-full bg-[var(--public-surface)] px-2.5 py-0.5 text-[var(--public-success)] shadow">BHYT</span> : null}
-                        </>
-                      }
-                      meta={[included ? `${included} hạng mục` : "", item.resultTime ? `Có kết quả: ${item.resultTime}` : ""].filter(Boolean).join(" · ")}
-                      highlight={<span className="text-[var(--public-primary-dark)]">{formatCurrency(item.finalPrice)}</span>}
-                      cta={{ label: "Xem gói" }}
-                    />
-                  </li>
-                );
-              })}
+              {packages.map((item) => <li key={item.id}><PackageEntityCard item={item} /></li>)}
             </ul>
           )}
         </div>

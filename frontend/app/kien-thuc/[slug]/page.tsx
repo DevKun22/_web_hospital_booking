@@ -6,7 +6,7 @@ import { ArrowRight, ShieldCheck } from "lucide-react";
 import { ArticleContent } from "@/components/public/article-content";
 import { ArticleOutline } from "@/components/public/article-outline";
 import { AskKunButton } from "@/components/public/ask-kun-button";
-import { ArticleCard } from "@/components/public/article-card";
+import { ArticleEntityCard } from "@/components/public/entity-cards";
 import { CatalogHeader } from "@/components/public/catalog-parts";
 import { ReadingProgress } from "@/components/public/reading-progress";
 import { SummarizeWithKun } from "@/components/public/summarize-with-kun";
@@ -41,7 +41,7 @@ async function RelatedArticles({ article }: { article: Article }) {
     <section aria-labelledby="related-title" className="mt-10 border-t border-[var(--public-divider)] pt-6">
       <h2 id="related-title" className="text-xl font-bold">Bài viết cùng chuyên mục</h2>
       <ul className="mt-4 grid gap-4 sm:grid-cols-3">
-        {related.map((item, index) => <ArticleCard key={item.id} article={item} index={index} />)}
+        {related.map((item, index) => <li key={item.id} style={{ "--i": index } as React.CSSProperties} className="catalog-rise"><ArticleEntityCard article={item} /></li>)}
       </ul>
     </section>
   );
@@ -121,7 +121,7 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
       <div className="ui-container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 py-5 sm:py-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <article id="bai-viet" className="min-w-0 max-w-3xl">
           {article.coverImage ? (
-            <SmartImage src={article.coverImage} alt="" width={1200} height={675} fetchPriority="high" decoding="async" className="aspect-[16/9] w-full rounded-xl object-cover" />
+            <SmartImage src={article.coverImage} alt="" width={1200} height={675} fetchPriority="high" decoding="async" className="aspect-[21/9] max-h-72 w-full rounded-xl object-cover" />
           ) : null}
 
           <div className="mt-4"><SummarizeWithKun slug={article.slug} /></div>

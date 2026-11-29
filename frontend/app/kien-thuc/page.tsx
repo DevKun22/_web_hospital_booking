@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { ChevronLeft, ChevronRight, Search } from "lucide-react";
-import { ArticleCard } from "@/components/public/article-card";
+import { ArticleEntityCard } from "@/components/public/entity-cards";
 import { CatalogHeader, CatalogStatusLinks } from "@/components/public/catalog-parts";
 import { chipClass, FLAT_SEARCH_BUTTON_CLASS, FLAT_SEARCH_INPUT_CLASS } from "@/components/public/chip-styles";
 import { serverApiRequest } from "@/lib/server-api";
@@ -82,16 +82,8 @@ export default async function KnowledgePage({ searchParams }: PageProps) {
         {!data ? (
           <p className="rounded-lg border border-dashed border-[var(--public-border)] p-6 text-sm text-[var(--public-muted)]">Chưa tải được danh sách bài viết. Bạn thử tải lại trang nhé.</p>
         ) : data.items.length ? (
-          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-3">
-            {data.items.map((article, index) => {
-              // Chưa lọc, trang đầu: bài mới nhất là thẻ ngang chiếm cả hàng.
-              const featured = index === 0 && page === 1 && !q && !category && data.items.length >= 3;
-              return featured ? (
-                <ArticleCard key={article.id} article={article} featured index={0} className="sm:col-span-2 lg:col-span-3" />
-              ) : (
-                <ArticleCard key={article.id} article={article} index={index} />
-              );
-            })}
+          <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
+            {data.items.map((article, index) => <li key={article.id} style={{ "--i": index } as React.CSSProperties} className="catalog-rise"><ArticleEntityCard article={article} /></li>)}
           </ul>
         ) : (
           <p className="rounded-lg border border-dashed border-[var(--public-border)] p-6 text-sm text-[var(--public-muted)]">

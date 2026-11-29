@@ -6,7 +6,7 @@ import { PublicCatalogSearch, PublicPagination } from "@/components/public/publi
 import { CatalogHeader, CatalogStatusBar, ChatbotHint, ChipRow, FilterChip, FlatSelect } from "@/components/public/catalog-parts";
 import { PublicEmptyState } from "@/components/public/public-page-layout";
 import { usePublicPackageCatalog } from "@/lib/public-lists-query";
-import { PackageCard } from "@/features/packages/components/package-card";
+import { PackageEntityCard } from "@/components/public/entity-cards";
 
 import { formatCurrency } from "@/lib/format";
 const PAGE_SIZE = 9;
@@ -153,8 +153,8 @@ export function PackageCatalogClient() {
             {Array.from({ length: 6 }).map((_, index) => <li key={index}><span className="skeleton-shimmer block h-80 rounded-2xl" /></li>)}
           </ul>
         ) : items.length ? (
-          <ul aria-busy={catalogQuery.isFetching} className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-3 ${catalogQuery.isFetching ? "opacity-70" : ""}`}>
-            {items.map((item, index) => <li key={item.id} style={{ "--i": index } as React.CSSProperties} className="catalog-rise"><PackageCard item={item} /></li>)}
+          <ul aria-busy={catalogQuery.isFetching} className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${catalogQuery.isFetching ? "opacity-70" : ""}`}>
+            {items.map((item, index) => <li key={item.id} style={{ "--i": index } as React.CSSProperties} className="catalog-rise"><PackageEntityCard item={item} /></li>)}
           </ul>
         ) : (
           <PublicEmptyState>Không tìm thấy gói khám phù hợp. Thử từ khóa ngắn hơn hoặc bỏ bớt bộ lọc.</PublicEmptyState>
