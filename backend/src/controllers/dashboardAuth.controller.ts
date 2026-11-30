@@ -1,6 +1,6 @@
 import { isProductionLike } from "../config/environment.js";
 import { Request, Response, NextFunction } from "express";
-import DashboardAuthService from "../services/dashboardAuth.service.js";
+import DashboardAuthService, { MOBILE_DASHBOARD_ROLES } from "../services/dashboardAuth.service.js";
 import { getClientIp } from "../utils/clientIp.js";
 import { getRuntimeConfig } from "../config/runtimeConfig.js";
 
@@ -133,6 +133,56 @@ export const refreshHandler = async (
     clearDashboardAuthCookies(res);
     next(error);
   }
+};
+
+// ---- Ứng dụng di động: cùng lõi phiên với web nhưng token đi trong nội dung phản hồi (không cookie).
+const mobileMeta = (req: Request) => ({
+  ...getRequestMeta(req),
+  deviceId: req.body.deviceId,
+  deviceName: req.body.deviceName,
+  platform: req.body.platform,
+  appVersion: req.body.appVersion,
+});
+
+const noStore = (res: Response) => res.setHeader("Cache-Control", "no-store");
+
+export const mobileLoginHandler = async (req: Request, res: Response) => {
+  const { email, password } = req.body;
+  const result = await DashboardAuthService.login(
+    email,
+    password,
+    getRequestMeta(req).ipAddress,
+    MOBILE_DASHBOARD_ROLES,
+  );
+  noStore(res);
+  return res.json({ success: true, message: "OTP đã được gửi", data: result });
+};
+
+export const mobileVerifyOtpHandler = async (req: Request, res: Response) => {
+  const { challengeId, otp } = req.body;
+  const result = await DashboardAuthService.verifyOtp(
+    challengeId,
+    otp,
+    mobileMeta(req),
+    MOBILE_DASHBOARD_ROLES,
+  );
+  noStore(res);
+  return res.json({ success: true, message: "Đăng nhập thành công", data: result });
+};
+
+export const mobileRefreshHandler = async (req: Request, res: Response) => {
+  const result = await DashboardAuthService.refreshSession(
+    req.body.refreshToken,
+    mobileMeta(req),
+    MOBILE_DASHBOARD_ROLES,
+  );
+  noStore(res);
+  return res.json({ success: true, message: "Đã làm mới phiên đăng nhập", data: result });
+};
+
+export const mobileLogoutHandler = async (req: Request, res: Response) => {
+  await DashboardAuthService.revokeSession(req.body.refreshToken);
+  return res.json({ success: true, message: "Đăng xuất thành công" });
 };
 
 export const meHandler = async (

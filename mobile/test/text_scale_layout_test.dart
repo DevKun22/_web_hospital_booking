@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/features/security/application/app_lock_controller.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
@@ -21,13 +23,24 @@ import 'package:hospital_booking_mobile/features/profile/presentation/widgets/pr
 /// Mỗi màn có thẻ chứa chữ dài phải được dựng ở nhiều cỡ chữ mà không phát sinh lỗi bố cục.
 const _scales = [1.0, 1.3, 1.6, 2.0];
 
-Widget _host(double scale, Widget child) => MaterialApp(
-  theme: AppTheme.light,
-  builder: (context, home) => MediaQuery(
-    data: MediaQuery.of(context).copyWith(textScaler: TextScaler.linear(scale)),
-    child: home!,
+class _FakeAppLock extends AppLockController {
+  @override
+  AppLockState build() =>
+      const AppLockState(isChecking: false, supported: true);
+}
+
+Widget _host(double scale, Widget child) => ProviderScope(
+  overrides: [appLockControllerProvider.overrideWith(_FakeAppLock.new)],
+  child: MaterialApp(
+    theme: AppTheme.light,
+    builder: (context, home) => MediaQuery(
+      data: MediaQuery.of(
+        context,
+      ).copyWith(textScaler: TextScaler.linear(scale)),
+      child: home!,
+    ),
+    home: Scaffold(body: child),
   ),
-  home: Scaffold(body: child),
 );
 
 final _longPackage = MedicalPackage(

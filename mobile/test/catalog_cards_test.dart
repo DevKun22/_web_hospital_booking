@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
@@ -140,9 +139,7 @@ void main() {
           Builder(
             builder: (context) => Column(
               children: [
-                AppDetailHeader(
-                  tint: context.colors.zone(AppZone.danger),
-                  leading: const Icon(Icons.favorite_outline),
+                AppDetailOverview(
                   title:
                       'Gói khám sức khỏe tổng quát nâng cao dành cho người trên bốn mươi tuổi',
                   subtitle:
@@ -174,7 +171,6 @@ void main() {
                   price: '2.810.000 đ',
                   primaryLabel: 'Đặt lịch chuyên khoa',
                   onPrimary: () {},
-                  onAssistant: () {},
                 ),
               ],
             ),

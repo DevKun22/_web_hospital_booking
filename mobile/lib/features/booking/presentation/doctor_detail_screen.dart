@@ -1,5 +1,8 @@
+import 'dart:math' as math;
+
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/features/booking/presentation/widgets/doctor_profile_sections.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/doctor_detail_tabs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -62,7 +65,15 @@ class DoctorDetailScreen extends ConsumerWidget {
                 ),
               );
             },
-            data: (doctor) => _DoctorDetailContent(doctor: doctor),
+            data: (doctor) => _DoctorDetailContent(
+              doctor: doctor,
+              onAssistant: () => context.push(
+                chatbotLocationForContext(
+                  kind: ChatbotEntryKind.doctor,
+                  displayName: doctor.displayName,
+                ),
+              ),
+            ),
           ),
         ),
         bottomNavigationBar: doctor.when(
@@ -73,12 +84,6 @@ class DoctorDetailScreen extends ConsumerWidget {
             primaryIcon: Icons.calendar_today_outlined,
             onPrimary: () =>
                 openBookingFromCurrentRoute(context, _bookingLocation(doctor)),
-            onAssistant: () => context.push(
-              chatbotLocationForContext(
-                kind: ChatbotEntryKind.doctor,
-                displayName: doctor.displayName,
-              ),
-            ),
           ),
         ),
       ),
@@ -87,9 +92,10 @@ class DoctorDetailScreen extends ConsumerWidget {
 }
 
 class _DoctorDetailContent extends StatefulWidget {
-  const _DoctorDetailContent({required this.doctor});
+  const _DoctorDetailContent({required this.doctor, required this.onAssistant});
 
   final CatalogDoctor doctor;
+  final VoidCallback onAssistant;
 
   @override
   State<_DoctorDetailContent> createState() => _DoctorDetailContentState();
@@ -108,6 +114,9 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
   static const _side = EdgeInsets.symmetric(horizontal: AppSpacing.md);
   static const _tabBarHeight = 48.0;
 
+  /// Chỗ tối thiểu phía trên thanh tab cho dòng sao đánh giá (khi ghim thì chỗ này nhường cho thanh trạng thái).
+  static const _ratingRoom = 32.0;
+
   /// Đầu trang cuộn đi cùng nội dung: ảnh, tên, chuyên khoa, sao và kinh nghiệm.
   Widget _header(BuildContext context) {
     final doctor = widget.doctor;
@@ -121,13 +130,9 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppDetailHero(
-          onBack: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/home');
-            }
-          },
+          aspectRatio: AppMediaRatio.person,
+          onAssistant: widget.onAssistant,
+          onBack: () => AppDetailHero.popOrGo(context, '/home'),
           image: resizedNetworkImage(
             context,
             doctor.avatar,
@@ -155,16 +160,6 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
                     style: text.bodySmall?.copyWith(color: colors.muted),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xs),
-                child: AppRatingLine(
-                  rating: doctor.averageRating,
-                  count: doctor.reviewCount,
-                  extra: doctor.experience != null
-                      ? '${doctor.experience} năm kinh nghiệm'
-                      : null,
-                ),
-              ),
             ],
           ),
         ),
@@ -190,10 +185,21 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
           style: text.bodyMedium?.copyWith(color: colors.textSoft),
         ),
         const SizedBox(height: AppSpacing.md),
+        DoctorMottoCard(motto: doctor.motto),
+        if (doctor.motto?.trim().isNotEmpty ?? false)
+          const SizedBox(height: AppSpacing.md),
         DoctorExpertiseList(items: doctor.expertise),
         if (doctor.expertise.isNotEmpty) const SizedBox(height: AppSpacing.md),
         AppDetailFacts(facts: facts),
         const SizedBox(height: AppSpacing.sm),
+        if (doctor.career.isNotEmpty) ...[
+          DoctorCareerSection(entries: doctor.career),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (doctor.memberships.isNotEmpty) ...[
+          DoctorMembershipsSection(items: doctor.memberships),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         AppSurfaceCard(
           onTap: () => context.push(
             '/departments/${Uri.encodeComponent(doctor.departmentId)}',
@@ -212,6 +218,13 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
             ],
           ),
         ),
+        if (doctor.profileReviewerName != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          DoctorReviewedNote(
+            reviewerName: doctor.profileReviewerName,
+            updatedAt: doctor.profileUpdatedAt,
+          ),
+        ],
       ],
       DoctorDetailTab.schedule => <Widget>[
         DoctorScheduleTab(shifts: doctor.schedules),
@@ -222,7 +235,7 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
       key: PageStorageKey('doctor-page-${tab.name}'),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.md,
+        AppSpacing.xs,
         AppSpacing.md,
         AppSpacing.xl,
       ),
@@ -239,8 +252,15 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
         SliverPersistentHeader(
           pinned: true,
           delegate: _PinnedTabBar(
-            height: _tabBarHeight + inset,
+            height: _tabBarHeight + math.max(inset, _ratingRoom),
             inset: inset,
+            lead: AppRatingLine(
+              rating: widget.doctor.averageRating,
+              count: widget.doctor.reviewCount,
+              extra: widget.doctor.experience != null
+                  ? '${widget.doctor.experience} năm kinh nghiệm'
+                  : null,
+            ),
             child: DoctorTabStrip(
               selected: _tab,
               onChanged: (tab) => setState(() => _tab = tab),
@@ -267,11 +287,15 @@ class _PinnedTabBar extends SliverPersistentHeaderDelegate {
   _PinnedTabBar({
     required this.height,
     required this.inset,
+    required this.lead,
     required this.child,
   });
 
   final double height;
   final double inset;
+
+  /// Dòng đặt ngay trên thanh tab, chỉ hiện khi chưa ghim (khoảng đó là chỗ của thanh trạng thái khi ghim).
+  final Widget lead;
   final Widget child;
 
   @override
@@ -288,13 +312,20 @@ class _PinnedTabBar extends SliverPersistentHeaderDelegate {
   ) => ColoredBox(
     color: context.colors.canvas,
     child: Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        overlapsContent ? inset : 0,
-        AppSpacing.md,
-        0,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          // shrinkOffset > 0: thanh đã chạm đỉnh màn hình (đã ghim), chỗ này thuộc về thanh trạng thái.
+          if (!overlapsContent && shrinkOffset <= 0)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: lead,
+            ),
+          child,
+        ],
       ),
-      child: Align(alignment: Alignment.bottomCenter, child: child),
     ),
   );
 

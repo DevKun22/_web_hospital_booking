@@ -10,15 +10,19 @@
  * Tùy chọn (số lượng): LOAD_PATIENTS (1500), LOAD_EXTRA_DOCTORS (30), LOAD_APPOINTMENTS (12000), LOAD_DAYS_BACK (150),
  * LOAD_SEED (hạt giống ngẫu nhiên, mặc định 20261129), LOAD_IMAGE_URL (ảnh đại diện).
  * Nạp lại: LOAD_SEED_RESET=true xóa phần đã nạp (nhận biết bằng đuôi email @load.devkuncare.test) rồi nạp mới.
+ * Chỉ bổ sung trường còn trống trên dữ liệu đã nạp: LOAD_ENRICH_ONLY=true (xem seedLoadCoverage.ts), LOAD_FILE_URL (tệp mẫu PDF).
  */
 import { randomUUID } from "node:crypto";
 import { prisma } from "../config/prisma.js";
 import { hashPassword } from "../utils/password.js";
 import { buildTimeSlots } from "../utils/time.js";
+import { enrichCoverage } from "./seedLoadCoverage.js";
 
 const DOMAIN = "load.devkuncare.test";
 const IMAGE_URL =
   process.env.LOAD_IMAGE_URL?.trim() || "https://aeonmall-review-rikkei.cdn.vccloud.vn/public/wp/16/editors/zgvb65D6W8syYydGI8ZeRDuzYb5DlwiqIUgUpHQi.jpg";
+const FILE_URL = process.env.LOAD_FILE_URL?.trim() || "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";
+const ENRICH_ONLY = process.env.LOAD_ENRICH_ONLY === "true";
 const num = (name: string, fallback: number) => {
   const value = Number(process.env[name]);
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
@@ -99,7 +103,7 @@ async function guard() {
   const url = process.env.DATABASE_URL ?? "";
   const local = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url);
   if (!local && process.env.LOAD_SEED_ALLOW_REMOTE !== "true") throw new Error("Cơ sở dữ liệu không nằm trên máy này; đặt LOAD_SEED_ALLOW_REMOTE=true nếu chắc chắn đây là môi trường thử.");
-  if ((process.env.SEED_PASSWORD ?? "").length < 12) throw new Error("Đặt SEED_PASSWORD (tối thiểu 12 ký tự).");
+  if (!ENRICH_ONLY && (process.env.SEED_PASSWORD ?? "").length < 12) throw new Error("Đặt SEED_PASSWORD (tối thiểu 12 ký tự).");
 }
 
 async function resetLoadData() {
@@ -115,6 +119,10 @@ async function resetLoadData() {
 
 async function main() {
   await guard();
+  if (ENRICH_ONLY) {
+    await enrichCoverage({ imageUrl: IMAGE_URL, fileUrl: FILE_URL, rand, int, pick, chance });
+    return;
+  }
   if (process.env.LOAD_SEED_RESET === "true") await resetLoadData();
   else if (await prisma.user.count({ where: { email: { endsWith: `@${DOMAIN}` } } })) {
     throw new Error("Dữ liệu tải đã có. Đặt LOAD_SEED_RESET=true để xóa và nạp lại.");
@@ -391,6 +399,8 @@ async function main() {
   await insert("giao dịch VNPay", paymentRows, (rows) => prisma.paymentTransaction.createMany({ data: rows as never }));
   await insert("đánh giá bác sĩ", reviewRows, (rows) => prisma.review.createMany({ data: rows as never }));
   await insert("thông báo", noteRows, (rows) => prisma.notification.createMany({ data: rows as never, skipDuplicates: true }));
+
+  await enrichCoverage({ imageUrl: IMAGE_URL, fileUrl: FILE_URL, rand, int, pick, chance });
 
   const summary = await prisma.review.groupBy({ by: ["doctorId"], where: { isVisible: true }, _avg: { rating: true }, _count: true });
   const avg = summary.map((s) => s._avg.rating ?? 0);

@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_status_visuals.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
@@ -310,35 +309,6 @@ class AppointmentDetailLoading extends StatelessWidget {
       AppLoadingSkeleton(height: 330),
       SizedBox(height: AppSpacing.md),
       AppLoadingSkeleton(height: 180),
-    ],
-  );
-}
-
-class AppointmentDetailError extends StatelessWidget {
-  const AppointmentDetailError({
-    super.key,
-    required this.error,
-    required this.onRetry,
-  });
-
-  final ApiException error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    physics: const AlwaysScrollableScrollPhysics(),
-    padding: const EdgeInsets.all(AppSpacing.lg),
-    children: [
-      AppEmptyState(
-        icon: Icons.event_busy_outlined,
-        title: 'Không tải được lịch khám',
-        message: error.message,
-        action: FilledButton.icon(
-          onPressed: onRetry,
-          icon: const Icon(Icons.refresh_outlined),
-          label: const Text('Thử lại'),
-        ),
-      ),
     ],
   );
 }

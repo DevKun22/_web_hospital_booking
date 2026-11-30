@@ -262,6 +262,49 @@ test("dashboard cookie login, refresh and logout remain compatible", async () =>
   assert.equal(refreshAfterLogout.status, 401);
 });
 
+test("doctor mobile login returns Bearer tokens, rotates refresh and rejects other roles", async () => {
+  const doctor = fixture.doctorOneUser;
+  const login = await http.request("/api/v1/auth/dashboard/mobile/login", {
+    method: "POST",
+    body: { email: doctor.email as string, password: fixture.password },
+  });
+  assert.equal(login.status, 200, JSON.stringify(login.body));
+
+  const verification = await http.request("/api/v1/auth/dashboard/mobile/verify-otp", {
+    method: "POST",
+    body: { challengeId: login.body.data.challengeId, otp: login.body.data.debugOtp, deviceId: "test-device-0001", platform: "android", appVersion: "1.0.0" },
+  });
+  assert.equal(verification.status, 200, JSON.stringify(verification.body));
+  // Token đi trong nội dung phản hồi, không đặt cookie.
+  assert.ok(!(verification.headers.get("set-cookie") || ""));
+  const { accessToken, refreshToken } = verification.body.data;
+  assert.ok(accessToken && refreshToken);
+
+  const me = await http.request("/api/v1/auth/dashboard/me", { headers: { authorization: `Bearer ${accessToken}` } });
+  assert.equal(me.status, 200);
+  assert.equal(me.body.data.role, "DOCTOR");
+
+  const refreshed = await http.request("/api/v1/auth/dashboard/mobile/refresh", { method: "POST", body: { refreshToken } });
+  assert.equal(refreshed.status, 200);
+  assert.notEqual(refreshed.body.data.refreshToken, refreshToken);
+
+  // Refresh token cũ đã xoay vòng: dùng lại bị từ chối.
+  const reused = await http.request("/api/v1/auth/dashboard/mobile/refresh", { method: "POST", body: { refreshToken } });
+  assert.equal(reused.status, 401);
+
+  const logout = await http.request("/api/v1/auth/dashboard/mobile/logout", { method: "POST", body: { refreshToken: refreshed.body.data.refreshToken } });
+  assert.equal(logout.status, 200);
+  const afterLogout = await http.request("/api/v1/auth/dashboard/mobile/refresh", { method: "POST", body: { refreshToken: refreshed.body.data.refreshToken } });
+  assert.equal(afterLogout.status, 401);
+
+  const adminAttempt = await http.request("/api/v1/auth/dashboard/mobile/login", {
+    method: "POST",
+    body: { email: fixture.adminUser.email, password: fixture.password },
+  });
+  assert.equal(adminAttempt.status, 403);
+  assert.equal(adminAttempt.body.code, "ROLE_NOT_ALLOWED_ON_MOBILE");
+});
+
 test("dashboard rejects legacy access tokens without strict claims and an active session", async () => {
   const legacyToken = jwt.sign(
     { userId: fixture.adminUser.id, role: "ADMIN" },

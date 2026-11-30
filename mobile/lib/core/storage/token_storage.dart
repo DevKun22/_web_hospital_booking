@@ -9,11 +9,15 @@ abstract interface class TokenStorage {
 }
 
 class SecureTokenStorage implements TokenStorage {
-  SecureTokenStorage({FlutterSecureStorage? storage})
-    : _storage = storage ?? const FlutterSecureStorage();
+  /// [refreshTokenKey] tách kho token theo vai (người khám, bác sĩ); mã thiết bị thì dùng chung vì là của máy.
+  SecureTokenStorage({
+    FlutterSecureStorage? storage,
+    String refreshTokenKey = 'patient_refresh_token',
+  }) : _storage = storage ?? const FlutterSecureStorage(),
+       _refreshTokenKey = refreshTokenKey;
 
-  static const _refreshTokenKey = 'patient_refresh_token';
   static const _deviceIdKey = 'installation_device_id';
+  final String _refreshTokenKey;
   final FlutterSecureStorage _storage;
 
   @override

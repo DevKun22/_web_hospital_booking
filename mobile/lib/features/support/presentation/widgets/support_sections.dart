@@ -179,7 +179,7 @@ class SupportOptions extends StatelessWidget {
           const Divider(height: 1, indent: 68),
           SupportOptionTile(
             key: const Key('support-chatbot-option'),
-            icon: Icons.smart_toy_outlined,
+            icon: Icons.auto_awesome_outlined,
             title: 'Trợ lý đặt lịch 24/7',
             subtitle: 'Tìm chuyên khoa, bác sĩ và lịch trống',
             onTap: () => context.push('/chatbot'),

@@ -7,6 +7,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { safeHref } from "@/lib/safe-href";
 import type { Banner } from "@/lib/types";
 import { SmartImage } from "@/components/ui/smart-image";
+import { MEDIA_RATIO } from "@/lib/media-ratio";
 
 // Trình chiếu ở bên phải hero: các banner "Hero" do quản trị cấu hình (ảnh, tiêu đề, mô tả, đường dẫn, ảnh riêng cho điện thoại).
 // Tự chuyển chậm, dừng khi rê chuột hoặc đang dùng bàn phím trong khung và tắt khi hệ điều hành bật "giảm chuyển động".
@@ -84,7 +85,7 @@ export function HomeHeroSlider({ banners }: { banners: Banner[] }) {
       className="group overflow-hidden rounded-2xl bg-[var(--public-surface)] text-[var(--public-ink)] shadow-2xl ring-1 ring-white/30"
     >
       <div
-        className={`relative aspect-[16/10] touch-pan-y select-none bg-[var(--public-surface-muted)] ${count > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : ""}`}
+        className={`relative ${MEDIA_RATIO.wide} touch-pan-y select-none bg-[var(--public-surface-muted)] ${count > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : ""}`}
         onPointerDown={onPointerDown}
         onPointerMove={onPointerMove}
         onPointerUp={endDrag}

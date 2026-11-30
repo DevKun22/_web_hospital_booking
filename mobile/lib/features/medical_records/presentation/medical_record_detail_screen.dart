@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/features/medical_records/presentation/widgets/medical_record_sections.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -26,8 +27,9 @@ class MedicalRecordDetailScreen extends ConsumerWidget {
       body: SafeArea(
         child: detail.when(
           loading: () => const MedicalRecordDetailLoading(),
-          error: (error, _) => MedicalRecordDetailError(
+          error: (error, _) => AppLoadFailure(
             error: error,
+            title: 'Không tải được kết quả khám',
             onRetry: () =>
                 ref.invalidate(medicalRecordDetailProvider(recordId)),
           ),

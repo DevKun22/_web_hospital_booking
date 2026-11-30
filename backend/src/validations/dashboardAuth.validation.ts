@@ -13,6 +13,25 @@ export const dashboardVerifyOtpSchema = z.object({
     .regex(/^[0-9]+$/, "OTP chi duoc chua so"),
 });
 
+// Thông tin thiết bị của ứng dụng di động, ghi vào phiên để quản trị nhận ra và thu hồi đúng thiết bị.
+const mobileDeviceFields = {
+  deviceId: z.string().trim().min(8).max(128).optional(),
+  deviceName: z.string().trim().max(120).optional(),
+  platform: z.string().trim().max(20).optional(),
+  appVersion: z.string().trim().max(32).optional(),
+};
+
+export const dashboardMobileVerifyOtpSchema = dashboardVerifyOtpSchema.extend(mobileDeviceFields);
+
+export const dashboardMobileRefreshSchema = z.object({
+  refreshToken: z.string().trim().min(20).max(512),
+  ...mobileDeviceFields,
+});
+
+export const dashboardMobileLogoutSchema = z.object({
+  refreshToken: z.string().trim().min(20).max(512),
+});
+
 export const dashboardChangePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Vui lòng nhập mật khẩu hiện tại"),
   newPassword: z

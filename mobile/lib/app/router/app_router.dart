@@ -19,6 +19,8 @@ import 'package:hospital_booking_mobile/features/catalog/presentation/package_li
 import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_wizard_screen.dart';
 import 'package:hospital_booking_mobile/features/dependents/presentation/dependents_screen.dart';
+import 'package:hospital_booking_mobile/features/articles/presentation/article_detail_screen.dart';
+import 'package:hospital_booking_mobile/features/articles/presentation/articles_screen.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
 import 'package:hospital_booking_mobile/features/auth/presentation/login_screen.dart';
 import 'package:hospital_booking_mobile/features/auth/presentation/auth_gate.dart';
@@ -28,10 +30,15 @@ import 'package:hospital_booking_mobile/features/invoices/presentation/invoices_
 import 'package:hospital_booking_mobile/features/medical_records/presentation/medical_document_screen.dart';
 import 'package:hospital_booking_mobile/features/medical_records/presentation/medical_record_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/medical_records/presentation/medical_records_screen.dart';
-import 'package:hospital_booking_mobile/features/mobile_tools/presentation/mobile_tools_screen.dart';
 import 'package:hospital_booking_mobile/features/notifications/presentation/notifications_screen.dart';
 import 'package:hospital_booking_mobile/features/notifications/presentation/notification_preferences_screen.dart';
 import 'package:hospital_booking_mobile/features/notifications/domain/patient_notification.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_account_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_gate.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_shell.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_today_screen.dart';
 import 'package:hospital_booking_mobile/features/onboarding/presentation/first_run_gate.dart';
 import 'package:hospital_booking_mobile/features/packages/presentation/package_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/profile/presentation/account_deletion_screen.dart';
@@ -52,6 +59,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ),
     (_, _) => refresh.value += 1,
   );
+  ref.listen(
+    doctorAuthControllerProvider.select((state) => state.status),
+    (_, _) => refresh.value += 1,
+  );
 
   final router = GoRouter(
     initialLocation: '/home',
@@ -59,6 +70,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, routeState) {
       final auth = ref.read(authControllerProvider);
       final location = routeState.matchedLocation;
+      final doctorRedirect = resolveDoctorRedirect(
+        doctorStatus: ref.read(doctorAuthControllerProvider).status,
+        patientStatus: auth.status,
+        location: location,
+      );
+      if (doctorRedirect != null) return doctorRedirect;
+      if (location.startsWith('/doctor')) return null;
       final returnTo = routeState.uri.queryParameters['from'] ?? auth.returnTo;
       return resolveAppRedirect(
         authStatus: auth.status,
@@ -72,6 +90,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => LoginScreen(
           returnTo: safeReturnLocation(state.uri.queryParameters['from']),
         ),
+      ),
+      GoRoute(
+        path: '/doctor/login',
+        builder: (_, _) => const DoctorLoginScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, navigationShell) =>
+            DoctorShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/doctor',
+                builder: (_, _) => const DoctorGate(child: DoctorTodayScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/doctor/account',
+                builder: (_, _) =>
+                    const DoctorGate(child: DoctorAccountScreen()),
+              ),
+            ],
+          ),
+        ],
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, navigationShell) => MainNavigationShell(
@@ -185,6 +230,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/departments',
         builder: (_, _) => const DepartmentListScreen(),
+      ),
+      GoRoute(
+        path: '/articles',
+        builder: (_, state) => ArticlesScreen(
+          initialCategory: state.uri.queryParameters['category'],
+        ),
+      ),
+      GoRoute(
+        path: '/articles/:slug',
+        builder: (_, state) =>
+            ArticleDetailScreen(slug: state.pathParameters['slug']!),
       ),
       GoRoute(
         path: '/doctors',
@@ -351,11 +407,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           title: 'bảo hiểm và sức khỏe',
           child: ProfileHealthScreen(),
         ),
-      ),
-      GoRoute(
-        path: '/mobile-tools',
-        builder: (_, _) =>
-            const AuthGate(title: 'thẻ số', child: MobileToolsScreen()),
       ),
       GoRoute(
         path: '/dependents',

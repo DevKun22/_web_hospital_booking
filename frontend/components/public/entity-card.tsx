@@ -2,6 +2,7 @@ import Link from "next/link";
 import type { ReactNode } from "react";
 import { EntityMark } from "@/components/public/entity-mark";
 import { SmartImage } from "@/components/ui/smart-image";
+import { MEDIA_RATIO } from "@/lib/media-ratio";
 
 type EntityCardProps = {
   /** Đích của cả thẻ (liên kết kéo giãn phủ toàn thẻ qua tiêu đề). */
@@ -33,9 +34,9 @@ type EntityCardProps = {
 export function EntityCard({ href, title, image, fallbackName, badges, tag, meta, subline, portrait = false, chips, highlight, cta }: EntityCardProps) {
   return (
     <div className="group relative flex h-full flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] transition-colors hover:border-[var(--public-primary)] motion-reduce:transition-none">
-      <div className={`relative overflow-hidden bg-[var(--public-primary-soft)] aspect-[16/10]`}>
+      <div className={`relative overflow-hidden bg-[var(--public-primary-soft)] ${portrait ? MEDIA_RATIO.person : MEDIA_RATIO.wide}`}>
         {image ? (
-          <SmartImage src={image} widths={[320, 480, 800]} sizes="(max-width: 639px) 76vw, (max-width: 1023px) 40vw, 25vw" alt="" width={480} height={300} className={`h-full w-full object-cover ${portrait ? "object-top" : ""}`} />
+          <SmartImage src={image} widths={[320, 480, 800]} sizes="(max-width: 639px) 76vw, (max-width: 1023px) 40vw, 25vw" alt="" width={480} height={portrait ? 360 : 270} className={`h-full w-full object-cover ${portrait ? "object-top" : ""}`} />
         ) : (
           <EntityMark name={fallbackName || title} className="text-3xl" />
         )}

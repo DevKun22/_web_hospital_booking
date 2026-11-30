@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/features/catalog/application/doctor_catalog_controller.dart';
 import 'package:hospital_booking_mobile/features/catalog/application/paged_catalog_controller.dart';
@@ -27,6 +28,7 @@ class PackageCatalogController
     required String query,
     required PackageCatalogFilter filter,
     required int page,
+    CancelToken? cancelToken,
   }) => ref
       .read(catalogRepositoryProvider)
       .fetchPackages(
@@ -34,5 +36,6 @@ class PackageCatalogController
         isPopular: filter == PackageCatalogFilter.popular ? true : null,
         isBhytSupport: filter == PackageCatalogFilter.bhyt ? true : null,
         page: page,
+        cancelToken: cancelToken,
       );
 }

@@ -1,14 +1,19 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_info_list.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_status.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
+import 'package:hospital_booking_mobile/features/security/application/app_lock_controller.dart';
 import 'package:hospital_booking_mobile/features/notifications/application/push_notifications_controller.dart';
 import 'package:hospital_booking_mobile/features/notifications/domain/push_permission_status.dart';
 import 'package:hospital_booking_mobile/features/profile/domain/patient_profile.dart';
 
-/// Hai khối danh sách của tab Tài khoản: "Hồ sơ" (cá nhân, BHYT, sức khỏe kèm chip trạng thái) và "Ứng dụng".
-class ProfileMenuGroups extends StatelessWidget {
+/// Hai khối danh sách của tab Tài khoản: "Hồ sơ" (cá nhân, BHYT, sức khỏe kèm chip trạng thái) và "Ứng dụng"
+/// (khóa ứng dụng bằng vân tay, thông báo, hỗ trợ).
+class ProfileMenuGroups extends ConsumerWidget {
   const ProfileMenuGroups({
     super.key,
     required this.profile,
@@ -19,8 +24,9 @@ class ProfileMenuGroups extends StatelessWidget {
   final PushNotificationsState pushState;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
+    final lock = ref.watch(appLockControllerProvider);
     final insurance = !profile.hasBhyt
         ? ('Không dùng', colors.muted, colors.surfaceMuted)
         : (profile.healthInsuranceCode == null
@@ -61,10 +67,27 @@ class ProfileMenuGroups extends StatelessWidget {
           title: 'Ứng dụng',
           children: [
             _MenuRow(
-              key: const Key('profile-mobile-tools'),
-              icon: Icons.qr_code_2_outlined,
-              title: 'Thẻ số và bảo mật',
-              onTap: () => context.push('/mobile-tools'),
+              key: const Key('profile-app-lock'),
+              icon: Icons.fingerprint_outlined,
+              title: 'Khóa bằng vân tay',
+              switchValue: lock.enabled,
+              switchBusy: lock.isChecking || lock.isAuthenticating,
+              onSwitch: (enabled) async {
+                final changed = await ref
+                    .read(appLockControllerProvider.notifier)
+                    .setEnabled(enabled);
+                if (!context.mounted) return;
+                showAppToast(
+                  context,
+                  changed
+                      ? enabled
+                            ? 'Đã bật khóa ứng dụng trên thiết bị này.'
+                            : 'Đã tắt khóa ứng dụng trên thiết bị này.'
+                      : ref.read(appLockControllerProvider).message ??
+                            'Thiết bị chưa sẵn sàng. Hãy thiết lập khóa màn hình trong Cài đặt hệ thống.',
+                  tone: changed ? AppStatusTone.success : AppStatusTone.warning,
+                );
+              },
             ),
             _MenuRow(
               key: const Key('profile-notification-settings'),
@@ -92,15 +115,23 @@ class _MenuRow extends StatelessWidget {
     super.key,
     required this.icon,
     required this.title,
-    required this.onTap,
+    this.onTap,
     this.chip,
     this.trailingText,
     this.highlight = false,
+    this.switchValue,
+    this.switchBusy = false,
+    this.onSwitch,
   });
 
   final IconData icon;
   final String title;
-  final VoidCallback onTap;
+  final VoidCallback? onTap;
+
+  /// Dòng có công tắc thay cho mũi tên: bấm cả dòng cũng đổi công tắc.
+  final bool? switchValue;
+  final bool switchBusy;
+  final ValueChanged<bool>? onSwitch;
 
   /// Chip trạng thái (nhãn, màu chữ, màu nền).
   final (String, Color, Color)? chip;
@@ -111,8 +142,13 @@ class _MenuRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
+    final toggle = switchValue;
     return InkWell(
-      onTap: onTap,
+      onTap: toggle == null
+          ? onTap
+          : switchBusy
+          ? null
+          : () => onSwitch?.call(!toggle),
       child: ConstrainedBox(
         constraints: const BoxConstraints(minHeight: AppSize.optionRowHeight),
         child: Padding(
@@ -152,7 +188,14 @@ class _MenuRow extends StatelessWidget {
                     ),
                   ),
                 ),
-              Icon(Icons.chevron_right_outlined, color: colors.muted),
+              if (toggle != null)
+                Switch(
+                  key: const Key('app-lock-switch'),
+                  value: toggle,
+                  onChanged: switchBusy ? null : onSwitch,
+                )
+              else
+                Icon(Icons.chevron_right_outlined, color: colors.muted),
             ],
           ),
         ),

@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'dart:async';
 
@@ -68,6 +69,17 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
       onRefresh: () => controller.load(),
       onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('package-catalog-list'),
+      itemCount: state.items.length,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: PackageCatalogCard(item: state.items[index]),
+      ),
+      footer: state.isLoadingMore
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : null,
       children: [
         if (!widget.embedded) ...[
           AppPageIntro(
@@ -112,11 +124,12 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
             ),
           ],
         ),
-        if (state.error != null) ...[
+        if (state.error != null && state.items.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           AppErrorBanner(
             error: state.error!,
             onDismiss: controller.dismissError,
+            onRetry: controller.load,
           ),
         ],
         if (state.isLoading && state.items.isNotEmpty) ...[
@@ -132,6 +145,12 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
               child: AppLoadingSkeleton(height: 220),
             ),
           )
+        else if (state.items.isEmpty && state.error != null)
+          AppLoadFailure(
+            inline: true,
+            error: state.error!,
+            onRetry: controller.load,
+          )
         else if (state.items.isEmpty)
           AppEmptyState(
             icon: Icons.health_and_safety_outlined,
@@ -146,18 +165,6 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
               icon: const Icon(Icons.restart_alt_outlined),
               label: const Text('Đặt lại bộ lọc'),
             ),
-          )
-        else
-          ...state.items.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: PackageCatalogCard(item: item),
-            ),
-          ),
-        if (state.isLoadingMore)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-            child: Center(child: CircularProgressIndicator()),
           ),
       ],
     );

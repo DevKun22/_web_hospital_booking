@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'dart:async';
 
@@ -23,8 +24,10 @@ final bookingCatalogRepositoryProvider = Provider<BookingCatalogRepository>(
 
 final doctorDetailProvider = FutureProvider.autoDispose
     .family<CatalogDoctor, String>(
-      (ref, doctorId) =>
-          ref.watch(bookingCatalogRepositoryProvider).fetchDoctor(doctorId),
+      (ref, doctorId) => reloadOnReconnect(
+        ref,
+        () => ref.watch(bookingCatalogRepositoryProvider).fetchDoctor(doctorId),
+      ),
     );
 
 /// Ngày còn giờ trống của bác sĩ trong 14 ngày đặt được; dùng đánh dấu trên lịch tháng.

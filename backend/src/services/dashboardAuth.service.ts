@@ -20,6 +20,15 @@ import {
 import { getRuntimeConfig } from "../config/runtimeConfig.js";
 
 const DASHBOARD_ROLES: Role[] = [...STAFF_ROLES];
+
+/** Vai được đăng nhập bằng ứng dụng di động. Hiện chỉ bác sĩ; mở thêm vai khác là thêm vào đây. */
+export const MOBILE_DASHBOARD_ROLES: readonly Role[] = ["DOCTOR"];
+
+const assertRoleAllowed = (role: Role, allowed?: readonly Role[]) => {
+  if (allowed && !allowed.includes(role)) {
+    throw new AppError("Vai trò này chưa dùng được trên ứng dụng di động", 403, "ROLE_NOT_ALLOWED_ON_MOBILE");
+  }
+};
 const MAX_CHALLENGE_ATTEMPTS = 5;
 const CHALLENGE_EXPIRES_SECONDS = 5 * 60;
 const dashboardAuthConfig = getRuntimeConfig().dashboardAuth;
@@ -78,7 +87,7 @@ const createAccessToken = (
   );
 
 class DashboardAuthService {
-  async login(email: string, password: string, ipAddress: string) {
+  async login(email: string, password: string, ipAddress: string, allowedRoles?: readonly Role[]) {
     await DashboardLoginSecurityService.assertAllowed(email, ipAddress);
 
     const user = await prisma.user.findUnique({
@@ -102,6 +111,7 @@ class DashboardAuthService {
     if (!isDashboardRole(user.role)) {
       throw new AppError("Không có quyền truy cập dashboard", 403);
     }
+    assertRoleAllowed(user.role, allowedRoles);
 
     await DashboardLoginSecurityService.clearAccountFailures(email);
 
@@ -151,6 +161,7 @@ class DashboardAuthService {
     challengeId: string,
     otp: string,
     meta: SessionMeta = {},
+    allowedRoles?: readonly Role[],
   ) {
     const challenge = await prisma.dashboardLoginChallenge.findUnique({
       where: {
@@ -194,6 +205,7 @@ class DashboardAuthService {
     if (!isDashboardRole(user.role)) {
       throw new AppError("Không có quyền truy cập dashboard", 403);
     }
+    assertRoleAllowed(user.role, allowedRoles);
 
     try {
       await AuthOtpService.verifyOtp(otpTarget, otp, challenge.purpose, {
@@ -244,6 +256,7 @@ class DashboardAuthService {
   async refreshSession(
     refreshToken: string,
     meta: SessionMeta = {},
+    allowedRoles?: readonly Role[],
   ) {
     const refreshExpiresAt = getRefreshExpiresAt();
     const rotated = await AuthSessionService.rotate({
@@ -261,6 +274,7 @@ class DashboardAuthService {
     if (!isDashboardRole(user.role)) {
       throw new AppError("Không có quyền truy cập dashboard", 403);
     }
+    assertRoleAllowed(user.role, allowedRoles);
 
     return {
       accessToken: createAccessToken(user, rotated.session.id),

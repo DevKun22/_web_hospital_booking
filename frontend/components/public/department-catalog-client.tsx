@@ -8,6 +8,7 @@ import { PublicEmptyState } from "@/components/public/public-page-layout";
 import { DepartmentEntityCard } from "@/components/public/entity-cards";
 import { usePublicDepartmentCatalog } from "@/lib/public-lists-query";
 import { openPublicChatbot } from "@/lib/public-ui-events";
+import { MEDIA_RATIO } from "@/lib/media-ratio";
 
 const PAGE_SIZE = 8;
 
@@ -145,7 +146,7 @@ function CardSkeleton() {
     <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4">
       {Array.from({ length: 8 }).map((_, index) => (
         <li key={index} className="overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)]">
-          <span className="skeleton-shimmer block aspect-[5/2] w-full" />
+          <span className={`skeleton-shimmer block ${MEDIA_RATIO.wide} w-full`} />
           <span className="block space-y-2 p-4">
             <span className="skeleton-shimmer block h-5 w-1/2 rounded" />
             <span className="skeleton-shimmer block h-4 w-4/5 rounded" />

@@ -29,6 +29,7 @@ class _EmptyCatalog extends CatalogRepository {
     bool alphabetical = false,
     int page = 1,
     int limit = 20,
+    CancelToken? cancelToken,
   }) async => _empty();
 
   @override
@@ -37,6 +38,7 @@ class _EmptyCatalog extends CatalogRepository {
     String? departmentId,
     int page = 1,
     int limit = 10,
+    CancelToken? cancelToken,
   }) async => _empty();
 
   @override
@@ -47,6 +49,7 @@ class _EmptyCatalog extends CatalogRepository {
     bool? isBhytSupport,
     int page = 1,
     int limit = 10,
+    CancelToken? cancelToken,
   }) async => _empty();
 }
 

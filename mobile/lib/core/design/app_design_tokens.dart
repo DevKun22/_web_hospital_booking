@@ -65,6 +65,14 @@ abstract final class AppIconSize {
   static const double xl = 32;
 }
 
+/// Tỉ lệ ảnh dùng chung, cùng bộ số với web (`frontend/lib/media-ratio.ts`): đổi một nơi thì đổi cả hai.
+/// [wide] chuyên khoa, gói khám, bài viết; [person] bác sĩ; [square] ảnh đại diện nhỏ.
+abstract final class AppMediaRatio {
+  static const double wide = 16 / 9;
+  static const double person = 4 / 3;
+  static const double square = 1;
+}
+
 abstract final class AppMotion {
   static const Duration fast = Duration(milliseconds: 160);
   static const Duration standard = Duration(milliseconds: 220);

@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'dart:async';
 
@@ -76,6 +77,17 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
       onRefresh: () => controller.load(),
       onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('doctor-catalog-list'),
+      itemCount: state.items.length,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: DoctorCatalogCard(doctor: state.items[index]),
+      ),
+      footer: state.isLoadingMore
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : null,
       children: [
         if (!widget.embedded) ...[
           AppPageIntro(
@@ -120,11 +132,12 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
             ),
           ),
         ],
-        if (state.error != null) ...[
+        if (state.error != null && state.items.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           AppErrorBanner(
             error: state.error!,
             onDismiss: controller.dismissError,
+            onRetry: controller.load,
           ),
         ],
         if (state.isLoading && state.items.isNotEmpty) ...[
@@ -150,6 +163,12 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
               child: AppLoadingSkeleton(height: 230),
             ),
           )
+        else if (state.items.isEmpty && state.error != null)
+          AppLoadFailure(
+            inline: true,
+            error: state.error!,
+            onRetry: controller.load,
+          )
         else if (state.items.isEmpty)
           AppEmptyState(
             icon: Icons.person_search_outlined,
@@ -164,18 +183,6 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
               icon: const Icon(Icons.restart_alt_outlined),
               label: const Text('Đặt lại bộ lọc'),
             ),
-          )
-        else
-          ...state.items.map(
-            (doctor) => Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: DoctorCatalogCard(doctor: doctor),
-            ),
-          ),
-        if (state.isLoadingMore)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-            child: Center(child: CircularProgressIndicator()),
           ),
       ],
     );

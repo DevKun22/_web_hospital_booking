@@ -26,11 +26,15 @@ class SessionRefreshCoordinator {
     required TokenStorage tokenStorage,
     required AccessTokenStore accessTokenStore,
     required SessionEvents sessionEvents,
-  }) : _authDio = authDio,
+    String refreshPath = '/auth/refresh',
+  }) : _refreshPath = refreshPath,
+       _authDio = authDio,
        _tokenStorage = tokenStorage,
        _accessTokenStore = accessTokenStore,
        _sessionEvents = sessionEvents;
 
+  /// Đường làm mới phiên: người khám `/auth/refresh`, bác sĩ `/auth/dashboard/mobile/refresh`.
+  final String _refreshPath;
   final Dio _authDio;
   final TokenStorage _tokenStorage;
   final AccessTokenStore _accessTokenStore;
@@ -83,7 +87,7 @@ class SessionRefreshCoordinator {
     try {
       final deviceId = await _tokenStorage.getOrCreateDeviceId();
       final response = await _authDio.post<dynamic>(
-        '/auth/refresh',
+        _refreshPath,
         data: {
           'refreshToken': refreshToken,
           'deviceId': deviceId,

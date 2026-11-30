@@ -4,7 +4,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hospital_booking_mobile/core/config/app_brand.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
@@ -30,7 +29,6 @@ import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_search_sheet.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_setup_prompts.dart';
 import 'package:hospital_booking_mobile/features/notifications/application/notifications_controller.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 class HomeScreen extends ConsumerStatefulWidget {
   const HomeScreen({super.key});
@@ -312,12 +310,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             _Section(
                               order: order++,
                               title: 'Kiến thức sức khỏe',
-                              onAction: () => unawaited(
-                                launchUrl(
-                                  Uri.parse('${AppBrand.webUrl}/kien-thuc'),
-                                  mode: LaunchMode.externalApplication,
-                                ),
-                              ),
+                              onAction: () => context.push('/articles'),
                               child: HomeArticleList(items: articles),
                             ),
                           if (content.siteSettings.emergencyHotline !=

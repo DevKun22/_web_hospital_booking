@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
 import 'package:hospital_booking_mobile/features/invoices/data/patient_payment_repository.dart';
@@ -8,7 +9,10 @@ final patientPaymentRepositoryProvider = Provider<PatientPaymentRepository>(
 );
 
 final patientPaymentCapabilitiesProvider = FutureProvider.autoDispose(
-  (ref) => ref.watch(patientPaymentRepositoryProvider).getCapabilities(),
+  (ref) => reloadOnReconnect(
+    ref,
+    () => ref.watch(patientPaymentRepositoryProvider).getCapabilities(),
+  ),
 );
 
 final patientPaymentControllerProvider = Provider<PatientPaymentController>(

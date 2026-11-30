@@ -5,7 +5,18 @@ import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 import 'package:hospital_booking_mobile/core/network/access_token_store.dart';
 import 'package:hospital_booking_mobile/core/network/session_refresh_coordinator.dart';
 
-Dio createBaseDio(AppConfig config) {
+/// Nhận biết đường truyền qua từng yêu cầu: có phản hồi (kể cả lỗi nghiệp vụ) là tới được máy chủ.
+class ConnectionObserver {
+  const ConnectionObserver({
+    required this.onReachable,
+    required this.onUnreachable,
+  });
+
+  final void Function() onReachable;
+  final void Function() onUnreachable;
+}
+
+Dio createBaseDio(AppConfig config, {ConnectionObserver? connection}) {
   final dio = Dio(
     BaseOptions(
       baseUrl: config.apiBaseUrl,
@@ -17,6 +28,30 @@ Dio createBaseDio(AppConfig config) {
       headers: const {'Accept': Headers.jsonContentType},
     ),
   );
+
+  if (connection != null) {
+    dio.interceptors.add(
+      InterceptorsWrapper(
+        onResponse: (response, handler) {
+          connection.onReachable();
+          handler.next(response);
+        },
+        onError: (error, handler) {
+          if (error.response != null) {
+            connection.onReachable();
+          } else if (const {
+            DioExceptionType.connectionError,
+            DioExceptionType.connectionTimeout,
+            DioExceptionType.sendTimeout,
+            DioExceptionType.receiveTimeout,
+          }.contains(error.type)) {
+            connection.onUnreachable();
+          }
+          handler.next(error);
+        },
+      ),
+    );
+  }
 
   if (config.enableNetworkLogs) {
     dio.interceptors.add(
@@ -49,8 +84,9 @@ Dio createAuthenticatedDio({
   required AppConfig config,
   required AccessTokenStore accessTokenStore,
   required SessionRefreshCoordinator refreshCoordinator,
+  ConnectionObserver? connection,
 }) {
-  final dio = createBaseDio(config);
+  final dio = createBaseDio(config, connection: connection);
   // Không dùng QueuedInterceptorsWrapper: yêu cầu gọi lại đi qua chính `dio` nên nếu hàng đợi lỗi
   // đang giữ bởi lần xử lý 401 đầu tiên thì lỗi của yêu cầu gọi lại (ví dụ 404) chờ hàng đợi đó
   // và lần xử lý đầu chờ yêu cầu gọi lại: treo vĩnh viễn. Làm mới phiên đã được gộp thành một

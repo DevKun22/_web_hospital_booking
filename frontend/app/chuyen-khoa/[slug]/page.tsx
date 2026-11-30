@@ -19,6 +19,7 @@ import type { DoctorProfile, MedicalPackage } from "@/lib/types";
 import { formatCurrency } from "@/lib/format";
 import { doctorDisplayName } from "@/lib/doctor";
 import { SmartImage } from "@/components/ui/smart-image";
+import { MEDIA_RATIO } from "@/lib/media-ratio";
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
@@ -130,7 +131,7 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
           <div className="min-w-0">
             <TrustLine updatedAt={department.contentUpdatedAt} reviewerName={department.contentReviewerName} />
             {department.image ? (
-              <SmartImage src={department.image} alt={department.name} decoding="async" fetchPriority="high" className="mt-4 aspect-[21/9] max-h-72 w-full rounded-2xl object-cover" />
+              <SmartImage src={department.image} alt={department.name} decoding="async" fetchPriority="high" className={`mt-4 ${MEDIA_RATIO.wide} w-full rounded-2xl object-cover`} />
             ) : null}
 
         <AnchorNav items={[...anchors.map((item) => ({ id: item.id, label: item.title })), { id: "goi-kham", label: "Gói khám" }, { id: "bac-si", label: "Bác sĩ" }]} />

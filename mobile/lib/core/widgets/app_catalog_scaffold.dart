@@ -12,6 +12,9 @@ class AppCatalogScaffold extends StatelessWidget {
     required this.onRefresh,
     required this.children,
     super.key,
+    this.itemCount = 0,
+    this.itemBuilder,
+    this.footer,
     this.pageStorageKey,
     this.onLoadMore,
     this.fallbackLocation = '/home',
@@ -20,7 +23,16 @@ class AppCatalogScaffold extends StatelessWidget {
 
   final String title;
   final Future<void> Function() onRefresh;
+
+  /// Phần đầu (giới thiệu, tìm kiếm, bộ lọc, trạng thái rỗng hoặc khung xương).
   final List<Widget> children;
+
+  /// Các mục của danh mục: chỉ dựng những mục đang nằm trong hoặc gần vùng nhìn, không dựng cả danh sách đã tải.
+  final int itemCount;
+  final IndexedWidgetBuilder? itemBuilder;
+
+  /// Dưới cùng danh sách (vòng tải thêm).
+  final Widget? footer;
   final PageStorageKey<String>? pageStorageKey;
   final VoidCallback? onLoadMore;
   final String fallbackLocation;
@@ -37,17 +49,31 @@ class AppCatalogScaffold extends StatelessWidget {
         }
         return false;
       },
-      child: ListView(
+      child: CustomScrollView(
         key: pageStorageKey,
         physics: const AlwaysScrollableScrollPhysics(),
         keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.page,
-          AppSpacing.sm,
-          AppSpacing.page,
-          AppSpacing.xl,
-        ),
-        children: children,
+        slivers: [
+          SliverPadding(
+            padding: const EdgeInsets.fromLTRB(
+              AppSpacing.page,
+              AppSpacing.sm,
+              AppSpacing.page,
+              0,
+            ),
+            sliver: SliverList(delegate: SliverChildListDelegate(children)),
+          ),
+          if (itemBuilder != null && itemCount > 0)
+            SliverPadding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+              sliver: SliverList.builder(
+                itemCount: itemCount,
+                itemBuilder: itemBuilder!,
+              ),
+            ),
+          if (footer != null) SliverToBoxAdapter(child: footer),
+          const SliverToBoxAdapter(child: SizedBox(height: AppSpacing.xl)),
+        ],
       ),
     ),
   );

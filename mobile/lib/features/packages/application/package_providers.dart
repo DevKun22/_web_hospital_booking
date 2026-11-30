@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
 import 'package:hospital_booking_mobile/features/packages/data/package_repository.dart';
@@ -9,5 +10,8 @@ final packageRepositoryProvider = Provider<PackageRepository>(
 
 final packageDetailProvider = FutureProvider.autoDispose
     .family<MedicalPackage, String>(
-      (ref, slug) => ref.watch(packageRepositoryProvider).fetchBySlug(slug),
+      (ref, slug) => reloadOnReconnect(
+        ref,
+        () => ref.watch(packageRepositoryProvider).fetchBySlug(slug),
+      ),
     );

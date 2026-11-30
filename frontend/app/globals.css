@@ -743,7 +743,7 @@ body {
 }
 
 .public-card-media {
-  aspect-ratio: 16 / 10;
+  aspect-ratio: 16 / 9; /* MEDIA_RATIO.wide, xem lib/media-ratio.ts */
   min-height: 11rem;
   overflow: hidden;
   background: var(--primary-soft);
