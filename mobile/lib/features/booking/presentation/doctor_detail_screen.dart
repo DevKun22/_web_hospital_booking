@@ -317,7 +317,8 @@ class _PinnedTabBar extends SliverPersistentHeaderDelegate {
         mainAxisAlignment: MainAxisAlignment.end,
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (!overlapsContent)
+          // shrinkOffset > 0: thanh đã chạm đỉnh màn hình (đã ghim), chỗ này thuộc về thanh trạng thái.
+          if (!overlapsContent && shrinkOffset <= 0)
             Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.xs),
               child: lead,
