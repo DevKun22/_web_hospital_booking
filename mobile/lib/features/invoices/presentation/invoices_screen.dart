@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -37,6 +38,13 @@ class InvoicesScreen extends ConsumerStatefulWidget {
 
 class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
   _InvoiceFilter? _filter;
+  final _pager = AppTabPagerController();
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -49,7 +57,120 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     final filter =
         _filter ??
         (unpaid.isNotEmpty ? _InvoiceFilter.due : _InvoiceFilter.all);
-    final visible = state.items.where(filter.matches).toList(growable: false);
+    // Một trang của bộ chọn: tổng tiền còn phải trả rồi danh sách đã lọc theo [pageFilter], cuộn và kéo làm mới riêng.
+    Widget page(_InvoiceFilter pageFilter) {
+      final pageVisible = state.items
+          .where(pageFilter.matches)
+          .toList(growable: false);
+      return RefreshIndicator(
+        onRefresh: controller.refresh,
+        child: CustomScrollView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          slivers: [
+            SliverPadding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.page,
+                AppSpacing.xs,
+                AppSpacing.page,
+                AppSpacing.sm,
+              ),
+              sliver: SliverList.list(
+                children: [
+                  // Chưa có hóa đơn nào thì chỉ hiện trạng thái trống, không cần tổng tiền và bộ lọc.
+                  if (state.hasItems) ...[
+                    _DueSummary(unpaid: unpaid),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  if (state.error != null) ...[
+                    const SizedBox(height: AppSpacing.sm),
+                    AppErrorBanner(
+                      error: state.error!,
+                      onDismiss: controller.dismissError,
+                    ),
+                  ],
+                  if (state.isRefreshing) ...[
+                    const SizedBox(height: AppSpacing.xs),
+                    const LinearProgressIndicator(minHeight: 2),
+                  ],
+                ],
+              ),
+            ),
+            if (!state.hasItems)
+              const SliverFillRemaining(
+                hasScrollBody: false,
+                child: AppEmptyState(
+                  icon: Icons.receipt_long_outlined,
+                  title: 'Chưa có hóa đơn',
+                  message:
+                      'Hóa đơn sẽ xuất hiện sau khi cơ sở khám hoàn tất chi phí khám.',
+                ),
+              )
+            else if (pageVisible.isEmpty)
+              SliverToBoxAdapter(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.xl),
+                  child: Text(
+                    pageFilter == _InvoiceFilter.due
+                        ? 'Bạn không có hóa đơn nào cần thanh toán.'
+                        : 'Chưa có hóa đơn nào ở mục này.',
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodyMedium?.copyWith(
+                      color: context.colors.muted,
+                    ),
+                  ),
+                ),
+              )
+            else
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  0,
+                  AppSpacing.page,
+                  AppSpacing.md,
+                ),
+                sliver: SliverList.separated(
+                  itemCount: pageVisible.length,
+                  separatorBuilder: (_, _) =>
+                      const SizedBox(height: AppSpacing.sm),
+                  itemBuilder: (context, index) {
+                    final invoice = pageVisible[index];
+                    return _InvoiceCard(
+                      invoice: invoice,
+                      onTap: () => context.push('/invoices/${invoice.id}'),
+                    );
+                  },
+                ),
+              ),
+            if (state.hasNextPage)
+              SliverPadding(
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.page,
+                  0,
+                  AppSpacing.page,
+                  AppSpacing.xxl,
+                ),
+                sliver: SliverToBoxAdapter(
+                  child: OutlinedButton.icon(
+                    onPressed: state.isLoadingMore ? null : controller.loadMore,
+                    icon: state.isLoadingMore
+                        ? const SizedBox.square(
+                            dimension: 18,
+                            child: CircularProgressIndicator(strokeWidth: 2),
+                          )
+                        : const Icon(Icons.expand_more_outlined),
+                    label: Text(
+                      state.isLoadingMore
+                          ? 'Đang tải thêm…'
+                          : 'Xem thêm hóa đơn',
+                    ),
+                  ),
+                ),
+              ),
+          ],
+        ),
+      );
+    }
+
     return Scaffold(
       appBar: AppBar(
         leading: Navigator.of(context).canPop()
@@ -68,137 +189,40 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
           ),
         ],
       ),
-      body: AppSwipeTabs<_InvoiceFilter>(
-        animateChild: false,
-        items: _InvoiceFilter.values,
-        selected: filter,
-        onChanged: (value) => setState(() => _filter = value),
-        child: SafeArea(
-          child: state.isInitialLoading && !state.hasItems
-              ? const _InvoicesLoading()
-              : RefreshIndicator(
-                  onRefresh: controller.refresh,
-                  child: CustomScrollView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    slivers: [
-                      SliverPadding(
-                        padding: const EdgeInsets.fromLTRB(
-                          AppSpacing.page,
-                          AppSpacing.xs,
-                          AppSpacing.page,
-                          AppSpacing.sm,
-                        ),
-                        sliver: SliverList.list(
-                          children: [
-                            // Chưa có hóa đơn nào thì chỉ hiện trạng thái trống, không cần tổng tiền và bộ lọc.
-                            if (state.hasItems) ...[
-                              _DueSummary(unpaid: unpaid),
-                              const SizedBox(height: AppSpacing.sm),
-                              AppFilterTabs<_InvoiceFilter>(
-                                items: _InvoiceFilter.values,
-                                selected: filter,
-                                labelOf: (item) => item.label,
-                                onChanged: (value) =>
-                                    setState(() => _filter = value),
-                              ),
-                            ],
-                            if (state.error != null) ...[
-                              const SizedBox(height: AppSpacing.sm),
-                              AppErrorBanner(
-                                error: state.error!,
-                                onDismiss: controller.dismissError,
-                              ),
-                            ],
-                            if (state.isRefreshing) ...[
-                              const SizedBox(height: AppSpacing.xs),
-                              const LinearProgressIndicator(minHeight: 2),
-                            ],
-                          ],
-                        ),
-                      ),
-                      if (!state.hasItems)
-                        const SliverFillRemaining(
-                          hasScrollBody: false,
-                          child: AppEmptyState(
-                            icon: Icons.receipt_long_outlined,
-                            title: 'Chưa có hóa đơn',
-                            message:
-                                'Hóa đơn sẽ xuất hiện sau khi cơ sở khám hoàn tất chi phí khám.',
-                          ),
-                        )
-                      else if (visible.isEmpty)
-                        AppSwipeSliverFade(
-                          sliver: SliverToBoxAdapter(
-                            child: Padding(
-                              padding: const EdgeInsets.all(AppSpacing.xl),
-                              child: Text(
-                                filter == _InvoiceFilter.due
-                                    ? 'Bạn không có hóa đơn nào cần thanh toán.'
-                                    : 'Chưa có hóa đơn nào ở mục này.',
-                                textAlign: TextAlign.center,
-                                style: Theme.of(context).textTheme.bodyMedium
-                                    ?.copyWith(color: context.colors.muted),
-                              ),
-                            ),
-                          ),
-                        )
-                      else
-                        AppSwipeSliverFade(
-                          sliver: SliverPadding(
-                            padding: const EdgeInsets.fromLTRB(
-                              AppSpacing.page,
-                              0,
-                              AppSpacing.page,
-                              AppSpacing.md,
-                            ),
-                            sliver: SliverList.separated(
-                              itemCount: visible.length,
-                              separatorBuilder: (_, _) =>
-                                  const SizedBox(height: AppSpacing.sm),
-                              itemBuilder: (context, index) {
-                                final invoice = visible[index];
-                                return _InvoiceCard(
-                                  invoice: invoice,
-                                  onTap: () =>
-                                      context.push('/invoices/${invoice.id}'),
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      if (state.hasNextPage)
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.page,
-                            0,
-                            AppSpacing.page,
-                            AppSpacing.xxl,
-                          ),
-                          sliver: SliverToBoxAdapter(
-                            child: OutlinedButton.icon(
-                              onPressed: state.isLoadingMore
-                                  ? null
-                                  : controller.loadMore,
-                              icon: state.isLoadingMore
-                                  ? const SizedBox.square(
-                                      dimension: 18,
-                                      child: CircularProgressIndicator(
-                                        strokeWidth: 2,
-                                      ),
-                                    )
-                                  : const Icon(Icons.expand_more_outlined),
-                              label: Text(
-                                state.isLoadingMore
-                                    ? 'Đang tải thêm…'
-                                    : 'Xem thêm hóa đơn',
-                              ),
-                            ),
-                          ),
-                        ),
-                    ],
+      body: SafeArea(
+        child: state.isInitialLoading && !state.hasItems
+            ? const _InvoicesLoading()
+            : state.hasItems
+            ? Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.page,
+                      AppSpacing.xs,
+                      AppSpacing.page,
+                      0,
+                    ),
+                    child: AppFilterTabs<_InvoiceFilter>(
+                      items: _InvoiceFilter.values,
+                      selected: filter,
+                      labelOf: (item) => item.label,
+                      onChanged: (value) => setState(() => _filter = value),
+                      scroll: _pager.scroll,
+                      position: _pager.position,
+                    ),
                   ),
-                ),
-        ),
+                  Expanded(
+                    child: AppTabPager<_InvoiceFilter>(
+                      controller: _pager,
+                      items: _InvoiceFilter.values,
+                      selected: filter,
+                      onChanged: (value) => setState(() => _filter = value),
+                      pageBuilder: (context, item) => page(item),
+                    ),
+                  ),
+                ],
+              )
+            : page(filter),
       ),
     );
   }
