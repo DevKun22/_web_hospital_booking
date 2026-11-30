@@ -24,15 +24,18 @@ import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_toda
 class _FakeRepository implements DoctorAuthRepository {
   bool wrongOtp = false;
   bool loggedOut = false;
+  final loginErrors = <ApiException>[];
   DoctorSession? stored;
 
   @override
-  Future<DoctorOtpChallenge> login(String email, String password) async =>
-      DoctorOtpChallenge(
-        challengeId: 'c1',
-        expiresAt: DateTime.now().add(const Duration(minutes: 5)),
-        maskedTarget: 'n***@gmail.com',
-      );
+  Future<DoctorOtpChallenge> login(String email, String password) async {
+    if (loginErrors.isNotEmpty) throw loginErrors.removeAt(0);
+    return DoctorOtpChallenge(
+      challengeId: 'c1',
+      expiresAt: DateTime.now().add(const Duration(minutes: 5)),
+      maskedTarget: 'n***@gmail.com',
+    );
+  }
 
   @override
   Future<DoctorSession> verifyOtp({
@@ -261,6 +264,71 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Khu vực bác sĩ'), findsOneWidget);
   });
+
+  testWidgets(
+    'đăng nhập sai báo số lần còn lại, bị khóa thì đếm ngược và khóa nút',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final repository = _FakeRepository()
+        ..loginErrors.addAll(const [
+          ApiException(
+            kind: ApiErrorKind.unauthorized,
+            statusCode: 401,
+            message: 'Email hoặc mật khẩu không chính xác',
+            attemptsLeft: 2,
+          ),
+          ApiException(
+            kind: ApiErrorKind.rateLimited,
+            statusCode: 429,
+            code: 'LOGIN_RATE_LIMITED',
+            message: 'Đăng nhập tạm thời bị khóa',
+            retryAfterSeconds: 300,
+          ),
+        ]);
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const DoctorLoginScreen()),
+          GoRoute(path: '/home', builder: (_, _) => const Text('Trang chủ')),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            doctorAuthRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('doctor-email')), 'a@b.vn');
+      await tester.enterText(
+        find.byKey(const Key('doctor-password')),
+        'matkhau1',
+      );
+      await tester.tap(find.text('Gửi mã xác thực'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Còn 2 lần thử trước khi bị khóa tạm.'), findsOneWidget);
+
+      await tester.tap(find.text('Gửi mã xác thực'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('doctor-login-lock')), findsOneWidget);
+      expect(find.textContaining('Thử lại sau 5:00'), findsOneWidget);
+      final button = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('Gửi mã xác thực'),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(button.onPressed, isNull);
+    },
+  );
 
   testWidgets('màn Hôm nay hiện lời chào, số việc và lịch trong ngày', (
     tester,

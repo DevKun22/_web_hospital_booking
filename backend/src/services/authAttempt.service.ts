@@ -52,6 +52,22 @@ class AuthAttemptService {
     return { byTarget, byIp };
   }
 
+  // Số lần thất bại và thời điểm thất bại gần nhất trong cửa sổ, theo cặp (đích, IP), theo IP hoặc theo đích.
+  async failureStats(input: AttemptScope & { target?: string; ipAddress?: string; windowMs: number }) {
+    const where = {
+      kind: input.kind,
+      success: false,
+      createdAt: { gte: new Date(Date.now() - input.windowMs) },
+      ...(input.target ? { targetKey: fingerprint("target", input.target) } : {}),
+      ...(input.ipAddress ? { ipKey: fingerprint("ip", input.ipAddress) } : {}),
+    };
+    const [count, latest] = await Promise.all([
+      prisma.authAttempt.count({ where }),
+      prisma.authAttempt.findFirst({ where, orderBy: { createdAt: "desc" }, select: { createdAt: true } }),
+    ]);
+    return { count, lastAt: latest?.createdAt ?? null };
+  }
+
   async clearTarget(kind: AuthAttemptKind, target: string) {
     await prisma.authAttempt.deleteMany({
       where: { kind, targetKey: fingerprint("target", target) },

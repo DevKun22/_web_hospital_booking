@@ -34,6 +34,7 @@ class ApiException implements Exception {
     this.statusCode,
     this.errors = const [],
     this.retryAfterSeconds,
+    this.attemptsLeft,
   });
 
   factory ApiException.fromDio(DioException error) {
@@ -91,6 +92,10 @@ class ApiException implements Exception {
         final num value when value > 0 => value.ceil(),
         _ => null,
       },
+      attemptsLeft: switch (json['attemptsLeft']) {
+        final num value when value >= 0 => value.toInt(),
+        _ => null,
+      },
       message:
           json['message']?.toString() ??
           switch (kind) {
@@ -114,6 +119,9 @@ class ApiException implements Exception {
 
   /// Số giây máy chủ yêu cầu chờ trước khi thử lại (vd. gửi lại OTP); null khi không có.
   final int? retryAfterSeconds;
+
+  /// Số lần thử còn lại trước khi bị khóa tạm (đăng nhập, nhập mã); null khi máy chủ không báo.
+  final int? attemptsLeft;
 
   bool get invalidatesSession =>
       kind == ApiErrorKind.unauthorized ||
