@@ -263,7 +263,7 @@ test("dashboard cookie login, refresh and logout remain compatible", async () =>
 });
 
 test("doctor mobile login returns Bearer tokens, rotates refresh and rejects other roles", async () => {
-  const doctor = (fixture as unknown as { doctorUser: { email: string } }).doctorUser;
+  const doctor = fixture.doctorOneUser;
   const login = await http.request("/api/v1/auth/dashboard/mobile/login", {
     method: "POST",
     body: { email: doctor.email as string, password: fixture.password },
