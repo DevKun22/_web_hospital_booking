@@ -4,7 +4,7 @@ import 'package:hospital_booking_mobile/core/network/api_guard.dart';
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
 import 'package:hospital_booking_mobile/features/articles/domain/article_detail.dart';
 import 'package:hospital_booking_mobile/features/articles/domain/article_summary.dart';
-import 'package:hospital_booking_mobile/features/catalog/domain/catalog_page.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 
 class ArticlesRepository {
   ArticlesRepository(this._dio);

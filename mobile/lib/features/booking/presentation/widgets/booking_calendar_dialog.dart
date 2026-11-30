@@ -6,7 +6,6 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
-import 'package:hospital_booking_mobile/features/booking/presentation/booking_date_format.dart';
 
 /// Mở lịch tháng dạng popup; trả về ngày (yyyy-MM-dd) người dùng chọn, hoặc null khi đóng.
 Future<String?> showBookingCalendar(

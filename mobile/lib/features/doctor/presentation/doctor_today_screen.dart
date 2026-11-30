@@ -2,11 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_workspace.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_appointment_card.dart';
 
 /// Tab Hôm nay: lời chào, các con số cần xử lý và danh sách lịch khám trong ngày.
 class DoctorTodayScreen extends ConsumerWidget {
@@ -65,7 +65,7 @@ class DoctorTodayScreen extends ConsumerWidget {
                   for (final item in data.today)
                     Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                      child: _AppointmentCard(item: item),
+                      child: DoctorAppointmentCard(item: item),
                     ),
               ],
             ),
@@ -141,34 +141,4 @@ class _Summary extends StatelessWidget {
       ],
     );
   }
-}
-
-class _AppointmentCard extends StatelessWidget {
-  const _AppointmentCard({required this.item});
-
-  final DoctorAppointment item;
-
-  @override
-  Widget build(BuildContext context) => AppRecordCard(
-    title: item.patientName,
-    code: item.bookingCode,
-    badge: AppStatusBadge(
-      label: item.statusLabel,
-      tone: switch (item.statusTone) {
-        DoctorStatusTone.success => AppStatusTone.success,
-        DoctorStatusTone.info => AppStatusTone.info,
-        DoctorStatusTone.warning => AppStatusTone.warning,
-        DoctorStatusTone.danger => AppStatusTone.danger,
-      },
-    ),
-    subtitles: [if (item.reason != null) item.reason!],
-    meta: [
-      AppRecordMeta(
-        Icons.schedule_outlined,
-        '${item.startTime} - ${item.endTime}',
-      ),
-      if (item.facilityName != null)
-        AppRecordMeta(Icons.location_on_outlined, item.facilityName!),
-    ],
-  );
 }

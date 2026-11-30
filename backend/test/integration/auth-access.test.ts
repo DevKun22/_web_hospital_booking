@@ -365,28 +365,29 @@ test("dashboard authorization uses the current account state on every request", 
   assert.equal((await pharmacy()).status, 401);
 });
 
-test("dashboard login limits repeated password failures by account and IP", async () => {
-  for (let attempt = 0; attempt < 5; attempt += 1) {
-    const rejected = await http.request("/api/v1/auth/dashboard/login", {
+test("dashboard login locks progressively after repeated password failures", async () => {
+  const attempt = (password: string) =>
+    http.request("/api/v1/auth/dashboard/login", {
       method: "POST",
-      body: {
-        email: fixture.adminUser.email,
-        password: "incorrect-password",
-      },
+      body: { email: fixture.adminUser.email, password },
     });
-    assert.equal(rejected.status, 401);
-  }
 
-  const limited = await http.request("/api/v1/auth/dashboard/login", {
-    method: "POST",
-    body: {
-      email: fixture.adminUser.email,
-      password: fixture.password,
-    },
-  });
+  const first = await attempt("incorrect-password");
+  assert.equal(first.status, 401);
+  assert.equal(first.body.attemptsLeft, 2);
+  const second = await attempt("incorrect-password");
+  assert.equal(second.status, 401);
+  assert.equal(second.body.attemptsLeft, 1);
 
-  assert.equal(limited.status, 429);
-  assert.equal(limited.body.code, "LOGIN_RATE_LIMITED");
+  const third = await attempt("incorrect-password");
+  assert.equal(third.status, 429);
+  assert.equal(third.body.code, "LOGIN_RATE_LIMITED");
+  assert.ok(third.body.retryAfterSeconds > 280 && third.body.retryAfterSeconds <= 300);
+
+  // Đang khóa thì mật khẩu đúng cũng bị từ chối.
+  const locked = await attempt(fixture.password);
+  assert.equal(locked.status, 429);
+  assert.equal(locked.body.code, "LOGIN_RATE_LIMITED");
 });
 
 test("dynamic permissions keep clinical data away from admin editing and staff", async () => {

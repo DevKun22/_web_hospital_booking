@@ -4,7 +4,7 @@ import { getSafeRequestPath } from "../observability/requestPerformance.js";
 import { logger } from "../observability/logger.js";
 
 export const errorMiddleware = (
-  err: Error & { statusCode?: number; code?: string; retryAfterSeconds?: number },
+  err: Error & { statusCode?: number; code?: string; retryAfterSeconds?: number; attemptsLeft?: number },
   req: Request,
   res: Response,
   next: NextFunction,
@@ -36,6 +36,7 @@ export const errorMiddleware = (
     code,
     message,
     ...(Number.isFinite(retryAfter) && retryAfter > 0 ? { retryAfterSeconds: retryAfter } : {}),
+    ...(typeof err.attemptsLeft === "number" ? { attemptsLeft: err.attemptsLeft } : {}),
     requestId: req.requestId,
     errors: [],
   });

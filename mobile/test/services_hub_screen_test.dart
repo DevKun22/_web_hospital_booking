@@ -7,7 +7,7 @@ import 'package:dio/dio.dart';
 import 'package:hospital_booking_mobile/features/catalog/application/doctor_catalog_controller.dart';
 import 'package:hospital_booking_mobile/features/catalog/data/catalog_repository.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
-import 'package:hospital_booking_mobile/features/catalog/domain/catalog_page.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 import 'package:hospital_booking_mobile/features/packages/domain/medical_package.dart';
 import 'package:hospital_booking_mobile/features/services/presentation/services_hub_screen.dart';
 

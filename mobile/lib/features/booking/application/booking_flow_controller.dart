@@ -11,7 +11,6 @@ import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
 import 'package:hospital_booking_mobile/features/booking/data/booking_catalog_repository.dart';
 import 'package:hospital_booking_mobile/features/booking/data/booking_selection_store.dart';
 import 'package:hospital_booking_mobile/features/booking/domain/booking_catalog.dart';
-import 'package:hospital_booking_mobile/features/booking/presentation/booking_date_format.dart';
 import 'package:hospital_booking_mobile/features/packages/domain/medical_package.dart';
 
 final bookingSelectionStoreProvider = Provider<BookingSelectionStore>(

@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_edit_sheets.dart';
@@ -29,10 +30,6 @@ Future<bool> saveProfileFields(
   );
   return saved;
 }
-
-/// Ngày dạng yyyy-MM-dd gửi lên máy chủ.
-String apiDateOf(DateTime date) =>
-    '${date.year.toString().padLeft(4, '0')}-${date.month.toString().padLeft(2, '0')}-${date.day.toString().padLeft(2, '0')}';
 
 final _phonePattern = RegExp(r'^(0|\+84)[0-9]{9,10}$');
 
@@ -139,7 +136,9 @@ class ProfileEdits {
       initial: DateTime.tryParse(profile.dateOfBirth ?? ''),
     );
     if (picked == null || !context.mounted) return;
-    await saveProfileFields(context, ref, {'dateOfBirth': apiDateOf(picked)});
+    await saveProfileFields(context, ref, {
+      'dateOfBirth': formatApiDate(picked),
+    });
   }
 
   Future<void> gender() async {

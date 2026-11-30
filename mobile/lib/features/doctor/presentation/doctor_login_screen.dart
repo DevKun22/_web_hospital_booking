@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/auth/presentation/otp_code_field.dart';
@@ -26,6 +27,7 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
   final _otpFocus = FocusNode();
   bool _hidePassword = true;
   Timer? _ticker;
+  DateTime? _lockedUntil;
 
   @override
   void initState() {
@@ -50,6 +52,22 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
     final expiresAt = auth.challenge?.expiresAt;
     if (expiresAt == null) return 0;
     final left = expiresAt.difference(DateTime.now()).inSeconds;
+    return left < 0 ? 0 : left;
+  }
+
+  /// Máy chủ khóa tạm sau nhiều lần sai: ghi lại mốc mở khóa để đếm ngược và khóa nút gửi.
+  void _trackLock(ApiException? error) {
+    final seconds = error?.retryAfterSeconds;
+    if (error?.code == 'LOGIN_RATE_LIMITED' && seconds != null) {
+      _lockedUntil = DateTime.now().add(Duration(seconds: seconds));
+    }
+  }
+
+  int get _lockSecondsLeft {
+    final until = _lockedUntil;
+    if (until == null) return 0;
+    final left = (until.difference(DateTime.now()).inMilliseconds / 1000)
+        .ceil();
     return left < 0 ? 0 : left;
   }
 
@@ -101,8 +119,13 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(doctorAuthControllerProvider);
+    ref.listen(
+      doctorAuthControllerProvider,
+      (_, next) => _trackLock(next.error),
+    );
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
+    final lockLeft = _lockSecondsLeft;
     final onOtp =
         auth.challenge != null &&
         (auth.status == DoctorAuthStatus.awaitingOtp ||
@@ -153,14 +176,26 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
                       style: text.bodyMedium?.copyWith(color: colors.textSoft),
                     ),
                     const SizedBox(height: AppSpacing.lg),
-                    if (auth.error != null) ...[
+                    if (lockLeft > 0) ...[
+                      _LockNotice(secondsLeft: lockLeft),
+                      const SizedBox(height: AppSpacing.md),
+                    ] else if (auth.error != null) ...[
                       AppErrorBanner(error: auth.error!),
+                      if (auth.error!.attemptsLeft != null) ...[
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          auth.error!.attemptsLeft == 0
+                              ? 'Bạn đã hết lượt thử.'
+                              : 'Còn ${auth.error!.attemptsLeft} lần thử trước khi bị khóa tạm.',
+                          style: text.bodySmall?.copyWith(color: colors.danger),
+                        ),
+                      ],
                       const SizedBox(height: AppSpacing.md),
                     ],
                     if (onOtp)
                       ..._otpStep(auth, expired, secondsLeft)
                     else
-                      ..._credentialsStep(auth),
+                      ..._credentialsStep(auth, lockLeft > 0),
                   ],
                 ),
               ),
@@ -171,7 +206,7 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
     );
   }
 
-  List<Widget> _credentialsStep(DoctorAuthState auth) => [
+  List<Widget> _credentialsStep(DoctorAuthState auth, bool locked) => [
     Form(
       key: _formKey,
       child: Column(
@@ -216,7 +251,7 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
     AppPrimaryButton(
       label: 'Gửi mã xác thực',
       loading: auth.status == DoctorAuthStatus.requestingOtp,
-      onPressed: auth.isBusy ? null : () => unawaited(_login()),
+      onPressed: auth.isBusy || locked ? null : () => unawaited(_login()),
     ),
   ];
 
@@ -248,5 +283,46 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
             : () => unawaited(_verify()),
       ),
     ];
+  }
+}
+
+/// Thông báo bị khóa tạm kèm đếm ngược; màn hình tự làm mới mỗi giây nên số giây luôn đúng.
+class _LockNotice extends StatelessWidget {
+  const _LockNotice({required this.secondsLeft});
+
+  final int secondsLeft;
+
+  String get _label {
+    final minutes = secondsLeft ~/ 60;
+    final seconds = (secondsLeft % 60).toString().padLeft(2, '0');
+    return minutes >= 60
+        ? '${minutes ~/ 60} giờ ${minutes % 60} phút'
+        : '$minutes:$seconds';
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      key: const Key('doctor-login-lock'),
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.danger.withValues(alpha: 0.08),
+        borderRadius: BorderRadius.circular(AppRadius.md),
+      ),
+      child: Row(
+        children: [
+          Icon(Icons.lock_clock_outlined, color: colors.danger),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Text(
+              'Đăng nhập tạm khóa do nhập sai nhiều lần. Thử lại sau $_label.',
+              style: text.bodyMedium?.copyWith(color: colors.danger),
+            ),
+          ),
+        ],
+      ),
+    );
   }
 }

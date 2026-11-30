@@ -51,20 +51,19 @@ class DoctorAccountScreen extends ConsumerWidget {
                 ],
               ),
             ),
-            if (user?.mustChangePassword ?? false) ...[
-              const SizedBox(height: AppSpacing.md),
-              Container(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  color: colors.warningContainer,
-                  borderRadius: BorderRadius.circular(AppRadius.md),
-                ),
-                child: Text(
-                  'Tài khoản cần đổi mật khẩu trước khi dùng các chức năng khác. Hãy đăng nhập trang quản trị trên web để đổi.',
-                  style: text.bodyMedium?.copyWith(color: colors.warning),
-                ),
+            const SizedBox(height: AppSpacing.md),
+            AppSurfaceCard(
+              key: const Key('doctor-change-password'),
+              onTap: () => context.push('/doctor/account/password'),
+              child: Row(
+                children: [
+                  Icon(Icons.lock_outline, color: colors.primary),
+                  const SizedBox(width: AppSpacing.sm),
+                  Expanded(child: Text('Đổi mật khẩu', style: text.titleSmall)),
+                  Icon(Icons.chevron_right_outlined, color: colors.muted),
+                ],
               ),
-            ],
+            ),
             const SizedBox(height: AppSpacing.lg),
             AppPrimaryButton(
               label: 'Đăng xuất',

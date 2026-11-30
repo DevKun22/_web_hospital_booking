@@ -11,7 +11,7 @@ import 'package:hospital_booking_mobile/features/auth/application/auth_controlle
 import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_patient_prefill.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_submission_controller.dart';
-import 'package:hospital_booking_mobile/features/booking/presentation/booking_date_format.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_patient_type_selector.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_journey_indicator.dart';
 import 'package:hospital_booking_mobile/features/dependents/application/dependent_profiles_controller.dart';

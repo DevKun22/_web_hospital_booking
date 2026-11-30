@@ -1,0 +1,255 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
+import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/data/doctor_appointments_repository.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointment_detail_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointments_screen.dart';
+
+DoctorAppointment _appointment(String status, {String id = 'a1'}) =>
+    DoctorAppointment(
+      id: id,
+      bookingCode: 'BK$id',
+      status: status,
+      startTime: '08:00',
+      endTime: '08:30',
+      patientName: 'Nguyễn Văn An',
+      date: DateTime.utc(2026, 11, 20),
+      reason: 'Đau đầu',
+      patientPhone: '0912345678',
+      patientGender: 'MALE',
+      hasBhyt: true,
+      allergies: 'Penicillin',
+    );
+
+class _FakeRepository extends DoctorAppointmentsRepository {
+  _FakeRepository() : super(Dio());
+
+  final views = <DoctorAppointmentView>[];
+  final searches = <String?>[];
+  final transitions = <String>[];
+  String status = 'CHECKED_IN';
+
+  @override
+  Future<CatalogPage<DoctorAppointment>> fetchPage({
+    required DoctorAppointmentView view,
+    String? search,
+    int page = 1,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async {
+    views.add(view);
+    searches.add(search);
+    return CatalogPage(
+      items: [_appointment(status)],
+      page: 1,
+      limit: 20,
+      total: 1,
+      totalPages: 1,
+    );
+  }
+
+  @override
+  Future<DoctorAppointment> getById(String id) async => _appointment(status);
+
+  @override
+  Future<DoctorAppointment> start(String id) async {
+    transitions.add('start');
+    status = 'IN_PROGRESS';
+    return _appointment(status);
+  }
+
+  @override
+  Future<DoctorAppointment> complete(String id) async {
+    transitions.add('complete');
+    status = 'COMPLETED';
+    return _appointment(status);
+  }
+
+  @override
+  Future<DoctorAppointment> cancel(String id, String reason) async {
+    transitions.add('cancel:$reason');
+    status = 'CANCELLED_BY_DOCTOR';
+    return _appointment(status);
+  }
+}
+
+class _FakeAuth extends DoctorAuthController {
+  _FakeAuth(this._permissions);
+
+  final Set<String> _permissions;
+
+  @override
+  DoctorAuthState build() => DoctorAuthState(
+    status: DoctorAuthStatus.authenticated,
+    user: DoctorUser(id: 'u1', fullName: 'Bác sĩ', permissions: _permissions),
+  );
+}
+
+Widget _app(
+  _FakeRepository repository,
+  Widget home, {
+  Set<String> permissions = const {
+    'appointment.view',
+    'appointment.exam_start',
+    'appointment.exam_finish',
+    'appointment.cancel',
+  },
+}) => ProviderScope(
+  overrides: [
+    doctorAppointmentsRepositoryProvider.overrideWithValue(repository),
+    doctorAuthControllerProvider.overrideWith(() => _FakeAuth(permissions)),
+  ],
+  child: MaterialApp.router(
+    theme: AppTheme.light,
+    routerConfig: GoRouter(
+      routes: [GoRoute(path: '/', builder: (_, _) => home)],
+    ),
+  ),
+);
+
+void main() {
+  test('chỉ thao tác hợp lệ ở từng trạng thái', () {
+    expect(_appointment('CONFIRMED').awaitsCheckIn, isTrue);
+    expect(_appointment('CONFIRMED').canStart, isFalse);
+    expect(_appointment('CHECKED_IN').canStart, isTrue);
+    expect(_appointment('CHECKED_IN').canCancel, isTrue);
+    expect(_appointment('IN_PROGRESS').canComplete, isTrue);
+    expect(_appointment('IN_PROGRESS').canCancel, isFalse);
+    expect(_appointment('COMPLETED').canStart, isFalse);
+    expect(_appointment('CANCELLED_BY_PATIENT').statusLabel, 'Đã hủy');
+  });
+
+  test('đọc lịch hẹn kèm thông tin người khám', () {
+    final item = DoctorAppointment.fromJson({
+      'id': 'a1',
+      'bookingCode': 'BK1',
+      'status': 'CONFIRMED',
+      'startTime': '08:00',
+      'endTime': '08:30',
+      'patientName': 'An',
+      'appointmentDate': '2026-11-20T00:00:00.000Z',
+      'facility': {'name': 'Cơ sở chính'},
+      'patientGender': 'FEMALE',
+      'hasBHYT': true,
+      'allergies': 'Hải sản',
+    });
+    expect(item.facilityName, 'Cơ sở chính');
+    expect(item.hasBhyt, isTrue);
+    expect(item.hasClinicalInfo, isTrue);
+    expect(item.date, DateTime.utc(2026, 11, 20));
+  });
+
+  testWidgets('danh sách tải theo cách xem và theo từ khóa tìm', (
+    tester,
+  ) async {
+    final repository = _FakeRepository();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(repository, const DoctorAppointmentsScreen()));
+    await tester.pumpAndSettle();
+    expect(repository.views.last, DoctorAppointmentView.active);
+    expect(find.text('Nguyễn Văn An'), findsOneWidget);
+    expect(find.text('1 lịch hẹn'), findsOneWidget);
+
+    await tester.tap(find.text('Hôm nay'));
+    await tester.pumpAndSettle();
+    expect(repository.views.last, DoctorAppointmentView.today);
+
+    await tester.enterText(
+      find.byKey(const Key('doctor-appointments-search')),
+      'An',
+    );
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.pumpAndSettle();
+    expect(repository.searches.last, 'An');
+  });
+
+  testWidgets('chi tiết: bắt đầu khám rồi hoàn tất, nút đổi theo trạng thái', (
+    tester,
+  ) async {
+    final repository = _FakeRepository();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        repository,
+        const DoctorAppointmentDetailScreen(appointmentId: 'a1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Nguyễn Văn An'), findsOneWidget);
+    expect(find.text('Penicillin'), findsOneWidget);
+    expect(find.text('Bắt đầu khám'), findsOneWidget);
+    expect(find.text('Hoàn tất khám'), findsNothing);
+
+    await tester.tap(find.text('Bắt đầu khám'));
+    await tester.pumpAndSettle();
+    expect(repository.transitions, ['start']);
+    expect(find.text('Hoàn tất khám'), findsOneWidget);
+    expect(find.text('Bắt đầu khám'), findsNothing);
+    expect(find.byKey(const Key('doctor-appointment-cancel')), findsNothing);
+
+    await tester.tap(find.text('Hoàn tất khám'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hoàn tất').last);
+    await tester.pumpAndSettle();
+    expect(repository.transitions, ['start', 'complete']);
+    expect(find.text('Hoàn tất khám'), findsNothing);
+  });
+
+  testWidgets('hủy lịch bắt buộc có lý do', (tester) async {
+    final repository = _FakeRepository()..status = 'CONFIRMED';
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        repository,
+        const DoctorAppointmentDetailScreen(appointmentId: 'a1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Chờ lễ tân check-in'), findsOneWidget);
+    expect(find.text('Bắt đầu khám'), findsNothing);
+
+    await tester.tap(find.byKey(const Key('doctor-appointment-cancel')));
+    await tester.pumpAndSettle();
+    final confirm = find.widgetWithText(FilledButton, 'Hủy lịch');
+    expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const Key('reason-field')),
+      'Bác sĩ bận đột xuất',
+    );
+    await tester.pump();
+    await tester.tap(confirm);
+    await tester.pumpAndSettle();
+    expect(repository.transitions, ['cancel:Bác sĩ bận đột xuất']);
+  });
+
+  testWidgets('không có quyền thì không hiện nút thao tác', (tester) async {
+    final repository = _FakeRepository();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        repository,
+        const DoctorAppointmentDetailScreen(appointmentId: 'a1'),
+        permissions: const {'appointment.view'},
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bắt đầu khám'), findsNothing);
+    expect(find.byKey(const Key('doctor-appointment-cancel')), findsNothing);
+  });
+}

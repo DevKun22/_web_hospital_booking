@@ -7,11 +7,16 @@ import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/storage/token_storage.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_state.dart';
+import 'package:dio/dio.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/data/doctor_appointments_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_providers.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_auth_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_workspace.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_today_screen.dart';
@@ -19,15 +24,18 @@ import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_toda
 class _FakeRepository implements DoctorAuthRepository {
   bool wrongOtp = false;
   bool loggedOut = false;
+  final loginErrors = <ApiException>[];
   DoctorSession? stored;
 
   @override
-  Future<DoctorOtpChallenge> login(String email, String password) async =>
-      DoctorOtpChallenge(
-        challengeId: 'c1',
-        expiresAt: DateTime.now().add(const Duration(minutes: 5)),
-        maskedTarget: 'n***@gmail.com',
-      );
+  Future<DoctorOtpChallenge> login(String email, String password) async {
+    if (loginErrors.isNotEmpty) throw loginErrors.removeAt(0);
+    return DoctorOtpChallenge(
+      challengeId: 'c1',
+      expiresAt: DateTime.now().add(const Duration(minutes: 5)),
+      maskedTarget: 'n***@gmail.com',
+    );
+  }
 
   @override
   Future<DoctorSession> verifyOtp({
@@ -52,11 +60,32 @@ class _FakeRepository implements DoctorAuthRepository {
   Future<DoctorSession?> restoreSession() async => stored;
 
   @override
-  Future<DoctorUser> fetchCurrentUser() async => const DoctorUser(
+  Future<DoctorUser> fetchCurrentUser() async => DoctorUser(
     id: 'u1',
     fullName: 'Trần Hồng Vy',
-    permissions: {'schedule.lock'},
+    mustChangePassword: mustChange,
+    permissions: const {'schedule.lock'},
   );
+
+  String? changedTo;
+  bool mustChange = false;
+  bool wrongCurrent = false;
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (wrongCurrent) {
+      throw const ApiException(
+        kind: ApiErrorKind.validation,
+        statusCode: 400,
+        message: 'Mật khẩu hiện tại không chính xác',
+      );
+    }
+    changedTo = newPassword;
+    mustChange = false;
+  }
 
   @override
   Future<void> logout() async {
@@ -121,6 +150,33 @@ void main() {
       );
     },
   );
+
+  test('đăng xuất xóa dữ liệu bác sĩ đang giữ trong bộ nhớ', () async {
+    final repository = _FakeRepository();
+    final container = ProviderContainer(
+      overrides: [
+        doctorAuthRepositoryProvider.overrideWithValue(repository),
+        doctorAppointmentsRepositoryProvider.overrideWithValue(
+          _OneAppointment(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final auth = container.read(doctorAuthControllerProvider.notifier);
+    await auth.bootstrap();
+    await auth.login('a@b.vn', 'matkhau1');
+    await auth.verifyOtp('123456');
+
+    final list = container.read(doctorAppointmentsControllerProvider.notifier);
+    await list.load();
+    expect(
+      container.read(doctorAppointmentsControllerProvider).items,
+      hasLength(1),
+    );
+
+    await auth.logout();
+    expect(container.read(doctorAppointmentsControllerProvider).items, isEmpty);
+  });
 
   test('phiên đã lưu được khôi phục khi mở lại app', () async {
     final repository = _FakeRepository()
@@ -209,6 +265,71 @@ void main() {
     expect(find.text('Khu vực bác sĩ'), findsOneWidget);
   });
 
+  testWidgets(
+    'đăng nhập sai báo số lần còn lại, bị khóa thì đếm ngược và khóa nút',
+    (tester) async {
+      tester.view.physicalSize = const Size(1080, 2400);
+      tester.view.devicePixelRatio = 3;
+      addTearDown(tester.view.reset);
+      final repository = _FakeRepository()
+        ..loginErrors.addAll(const [
+          ApiException(
+            kind: ApiErrorKind.unauthorized,
+            statusCode: 401,
+            message: 'Email hoặc mật khẩu không chính xác',
+            attemptsLeft: 2,
+          ),
+          ApiException(
+            kind: ApiErrorKind.rateLimited,
+            statusCode: 429,
+            code: 'LOGIN_RATE_LIMITED',
+            message: 'Đăng nhập tạm thời bị khóa',
+            retryAfterSeconds: 300,
+          ),
+        ]);
+      final router = GoRouter(
+        routes: [
+          GoRoute(path: '/', builder: (_, _) => const DoctorLoginScreen()),
+          GoRoute(path: '/home', builder: (_, _) => const Text('Trang chủ')),
+        ],
+      );
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            doctorAuthRepositoryProvider.overrideWithValue(repository),
+          ],
+          child: MaterialApp.router(
+            theme: AppTheme.light,
+            routerConfig: router,
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('doctor-email')), 'a@b.vn');
+      await tester.enterText(
+        find.byKey(const Key('doctor-password')),
+        'matkhau1',
+      );
+      await tester.tap(find.text('Gửi mã xác thực'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.text('Còn 2 lần thử trước khi bị khóa tạm.'), findsOneWidget);
+
+      await tester.tap(find.text('Gửi mã xác thực'));
+      await tester.pump();
+      await tester.pump();
+      expect(find.byKey(const Key('doctor-login-lock')), findsOneWidget);
+      expect(find.textContaining('Thử lại sau'), findsOneWidget);
+      final button = tester.widget<FilledButton>(
+        find.ancestor(
+          of: find.text('Gửi mã xác thực'),
+          matching: find.byType(FilledButton),
+        ),
+      );
+      expect(button.onPressed, isNull);
+    },
+  );
+
   testWidgets('màn Hôm nay hiện lời chào, số việc và lịch trong ngày', (
     tester,
   ) async {
@@ -277,4 +398,32 @@ void main() {
     expect(find.text('Hoàn tất'), findsOneWidget);
     expect(find.text('Còn phải khám'), findsOneWidget);
   });
+}
+
+class _OneAppointment extends DoctorAppointmentsRepository {
+  _OneAppointment() : super(Dio());
+
+  @override
+  Future<CatalogPage<DoctorAppointment>> fetchPage({
+    required DoctorAppointmentView view,
+    String? search,
+    int page = 1,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async => CatalogPage(
+    items: const [
+      DoctorAppointment(
+        id: 'a1',
+        bookingCode: 'BK1',
+        status: 'CONFIRMED',
+        startTime: '08:00',
+        endTime: '08:30',
+        patientName: 'An',
+      ),
+    ],
+    page: 1,
+    limit: 20,
+    total: 1,
+    totalPages: 1,
+  );
 }

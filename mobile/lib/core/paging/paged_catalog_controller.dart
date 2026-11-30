@@ -2,7 +2,7 @@ import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
-import 'package:hospital_booking_mobile/features/catalog/domain/catalog_page.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 
 /// Trạng thái một danh mục tải theo trang từ máy chủ (bác sĩ, gói khám, chuyên khoa).
 /// [F] là bộ lọc riêng của từng danh mục; tìm kiếm và phân trang dùng chung.

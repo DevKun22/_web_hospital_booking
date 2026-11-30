@@ -55,3 +55,7 @@ String formatCompactVietnamTime(DateTime value, {DateTime? now}) {
   if (day == today.subtract(const Duration(days: 1))) return 'Hôm qua';
   return '${_two(at.day)}/${_two(at.month)}';
 }
+
+/// Ngày dạng yyyy-MM-dd (tham số ngày của API), lấy theo các thành phần ngày của [value] không đổi múi giờ.
+String formatApiDate(DateTime value) =>
+    '${value.year.toString().padLeft(4, '0')}-${_two(value.month)}-${_two(value.day)}';

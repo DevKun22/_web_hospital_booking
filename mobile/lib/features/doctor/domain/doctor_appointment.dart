@@ -1,0 +1,99 @@
+import 'package:hospital_booking_mobile/core/network/json_readers.dart';
+
+/// Lịch hẹn của bác sĩ (danh sách và chi tiết dashboard dùng chung một dạng; chi tiết có thêm thông tin người khám).
+class DoctorAppointment {
+  const DoctorAppointment({
+    required this.id,
+    required this.bookingCode,
+    required this.status,
+    required this.startTime,
+    required this.endTime,
+    required this.patientName,
+    this.date,
+    this.reason,
+    this.facilityName,
+    this.patientPhone,
+    this.patientGender,
+    this.patientDateOfBirth,
+    this.hasBhyt = false,
+    this.allergies,
+    this.medicalHistory,
+    this.familyHistory,
+  });
+
+  factory DoctorAppointment.fromJson(Map<String, dynamic> json) =>
+      DoctorAppointment(
+        id: jsonString(json['id']),
+        bookingCode: jsonString(json['bookingCode']),
+        status: jsonString(json['status']),
+        startTime: jsonString(json['startTime']),
+        endTime: jsonString(json['endTime']),
+        patientName: jsonString(json['patientName']),
+        date: jsonDateTime(json['appointmentDate']),
+        reason: jsonNullableString(json['reason']),
+        facilityName: jsonNullableString(jsonMap(json['facility'])['name']),
+        patientPhone: jsonNullableString(json['patientPhone']),
+        patientGender: jsonNullableString(json['patientGender']),
+        patientDateOfBirth: jsonDateTime(json['patientDateOfBirth']),
+        hasBhyt: json['hasBHYT'] == true,
+        allergies: jsonNullableString(json['allergies']),
+        medicalHistory: jsonNullableString(json['medicalHistory']),
+        familyHistory: jsonNullableString(json['familyHistory']),
+      );
+
+  final String id;
+  final String bookingCode;
+  final String status;
+  final String startTime;
+  final String endTime;
+  final String patientName;
+
+  /// Ngày khám (chỉ phần ngày có nghĩa), theo giờ Việt Nam.
+  final DateTime? date;
+  final String? reason;
+  final String? facilityName;
+  final String? patientPhone;
+  final String? patientGender;
+  final DateTime? patientDateOfBirth;
+  final bool hasBhyt;
+
+  /// Dị ứng, tiền sử: máy chủ ẩn hết khi vai không có quyền xem bệnh án, nên null là "không được xem" hoặc "không có".
+  final String? allergies;
+  final String? medicalHistory;
+  final String? familyHistory;
+
+  String get statusLabel => doctorAppointmentStatusLabel(status);
+  DoctorStatusTone get statusTone => doctorAppointmentStatusTone(status);
+
+  bool get hasClinicalInfo =>
+      allergies != null || medicalHistory != null || familyHistory != null;
+
+  /// Các thao tác bác sĩ làm được ở trạng thái hiện tại (còn tùy quyền của vai).
+  bool get canStart => status == 'CHECKED_IN';
+  bool get canComplete => status == 'IN_PROGRESS';
+  bool get canCancel =>
+      const {'PENDING_CONFIRM', 'CONFIRMED', 'CHECKED_IN'}.contains(status);
+  bool get awaitsCheckIn => status == 'CONFIRMED';
+}
+
+String doctorAppointmentStatusLabel(String status) => switch (status) {
+  'PENDING_CONFIRM' => 'Chờ xác nhận',
+  'CONFIRMED' => 'Đã xác nhận',
+  'CHECKED_IN' => 'Đã đến',
+  'IN_PROGRESS' => 'Đang khám',
+  'COMPLETED' => 'Hoàn tất',
+  'NO_SHOW' => 'Vắng mặt',
+  'RESCHEDULED' => 'Đã đổi lịch',
+  final value when value.startsWith('CANCELLED') => 'Đã hủy',
+  _ => 'Không rõ',
+};
+
+/// Mức nhấn của trạng thái lịch hẹn; lớp giao diện đổi sang màu.
+enum DoctorStatusTone { success, info, warning, danger }
+
+DoctorStatusTone doctorAppointmentStatusTone(String status) => switch (status) {
+  'COMPLETED' || 'CONFIRMED' => DoctorStatusTone.success,
+  'IN_PROGRESS' || 'CHECKED_IN' => DoctorStatusTone.info,
+  'PENDING_CONFIRM' || 'RESCHEDULED' => DoctorStatusTone.warning,
+  _ => DoctorStatusTone.danger,
+};

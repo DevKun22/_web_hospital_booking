@@ -100,8 +100,7 @@ class DashboardAuthService {
     );
 
     if (!user || !user.password || !validPassword) {
-      await DashboardLoginSecurityService.recordFailure(email, ipAddress);
-      throw new AppError("Email hoặc mật khẩu không chính xác", 401);
+      return DashboardLoginSecurityService.rejectFailure(email, ipAddress);
     }
 
     if (!user.isActive) {
@@ -224,6 +223,10 @@ class DashboardAuthService {
         },
       });
 
+      // Báo số lần nhập mã còn lại của phiên đăng nhập này để giao diện nhắc người dùng.
+      if (error instanceof AppError && error.statusCode < 500 && error.attemptsLeft === undefined) {
+        error.attemptsLeft = Math.max(0, MAX_CHALLENGE_ATTEMPTS - (challenge.attempts + 1));
+      }
       throw error;
     }
 

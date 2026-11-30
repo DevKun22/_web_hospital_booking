@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -8,7 +9,6 @@ import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
 import 'package:hospital_booking_mobile/core/widgets/birth_date_picker.dart';
 import 'package:hospital_booking_mobile/features/dependents/application/dependent_profiles_controller.dart';
 import 'package:hospital_booking_mobile/features/dependents/domain/dependent_profile.dart';
-import 'package:hospital_booking_mobile/features/profile/presentation/profile_actions.dart';
 
 /// Thêm người thân từng bước: quan hệ, thông tin cơ bản, xác nhận quyền quản lý. Các thông tin còn lại thêm sau
 /// ở trang hồ sơ người thân (máy chủ chỉ bắt buộc quan hệ, họ tên và xác nhận khi tạo).
@@ -55,7 +55,7 @@ class _DependentWizardScreenState extends ConsumerState<DependentWizardScreen> {
         fullName: _name.text,
         relationship: _relationship!,
         hasBhyt: false,
-        dateOfBirth: _dateOfBirth == null ? null : apiDateOf(_dateOfBirth!),
+        dateOfBirth: _dateOfBirth == null ? null : formatApiDate(_dateOfBirth!),
         gender: _gender,
         consentConfirmed: true,
       ),
@@ -204,7 +204,7 @@ class _DependentWizardScreenState extends ConsumerState<DependentWizardScreen> {
       placeholder: 'Chọn ngày sinh',
       value: _dateOfBirth == null
           ? null
-          : formatDateVi(apiDateOf(_dateOfBirth!)),
+          : formatDateVi(formatApiDate(_dateOfBirth!)),
       icon: Icons.calendar_month_outlined,
       onTap: () async {
         final picked = await showBirthDatePicker(
