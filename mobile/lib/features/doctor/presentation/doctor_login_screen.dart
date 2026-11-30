@@ -226,6 +226,10 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
             key: const Key('doctor-password'),
             controller: _password,
             obscureText: _hidePassword,
+            // Giữ bàn phím mật khẩu cả khi hiện chữ: tắt gợi ý và tự sửa để chạm không chọn cả chuỗi như một từ.
+            keyboardType: TextInputType.visiblePassword,
+            enableSuggestions: false,
+            autocorrect: false,
             autofillHints: const [AutofillHints.password],
             textInputAction: TextInputAction.done,
             onFieldSubmitted: (_) => unawaited(_login()),

@@ -6,6 +6,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_requests_page.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_shifts_page.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_slots_page.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_bell_action.dart';
 
 enum _SchedulePage {
   slots('Khung giờ'),
@@ -39,7 +40,10 @@ class _DoctorScheduleScreenState extends ConsumerState<DoctorScheduleScreen> {
 
   @override
   Widget build(BuildContext context) => Scaffold(
-    appBar: AppBar(title: const Text('Lịch làm việc')),
+    appBar: AppBar(
+      title: const Text('Lịch làm việc'),
+      actions: const [DoctorBellAction()],
+    ),
     body: SafeArea(
       child: Column(
         children: [

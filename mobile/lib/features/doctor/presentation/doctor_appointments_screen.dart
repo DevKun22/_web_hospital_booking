@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
@@ -10,6 +11,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_appointments_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_appointment_card.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_bell_action.dart';
 
 /// Tab Lịch hẹn: ba cách xem (Cần xử lý, Hôm nay, Đã khám) và ô tìm theo tên, số điện thoại hoặc mã lịch.
 /// Danh sách tải theo trang và chỉ dựng các thẻ đang gần vùng nhìn.
@@ -70,7 +72,10 @@ class _DoctorAppointmentsScreenState
     final state = ref.watch(doctorAppointmentsControllerProvider);
     final controller = ref.read(doctorAppointmentsControllerProvider.notifier);
     return Scaffold(
-      appBar: AppBar(title: const Text('Lịch hẹn')),
+      appBar: AppBar(
+        title: const Text('Lịch hẹn'),
+        actions: const [DoctorBellAction()],
+      ),
       body: SafeArea(
         child: AppCatalogScaffold(
           embedded: true,
@@ -79,10 +84,37 @@ class _DoctorAppointmentsScreenState
           onLoadMore: controller.loadMore,
           pageStorageKey: const PageStorageKey('doctor-appointments-list'),
           itemCount: state.items.length,
-          itemBuilder: (context, index) => Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-            child: DoctorAppointmentCard(item: state.items[index]),
-          ),
+          itemBuilder: (context, index) {
+            final item = state.items[index];
+            final previous = index == 0 ? null : state.items[index - 1];
+            final day = item.date;
+            final startsDay =
+                day != null &&
+                (previous?.date == null ||
+                    formatApiDate(previous!.date!) != formatApiDate(day));
+            return Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  if (startsDay)
+                    Padding(
+                      padding: const EdgeInsets.only(
+                        top: AppSpacing.xs,
+                        bottom: AppSpacing.xs,
+                      ),
+                      child: Text(
+                        formatDayHeading(day),
+                        style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                          color: context.colors.textSoft,
+                        ),
+                      ),
+                    ),
+                  DoctorAppointmentCard(item: item),
+                ],
+              ),
+            );
+          },
           footer: state.isLoadingMore
               ? const Padding(
                   padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),

@@ -190,9 +190,12 @@ class _SlotRow extends StatelessWidget {
         child: Row(
           children: [
             SizedBox(
-              width: 96,
+              // Cột giờ rộng theo cỡ chữ để "08:00 - 08:30" luôn nằm một dòng và nhãn trạng thái thẳng hàng.
+              width: MediaQuery.textScalerOf(context).scale(112),
               child: Text(
                 '${slot.startTime} - ${slot.endTime}',
+                maxLines: 1,
+                softWrap: false,
                 style: text.titleSmall,
               ),
             ),

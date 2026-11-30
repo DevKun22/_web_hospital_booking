@@ -1,12 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_workspace.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_appointment_card.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_bell_action.dart';
 
 /// Tab Hôm nay: lời chào, các con số cần xử lý và danh sách lịch khám trong ngày.
 class DoctorTodayScreen extends ConsumerWidget {
@@ -18,7 +21,10 @@ class DoctorTodayScreen extends ConsumerWidget {
     final workspace = ref.watch(doctorWorkspaceProvider);
     final text = Theme.of(context).textTheme;
     return Scaffold(
-      appBar: AppBar(title: const Text('Hôm nay')),
+      appBar: AppBar(
+        title: const Text('Hôm nay'),
+        actions: const [DoctorBellAction()],
+      ),
       body: SafeArea(
         child: RefreshIndicator(
           onRefresh: () => ref.refresh(doctorWorkspaceProvider.future),
@@ -46,6 +52,12 @@ class DoctorTodayScreen extends ConsumerWidget {
                 Text(
                   'Xin chào, ${user?.fullName ?? 'bác sĩ'}',
                   style: text.titleLarge,
+                ),
+                Text(
+                  formatWeekdayDate(vietnamToday()),
+                  style: text.bodyMedium?.copyWith(
+                    color: context.colors.textSoft,
+                  ),
                 ),
                 const SizedBox(height: AppSpacing.md),
                 _Summary(data: data),
@@ -101,17 +113,22 @@ class _Summary extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final items = <(String, String)>[
-      ('${data.remainingToday}', 'Còn phải khám'),
-      ('${data.inProgressCount}', 'Đang khám'),
-      ('${data.draftRecordCount}', 'Bệnh án nháp'),
-      ('${data.slotBooked}/${data.slotTotal}', 'Khung giờ đã đặt'),
+    // Ô nào cũng có màn đích: lịch khám sang tab Lịch hẹn, hồ sơ nháp sang tab Hồ sơ, khung giờ sang tab Ca làm.
+    final items = <(String, String, String)>[
+      ('${data.remainingToday}', 'Còn phải khám', '/doctor/appointments'),
+      ('${data.inProgressCount}', 'Đang khám', '/doctor/appointments'),
+      ('${data.draftRecordCount}', 'Hồ sơ nháp', '/doctor/records'),
+      (
+        '${data.slotBooked}/${data.slotTotal}',
+        'Khung giờ đã đặt',
+        '/doctor/schedule',
+      ),
     ];
     return Wrap(
       spacing: AppSpacing.xs,
       runSpacing: AppSpacing.xs,
       children: [
-        for (final (value, label) in items)
+        for (final (value, label, route) in items)
           SizedBox(
             width:
                 (MediaQuery.sizeOf(context).width -
@@ -119,6 +136,7 @@ class _Summary extends StatelessWidget {
                     AppSpacing.xs) /
                 2,
             child: AppSurfaceCard(
+              onTap: () => context.go(route),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [

@@ -74,6 +74,19 @@ class DoctorAppointment {
   bool get canCancel =>
       const {'PENDING_CONFIRM', 'CONFIRMED', 'CHECKED_IN'}.contains(status);
   bool get awaitsCheckIn => status == 'CONFIRMED';
+
+  /// Lịch đã qua ngày khám mà chưa hoàn tất hoặc hủy: cần xử lý hoặc hủy cho gọn danh sách.
+  bool isOverdue(DateTime today) {
+    final day = date;
+    if (day == null) return false;
+    return DateTime.utc(day.year, day.month, day.day).isBefore(today) &&
+        const {
+          'PENDING_CONFIRM',
+          'CONFIRMED',
+          'CHECKED_IN',
+          'IN_PROGRESS',
+        }.contains(status);
+  }
 }
 
 String doctorAppointmentStatusLabel(String status) => switch (status) {

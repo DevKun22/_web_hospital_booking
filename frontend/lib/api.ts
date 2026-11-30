@@ -32,12 +32,18 @@ export class ApiError extends Error {
   status: number;
   code?: string;
   retryAfterSeconds?: number;
+  attemptsLeft?: number;
 
-  constructor(message: string, status: number, extra: { code?: string; retryAfterSeconds?: number } = {}) {
+  constructor(
+    message: string,
+    status: number,
+    extra: { code?: string; retryAfterSeconds?: number; attemptsLeft?: number } = {},
+  ) {
     super(message);
     this.status = status;
     this.code = extra.code;
     this.retryAfterSeconds = extra.retryAfterSeconds;
+    this.attemptsLeft = extra.attemptsLeft;
   }
 }
 
@@ -133,7 +139,7 @@ export async function apiRequest<T>(
     throw new ApiError(
       payload?.message || "Không thể kết nối tới máy chủ",
       response.status,
-      { code: payload?.code, retryAfterSeconds: payload?.retryAfterSeconds },
+      { code: payload?.code, retryAfterSeconds: payload?.retryAfterSeconds, attemptsLeft: payload?.attemptsLeft },
     );
   }
 

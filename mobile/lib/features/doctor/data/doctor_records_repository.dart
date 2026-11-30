@@ -1,0 +1,180 @@
+import 'package:dio/dio.dart';
+import 'package:hospital_booking_mobile/core/network/api_contract.dart';
+import 'package:hospital_booking_mobile/core/network/api_guard.dart';
+import 'package:hospital_booking_mobile/core/network/json_readers.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
+
+/// Cách xem danh sách hồ sơ khám của bác sĩ, ánh xạ sang tham số `status` của `/dashboard/medical-records`.
+enum DoctorRecordView { draft, published, all }
+
+/// Nội dung khám bác sĩ ghi vào hồ sơ. Trường rỗng được gửi là `null` để xóa nội dung cũ.
+class DoctorRecordContent {
+  const DoctorRecordContent({
+    this.symptoms,
+    this.diagnosis,
+    this.treatment,
+    this.doctorNotes,
+  });
+
+  final String? symptoms;
+  final String? diagnosis;
+  final String? treatment;
+  final String? doctorNotes;
+
+  Map<String, dynamic> toJson() => {
+    'symptoms': _clean(symptoms),
+    'diagnosis': _clean(diagnosis),
+    'treatment': _clean(treatment),
+    'doctorNotes': _clean(doctorNotes),
+  };
+}
+
+/// Kết quả xét nghiệm bác sĩ nhập tay (tên, giá trị, đơn vị, khoảng tham chiếu, kết luận).
+class DoctorLabInput {
+  const DoctorLabInput({
+    required this.testName,
+    this.resultValue,
+    this.unit,
+    this.referenceRange,
+    this.conclusion,
+  });
+
+  final String testName;
+  final String? resultValue;
+  final String? unit;
+  final String? referenceRange;
+  final String? conclusion;
+
+  Map<String, dynamic> toJson() => {
+    'testName': testName.trim(),
+    'resultValue': _clean(resultValue),
+    'unit': _clean(unit),
+    'referenceRange': _clean(referenceRange),
+    'conclusion': _clean(conclusion),
+  };
+}
+
+String? _clean(String? value) {
+  final text = value?.trim();
+  return text == null || text.isEmpty ? null : text;
+}
+
+/// Hồ sơ khám và kết quả xét nghiệm qua `/dashboard/medical-records`. Mọi thay đổi trả về hồ sơ mới nhất.
+class DoctorRecordsRepository {
+  DoctorRecordsRepository(this._dio);
+
+  final Dio _dio;
+
+  Future<CatalogPage<DoctorRecord>> fetchPage({
+    required DoctorRecordView view,
+    String? search,
+    int page = 1,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) => guardApi(() async {
+    final response = await _dio.get<dynamic>(
+      '/dashboard/medical-records',
+      queryParameters: {
+        if (view == DoctorRecordView.draft) 'status': 'DRAFT',
+        if (view == DoctorRecordView.published) 'status': 'PUBLISHED',
+        if (search != null && search.trim().isNotEmpty) 'q': search.trim(),
+        'page': page,
+        'limit': limit,
+      },
+      cancelToken: cancelToken,
+    );
+    final data = requireDataMap(response.data);
+    final meta = jsonMap(data['pagination']);
+    return CatalogPage<DoctorRecord>(
+      items: decodeJsonList(data['items'], DoctorRecord.fromJson),
+      page: jsonInt(meta['page'], fallback: page),
+      limit: jsonInt(meta['limit'], fallback: limit),
+      total: jsonInt(meta['total']),
+      totalPages: jsonInt(meta['totalPages']),
+    );
+  });
+
+  Future<DoctorRecord> getById(String id) => guardApi(() async {
+    final response = await _dio.get<dynamic>(
+      '/dashboard/medical-records/${Uri.encodeComponent(id)}',
+    );
+    return DoctorRecord.fromJson(requireDataMap(response.data));
+  });
+
+  /// Hồ sơ của một lịch hẹn, hoặc null khi lịch chưa bắt đầu khám nên chưa có hồ sơ. Máy chủ chưa lọc theo mã lịch,
+  /// nên tìm theo mã đặt lịch rồi chọn đúng hồ sơ của lịch này.
+  Future<DoctorRecord?> findByAppointment({
+    required String appointmentId,
+    required String bookingCode,
+  }) => guardApi(() async {
+    final response = await _dio.get<dynamic>(
+      '/dashboard/medical-records',
+      queryParameters: {'q': bookingCode, 'limit': 5},
+    );
+    final items = decodeJsonList(
+      requireDataMap(response.data)['items'],
+      DoctorRecord.fromJson,
+    );
+    for (final item in items) {
+      if (item.appointmentId == appointmentId) return item;
+    }
+    return null;
+  });
+
+  Future<DoctorRecord> updateContent(String id, DoctorRecordContent content) =>
+      _record(
+        () => _dio.patch<dynamic>(
+          '/dashboard/medical-records/${Uri.encodeComponent(id)}',
+          data: content.toJson(),
+        ),
+        id,
+      );
+
+  /// Công bố hồ sơ cho người khám xem; người khám nhận thông báo.
+  Future<DoctorRecord> publish(String id) => _record(
+    () => _dio.patch<dynamic>(
+      '/dashboard/medical-records/${Uri.encodeComponent(id)}/publish',
+    ),
+    id,
+  );
+
+  Future<DoctorRecord> addLab(String id, DoctorLabInput input) => _record(
+    () => _dio.post<dynamic>(
+      '/dashboard/medical-records/${Uri.encodeComponent(id)}/lab-results',
+      data: input.toJson(),
+    ),
+    id,
+  );
+
+  Future<DoctorRecord> updateLab(
+    String id,
+    String labId,
+    DoctorLabInput input,
+  ) => _record(
+    () => _dio.patch<dynamic>(
+      '/dashboard/medical-records/${Uri.encodeComponent(id)}/lab-results/${Uri.encodeComponent(labId)}',
+      data: input.toJson(),
+    ),
+    id,
+  );
+
+  Future<DoctorRecord> deleteLab(String id, String labId) => _record(
+    () => _dio.delete<dynamic>(
+      '/dashboard/medical-records/${Uri.encodeComponent(id)}/lab-results/${Uri.encodeComponent(labId)}',
+    ),
+    id,
+  );
+
+  /// Chạy một thay đổi rồi đọc lại hồ sơ, để màn hình luôn hiện đúng dữ liệu máy chủ (kể cả đơn và kết quả nhúng).
+  Future<DoctorRecord> _record(
+    Future<Response<dynamic>> Function() change,
+    String id,
+  ) => guardApi(() async {
+    await change();
+    final response = await _dio.get<dynamic>(
+      '/dashboard/medical-records/${Uri.encodeComponent(id)}',
+    );
+    return DoctorRecord.fromJson(requireDataMap(response.data));
+  });
+}
