@@ -102,6 +102,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
         ],
       ),
       body: AppSwipeTabs<_NotificationFilter>(
+        animateChild: false,
         items: _NotificationFilter.values,
         selected: _filter,
         onChanged: (value) => setState(() => _filter = value),
@@ -194,25 +195,30 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
                         ),
                       ] else ...[
                         const SizedBox(height: AppSpacing.xs),
-                        ..._groupedItems(
-                          context,
-                          visible,
-                          onTap: (item) {
-                            controller.markRead(item.id);
-                            final destination = item.safeDestination;
-                            if (destination != null) {
-                              context.push(destination);
-                              return;
-                            }
-                            if (item.isAnnouncement) {
-                              _showAnnouncementDetails(context, item);
-                              return;
-                            }
-                            showAppToast(
+                        AppSwipeFade(
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: _groupedItems(
                               context,
-                              'Thông báo này chưa có nội dung chi tiết.',
-                            );
-                          },
+                              visible,
+                              onTap: (item) {
+                                controller.markRead(item.id);
+                                final destination = item.safeDestination;
+                                if (destination != null) {
+                                  context.push(destination);
+                                  return;
+                                }
+                                if (item.isAnnouncement) {
+                                  _showAnnouncementDetails(context, item);
+                                  return;
+                                }
+                                showAppToast(
+                                  context,
+                                  'Thông báo này chưa có nội dung chi tiết.',
+                                );
+                              },
+                            ),
+                          ),
                         ),
                       ],
                       if (state.hasNextPage) ...[

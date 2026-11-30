@@ -91,6 +91,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
         ],
       ),
       body: AppSwipeTabs<AppointmentListFilter>(
+        animateChild: false,
         items: AppointmentListFilter.values,
         selected: _filter,
         onChanged: (value) => setState(() => _filter = value),
@@ -141,68 +142,73 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                         ),
                       ),
                       if (visibleItems.isEmpty)
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.md,
-                            AppSpacing.xxs,
-                            AppSpacing.md,
-                            AppSpacing.xxl,
-                          ),
-                          sliver: SliverToBoxAdapter(
-                            child: AppointmentsEmpty(filter: _filter),
+                        AppSwipeSliverFade(
+                          sliver: SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              AppSpacing.xxs,
+                              AppSpacing.md,
+                              AppSpacing.xxl,
+                            ),
+                            sliver: SliverToBoxAdapter(
+                              child: AppointmentsEmpty(filter: _filter),
+                            ),
                           ),
                         )
                       else
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.md,
-                            0,
-                            AppSpacing.md,
-                            AppSpacing.xl,
-                          ),
-                          sliver: SliverList.builder(
-                            itemCount: visibleItems.length,
-                            itemBuilder: (context, index) {
-                              final item = visibleItems[index];
-                              final previous = index == 0
-                                  ? null
-                                  : visibleItems[index - 1];
-                              final newMonth =
-                                  previous == null ||
-                                  appointmentMonthKey(previous) !=
-                                      appointmentMonthKey(item);
-                              return Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  if (newMonth)
-                                    Padding(
-                                      padding: EdgeInsets.only(
-                                        top: index == 0
-                                            ? AppSpacing.xxs
-                                            : AppSpacing.sm,
-                                        bottom: AppSpacing.xs,
+                        AppSwipeSliverFade(
+                          sliver: SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.md,
+                              0,
+                              AppSpacing.md,
+                              AppSpacing.xl,
+                            ),
+                            sliver: SliverList.builder(
+                              itemCount: visibleItems.length,
+                              itemBuilder: (context, index) {
+                                final item = visibleItems[index];
+                                final previous = index == 0
+                                    ? null
+                                    : visibleItems[index - 1];
+                                final newMonth =
+                                    previous == null ||
+                                    appointmentMonthKey(previous) !=
+                                        appointmentMonthKey(item);
+                                return Column(
+                                  crossAxisAlignment: CrossAxisAlignment.start,
+                                  children: [
+                                    if (newMonth)
+                                      Padding(
+                                        padding: EdgeInsets.only(
+                                          top: index == 0
+                                              ? AppSpacing.xxs
+                                              : AppSpacing.sm,
+                                          bottom: AppSpacing.xs,
+                                        ),
+                                        child: Text(
+                                          appointmentMonthLabel(item),
+                                          style: Theme.of(context)
+                                              .textTheme
+                                              .labelMedium
+                                              ?.copyWith(
+                                                color: context.colors.muted,
+                                                fontWeight:
+                                                    AppFontWeight.strong,
+                                              ),
+                                        ),
                                       ),
-                                      child: Text(
-                                        appointmentMonthLabel(item),
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .labelMedium
-                                            ?.copyWith(
-                                              color: context.colors.muted,
-                                              fontWeight: AppFontWeight.strong,
-                                            ),
+                                    AppointmentRow(
+                                      appointment: item,
+                                      onTap: () => context.push(
+                                        '/appointments/${item.id}',
                                       ),
                                     ),
-                                  AppointmentRow(
-                                    appointment: item,
-                                    onTap: () => context.push(
-                                      '/appointments/${item.id}',
-                                    ),
-                                  ),
-                                  const SizedBox(height: AppSpacing.xs),
-                                ],
-                              );
-                            },
+                                    const SizedBox(height: AppSpacing.xs),
+                                  ],
+                                );
+                              },
+                            ),
                           ),
                         ),
                       if (state.hasNextPage)
