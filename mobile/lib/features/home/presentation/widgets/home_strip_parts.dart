@@ -1,69 +1,182 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
 
-/// Khối danh sách gọn của Trang chủ (bác sĩ nổi bật, gói khám): các dòng trong một thẻ, ngăn bằng đường kẻ mảnh.
-class HomeListGroup extends StatelessWidget {
-  const HomeListGroup({super.key, required this.children});
+/// Số thẻ tối đa mỗi dải ở Trang chủ; xem thêm thì bấm "Tất cả".
+const homeCarouselMaxCards = 6;
 
-  final List<Widget> children;
+/// Dải thẻ vuốt ngang của Trang chủ (bác sĩ, gói khám, bài viết): mỗi lần vuốt dừng đúng một thẻ, thẻ kế bên ló ra
+/// để người dùng biết còn nữa. Tự chuyển sang thẻ kế sau mỗi vài giây (hết thẻ thì quay lại đầu); chạm hoặc vuốt thì tạm
+/// dừng, và tắt hẳn khi người dùng đã tắt hoạt ảnh. Chiều cao thẻ theo bề rộng và cỡ chữ.
+class HomeCardCarousel extends StatefulWidget {
+  const HomeCardCarousel({super.key, required this.cards});
+
+  final List<Widget> cards;
 
   @override
-  Widget build(BuildContext context) => AppSurfaceCard(
-    padding: EdgeInsets.zero,
-    child: Column(
-      children: [
-        for (var i = 0; i < children.length; i++) ...[
-          if (i > 0) Divider(height: 1, color: context.colors.divider),
-          children[i],
-        ],
-      ],
-    ),
-  );
+  State<HomeCardCarousel> createState() => _HomeCardCarouselState();
 }
 
-/// Số dòng tối đa mỗi khối ở Trang chủ; xem thêm thì bấm "Tất cả".
-const homeListMaxRows = 3;
+class _HomeCardCarouselState extends State<HomeCardCarousel> {
+  static const _interval = Duration(seconds: 5);
+  static const _pauseAfterTouch = Duration(seconds: 10);
 
-/// Dòng danh sách Trang chủ: ô ảnh vuông bên trái, nội dung ở giữa, phần cuối (nút hoặc mũi tên) bên phải.
-class HomeListRow extends StatelessWidget {
-  const HomeListRow({
+  final _controller = PageController(viewportFraction: 0.8);
+  Timer? _timer;
+  DateTime _pausedUntil = DateTime.fromMillisecondsSinceEpoch(0);
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(_interval, (_) => _advance());
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _controller.dispose();
+    super.dispose();
+  }
+
+  void _advance() {
+    if (!mounted || !_controller.hasClients || widget.cards.length < 2) return;
+    if (MediaQuery.disableAnimationsOf(context) ||
+        DateTime.now().isBefore(_pausedUntil)) {
+      return;
+    }
+    final next = ((_controller.page ?? 0).round() + 1) % widget.cards.length;
+    unawaited(
+      _controller.animateToPage(
+        next,
+        duration: AppMotion.deliberate,
+        curve: AppMotion.emphasized,
+      ),
+    );
+  }
+
+  void _pause() => _pausedUntil = DateTime.now().add(_pauseAfterTouch);
+
+  @override
+  Widget build(BuildContext context) {
+    final scale = MediaQuery.textScalerOf(context).scale(1).clamp(1.0, 2.0);
+    return LayoutBuilder(
+      builder: (context, box) {
+        final cardWidth = box.maxWidth * 0.8;
+        final height = cardWidth * 9 / 16 + 136 * scale;
+        return SizedBox(
+          height: height,
+          child: Listener(
+            onPointerDown: (_) => _pause(),
+            child: PageView.builder(
+              controller: _controller,
+              padEnds: false,
+              clipBehavior: Clip.none,
+              itemCount: widget.cards.length,
+              itemBuilder: (context, index) => Padding(
+                padding: const EdgeInsets.only(right: AppSpacing.sm),
+                child: widget.cards[index],
+              ),
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
+/// Thẻ ảnh lớn của dải Trang chủ: ảnh trên, tiêu đề hai dòng, dòng phụ, và "Xem chi tiết" ở cuối.
+class HomeMediaCard extends StatelessWidget {
+  const HomeMediaCard({
     super.key,
-    required this.leading,
+    required this.image,
+    required this.title,
     required this.onTap,
-    required this.child,
-    this.trailing,
+    this.lines = const [],
     this.semanticLabel,
   });
 
-  final Widget leading;
+  /// Ảnh phủ phần trên của thẻ (đã gồm cả trường hợp không có ảnh).
+  final Widget image;
+  final String title;
   final VoidCallback onTap;
-  final Widget child;
-  final Widget? trailing;
+
+  /// Các dòng phụ dưới tiêu đề (khoa, giá, ngày...).
+  final List<Widget> lines;
   final String? semanticLabel;
 
   @override
-  Widget build(BuildContext context) => Semantics(
-    button: true,
-    label: semanticLabel,
-    child: InkWell(
-      onTap: onTap,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.sm),
-        child: Row(
-          children: [
-            leading,
-            const SizedBox(width: AppSpacing.sm),
-            Expanded(child: child),
-            if (trailing != null) ...[
-              const SizedBox(width: AppSpacing.xs),
-              trailing!,
-            ],
-          ],
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    final colors = context.colors;
+    return PressScale(
+      child: Semantics(
+        button: true,
+        label: semanticLabel ?? title,
+        child: Material(
+          color: colors.surface,
+          clipBehavior: Clip.antiAlias,
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(AppRadius.lg),
+            side: BorderSide(color: colors.border, width: 0.5),
+          ),
+          child: InkWell(
+            onTap: onTap,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                AspectRatio(
+                  aspectRatio: 16 / 9,
+                  child: SizedBox.expand(child: image),
+                ),
+                Padding(
+                  padding: const EdgeInsets.all(AppSpacing.sm),
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Text(
+                        title,
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.titleSmall?.copyWith(color: colors.ink),
+                      ),
+                      for (final line in lines) ...[
+                        const SizedBox(height: AppSpacing.xxs),
+                        line,
+                      ],
+                      const SizedBox(height: AppSpacing.xs),
+                      Row(
+                        children: [
+                          Flexible(
+                            child: Text(
+                              'Xem chi tiết',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: text.labelLarge?.copyWith(
+                                color: colors.primary,
+                              ),
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_outlined,
+                            size: AppIconSize.sm,
+                            color: colors.primary,
+                          ),
+                        ],
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
-    ),
-  );
+    );
+  }
 }
 
 String homeInitials(String name) {

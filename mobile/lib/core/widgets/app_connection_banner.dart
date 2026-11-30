@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -6,17 +8,45 @@ import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 
 /// Dải thông báo mất kết nối duy nhất của cả ứng dụng: hiện khi một yêu cầu không tới được máy chủ,
 /// tự thử lại theo lịch lùi dần và tự biến mất khi nối lại. Đặt trong `MaterialApp.builder`.
-class AppConnectionOverlay extends ConsumerWidget {
+class AppConnectionOverlay extends ConsumerStatefulWidget {
   const AppConnectionOverlay({required this.child, super.key});
 
   final Widget child;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<AppConnectionOverlay> createState() =>
+      _AppConnectionOverlayState();
+}
+
+class _AppConnectionOverlayState extends ConsumerState<AppConnectionOverlay>
+    with WidgetsBindingObserver {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  /// Quay lại ứng dụng khi đang báo mất kết nối: kiểm tra ngay thay vì chờ lượt thăm dò kế tiếp.
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed &&
+        !ref.read(connectionStatusProvider).online) {
+      unawaited(ref.read(connectionStatusProvider.notifier).probe());
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final online = ref.watch(connectionStatusProvider.select((s) => s.online));
     return Stack(
       children: [
-        Positioned.fill(child: child),
+        Positioned.fill(child: widget.child),
         Positioned(
           left: AppSpacing.md,
           right: AppSpacing.md,

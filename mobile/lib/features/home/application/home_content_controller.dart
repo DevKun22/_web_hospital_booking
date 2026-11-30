@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
 import 'package:hospital_booking_mobile/features/home/data/home_content_cache.dart';
 import 'package:hospital_booking_mobile/features/home/data/home_repository.dart';
@@ -47,6 +48,12 @@ class HomeContentController extends Notifier<HomeContentState> {
 
   @override
   HomeContentState build() {
+    // Mạng trở lại: Trang chủ đang dùng dữ liệu đã lưu hoặc đang lỗi thì tải mới, không cần kéo.
+    ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
+      if (state.usingCachedData || (state.error?.isConnectionIssue ?? false)) {
+        unawaited(refresh());
+      }
+    });
     Future<void>.microtask(load);
     return const HomeContentState(isInitialLoading: true);
   }

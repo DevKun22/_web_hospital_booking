@@ -329,9 +329,9 @@ class AppDetailBar extends StatelessWidget {
           builder: (context, box) => Row(
             children: [
               if (price != null) ...[
-                // Giá chiếm đúng chỗ cần, tối đa nửa thanh; nút chính lấp phần còn lại.
+                // Giá sát trái, nút chính sát phải; khoảng giữa để trống cho thoáng.
                 ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.4),
                   child: Column(
                     mainAxisSize: MainAxisSize.min,
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -350,9 +350,12 @@ class AppDetailBar extends StatelessWidget {
                     ],
                   ),
                 ),
-                const SizedBox(width: AppSpacing.md),
+                const Spacer(),
               ],
-              Expanded(
+              SizedBox(
+                width: price == null
+                    ? box.maxWidth
+                    : (box.maxWidth * 0.5).clamp(160.0, 260.0),
                 child: AppPrimaryButton(
                   label: primaryLabel,
                   icon: primaryIcon,

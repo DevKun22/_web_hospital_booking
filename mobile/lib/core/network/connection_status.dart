@@ -21,7 +21,7 @@ extension ApiExceptionConnection on ApiException {
 }
 
 class ConnectionStatusNotifier extends Notifier<ConnectionState> {
-  static const _backoff = [3, 6, 12, 30];
+  static const _backoff = [2, 3, 5, 8, 15];
   Timer? _timer;
   int _attempt = 0;
   bool _probing = false;
