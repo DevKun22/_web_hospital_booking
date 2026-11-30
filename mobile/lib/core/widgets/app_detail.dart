@@ -325,40 +325,42 @@ class AppDetailBar extends StatelessWidget {
           AppSpacing.md,
           AppSpacing.sm,
         ),
-        child: Row(
-          children: [
-            if (price != null) ...[
-              Flexible(
-                flex: 2,
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (priceLabel != null)
+        child: LayoutBuilder(
+          builder: (context, box) => Row(
+            children: [
+              if (price != null) ...[
+                // Giá chiếm đúng chỗ cần, tối đa nửa thanh; nút chính lấp phần còn lại.
+                ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: box.maxWidth * 0.5),
+                  child: Column(
+                    mainAxisSize: MainAxisSize.min,
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      if (priceLabel != null)
+                        Text(
+                          priceLabel!,
+                          style: text.labelSmall?.copyWith(color: colors.muted),
+                        ),
                       Text(
-                        priceLabel!,
-                        style: text.labelSmall?.copyWith(color: colors.muted),
+                        price!,
+                        style: text.titleMedium?.copyWith(
+                          color: colors.primaryDark,
+                        ),
                       ),
-                    Text(
-                      price!,
-                      style: text.titleMedium?.copyWith(
-                        color: colors.primaryDark,
-                      ),
-                    ),
-                  ],
+                    ],
+                  ),
+                ),
+                const SizedBox(width: AppSpacing.md),
+              ],
+              Expanded(
+                child: AppPrimaryButton(
+                  label: primaryLabel,
+                  icon: primaryIcon,
+                  onPressed: onPrimary,
                 ),
               ),
-              const SizedBox(width: AppSpacing.md),
             ],
-            Expanded(
-              flex: 3,
-              child: AppPrimaryButton(
-                label: primaryLabel,
-                icon: primaryIcon,
-                onPressed: onPrimary,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     );
