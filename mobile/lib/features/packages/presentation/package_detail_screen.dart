@@ -1,7 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
@@ -24,21 +24,12 @@ class PackageDetailScreen extends ConsumerWidget {
     return AppRouteBackScope(
       fallbackLocation: '/home',
       child: Scaffold(
-        appBar: AppBar(
-          leading: const AppRouteBackButton(fallbackLocation: '/home'),
-          title: const Text('Chi tiết gói khám'),
-          actions: [
-            if (detail.value case final packageItem?)
-              AppAssistantAction(
-                onPressed: () => context.push(
-                  chatbotLocationForContext(
-                    kind: ChatbotEntryKind.medicalPackage,
-                    displayName: packageItem.name,
-                  ),
-                ),
+        appBar: detail.hasValue
+            ? null
+            : AppBar(
+                leading: const AppRouteBackButton(fallbackLocation: '/home'),
+                title: const Text('Chi tiết gói khám'),
               ),
-          ],
-        ),
         body: detail.when(
           loading: () => const _PackageDetailLoading(),
           error: (error, _) => AppLoadFailure(
@@ -81,125 +72,144 @@ class _PackageDetailBody extends StatelessWidget {
     final extras = packageItem.items
         .where((item) => !item.included)
         .toList(growable: false);
-    return SafeArea(
-      child: ListView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.md,
-          AppSpacing.xs,
-          AppSpacing.md,
-          AppSpacing.xl,
-        ),
-        children: [
-          AppDetailHeader(
-            tint: colors.zone(AppZone.primary),
-            leading: AppEntityMark(
-              name: packageItem.name,
-              image: packageItem.image,
-              size: AppTileSize.xl,
-              onTinted: true,
+    return ListView(
+      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+      children: [
+        AppDetailHero(
+          aspectRatio: 1.6,
+          placeholderIcon: Icons.inventory_2_outlined,
+          onBack: () => AppDetailHero.popOrGo(context, '/home'),
+          onAssistant: () => context.push(
+            chatbotLocationForContext(
+              kind: ChatbotEntryKind.medicalPackage,
+              displayName: packageItem.name,
             ),
-            title: packageItem.name,
-            subtitle: packageItem.summary,
-            chips: [
-              if (packageItem.isPopular) const AppDetailChip(label: 'Nổi bật'),
-              if (packageItem.isBhytSupport)
-                const AppDetailChip(label: 'Có BHYT'),
-              if (packageItem.departmentName != null)
-                AppDetailChip(label: packageItem.departmentName!),
-            ],
           ),
-          if (packageItem.description != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            AppDetailSection(
-              title: 'Thông tin gói khám',
-              child: Text(
-                packageItem.description!,
-                style: text.bodyMedium?.copyWith(color: colors.textSoft),
-              ),
-            ),
-          ],
-          if (included.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            AppDetailSection(
-              title: 'Gồm ${included.length} dịch vụ',
-              child: Column(
-                children: [
-                  for (final item in included) _PackageItemRow(item: item),
+          image: resizedNetworkImage(
+            context,
+            packageItem.image,
+            logicalWidth: 360,
+            logicalHeight: 225,
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.md,
+            AppSpacing.md,
+            0,
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppDetailOverview(
+                title: packageItem.name,
+                subtitle: packageItem.summary,
+                chips: [
+                  if (packageItem.isPopular)
+                    const AppDetailChip(label: 'Nổi bật'),
+                  if (packageItem.isBhytSupport)
+                    const AppDetailChip(label: 'Có BHYT'),
+                  if (packageItem.departmentName != null)
+                    AppDetailChip(label: packageItem.departmentName!),
                 ],
               ),
-            ),
-          ],
-          if (extras.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            AppDetailSection(
-              title: 'Dịch vụ tính thêm khi chọn',
-              child: Column(
-                children: [
-                  for (final item in extras) _PackageItemRow(item: item),
-                ],
-              ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.sm),
-          AppDetailSection(
-            title: 'Chi phí',
-            child: Column(
-              children: [
-                _PriceRow(
-                  label: 'Giá dịch vụ trong gói',
-                  value: packageItem.basePrice,
-                ),
-                if (packageItem.serviceFee > 0)
-                  _PriceRow(
-                    label: 'Phí dịch vụ',
-                    value: packageItem.serviceFee,
-                  ),
-                const Divider(height: AppSpacing.lg),
-                _PriceRow(
-                  label: 'Tổng dự kiến',
-                  value: packageItem.finalPrice,
-                  strong: true,
-                ),
-                const SizedBox(height: AppSpacing.xs),
-                Align(
-                  alignment: Alignment.centerLeft,
+              if (packageItem.description != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AppDetailSection(
+                  title: 'Thông tin gói khám',
                   child: Text(
-                    packageItem.isBhytSupport
-                        ? 'Gói có hỗ trợ BHYT; mức giảm thực tế được xác nhận khi tiếp nhận.'
-                        : 'Chi phí thực tế được xác nhận lại khi cơ sở khám tiếp nhận.',
-                    style: text.bodySmall?.copyWith(color: colors.muted),
+                    packageItem.description!,
+                    style: text.bodyMedium?.copyWith(color: colors.textSoft),
                   ),
                 ),
               ],
-            ),
-          ),
-          if (packageItem.note != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            DecoratedBox(
-              decoration: BoxDecoration(
-                color: colors.warningContainer,
-                borderRadius: BorderRadius.circular(AppRadius.lg),
-              ),
-              child: Padding(
-                padding: const EdgeInsets.all(AppSpacing.md),
-                child: Row(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              if (included.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AppDetailSection(
+                  title: 'Gồm ${included.length} dịch vụ',
+                  child: Column(
+                    children: [
+                      for (final item in included) _PackageItemRow(item: item),
+                    ],
+                  ),
+                ),
+              ],
+              if (extras.isNotEmpty) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AppDetailSection(
+                  title: 'Dịch vụ tính thêm khi chọn',
+                  child: Column(
+                    children: [
+                      for (final item in extras) _PackageItemRow(item: item),
+                    ],
+                  ),
+                ),
+              ],
+              const SizedBox(height: AppSpacing.sm),
+              AppDetailSection(
+                title: 'Chi phí',
+                child: Column(
                   children: [
-                    Icon(Icons.info_outline, color: colors.warning),
-                    const SizedBox(width: AppSpacing.sm),
-                    Expanded(
+                    _PriceRow(
+                      label: 'Giá dịch vụ trong gói',
+                      value: packageItem.basePrice,
+                    ),
+                    if (packageItem.serviceFee > 0)
+                      _PriceRow(
+                        label: 'Phí dịch vụ',
+                        value: packageItem.serviceFee,
+                      ),
+                    const Divider(height: AppSpacing.lg),
+                    _PriceRow(
+                      label: 'Tổng dự kiến',
+                      value: packageItem.finalPrice,
+                      strong: true,
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Align(
+                      alignment: Alignment.centerLeft,
                       child: Text(
-                        packageItem.note!,
-                        style: text.bodyMedium?.copyWith(color: colors.warning),
+                        packageItem.isBhytSupport
+                            ? 'Gói có hỗ trợ BHYT; mức giảm thực tế được xác nhận khi tiếp nhận.'
+                            : 'Chi phí thực tế được xác nhận lại khi cơ sở khám tiếp nhận.',
+                        style: text.bodySmall?.copyWith(color: colors.muted),
                       ),
                     ),
                   ],
                 ),
               ),
-            ),
-          ],
-        ],
-      ),
+              if (packageItem.note != null) ...[
+                const SizedBox(height: AppSpacing.sm),
+                DecoratedBox(
+                  decoration: BoxDecoration(
+                    color: colors.warningContainer,
+                    borderRadius: BorderRadius.circular(AppRadius.lg),
+                  ),
+                  child: Padding(
+                    padding: const EdgeInsets.all(AppSpacing.md),
+                    child: Row(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Icon(Icons.info_outline, color: colors.warning),
+                        const SizedBox(width: AppSpacing.sm),
+                        Expanded(
+                          child: Text(
+                            packageItem.note!,
+                            style: text.bodyMedium?.copyWith(
+                              color: colors.warning,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
     );
   }
 }

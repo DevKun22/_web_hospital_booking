@@ -1,3 +1,4 @@
+import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -5,19 +6,15 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 /// Khung chung của các màn chi tiết (bác sĩ, chuyên khoa, gói khám): đầu trang màu vùng, thông tin chính,
 /// các khối nội dung và thanh đặt lịch dính đáy. Đổi kiểu một nơi là đổi cả ba màn.
 
-/// Đầu trang: ảnh hoặc ô biểu tượng, tên, một dòng phụ và vài nhãn, trên nền theo vùng màu.
-class AppDetailHeader extends StatelessWidget {
-  const AppDetailHeader({
+/// Khối tên của màn chi tiết, đặt dưới ảnh trải kín: tên, một dòng mô tả và vài nhãn. Dùng chung bác sĩ, chuyên khoa, gói khám.
+class AppDetailOverview extends StatelessWidget {
+  const AppDetailOverview({
     super.key,
-    required this.tint,
-    required this.leading,
     required this.title,
     this.subtitle,
     this.chips = const [],
   });
 
-  final ({Color background, Color foreground}) tint;
-  final Widget leading;
   final String title;
   final String? subtitle;
   final List<Widget> chips;
@@ -26,36 +23,26 @@ class AppDetailHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    return Container(
-      width: double.infinity,
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      decoration: BoxDecoration(
-        color: tint.background,
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          leading,
-          const SizedBox(height: AppSpacing.sm),
-          Text(title, style: text.titleLarge?.copyWith(color: colors.ink)),
-          if (subtitle != null) ...[
-            const SizedBox(height: AppSpacing.xxs),
-            Text(
-              subtitle!,
-              style: text.bodyMedium?.copyWith(color: colors.textSoft),
-            ),
-          ],
-          if (chips.isNotEmpty) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Wrap(
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xs,
-              children: chips,
-            ),
-          ],
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(title, style: text.headlineSmall?.copyWith(color: colors.ink)),
+        if (subtitle != null) ...[
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            subtitle!,
+            style: text.bodyMedium?.copyWith(color: colors.textSoft),
+          ),
         ],
-      ),
+        if (chips.isNotEmpty) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: chips,
+          ),
+        ],
+      ],
     );
   }
 }
@@ -69,14 +56,25 @@ class AppDetailHero extends StatelessWidget {
     required this.onBack,
     this.onAssistant,
     this.aspectRatio = 1.1,
+    this.placeholderIcon = Icons.person_outlined,
   });
+
+  /// Quay lại nếu còn trang trước, không thì về [fallback]: dùng cho nút quay lại trên ảnh.
+  static void popOrGo(BuildContext context, String fallback) {
+    if (context.canPop()) {
+      context.pop();
+    } else {
+      context.go(fallback);
+    }
+  }
 
   final ImageProvider? image;
   final VoidCallback onBack;
 
-  /// Nút "Hỏi trợ lý" tròn ở góc phải ảnh, cùng kiểu nút quay lại.
+  /// Nút "Hỏi Kun" (biểu tượng lấp lánh) ở góc phải ảnh, cùng kiểu nút quay lại.
   final VoidCallback? onAssistant;
   final double aspectRatio;
+  final IconData placeholderIcon;
 
   @override
   Widget build(BuildContext context) {
@@ -84,7 +82,7 @@ class AppDetailHero extends StatelessWidget {
     final top = MediaQuery.paddingOf(context).top;
     Widget placeholder() => ColoredBox(
       color: colors.primarySoft,
-      child: Icon(Icons.person_outlined, size: 120, color: colors.primary),
+      child: Icon(placeholderIcon, size: 120, color: colors.primary),
     );
     return Stack(
       children: [
@@ -123,11 +121,33 @@ class AppDetailHero extends StatelessWidget {
             top: top + AppSpacing.xs,
             child: Material(
               color: colors.surface.withValues(alpha: 0.92),
-              shape: const CircleBorder(),
-              child: IconButton(
-                tooltip: 'Hỏi trợ lý',
-                onPressed: onAssistant,
-                icon: Icon(Icons.smart_toy_outlined, color: colors.primary),
+              shape: const StadiumBorder(),
+              child: InkWell(
+                customBorder: const StadiumBorder(),
+                onTap: onAssistant,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.sm,
+                    vertical: AppSpacing.xs,
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(
+                        Icons.auto_awesome_outlined,
+                        size: AppIconSize.md,
+                        color: colors.primary,
+                      ),
+                      const SizedBox(width: AppSpacing.xxs),
+                      Text(
+                        'Hỏi Kun',
+                        style: Theme.of(
+                          context,
+                        ).textTheme.labelLarge?.copyWith(color: colors.primary),
+                      ),
+                    ],
+                  ),
+                ),
               ),
             ),
           ),
@@ -261,11 +281,14 @@ class AppDetailSection extends StatelessWidget {
             children: [
               Expanded(child: Text(title, style: text.titleSmall)),
               if (actionLabel != null)
-                Flexible(
-                  child: TextButton(
-                    onPressed: onAction,
-                    child: Text(actionLabel!, textAlign: TextAlign.center),
+                TextButton(
+                  onPressed: onAction,
+                  style: TextButton.styleFrom(
+                    padding: EdgeInsets.zero,
+                    minimumSize: const Size(0, 32),
+                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
                   ),
+                  child: Text(actionLabel!),
                 ),
             ],
           ),
@@ -275,20 +298,6 @@ class AppDetailSection extends StatelessWidget {
       ),
     );
   }
-}
-
-/// Nút "Hỏi trợ lý" trên thanh tiêu đề của các màn chi tiết có AppBar (chuyên khoa, gói khám).
-class AppAssistantAction extends StatelessWidget {
-  const AppAssistantAction({required this.onPressed, super.key});
-
-  final VoidCallback onPressed;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: 'Hỏi trợ lý',
-    onPressed: onPressed,
-    icon: Icon(Icons.smart_toy_outlined, color: context.colors.primary),
-  );
 }
 
 /// Thanh dính đáy: giá (nếu có) bên trái và một nút chính bên phải; có đường kẻ trên để tách khỏi nội dung.

@@ -125,13 +125,7 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
       children: [
         AppDetailHero(
           onAssistant: widget.onAssistant,
-          onBack: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/home');
-            }
-          },
+          onBack: () => AppDetailHero.popOrGo(context, '/home'),
           image: resizedNetworkImage(
             context,
             doctor.avatar,
