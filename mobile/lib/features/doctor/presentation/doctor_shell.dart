@@ -10,6 +10,7 @@ class DoctorShell extends StatelessWidget {
 
   static const _destinations = <({IconData icon, String label})>[
     (icon: Icons.today_outlined, label: 'Hôm nay'),
+    (icon: Icons.event_note_outlined, label: 'Lịch hẹn'),
     (icon: Icons.person_outline_outlined, label: 'Tài khoản'),
   ];
 

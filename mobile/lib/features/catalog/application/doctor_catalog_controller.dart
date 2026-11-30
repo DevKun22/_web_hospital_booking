@@ -1,10 +1,10 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
-import 'package:hospital_booking_mobile/features/catalog/application/paged_catalog_controller.dart';
+import 'package:hospital_booking_mobile/core/paging/paged_catalog_controller.dart';
 import 'package:hospital_booking_mobile/features/catalog/data/catalog_repository.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
-import 'package:hospital_booking_mobile/features/catalog/domain/catalog_page.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 
 final catalogRepositoryProvider = Provider<CatalogRepository>(
   (ref) => CatalogRepository(ref.watch(authDioProvider)),

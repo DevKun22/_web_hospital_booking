@@ -13,7 +13,7 @@ import 'package:hospital_booking_mobile/features/articles/domain/article_markdow
 import 'package:hospital_booking_mobile/features/articles/domain/article_summary.dart';
 import 'package:hospital_booking_mobile/features/articles/presentation/article_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/articles/presentation/articles_screen.dart';
-import 'package:hospital_booking_mobile/features/catalog/domain/catalog_page.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 
 const _articleJson = <String, dynamic>{
   'id': 'a1',

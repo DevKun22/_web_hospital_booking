@@ -35,6 +35,8 @@ import 'package:hospital_booking_mobile/features/notifications/presentation/noti
 import 'package:hospital_booking_mobile/features/notifications/domain/patient_notification.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_account_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointment_detail_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointments_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_gate.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_shell.dart';
@@ -92,6 +94,14 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/doctor/appointments/:id',
+        builder: (_, state) => DoctorGate(
+          child: DoctorAppointmentDetailScreen(
+            appointmentId: state.pathParameters['id']!,
+          ),
+        ),
+      ),
+      GoRoute(
         path: '/doctor/login',
         builder: (_, _) => const DoctorLoginScreen(),
       ),
@@ -104,6 +114,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: '/doctor',
                 builder: (_, _) => const DoctorGate(child: DoctorTodayScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/doctor/appointments',
+                builder: (_, _) =>
+                    const DoctorGate(child: DoctorAppointmentsScreen()),
               ),
             ],
           ),

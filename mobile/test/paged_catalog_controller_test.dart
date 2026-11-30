@@ -1,8 +1,8 @@
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hospital_booking_mobile/features/catalog/application/paged_catalog_controller.dart';
-import 'package:hospital_booking_mobile/features/catalog/domain/catalog_page.dart';
+import 'package:hospital_booking_mobile/core/paging/paged_catalog_controller.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 
 /// Danh mục giả: trang 2 lặp lại mục cuối của trang 1 (danh mục vừa có mục mới chen lên đầu giữa hai lần tải).
 class _ShiftingCatalog extends PagedCatalogController<String, int> {

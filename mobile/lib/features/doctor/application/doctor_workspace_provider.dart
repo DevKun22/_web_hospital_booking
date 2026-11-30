@@ -13,9 +13,7 @@ final doctorWorkspaceRepositoryProvider = Provider<DoctorWorkspaceRepository>(
 final doctorWorkspaceProvider = FutureProvider.autoDispose<DoctorWorkspace>((
   ref,
 ) {
-  final today = vietnamToday();
-  final date =
-      '${today.year}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
+  final date = formatApiDate(vietnamToday());
   return reloadOnReconnect(
     ref,
     () => ref.watch(doctorWorkspaceRepositoryProvider).fetch(date),

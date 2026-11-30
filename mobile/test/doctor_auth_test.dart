@@ -12,6 +12,7 @@ import 'package:hospital_booking_mobile/features/doctor/application/doctor_provi
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_auth_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_workspace.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_today_screen.dart';

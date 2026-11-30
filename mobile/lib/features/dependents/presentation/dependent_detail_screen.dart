@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -12,7 +13,6 @@ import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/birth_date_picker.dart';
 import 'package:hospital_booking_mobile/features/dependents/application/dependent_profiles_controller.dart';
 import 'package:hospital_booking_mobile/features/dependents/domain/dependent_profile.dart';
-import 'package:hospital_booking_mobile/features/profile/presentation/profile_actions.dart';
 
 String _genderLabel(String? value) => switch (value) {
   'MALE' => 'Nam',
@@ -168,7 +168,7 @@ class DependentDetailScreen extends ConsumerWidget {
                       initial: DateTime.tryParse(person.dateOfBirth ?? ''),
                     );
                     if (picked == null || !context.mounted) return;
-                    await save({'dateOfBirth': apiDateOf(picked)});
+                    await save({'dateOfBirth': formatApiDate(picked)});
                   }),
                 ),
                 AppInfoRow(
