@@ -61,25 +61,11 @@ class LoginScreen extends ConsumerWidget {
               ),
               child: ConstrainedBox(
                 constraints: const BoxConstraints(maxWidth: 420),
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    LoginPanel(
-                      returnTo: returnTo,
-                      reason: returnTo == null
-                          ? null
-                          : 'Đăng nhập để tiếp tục tính năng vừa chọn. Mã gửi về email, không cần mật khẩu.',
-                    ),
-                    // Bác sĩ có tài khoản riêng do cơ sở khám cấp, đăng nhập bằng mật khẩu và mã xác thực.
-                    if (!onOtpStep) ...[
-                      const SizedBox(height: AppSpacing.md),
-                      TextButton(
-                        key: const Key('login-doctor-entry'),
-                        onPressed: () => context.go('/doctor/login'),
-                        child: const Text('Dành cho bác sĩ'),
-                      ),
-                    ],
-                  ],
+                child: LoginPanel(
+                  returnTo: returnTo,
+                  reason: returnTo == null
+                      ? null
+                      : 'Đăng nhập để tiếp tục tính năng vừa chọn. Mã gửi về email, không cần mật khẩu.',
                 ),
               ),
             ),

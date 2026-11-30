@@ -3,6 +3,7 @@ export 'package:hospital_booking_mobile/features/auth/presentation/otp_code_fiel
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/config/app_brand.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -271,6 +272,13 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
       style: Theme.of(
         context,
       ).textTheme.bodySmall?.copyWith(color: context.colors.muted),
+    ),
+    // Bác sĩ có tài khoản riêng do cơ sở khám cấp, đăng nhập bằng mật khẩu và mã xác thực.
+    const SizedBox(height: AppSpacing.sm),
+    TextButton(
+      key: const Key('login-doctor-entry'),
+      onPressed: () => context.go('/doctor/login'),
+      child: const Text('Dành cho bác sĩ'),
     ),
   ];
 
