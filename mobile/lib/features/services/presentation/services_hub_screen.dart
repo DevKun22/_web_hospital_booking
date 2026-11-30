@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/department_list_screen.dart';
 import 'package:hospital_booking_mobile/features/catalog/presentation/doctor_list_screen.dart';
 import 'package:hospital_booking_mobile/features/catalog/presentation/package_list_screen.dart';
@@ -81,6 +82,13 @@ class ServicesHubScreen extends StatefulWidget {
 
 class _ServicesHubScreenState extends State<ServicesHubScreen> {
   _ServicesPane _pane = _ServicesPane.departments;
+  final _pager = AppTabPagerController();
+
+  @override
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
+  }
 
   @override
   Widget build(BuildContext context) => Scaffold(
@@ -103,15 +111,18 @@ class _ServicesHubScreenState extends State<ServicesHubScreen> {
             selected: _pane,
             labelOf: (pane) => pane.label,
             onChanged: (pane) => setState(() => _pane = pane),
+            scroll: _pager.scroll,
+            position: _pager.position,
           ),
         ),
         Expanded(
-          // Vuốt ngang để chuyển giữa Chuyên khoa, Bác sĩ, Gói khám, Tiện ích như bộ chọn phía trên.
-          child: AppSwipeTabs<_ServicesPane>(
+          // Vuốt ngang để chuyển trang: nội dung đi theo ngón tay, viên chọn phía trên trượt theo.
+          child: AppTabPager<_ServicesPane>(
+            controller: _pager,
             items: _ServicesPane.values,
             selected: _pane,
             onChanged: (pane) => setState(() => _pane = pane),
-            child: switch (_pane) {
+            pageBuilder: (context, pane) => switch (pane) {
               _ServicesPane.departments => const DepartmentListScreen(
                 key: ValueKey('services-departments'),
                 embedded: true,

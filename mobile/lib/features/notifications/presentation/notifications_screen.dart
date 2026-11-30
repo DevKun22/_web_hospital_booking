@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -46,6 +47,7 @@ class NotificationsScreen extends ConsumerStatefulWidget {
 class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
     with WidgetsBindingObserver {
   _NotificationFilter _filter = _NotificationFilter.all;
+  final _pager = AppTabPagerController();
 
   @override
   void initState() {
@@ -56,6 +58,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
   @override
   void dispose() {
     WidgetsBinding.instance.removeObserver(this);
+    _pager.dispose();
     super.dispose();
   }
 
@@ -73,7 +76,128 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
     final state = ref.watch(notificationsControllerProvider);
     final controller = ref.read(notificationsControllerProvider.notifier);
     final pushState = ref.watch(pushNotificationsControllerProvider);
-    final visible = state.items.where(_filter.matches).toList(growable: false);
+
+    // Một trang của bộ chọn: danh sách đã lọc theo [filter], cuộn và kéo làm mới riêng.
+    Widget page(_NotificationFilter filter) {
+      final visible = state.items.where(filter.matches).toList(growable: false);
+      return RefreshIndicator(
+        onRefresh: controller.refresh,
+        child: ListView(
+          physics: const AlwaysScrollableScrollPhysics(),
+          padding: EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            AppSpacing.xs,
+            AppSpacing.md,
+            widget.embeddedInMainNavigation
+                ? appMainContentBottomInset
+                : AppSpacing.xl,
+          ),
+          children: [
+            if (!pushState.isCheckingPermission && !pushState.isAllowed) ...[
+              NotificationPushPermissionCard(state: pushState),
+              const SizedBox(height: AppSpacing.sm),
+            ] else if (pushState.isAllowed &&
+                (!pushState.isTokenRegistered ||
+                    pushState.isRegisteringToken)) ...[
+              NotificationPushSyncCard(state: pushState),
+              const SizedBox(height: AppSpacing.sm),
+            ],
+            NotificationInboxOverview(
+              unreadCount: state.unreadCount,
+              total: state.total,
+            ),
+            if (state.error != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              AppErrorBanner(
+                error: state.error!,
+                onDismiss: controller.dismissError,
+              ),
+            ],
+            if (state.isRefreshing) ...[
+              const SizedBox(height: AppSpacing.sm),
+              const LinearProgressIndicator(minHeight: 2),
+            ],
+            if (!state.hasItems) ...[
+              const SizedBox(height: AppSpacing.xl),
+              AppEmptyState(
+                icon: Icons.notifications_none_outlined,
+                title: state.error == null
+                    ? 'Chưa có thông báo'
+                    : 'Chưa tải được hộp thư',
+                message: state.error == null
+                    ? 'Xác nhận, thay đổi và lời nhắc lịch khám sẽ được lưu tại đây.'
+                    : 'Kiểm tra kết nối mạng rồi thử tải lại.',
+                action: OutlinedButton.icon(
+                  onPressed: state.error == null
+                      ? () => context.push('/notification-appointments')
+                      : controller.refresh,
+                  icon: Icon(
+                    state.error == null
+                        ? Icons.calendar_month_outlined
+                        : Icons.refresh_outlined,
+                  ),
+                  label: Text(
+                    state.error == null ? 'Xem lịch khám' : 'Thử lại',
+                  ),
+                ),
+              ),
+            ] else if (visible.isEmpty) ...[
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.xl),
+                child: Text(
+                  filter == _NotificationFilter.unread
+                      ? 'Bạn đã đọc hết thông báo.'
+                      : 'Chưa có thông báo nào ở mục này.',
+                  textAlign: TextAlign.center,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: context.colors.muted),
+                ),
+              ),
+            ] else ...[
+              const SizedBox(height: AppSpacing.xs),
+              ..._groupedItems(
+                context,
+                visible,
+                onTap: (item) {
+                  controller.markRead(item.id);
+                  final destination = item.safeDestination;
+                  if (destination != null) {
+                    context.push(destination);
+                    return;
+                  }
+                  if (item.isAnnouncement) {
+                    _showAnnouncementDetails(context, item);
+                    return;
+                  }
+                  showAppToast(
+                    context,
+                    'Thông báo này chưa có nội dung chi tiết.',
+                  );
+                },
+              ),
+            ],
+            if (state.hasNextPage) ...[
+              const SizedBox(height: AppSpacing.xs),
+              OutlinedButton.icon(
+                onPressed: state.isLoadingMore ? null : controller.loadMore,
+                icon: state.isLoadingMore
+                    ? const SizedBox.square(
+                        dimension: 18,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : const Icon(Icons.expand_more_outlined),
+                label: Text(
+                  state.isLoadingMore
+                      ? 'Đang tải thêm…'
+                      : 'Xem thông báo cũ hơn',
+                ),
+              ),
+            ],
+          ],
+        ),
+      );
+    }
 
     final content = Scaffold(
       appBar: AppBar(
@@ -101,151 +225,40 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
           const SizedBox(width: AppSpacing.xs),
         ],
       ),
-      body: AppSwipeTabs<_NotificationFilter>(
-        animateChild: false,
-        items: _NotificationFilter.values,
-        selected: _filter,
-        onChanged: (value) => setState(() => _filter = value),
-        child: SafeArea(
-          child: state.isInitialLoading && !state.hasItems
-              ? const NotificationsLoading()
-              : RefreshIndicator(
-                  onRefresh: controller.refresh,
-                  child: ListView(
-                    physics: const AlwaysScrollableScrollPhysics(),
-                    padding: EdgeInsets.fromLTRB(
+      body: SafeArea(
+        child: state.isInitialLoading && !state.hasItems
+            ? const NotificationsLoading()
+            : state.hasItems
+            ? Column(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
                       AppSpacing.md,
                       AppSpacing.xs,
                       AppSpacing.md,
-                      widget.embeddedInMainNavigation
-                          ? appMainContentBottomInset
-                          : AppSpacing.xl,
+                      0,
                     ),
-                    children: [
-                      if (!pushState.isCheckingPermission &&
-                          !pushState.isAllowed) ...[
-                        NotificationPushPermissionCard(state: pushState),
-                        const SizedBox(height: AppSpacing.sm),
-                      ] else if (pushState.isAllowed &&
-                          (!pushState.isTokenRegistered ||
-                              pushState.isRegisteringToken)) ...[
-                        NotificationPushSyncCard(state: pushState),
-                        const SizedBox(height: AppSpacing.sm),
-                      ],
-                      NotificationInboxOverview(
-                        unreadCount: state.unreadCount,
-                        total: state.total,
-                      ),
-                      if (state.hasItems) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        AppFilterTabs<_NotificationFilter>(
-                          items: _NotificationFilter.values,
-                          selected: _filter,
-                          labelOf: (item) => item.label,
-                          onChanged: (value) => setState(() => _filter = value),
-                        ),
-                      ],
-                      if (state.error != null) ...[
-                        const SizedBox(height: AppSpacing.md),
-                        AppErrorBanner(
-                          error: state.error!,
-                          onDismiss: controller.dismissError,
-                        ),
-                      ],
-                      if (state.isRefreshing) ...[
-                        const SizedBox(height: AppSpacing.sm),
-                        const LinearProgressIndicator(minHeight: 2),
-                      ],
-                      if (!state.hasItems) ...[
-                        const SizedBox(height: AppSpacing.xl),
-                        AppEmptyState(
-                          icon: Icons.notifications_none_outlined,
-                          title: state.error == null
-                              ? 'Chưa có thông báo'
-                              : 'Chưa tải được hộp thư',
-                          message: state.error == null
-                              ? 'Xác nhận, thay đổi và lời nhắc lịch khám sẽ được lưu tại đây.'
-                              : 'Kiểm tra kết nối mạng rồi thử tải lại.',
-                          action: OutlinedButton.icon(
-                            onPressed: state.error == null
-                                ? () =>
-                                      context.push('/notification-appointments')
-                                : controller.refresh,
-                            icon: Icon(
-                              state.error == null
-                                  ? Icons.calendar_month_outlined
-                                  : Icons.refresh_outlined,
-                            ),
-                            label: Text(
-                              state.error == null ? 'Xem lịch khám' : 'Thử lại',
-                            ),
-                          ),
-                        ),
-                      ] else if (visible.isEmpty) ...[
-                        Padding(
-                          padding: const EdgeInsets.all(AppSpacing.xl),
-                          child: Text(
-                            _filter == _NotificationFilter.unread
-                                ? 'Bạn đã đọc hết thông báo.'
-                                : 'Chưa có thông báo nào ở mục này.',
-                            textAlign: TextAlign.center,
-                            style: Theme.of(context).textTheme.bodyMedium
-                                ?.copyWith(color: context.colors.muted),
-                          ),
-                        ),
-                      ] else ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        AppSwipeFade(
-                          child: Column(
-                            crossAxisAlignment: CrossAxisAlignment.stretch,
-                            children: _groupedItems(
-                              context,
-                              visible,
-                              onTap: (item) {
-                                controller.markRead(item.id);
-                                final destination = item.safeDestination;
-                                if (destination != null) {
-                                  context.push(destination);
-                                  return;
-                                }
-                                if (item.isAnnouncement) {
-                                  _showAnnouncementDetails(context, item);
-                                  return;
-                                }
-                                showAppToast(
-                                  context,
-                                  'Thông báo này chưa có nội dung chi tiết.',
-                                );
-                              },
-                            ),
-                          ),
-                        ),
-                      ],
-                      if (state.hasNextPage) ...[
-                        const SizedBox(height: AppSpacing.xs),
-                        OutlinedButton.icon(
-                          onPressed: state.isLoadingMore
-                              ? null
-                              : controller.loadMore,
-                          icon: state.isLoadingMore
-                              ? const SizedBox.square(
-                                  dimension: 18,
-                                  child: CircularProgressIndicator(
-                                    strokeWidth: 2,
-                                  ),
-                                )
-                              : const Icon(Icons.expand_more_outlined),
-                          label: Text(
-                            state.isLoadingMore
-                                ? 'Đang tải thêm…'
-                                : 'Xem thông báo cũ hơn',
-                          ),
-                        ),
-                      ],
-                    ],
+                    child: AppFilterTabs<_NotificationFilter>(
+                      items: _NotificationFilter.values,
+                      selected: _filter,
+                      labelOf: (item) => item.label,
+                      onChanged: (value) => setState(() => _filter = value),
+                      scroll: _pager.scroll,
+                      position: _pager.position,
+                    ),
                   ),
-                ),
-        ),
+                  Expanded(
+                    child: AppTabPager<_NotificationFilter>(
+                      controller: _pager,
+                      items: _NotificationFilter.values,
+                      selected: _filter,
+                      onChanged: (value) => setState(() => _filter = value),
+                      pageBuilder: (context, filter) => page(filter),
+                    ),
+                  ),
+                ],
+              )
+            : page(_NotificationFilter.all),
       ),
     );
     if (widget.embeddedInMainNavigation) return content;

@@ -3,6 +3,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_row.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
@@ -287,6 +288,99 @@ void main() {
       await tester.fling(find.text('cuối'), const Offset(-300, 0), 1500);
       await tester.pumpAndSettle();
       expect(changes, isEmpty);
+    });
+  });
+
+  group('bộ trang vuốt (AppTabPager)', () {
+    Future<void> pump(
+      WidgetTester tester,
+      List<int> changes, {
+      int start = 0,
+    }) async {
+      var selected = start;
+      final controller = AppTabPagerController(initialPage: start);
+      addTearDown(controller.dispose);
+      await tester.pumpWidget(
+        _host(
+          AppTheme.light,
+          1,
+          StatefulBuilder(
+            builder: (context, setState) => Column(
+              children: [
+                AppFilterTabs<int>(
+                  items: const [0, 1, 2],
+                  selected: selected,
+                  labelOf: (i) => 'Tab $i',
+                  onChanged: (v) => setState(() {
+                    selected = v;
+                    changes.add(v);
+                  }),
+                  scroll: controller.scroll,
+                  position: controller.position,
+                ),
+                Expanded(
+                  child: AppTabPager<int>(
+                    controller: controller,
+                    items: const [0, 1, 2],
+                    selected: selected,
+                    onChanged: (v) => setState(() {
+                      selected = v;
+                      changes.add(v);
+                    }),
+                    pageBuilder: (context, item) =>
+                        Center(child: Text('Trang $item')),
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+    }
+
+    testWidgets('kéo ngang đổi trang và báo tab mới', (tester) async {
+      final changes = <int>[];
+      await pump(tester, changes);
+      expect(find.text('Trang 0'), findsOneWidget);
+      await tester.fling(find.text('Trang 0'), const Offset(-400, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(find.text('Trang 1'), findsOneWidget);
+      expect(changes, [1]);
+    });
+
+    testWidgets('trang kế bên hiện ra ngay khi đang kéo (đi theo ngón tay)', (
+      tester,
+    ) async {
+      await pump(tester, <int>[]);
+      final gesture = await tester.startGesture(
+        tester.getCenter(find.text('Trang 0')),
+      );
+      await gesture.moveBy(const Offset(-120, 0));
+      await tester.pump();
+      expect(find.text('Trang 1'), findsOneWidget);
+      await gesture.up();
+      await tester.pumpAndSettle();
+    });
+
+    testWidgets('bấm thanh tab thì trang trượt tới và giữ nguyên các trang', (
+      tester,
+    ) async {
+      final changes = <int>[];
+      await pump(tester, changes);
+      await tester.tap(find.text('Tab 2'));
+      await tester.pumpAndSettle();
+      expect(find.text('Trang 2'), findsOneWidget);
+      expect(changes, [2]);
+    });
+
+    testWidgets('trang đầu vuốt tiếp sang phải thì không đổi', (tester) async {
+      final changes = <int>[];
+      await pump(tester, changes);
+      await tester.fling(find.text('Trang 0'), const Offset(400, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+      expect(find.text('Trang 0'), findsOneWidget);
     });
   });
 }
