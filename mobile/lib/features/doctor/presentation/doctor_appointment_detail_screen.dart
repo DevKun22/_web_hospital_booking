@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -14,8 +15,11 @@ import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_appointment_card.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_info_row.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_record_card.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_reason_dialog.dart';
 
 /// Chi tiết một lịch hẹn: người khám, lý do, thông tin sức khỏe (nếu vai được xem) và các thao tác theo trạng thái:
@@ -49,7 +53,10 @@ class DoctorAppointmentDetailScreen extends ConsumerWidget {
             onRetry: () =>
                 ref.invalidate(doctorAppointmentDetailProvider(appointmentId)),
           ),
-          data: (item) => _Body(item: item),
+          data: (item) => _Body(
+            item: item,
+            canViewRecord: user?.can('record.view') ?? false,
+          ),
         ),
         bottomNavigationBar: detail.hasValue
             ? _Actions(item: detail.requireValue, canDo: user?.can)
@@ -60,9 +67,10 @@ class DoctorAppointmentDetailScreen extends ConsumerWidget {
 }
 
 class _Body extends StatelessWidget {
-  const _Body({required this.item});
+  const _Body({required this.item, required this.canViewRecord});
 
   final DoctorAppointment item;
+  final bool canViewRecord;
 
   @override
   Widget build(BuildContext context) {
@@ -93,13 +101,15 @@ class _Body extends StatelessWidget {
           title: 'Buổi khám',
           child: Column(
             children: [
-              _Row(
+              DoctorInfoRow(
                 'Thời gian',
                 '${item.startTime} - ${item.endTime}'
                     '${date == null ? '' : ' · ${formatDateVi(formatApiDate(date))}'}',
               ),
-              if (item.facilityName != null) _Row('Cơ sở', item.facilityName!),
-              if (item.reason != null) _Row('Lý do khám', item.reason!),
+              if (item.facilityName != null)
+                DoctorInfoRow('Cơ sở', item.facilityName!),
+              if (item.reason != null)
+                DoctorInfoRow('Lý do khám', item.reason!),
             ],
           ),
         ),
@@ -109,15 +119,15 @@ class _Body extends StatelessWidget {
           child: Column(
             children: [
               if (item.patientPhone != null)
-                _Row('Điện thoại', item.patientPhone!),
+                DoctorInfoRow('Điện thoại', item.patientPhone!),
               if (item.patientGender != null)
-                _Row('Giới tính', _gender(item.patientGender!)),
+                DoctorInfoRow('Giới tính', _gender(item.patientGender!)),
               if (item.patientDateOfBirth != null)
-                _Row(
+                DoctorInfoRow(
                   'Ngày sinh',
                   formatDateVi(formatApiDate(item.patientDateOfBirth!)),
                 ),
-              _Row('BHYT', item.hasBhyt ? 'Có' : 'Không'),
+              DoctorInfoRow('BHYT', item.hasBhyt ? 'Có' : 'Không'),
             ],
           ),
         ),
@@ -127,14 +137,20 @@ class _Body extends StatelessWidget {
             title: 'Thông tin sức khỏe',
             child: Column(
               children: [
-                if (item.allergies != null) _Row('Dị ứng', item.allergies!),
+                if (item.allergies != null)
+                  DoctorInfoRow('Dị ứng', item.allergies!),
                 if (item.medicalHistory != null)
-                  _Row('Tiền sử bệnh', item.medicalHistory!),
+                  DoctorInfoRow('Tiền sử bệnh', item.medicalHistory!),
                 if (item.familyHistory != null)
-                  _Row('Tiền sử gia đình', item.familyHistory!),
+                  DoctorInfoRow('Tiền sử gia đình', item.familyHistory!),
               ],
             ),
           ),
+        ],
+        if (canViewRecord &&
+            const {'IN_PROGRESS', 'COMPLETED'}.contains(item.status)) ...[
+          const SizedBox(height: AppSpacing.sm),
+          _RecordEntry(item: item),
         ],
         if (item.awaitsCheckIn) ...[
           const SizedBox(height: AppSpacing.md),
@@ -154,29 +170,67 @@ class _Body extends StatelessWidget {
   };
 }
 
-class _Row extends StatelessWidget {
-  const _Row(this.label, this.value);
+/// Lối vào hồ sơ khám của lịch này (có từ khi bắt đầu khám): hiện trạng thái hồ sơ và mở màn chi tiết.
+class _RecordEntry extends ConsumerWidget {
+  const _RecordEntry({required this.item});
 
-  final String label;
-  final String value;
+  final DoctorAppointment item;
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
+    final record = ref.watch(
+      doctorRecordOfAppointmentProvider((
+        appointmentId: item.id,
+        bookingCode: item.bookingCode,
+      )),
+    );
     final text = Theme.of(context).textTheme;
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-      child: Row(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          SizedBox(
-            width: 112,
-            child: Text(
-              label,
-              style: text.bodySmall?.copyWith(color: context.colors.muted),
-            ),
-          ),
-          Expanded(child: Text(value, style: text.bodyMedium)),
-        ],
+    return AppDetailSection(
+      title: 'Hồ sơ khám',
+      child: record.when(
+        loading: () => const AppLoadingSkeleton(height: 56),
+        error: (_, _) => Text(
+          'Không tải được hồ sơ. Kéo xuống để thử lại.',
+          style: text.bodyMedium?.copyWith(color: context.colors.muted),
+        ),
+        data: (value) => value == null
+            ? Text(
+                'Chưa có hồ sơ khám.',
+                style: text.bodyMedium?.copyWith(color: context.colors.muted),
+              )
+            : Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Row(
+                    children: [
+                      DoctorRecordBadge(record: value),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: Text(
+                          value.recordCode,
+                          style: text.bodySmall?.copyWith(
+                            color: context.colors.muted,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    value.diagnosis ?? 'Chưa ghi chẩn đoán',
+                    style: text.bodyMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  AppPrimaryButton(
+                    key: const Key('doctor-open-record'),
+                    label: 'Mở hồ sơ khám',
+                    icon: Icons.folder_open_outlined,
+                    variant: AppButtonVariant.secondary,
+                    onPressed: () =>
+                        context.push('/doctor/records/${value.id}'),
+                  ),
+                ],
+              ),
       ),
     );
   }

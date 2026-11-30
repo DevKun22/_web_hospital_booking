@@ -4,6 +4,7 @@ import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 import 'package:hospital_booking_mobile/core/paging/paged_catalog_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_providers.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_appointments_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
@@ -85,6 +86,8 @@ class DoctorAppointmentActions {
     final updated = await action();
     _ref.invalidate(doctorAppointmentDetailProvider(id));
     _ref.invalidate(doctorWorkspaceProvider);
+    // Bắt đầu khám tạo hồ sơ nháp: chi tiết lịch phải thấy hồ sơ mới.
+    _ref.invalidate(doctorRecordOfAppointmentProvider);
     await _ref.read(doctorAppointmentsControllerProvider.notifier).load();
     return updated;
   }

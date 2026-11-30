@@ -59,3 +59,30 @@ String formatCompactVietnamTime(DateTime value, {DateTime? now}) {
 /// Ngày dạng yyyy-MM-dd (tham số ngày của API), lấy theo các thành phần ngày của [value] không đổi múi giờ.
 String formatApiDate(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${_two(value.month)}-${_two(value.day)}';
+
+/// "Thứ ba, 2/12" cho một ngày (chỉ phần ngày có nghĩa).
+String formatWeekdayDate(DateTime value) {
+  final day = DateTime.utc(value.year, value.month, value.day);
+  final weekday = switch (day.weekday) {
+    DateTime.monday => 'Thứ hai',
+    DateTime.tuesday => 'Thứ ba',
+    DateTime.wednesday => 'Thứ tư',
+    DateTime.thursday => 'Thứ năm',
+    DateTime.friday => 'Thứ sáu',
+    DateTime.saturday => 'Thứ bảy',
+    _ => 'Chủ nhật',
+  };
+  return '$weekday, ${day.day}/${day.month}';
+}
+
+/// Tiêu đề nhóm theo ngày: "Hôm nay", "Ngày mai", "Hôm qua" hoặc "Thứ ba, 2/12". [value] là ngày khám.
+String formatDayHeading(DateTime value, {DateTime? now}) {
+  final day = DateTime.utc(value.year, value.month, value.day);
+  final diff = day.difference(vietnamToday(now)).inDays;
+  return switch (diff) {
+    0 => 'Hôm nay',
+    1 => 'Ngày mai',
+    -1 => 'Hôm qua',
+    _ => formatWeekdayDate(day),
+  };
+}

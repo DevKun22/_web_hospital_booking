@@ -44,6 +44,13 @@ import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_gate
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_notifications_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_schedule_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_form_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_item_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_record_detail_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_record_edit_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_records_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_shell.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_today_screen.dart';
 import 'package:hospital_booking_mobile/features/onboarding/presentation/first_run_gate.dart';
@@ -123,6 +130,52 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/doctor/records/:id',
+        builder: (_, state) => DoctorGate(
+          child: DoctorRecordDetailScreen(
+            recordId: state.pathParameters['id']!,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/doctor/records/:id/edit',
+        builder: (_, state) => DoctorGate(
+          child: DoctorRecordEditScreen(recordId: state.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
+        path: '/doctor/records/:id/lab',
+        builder: (_, state) => DoctorGate(
+          child: DoctorLabFormScreen(
+            recordId: state.pathParameters['id']!,
+            lab: state.extra as DoctorLabResult?,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/doctor/records/:id/prescriptions/:pid',
+        builder: (_, state) => DoctorGate(
+          child: DoctorPrescriptionScreen(
+            recordId: state.pathParameters['id']!,
+            prescriptionId: state.pathParameters['pid']!,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/doctor/records/:id/prescriptions/:pid/item',
+        builder: (_, state) => DoctorGate(
+          child: DoctorPrescriptionItemScreen(
+            recordId: state.pathParameters['id']!,
+            prescriptionId: state.pathParameters['pid']!,
+            item: state.extra as DoctorPrescriptionItem?,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/doctor/notifications',
+        builder: (_, _) => const DoctorGate(child: DoctorNotificationsScreen()),
+      ),
+      GoRoute(
         path: '/doctor/login',
         builder: (_, _) => const DoctorLoginScreen(),
       ),
@@ -150,18 +203,18 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/doctor/schedule',
+                path: '/doctor/records',
                 builder: (_, _) =>
-                    const DoctorGate(child: DoctorScheduleScreen()),
+                    const DoctorGate(child: DoctorRecordsScreen()),
               ),
             ],
           ),
           StatefulShellBranch(
             routes: [
               GoRoute(
-                path: '/doctor/notifications',
+                path: '/doctor/schedule',
                 builder: (_, _) =>
-                    const DoctorGate(child: DoctorNotificationsScreen()),
+                    const DoctorGate(child: DoctorScheduleScreen()),
               ),
             ],
           ),

@@ -5,6 +5,7 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
 
 /// Tab Tài khoản của bác sĩ: thông tin đăng nhập và đăng xuất. Khóa vân tay dùng chung với phần người khám.
 class DoctorAccountScreen extends ConsumerWidget {
@@ -38,6 +39,12 @@ class DoctorAccountScreen extends ConsumerWidget {
                           user?.fullName ?? 'Bác sĩ',
                           style: text.titleMedium,
                         ),
+                        Text(
+                          'Bác sĩ',
+                          style: text.bodySmall?.copyWith(
+                            color: colors.primary,
+                          ),
+                        ),
                         if (user?.email != null)
                           Text(
                             user!.email!,
@@ -51,6 +58,10 @@ class DoctorAccountScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            if (user != null) ...[
+              const SizedBox(height: AppSpacing.md),
+              _Capabilities(user: user),
+            ],
             const SizedBox(height: AppSpacing.md),
             AppSurfaceCard(
               key: const Key('doctor-change-password'),
@@ -84,6 +95,52 @@ class DoctorAccountScreen extends ConsumerWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+}
+
+/// Những việc tài khoản này được làm, suy từ quyền của vai: bác sĩ biết vì sao một nút hiện hay ẩn.
+class _Capabilities extends StatelessWidget {
+  const _Capabilities({required this.user});
+
+  final DoctorUser user;
+
+  static const _items = <(String, String)>[
+    ('appointment.exam_start', 'Bắt đầu khám'),
+    ('appointment.exam_finish', 'Hoàn tất khám'),
+    ('appointment.cancel', 'Hủy lịch'),
+    ('schedule.lock', 'Khóa khung giờ'),
+    ('schedule.request', 'Đổi lịch làm việc'),
+    ('record.view', 'Xem hồ sơ khám'),
+    ('record.edit', 'Ghi hồ sơ khám'),
+    ('prescription.write', 'Kê đơn thuốc'),
+  ];
+
+  @override
+  Widget build(BuildContext context) {
+    final granted = [
+      for (final (permission, label) in _items)
+        if (user.can(permission)) label,
+    ];
+    if (granted.isEmpty) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    return AppSurfaceCard(
+      key: const Key('doctor-capabilities'),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text('Quyền của tài khoản', style: text.titleSmall),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            runSpacing: AppSpacing.xs,
+            children: [
+              for (final label in granted)
+                AppStatusBadge(label: label, tone: AppStatusTone.info),
+            ],
+          ),
+        ],
       ),
     );
   }

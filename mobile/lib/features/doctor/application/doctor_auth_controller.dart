@@ -6,6 +6,7 @@ import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_notifications_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_providers.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_schedule_providers.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
@@ -202,5 +203,8 @@ class DoctorAuthController extends Notifier<DoctorAuthState> {
     ref.invalidate(doctorSlotsProvider);
     ref.invalidate(doctorShiftsProvider);
     ref.invalidate(doctorChangeRequestsProvider);
+    ref.invalidate(doctorRecordsControllerProvider);
+    ref.invalidate(doctorRecordDetailProvider);
+    ref.invalidate(doctorRecordOfAppointmentProvider);
   }
 }

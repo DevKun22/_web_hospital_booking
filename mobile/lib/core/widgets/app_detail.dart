@@ -279,16 +279,20 @@ class AppDetailSection extends StatelessWidget {
         children: [
           Row(
             children: [
-              Expanded(child: Text(title, style: text.titleSmall)),
+              Expanded(flex: 3, child: Text(title, style: text.titleSmall)),
+              // Nút phụ co lại và xuống dòng khi cỡ chữ lớn, không đẩy tiêu đề ra ngoài thẻ.
               if (actionLabel != null)
-                TextButton(
-                  onPressed: onAction,
-                  style: TextButton.styleFrom(
-                    padding: EdgeInsets.zero,
-                    minimumSize: const Size(0, 32),
-                    tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                Flexible(
+                  flex: 2,
+                  child: TextButton(
+                    onPressed: onAction,
+                    style: TextButton.styleFrom(
+                      padding: EdgeInsets.zero,
+                      minimumSize: const Size(0, 32),
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(actionLabel!, textAlign: TextAlign.end),
                   ),
-                  child: Text(actionLabel!),
                 ),
             ],
           ),

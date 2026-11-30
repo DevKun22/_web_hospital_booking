@@ -1,0 +1,512 @@
+import 'package:dio/dio.dart';
+import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
+import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/data/doctor_prescriptions_repository.dart';
+import 'package:hospital_booking_mobile/features/doctor/data/doctor_records_repository.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_form_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_item_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_record_detail_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_record_edit_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_records_screen.dart';
+
+/// Máy chủ giả giữ một hồ sơ dạng JSON; các kho giả sửa JSON này rồi trả lại đúng dạng phản hồi thật.
+class _World {
+  String status = 'DRAFT';
+  String appointmentStatus = 'IN_PROGRESS';
+  Map<String, dynamic> fields = {
+    'symptoms': 'Ho kéo dài',
+    'diagnosis': null,
+    'treatment': null,
+    'doctorNotes': null,
+  };
+  final labs = <Map<String, dynamic>>[];
+  final prescriptions = <Map<String, dynamic>>[];
+  final log = <String>[];
+
+  Map<String, dynamic> get json => {
+    'id': 'r1',
+    'recordCode': 'HS001',
+    'status': status,
+    ...fields,
+    'appointment': {
+      'id': 'a1',
+      'bookingCode': 'BK1',
+      'status': appointmentStatus,
+      'patientName': 'Nguyễn Văn An',
+      'appointmentDate': '2026-12-01T00:00:00.000Z',
+      'startTime': '08:00',
+      'endTime': '08:30',
+    },
+    'labResults': labs,
+    'prescriptions': prescriptions,
+    'prescriptionAccess': true,
+  };
+
+  Map<String, dynamic> rx(String id) =>
+      prescriptions.firstWhere((item) => item['id'] == id);
+
+  List<Map<String, dynamic>> itemsOf(String id) =>
+      (rx(id)['items'] as List).cast<Map<String, dynamic>>();
+}
+
+class _Records extends DoctorRecordsRepository {
+  _Records(this.world) : super(Dio());
+
+  final _World world;
+  final views = <DoctorRecordView>[];
+
+  @override
+  Future<CatalogPage<DoctorRecord>> fetchPage({
+    required DoctorRecordView view,
+    String? search,
+    int page = 1,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async {
+    views.add(view);
+    return CatalogPage(
+      items: [DoctorRecord.fromJson(world.json)],
+      page: 1,
+      limit: 20,
+      total: 1,
+      totalPages: 1,
+    );
+  }
+
+  @override
+  Future<DoctorRecord> getById(String id) async =>
+      DoctorRecord.fromJson(world.json);
+
+  @override
+  Future<DoctorRecord?> findByAppointment({
+    required String appointmentId,
+    required String bookingCode,
+  }) async => DoctorRecord.fromJson(world.json);
+
+  @override
+  Future<DoctorRecord> updateContent(
+    String id,
+    DoctorRecordContent content,
+  ) async {
+    world.log.add('content:${content.diagnosis}');
+    world.fields = {
+      'symptoms': content.symptoms,
+      'diagnosis': content.diagnosis,
+      'treatment': content.treatment,
+      'doctorNotes': content.doctorNotes,
+    };
+    return getById(id);
+  }
+
+  @override
+  Future<DoctorRecord> publish(String id) async {
+    world.log.add('publish');
+    world.status = 'PUBLISHED';
+    return getById(id);
+  }
+
+  @override
+  Future<DoctorRecord> addLab(String id, DoctorLabInput input) async {
+    world.log.add('lab:${input.testName}');
+    world.labs.add({
+      'id': 'l${world.labs.length + 1}',
+      'testName': input.testName,
+      'resultValue': input.resultValue,
+      'unit': input.unit,
+    });
+    return getById(id);
+  }
+}
+
+class _Prescriptions extends DoctorPrescriptionsRepository {
+  _Prescriptions(this.world) : super(Dio());
+
+  final _World world;
+
+  @override
+  Future<List<DoctorMedicineOption>> medicineOptions(
+    String query, {
+    CancelToken? cancelToken,
+  }) async => const [];
+
+  @override
+  Future<String> create(
+    String recordId, {
+    String? note,
+    List<DoctorPrescriptionItemInput> items = const [],
+  }) async {
+    world.log.add('rx:create');
+    world.prescriptions.add({
+      'id': 'p1',
+      'prescriptionCode': 'DT001',
+      'status': 'DRAFT',
+      'items': <Map<String, dynamic>>[],
+    });
+    return 'p1';
+  }
+
+  @override
+  Future<void> addItem(String id, DoctorPrescriptionItemInput item) async {
+    world.log.add('rx:item:${item.medicineName}:${item.medicineId}');
+    world.itemsOf(id).add({
+      'id': 'i${world.itemsOf(id).length + 1}',
+      'medicineId': item.medicineId,
+      'medicineName': item.medicineName,
+      'dosage': item.dosage,
+      'quantity': item.quantity,
+      'fulfillmentStatus': item.medicineId == null ? 'OUTSIDE' : 'PENDING',
+    });
+  }
+
+  @override
+  Future<void> issue(String id) async {
+    world.log.add('rx:issue');
+    world.rx(id)['status'] = 'ISSUED';
+  }
+
+  @override
+  Future<void> resolveItem(
+    String id,
+    String itemId, {
+    required bool outOfStock,
+    String? note,
+  }) async {
+    world.log.add('rx:resolve:${outOfStock ? 'oos' : 'outside'}');
+    final item = world.itemsOf(id).firstWhere((entry) => entry['id'] == itemId);
+    item['fulfillmentStatus'] = outOfStock ? 'OUT_OF_STOCK' : 'OUTSIDE';
+  }
+}
+
+class _Auth extends DoctorAuthController {
+  @override
+  DoctorAuthState build() => const DoctorAuthState(
+    status: DoctorAuthStatus.authenticated,
+    user: DoctorUser(
+      id: 'u1',
+      fullName: 'Bác sĩ',
+      permissions: {
+        'record.view',
+        'record.edit',
+        'prescription.view',
+        'prescription.write',
+      },
+    ),
+  );
+}
+
+Widget _app(
+  _World world, {
+  String initial = '/doctor/records/r1',
+  double textScale = 1,
+}) {
+  final records = _Records(world);
+  return ProviderScope(
+    overrides: [
+      doctorRecordsRepositoryProvider.overrideWithValue(records),
+      doctorPrescriptionsRepositoryProvider.overrideWithValue(
+        _Prescriptions(world),
+      ),
+      doctorAuthControllerProvider.overrideWith(_Auth.new),
+    ],
+    child: MaterialApp.router(
+      theme: AppTheme.light,
+      builder: (context, child) => MediaQuery(
+        data: MediaQuery.of(
+          context,
+        ).copyWith(textScaler: TextScaler.linear(textScale)),
+        child: child!,
+      ),
+      routerConfig: GoRouter(
+        initialLocation: initial,
+        routes: [
+          GoRoute(
+            path: '/doctor/records',
+            builder: (_, _) => const DoctorRecordsScreen(),
+          ),
+          GoRoute(
+            path: '/doctor/records/:id',
+            builder: (_, state) =>
+                DoctorRecordDetailScreen(recordId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/doctor/records/:id/edit',
+            builder: (_, state) =>
+                DoctorRecordEditScreen(recordId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/doctor/records/:id/lab',
+            builder: (_, state) => DoctorLabFormScreen(
+              recordId: state.pathParameters['id']!,
+              lab: state.extra as DoctorLabResult?,
+            ),
+          ),
+          GoRoute(
+            path: '/doctor/records/:id/prescriptions/:pid',
+            builder: (_, state) => DoctorPrescriptionScreen(
+              recordId: state.pathParameters['id']!,
+              prescriptionId: state.pathParameters['pid']!,
+            ),
+          ),
+          GoRoute(
+            path: '/doctor/records/:id/prescriptions/:pid/item',
+            builder: (_, state) => DoctorPrescriptionItemScreen(
+              recordId: state.pathParameters['id']!,
+              prescriptionId: state.pathParameters['pid']!,
+              item: state.extra as DoctorPrescriptionItem?,
+            ),
+          ),
+          GoRoute(
+            path: '/doctor/appointments/:id',
+            builder: (_, state) => Text('Lịch ${state.pathParameters['id']}'),
+          ),
+        ],
+      ),
+    ),
+  );
+}
+
+void _bigScreen(WidgetTester tester) {
+  tester.view.physicalSize = const Size(1080, 2400);
+  tester.view.devicePixelRatio = 3;
+  addTearDown(tester.view.reset);
+}
+
+void main() {
+  test(
+    'đọc hồ sơ kèm xét nghiệm và đơn thuốc, quyền công bố theo trạng thái',
+    () {
+      final world = _World()
+        ..labs.add({
+          'id': 'l1',
+          'testName': 'Đường huyết',
+          'resultValue': '5,2',
+        })
+        ..prescriptions.add({
+          'id': 'p1',
+          'prescriptionCode': 'DT1',
+          'status': 'DRAFT',
+          'items': [
+            {
+              'id': 'i1',
+              'medicineId': 'm1',
+              'medicineName': 'Paracetamol',
+              'fulfillmentStatus': 'PENDING',
+            },
+          ],
+        });
+      final record = DoctorRecord.fromJson(world.json);
+      expect(record.patientName, 'Nguyễn Văn An');
+      expect(record.labResults.single.valueLabel, '5,2');
+      expect(record.prescriptions.single.items.single.canResolve, isTrue);
+      expect(record.canPublish, isTrue);
+      expect(record.hasContent, isTrue);
+
+      world.appointmentStatus = 'CHECKED_IN';
+      expect(DoctorRecord.fromJson(world.json).canPublish, isFalse);
+      world
+        ..appointmentStatus = 'COMPLETED'
+        ..status = 'PUBLISHED';
+      expect(DoctorRecord.fromJson(world.json).canPublish, isFalse);
+    },
+  );
+
+  test('thuốc mua ngoài hoặc đã cấp không còn đánh dấu được', () {
+    DoctorPrescriptionItem item(String status, {String? medicineId = 'm'}) =>
+        DoctorPrescriptionItem.fromJson({
+          'id': 'i',
+          'medicineName': 'X',
+          'medicineId': medicineId,
+          'fulfillmentStatus': status,
+        });
+    expect(item('PENDING').canResolve, isTrue);
+    expect(item('DISPENSED').canResolve, isFalse);
+    expect(item('OUTSIDE').canResolve, isFalse);
+    expect(item('PENDING', medicineId: null).canResolve, isFalse);
+  });
+
+  testWidgets('danh sách hồ sơ: lọc theo cách xem và mở chi tiết', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World();
+    await tester.pumpWidget(_app(world, initial: '/doctor/records'));
+    await tester.pumpAndSettle();
+    expect(find.text('Nguyễn Văn An'), findsOneWidget);
+    expect(find.text('Chưa ghi chẩn đoán'), findsOneWidget);
+
+    await tester.tap(find.text('Đã công bố'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Nguyễn Văn An'));
+    await tester.pumpAndSettle();
+    expect(find.text('Mã hồ sơ HS001'), findsOneWidget);
+  });
+
+  testWidgets('ghi nội dung khám rồi công bố cho người khám', (tester) async {
+    _bigScreen(tester);
+    final world = _World();
+    await tester.pumpWidget(_app(world));
+    await tester.pumpAndSettle();
+    expect(find.text('Ho kéo dài'), findsOneWidget);
+    expect(find.byKey(const Key('doctor-record-publish')), findsOneWidget);
+
+    await tester.tap(find.text('Sửa'));
+    await tester.pumpAndSettle();
+    await tester.enterText(
+      find.byKey(const Key('record-diagnosis')),
+      'Viêm phế quản',
+    );
+    await tester.tap(find.byKey(const Key('record-save')));
+    await tester.pumpAndSettle();
+    expect(world.log, ['content:Viêm phế quản']);
+    expect(find.text('Viêm phế quản'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('doctor-record-publish')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Công bố').last);
+    await tester.pumpAndSettle();
+    expect(world.log.last, 'publish');
+    expect(find.byKey(const Key('doctor-record-publish')), findsNothing);
+  });
+
+  testWidgets('thêm xét nghiệm: tên bắt buộc, lưu xong hiện trong hồ sơ', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World();
+    await tester.pumpWidget(_app(world));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lab-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tên xét nghiệm tối thiểu 2 ký tự'), findsOneWidget);
+    expect(world.labs, isEmpty);
+
+    await tester.enterText(find.byKey(const Key('lab-name')), 'Đường huyết');
+    await tester.enterText(find.byKey(const Key('lab-value')), '5,2');
+    await tester.enterText(find.byKey(const Key('lab-unit')), 'mmol/L');
+    await tester.tap(find.byKey(const Key('lab-save')));
+    await tester.pumpAndSettle();
+    expect(world.log, ['lab:Đường huyết']);
+    expect(find.text('Đường huyết'), findsOneWidget);
+    expect(find.text('5,2 mmol/L'), findsOneWidget);
+  });
+
+  testWidgets('kê đơn: thêm thuốc ngoài, phát hành, rồi đánh dấu dòng kho', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World();
+    await tester.pumpWidget(_app(world));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Kê đơn'));
+    await tester.pumpAndSettle();
+    expect(find.text('DT001'), findsWidgets);
+    expect(find.text('Phát hành đơn'), findsOneWidget);
+    // Chưa có thuốc: không phát hành được.
+    expect(
+      tester
+          .widget<FilledButton>(
+            find.ancestor(
+              of: find.text('Phát hành đơn'),
+              matching: find.byType(FilledButton),
+            ),
+          )
+          .onPressed,
+      isNull,
+    );
+
+    await tester.tap(find.text('Thêm thuốc'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('rx-name')), 'Vitamin C');
+    await tester.enterText(find.byKey(const Key('rx-quantity')), '10');
+    await tester.tap(find.byKey(const Key('rx-item-save')));
+    await tester.pumpAndSettle();
+    expect(world.log.last, 'rx:item:Vitamin C:null');
+    expect(find.text('Vitamin C'), findsOneWidget);
+    expect(find.text('Mua ngoài'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('rx-issue')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Phát hành').last);
+    await tester.pumpAndSettle();
+    expect(world.log.last, 'rx:issue');
+    expect(find.text('Đã phát hành'), findsWidgets);
+  });
+
+  testWidgets('đơn đã phát hành: dòng kho chờ cấp đánh dấu được hết hàng', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World()
+      ..prescriptions.add({
+        'id': 'p1',
+        'prescriptionCode': 'DT001',
+        'status': 'ISSUED',
+        'items': [
+          {
+            'id': 'i1',
+            'medicineId': 'm1',
+            'medicineName': 'Amoxicillin',
+            'fulfillmentStatus': 'PENDING',
+          },
+        ],
+      });
+    await tester.pumpWidget(
+      _app(world, initial: '/doctor/records/r1/prescriptions/p1'),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Chờ cấp'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rx-item-oos-i1')));
+    await tester.pumpAndSettle();
+    expect(world.log.last, 'rx:resolve:oos');
+    expect(find.text('Hết hàng'), findsWidgets);
+    expect(find.byKey(const Key('rx-item-oos-i1')), findsNothing);
+  });
+
+  testWidgets('hồ sơ, đơn thuốc và danh sách không vỡ ở cỡ chữ 2.0', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World()
+      ..labs.add({
+        'id': 'l1',
+        'testName': 'Công thức máu toàn phần',
+        'resultValue': '12,5',
+        'unit': 'g/dL',
+      })
+      ..prescriptions.add({
+        'id': 'p1',
+        'prescriptionCode': 'DT001',
+        'status': 'ISSUED',
+        'items': [
+          {
+            'id': 'i1',
+            'medicineId': 'm1',
+            'medicineName': 'Amoxicillin 500mg dạng viên nang',
+            'dosage': '1 viên',
+            'fulfillmentStatus': 'PENDING',
+          },
+        ],
+      });
+    for (final path in [
+      '/doctor/records/r1',
+      '/doctor/records',
+      '/doctor/records/r1/prescriptions/p1',
+    ]) {
+      await tester.pumpWidget(_app(world, initial: path, textScale: 2));
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: path);
+    }
+  });
+}
