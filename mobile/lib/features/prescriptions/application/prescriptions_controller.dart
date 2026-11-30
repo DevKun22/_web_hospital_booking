@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
@@ -19,7 +20,11 @@ final prescriptionsControllerProvider =
 final prescriptionDetailProvider = FutureProvider.autoDispose
     .family<PatientPrescription, String>((ref, prescriptionId) async {
       ref.watch(authControllerProvider.select((state) => state.user?.id));
-      return ref.watch(prescriptionsRepositoryProvider).getById(prescriptionId);
+      return reloadOnReconnect(
+        ref,
+        () =>
+            ref.watch(prescriptionsRepositoryProvider).getById(prescriptionId),
+      );
     });
 
 typedef PrescriptionsState = PatientListState<PatientPrescription>;

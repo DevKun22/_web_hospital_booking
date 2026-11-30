@@ -125,6 +125,7 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
           AppErrorBanner(
             error: state.error!,
             onDismiss: controller.dismissError,
+            onRetry: controller.load,
           ),
         ],
         if (state.isLoading && state.items.isNotEmpty) ...[

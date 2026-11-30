@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_localizations/flutter_localizations.dart';
 import 'package:flutter/services.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_connection_banner.dart';
 import 'package:hospital_booking_mobile/app/app_orientation_policy.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -139,7 +140,9 @@ class _HospitalBookingAppState extends ConsumerState<HospitalBookingApp>
       routerConfig: router,
       builder: (context, child) => AppOrientationPolicy(
         child: AppSystemUiStyle(
-          child: AppLockGate(child: child ?? const SizedBox.shrink()),
+          child: AppConnectionOverlay(
+            child: AppLockGate(child: child ?? const SizedBox.shrink()),
+          ),
         ),
       ),
     );

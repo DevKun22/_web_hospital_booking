@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
@@ -6,13 +7,15 @@ import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 void main() {
   testWidgets('error banner displays the support request id', (tester) async {
     await tester.pumpWidget(
-      const MaterialApp(
-        home: Scaffold(
-          body: AppErrorBanner(
-            error: ApiException(
-              kind: ApiErrorKind.server,
-              message: 'Hệ thống đang bận',
-              requestId: 'request-123',
+      const ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: AppErrorBanner(
+              error: ApiException(
+                kind: ApiErrorKind.server,
+                message: 'Hệ thống đang bận',
+                requestId: 'request-123',
+              ),
             ),
           ),
         ),
@@ -28,14 +31,16 @@ void main() {
   ) async {
     var dismissed = false;
     await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: AppErrorBanner(
-            error: const ApiException(
-              kind: ApiErrorKind.network,
-              message: 'Không thể kết nối máy chủ',
+      ProviderScope(
+        child: MaterialApp(
+          home: Scaffold(
+            body: AppErrorBanner(
+              error: const ApiException(
+                kind: ApiErrorKind.validation,
+                message: 'Dữ liệu không hợp lệ',
+              ),
+              onDismiss: () => dismissed = true,
             ),
-            onDismiss: () => dismissed = true,
           ),
         ),
       ),

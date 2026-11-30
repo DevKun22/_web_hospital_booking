@@ -116,6 +116,7 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
           AppErrorBanner(
             error: state.error!,
             onDismiss: controller.dismissError,
+            onRetry: controller.load,
           ),
         ],
         if (state.isLoading && state.items.isNotEmpty) ...[

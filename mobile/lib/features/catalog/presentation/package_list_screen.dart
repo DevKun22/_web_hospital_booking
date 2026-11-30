@@ -117,6 +117,7 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
           AppErrorBanner(
             error: state.error!,
             onDismiss: controller.dismissError,
+            onRetry: controller.load,
           ),
         ],
         if (state.isLoading && state.items.isNotEmpty) ...[

@@ -2,6 +2,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/config/app_config.dart';
 import 'package:hospital_booking_mobile/core/network/access_token_store.dart';
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:hospital_booking_mobile/core/network/dio_factory.dart';
 import 'package:hospital_booking_mobile/core/network/session_events.dart';
 import 'package:hospital_booking_mobile/core/network/session_refresh_coordinator.dart';
@@ -30,8 +31,19 @@ final sessionEventsProvider = Provider<SessionEvents>((ref) {
   return events;
 });
 
+/// Báo tình trạng đường truyền cho [connectionStatusProvider] từ mọi yêu cầu API.
+ConnectionObserver _connectionObserver(Ref ref) => ConnectionObserver(
+  onReachable: () =>
+      ref.read(connectionStatusProvider.notifier).reportReachable(),
+  onUnreachable: () =>
+      ref.read(connectionStatusProvider.notifier).reportUnreachable(),
+);
+
 final authDioProvider = Provider<Dio>((ref) {
-  final dio = createBaseDio(ref.watch(appConfigProvider));
+  final dio = createBaseDio(
+    ref.watch(appConfigProvider),
+    connection: _connectionObserver(ref),
+  );
   ref.onDispose(() => dio.close(force: true));
   return dio;
 });
@@ -50,6 +62,7 @@ final authenticatedDioProvider = Provider<Dio>((ref) {
     config: ref.watch(appConfigProvider),
     accessTokenStore: ref.watch(accessTokenStoreProvider),
     refreshCoordinator: ref.watch(sessionRefreshCoordinatorProvider),
+    connection: _connectionObserver(ref),
   );
   ref.onDispose(() => dio.close(force: true));
   return dio;

@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_page.dart';
@@ -71,8 +72,15 @@ abstract class PagedCatalogController<T, F>
   });
 
   @override
-  PagedCatalogState<T, F> build() =>
-      PagedCatalogState<T, F>(filter: initialFilter);
+  PagedCatalogState<T, F> build() {
+    // Mạng trở lại: danh mục đang lỗi vì đường truyền tự tải lại, không cần kéo hay bấm.
+    ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
+      if (state.error?.isConnectionIssue ?? false) {
+        state.items.isEmpty || state.page == 0 ? load() : loadMore();
+      }
+    });
+    return PagedCatalogState<T, F>(filter: initialFilter);
+  }
 
   Future<void> load({String? query, F? filter}) async {
     final nextQuery = (query ?? state.query).trim();
