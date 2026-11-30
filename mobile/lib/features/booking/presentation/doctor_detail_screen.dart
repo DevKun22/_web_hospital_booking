@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
@@ -111,6 +113,9 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
   static const _side = EdgeInsets.symmetric(horizontal: AppSpacing.md);
   static const _tabBarHeight = 48.0;
 
+  /// Chỗ tối thiểu phía trên thanh tab cho dòng sao đánh giá (khi ghim thì chỗ này nhường cho thanh trạng thái).
+  static const _ratingRoom = 32.0;
+
   /// Đầu trang cuộn đi cùng nội dung: ảnh, tên, chuyên khoa, sao và kinh nghiệm.
   Widget _header(BuildContext context) {
     final doctor = widget.doctor;
@@ -154,16 +159,6 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
                     style: text.bodySmall?.copyWith(color: colors.muted),
                   ),
                 ),
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xs),
-                child: AppRatingLine(
-                  rating: doctor.averageRating,
-                  count: doctor.reviewCount,
-                  extra: doctor.experience != null
-                      ? '${doctor.experience} năm kinh nghiệm'
-                      : null,
-                ),
-              ),
             ],
           ),
         ),
@@ -238,8 +233,15 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
         SliverPersistentHeader(
           pinned: true,
           delegate: _PinnedTabBar(
-            height: _tabBarHeight + inset,
+            height: _tabBarHeight + math.max(inset, _ratingRoom),
             inset: inset,
+            lead: AppRatingLine(
+              rating: widget.doctor.averageRating,
+              count: widget.doctor.reviewCount,
+              extra: widget.doctor.experience != null
+                  ? '${widget.doctor.experience} năm kinh nghiệm'
+                  : null,
+            ),
             child: DoctorTabStrip(
               selected: _tab,
               onChanged: (tab) => setState(() => _tab = tab),
@@ -266,11 +268,15 @@ class _PinnedTabBar extends SliverPersistentHeaderDelegate {
   _PinnedTabBar({
     required this.height,
     required this.inset,
+    required this.lead,
     required this.child,
   });
 
   final double height;
   final double inset;
+
+  /// Dòng đặt ngay trên thanh tab, chỉ hiện khi chưa ghim (khoảng đó là chỗ của thanh trạng thái khi ghim).
+  final Widget lead;
   final Widget child;
 
   @override
@@ -287,18 +293,18 @@ class _PinnedTabBar extends SliverPersistentHeaderDelegate {
   ) => ColoredBox(
     color: context.colors.canvas,
     child: Padding(
-      padding: EdgeInsets.fromLTRB(
-        AppSpacing.md,
-        overlapsContent ? inset : 0,
-        AppSpacing.md,
-        0,
-      ),
-      // Chưa ghim thì thanh tab nằm sát phần tên, không chừa khoảng trống của thanh trạng thái phía trên.
-      child: Align(
-        alignment: overlapsContent
-            ? Alignment.bottomCenter
-            : Alignment.topCenter,
-        child: child,
+      padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.end,
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (!overlapsContent)
+            Padding(
+              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+              child: lead,
+            ),
+          child,
+        ],
       ),
     ),
   );
