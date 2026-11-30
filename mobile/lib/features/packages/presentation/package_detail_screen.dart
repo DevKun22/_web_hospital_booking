@@ -1,12 +1,11 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
-import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/packages/application/package_providers.dart';
@@ -42,13 +41,9 @@ class PackageDetailScreen extends ConsumerWidget {
         ),
         body: detail.when(
           loading: () => const _PackageDetailLoading(),
-          error: (error, _) => _PackageDetailError(
-            error: error is ApiException
-                ? error
-                : const ApiException(
-                    kind: ApiErrorKind.unknown,
-                    message: 'Không thể tải thông tin gói khám.',
-                  ),
+          error: (error, _) => AppLoadFailure(
+            error: error,
+            title: 'Không tải được gói khám',
             onRetry: () => ref.invalidate(packageDetailProvider(slug)),
           ),
           data: (packageItem) => _PackageDetailBody(packageItem: packageItem),
@@ -319,29 +314,6 @@ class _PackageDetailLoading extends StatelessWidget {
           AppLoadingSkeleton(height: 240),
         ],
       ),
-    ),
-  );
-}
-
-class _PackageDetailError extends StatelessWidget {
-  const _PackageDetailError({required this.error, required this.onRetry});
-
-  final ApiException error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => SafeArea(
-    child: ListView(
-      padding: const EdgeInsets.all(AppSpacing.lg),
-      children: [
-        AppErrorBanner(error: error),
-        const SizedBox(height: AppSpacing.sm),
-        FilledButton.icon(
-          onPressed: onRetry,
-          icon: const Icon(Icons.refresh_outlined),
-          label: const Text('Thử lại'),
-        ),
-      ],
     ),
   );
 }

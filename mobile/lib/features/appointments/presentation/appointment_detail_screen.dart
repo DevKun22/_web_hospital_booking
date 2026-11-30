@@ -1,8 +1,8 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointments_controller.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
@@ -48,13 +48,9 @@ class AppointmentDetailScreen extends ConsumerWidget {
       body: SafeArea(
         child: detail.when(
           loading: () => const AppointmentDetailLoading(),
-          error: (error, _) => AppointmentDetailError(
-            error: error is ApiException
-                ? error
-                : const ApiException(
-                    kind: ApiErrorKind.unknown,
-                    message: 'Không tải được chi tiết lịch khám.',
-                  ),
+          error: (error, _) => AppLoadFailure(
+            error: error,
+            title: 'Không tải được lịch khám',
             onRetry: () =>
                 ref.invalidate(appointmentDetailProvider(appointmentId)),
           ),

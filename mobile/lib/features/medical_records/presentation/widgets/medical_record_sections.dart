@@ -1,8 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/medical_records/domain/patient_medical_record.dart';
 
@@ -355,38 +353,6 @@ class RecordIconLine extends StatelessWidget {
       Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
       const SizedBox(width: AppSpacing.sm),
       Expanded(child: Text(value)),
-    ],
-  );
-}
-
-class MedicalRecordDetailError extends StatelessWidget {
-  const MedicalRecordDetailError({
-    super.key,
-    required this.error,
-    required this.onRetry,
-  });
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(AppSpacing.md),
-    children: [
-      if (error is ApiException)
-        AppErrorBanner(error: error as ApiException)
-      else
-        const AppEmptyState(
-          icon: Icons.error_outline_outlined,
-          title: 'Không tải được kết quả khám',
-          message: 'Đã xảy ra lỗi khi đọc hồ sơ. Vui lòng thử lại.',
-        ),
-      const SizedBox(height: AppSpacing.md),
-      FilledButton.icon(
-        onPressed: onRetry,
-        icon: const Icon(Icons.refresh_outlined),
-        label: const Text('Thử lại'),
-      ),
     ],
   );
 }

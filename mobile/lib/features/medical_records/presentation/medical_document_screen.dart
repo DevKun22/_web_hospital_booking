@@ -1,9 +1,8 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/medical_records/application/medical_records_controller.dart';
 import 'package:hospital_booking_mobile/features/medical_records/domain/patient_medical_record.dart';
@@ -42,8 +41,9 @@ class MedicalDocumentScreen extends ConsumerWidget {
       body: SafeArea(
         child: document.when(
           loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => _DocumentError(
+          error: (error, _) => AppLoadFailure(
             error: error,
+            title: 'Không tải được tệp kết quả',
             onRetry: () => ref.invalidate(medicalDocumentProvider(request)),
           ),
           data: (data) {
@@ -112,33 +112,5 @@ class _PdfDocumentViewState extends State<_PdfDocumentView> {
         ),
       ),
     ),
-  );
-}
-
-class _DocumentError extends StatelessWidget {
-  const _DocumentError({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(AppSpacing.md),
-    children: [
-      if (error is ApiException)
-        AppErrorBanner(error: error as ApiException)
-      else
-        const AppEmptyState(
-          icon: Icons.cloud_off_outlined,
-          title: 'Không tải được tệp kết quả',
-          message: 'Kiểm tra kết nối mạng rồi thử lại.',
-        ),
-      const SizedBox(height: AppSpacing.md),
-      FilledButton.icon(
-        onPressed: onRetry,
-        icon: const Icon(Icons.refresh_outlined),
-        label: const Text('Thử lại'),
-      ),
-    ],
   );
 }

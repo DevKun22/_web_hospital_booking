@@ -1,8 +1,7 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/application/prescriptions_controller.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/domain/patient_prescription.dart';
@@ -30,8 +29,9 @@ class PrescriptionDetailScreen extends ConsumerWidget {
       body: SafeArea(
         child: detail.when(
           loading: () => const _DetailLoading(),
-          error: (error, _) => _DetailError(
+          error: (error, _) => AppLoadFailure(
             error: error,
+            title: 'Không tải được đơn thuốc',
             onRetry: () =>
                 ref.invalidate(prescriptionDetailProvider(prescriptionId)),
           ),
@@ -314,34 +314,6 @@ class _IconLine extends StatelessWidget {
       Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
       const SizedBox(width: AppSpacing.sm),
       Expanded(child: Text(value)),
-    ],
-  );
-}
-
-class _DetailError extends StatelessWidget {
-  const _DetailError({required this.error, required this.onRetry});
-
-  final Object error;
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) => ListView(
-    padding: const EdgeInsets.all(AppSpacing.md),
-    children: [
-      if (error is ApiException)
-        AppErrorBanner(error: error as ApiException)
-      else
-        const AppEmptyState(
-          icon: Icons.error_outline_outlined,
-          title: 'Không tải được đơn thuốc',
-          message: 'Đã xảy ra lỗi khi đọc đơn thuốc. Vui lòng thử lại.',
-        ),
-      const SizedBox(height: AppSpacing.md),
-      FilledButton.icon(
-        onPressed: onRetry,
-        icon: const Icon(Icons.refresh_outlined),
-        label: const Text('Thử lại'),
-      ),
     ],
   );
 }

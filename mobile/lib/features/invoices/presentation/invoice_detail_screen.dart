@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -36,8 +37,9 @@ class InvoiceDetailScreen extends ConsumerWidget {
       body: SafeArea(
         child: detail.when(
           loading: () => const InvoiceDetailLoading(),
-          error: (error, _) => InvoiceDetailError(
+          error: (error, _) => AppLoadFailure(
             error: error,
+            title: 'Không tải được hóa đơn',
             onRetry: () => ref.invalidate(invoiceDetailProvider(invoiceId)),
           ),
           data: (invoice) => _DetailContent(invoice: invoice),
