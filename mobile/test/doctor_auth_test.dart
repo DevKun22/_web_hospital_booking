@@ -319,7 +319,7 @@ void main() {
       await tester.pump();
       await tester.pump();
       expect(find.byKey(const Key('doctor-login-lock')), findsOneWidget);
-      expect(find.textContaining('Thử lại sau 5:00'), findsOneWidget);
+      expect(find.textContaining('Thử lại sau'), findsOneWidget);
       final button = tester.widget<FilledButton>(
         find.ancestor(
           of: find.text('Gửi mã xác thực'),

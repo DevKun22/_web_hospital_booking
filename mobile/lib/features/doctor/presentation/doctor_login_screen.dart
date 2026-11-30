@@ -66,7 +66,8 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
   int get _lockSecondsLeft {
     final until = _lockedUntil;
     if (until == null) return 0;
-    final left = until.difference(DateTime.now()).inSeconds;
+    final left = (until.difference(DateTime.now()).inMilliseconds / 1000)
+        .ceil();
     return left < 0 ? 0 : left;
   }
 
