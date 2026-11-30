@@ -65,7 +65,7 @@ class _HomeCardCarouselState extends State<HomeCardCarousel> {
     return LayoutBuilder(
       builder: (context, box) {
         final cardWidth = box.maxWidth * 0.8;
-        final height = cardWidth * 9 / 16 + 136 * scale;
+        final height = cardWidth * 9 / 16 + 148 * scale - 24;
         return SizedBox(
           height: height,
           child: Listener(
