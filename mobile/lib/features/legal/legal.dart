@@ -1,4 +1,5 @@
-import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -62,9 +63,8 @@ const termsRequiredMessage =
 LegalDocument? requiredTerms(WidgetRef ref, {bool authenticated = false}) =>
     authenticated ? null : ref.read(legalDocumentsProvider).value?.terms;
 
-void showTermsRequired(BuildContext context) => ScaffoldMessenger.of(
-  context,
-).showSnackBar(const SnackBar(content: Text(termsRequiredMessage)));
+void showTermsRequired(BuildContext context) =>
+    showAppToast(context, termsRequiredMessage, tone: AppStatusTone.warning);
 
 /// Điều khoản vừa được cập nhật (máy chủ trả TERMS_OUTDATED): tải lại bản mới, người dùng phải đồng ý lại.
 bool refreshIfTermsOutdated(WidgetRef ref, String? errorCode) {

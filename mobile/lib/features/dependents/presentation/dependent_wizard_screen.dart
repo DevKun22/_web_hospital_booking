@@ -1,7 +1,8 @@
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
 import 'package:hospital_booking_mobile/core/widgets/birth_date_picker.dart';
@@ -65,9 +66,7 @@ class _DependentWizardScreenState extends ConsumerState<DependentWizardScreen> {
           ref.read(dependentProfilesControllerProvider).error?.message ??
           'Chưa lưu được. Vui lòng thử lại.';
       controller.dismissError();
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(SnackBar(content: Text(message)));
+      showAppToast(context, message, tone: AppStatusTone.danger);
       return;
     }
     Navigator.of(context).pop(true);

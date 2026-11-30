@@ -100,7 +100,7 @@ void main() {
       await tester.pumpWidget(
         _host(
           scale,
-          const DepartmentGrid(
+          const DepartmentList(
             children: [
               DepartmentTile(
                 department: CatalogDepartment(

@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -63,20 +64,16 @@ class MobileToolsScreen extends ConsumerWidget {
                     .read(appLockControllerProvider.notifier)
                     .setEnabled(enabled);
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        changed
-                            ? enabled
-                                  ? 'Đã bật khóa ứng dụng trên thiết bị này.'
-                                  : 'Đã tắt khóa ứng dụng trên thiết bị này.'
-                            : ref.read(appLockControllerProvider).message ??
-                                  'Cài đặt chưa thay đổi.',
-                      ),
-                    ),
-                  );
+                showAppToast(
+                  context,
+                  changed
+                      ? enabled
+                            ? 'Đã bật khóa ứng dụng trên thiết bị này.'
+                            : 'Đã tắt khóa ứng dụng trên thiết bị này.'
+                      : ref.read(appLockControllerProvider).message ??
+                            'Cài đặt chưa thay đổi.',
+                  tone: changed ? AppStatusTone.success : AppStatusTone.warning,
+                );
               },
             ),
             const SizedBox(height: AppSpacing.md),

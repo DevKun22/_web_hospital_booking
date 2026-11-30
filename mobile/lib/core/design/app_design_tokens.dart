@@ -1,10 +1,11 @@
 import 'package:flutter/material.dart';
 
-/// Độ đậm chữ duy nhất của app (phông Be Vietnam Pro đóng gói đúng ba độ đậm này). Màn hình chỉ dùng tên, không gõ số.
+/// Độ đậm chữ duy nhất của app (phông Be Vietnam Pro đóng gói đúng các độ đậm này). Màn hình chỉ dùng tên, không gõ số. [bold] chỉ cho Display.
 abstract final class AppFontWeight {
   static const regular = FontWeight.w400;
   static const medium = FontWeight.w500;
   static const strong = FontWeight.w600;
+  static const bold = FontWeight.w700;
 }
 
 abstract final class AppSpacing {
@@ -25,9 +26,9 @@ abstract final class AppSpacing {
 
 abstract final class AppRadius {
   static const double xs = 6;
-  static const double sm = 10;
-  static const double md = 14;
-  static const double lg = 18;
+  static const double sm = 8;
+  static const double md = 12;
+  static const double lg = 16;
   static const double xl = 24;
   static const double pill = 999;
 

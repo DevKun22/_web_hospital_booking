@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/booking_patient_form_model.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/birth_date_picker.dart';
@@ -158,7 +159,7 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
             ),
             children: [
               BookingJourneyIndicator(
-                currentStep: 1,
+                currentStep: 2,
                 finalStepLabel: skipsOtp ? 'Hoàn tất' : 'Xác thực',
               ),
               const SizedBox(height: AppSpacing.lg),
@@ -424,22 +425,18 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
     setState(() => _isRevalidatingSlot = false);
 
     if (slotValidation == SelectedSlotValidation.failed) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Chưa thể kiểm tra khung giờ. Vui lòng kiểm tra mạng và thử lại.',
-          ),
-        ),
+      showAppToast(
+        context,
+        'Chưa thể kiểm tra khung giờ. Vui lòng kiểm tra mạng và thử lại.',
+        tone: AppStatusTone.danger,
       );
       return;
     }
     if (slotValidation == SelectedSlotValidation.unavailable) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text(
-            'Khung giờ vừa chọn không còn khả dụng. Vui lòng chọn giờ khác.',
-          ),
-        ),
+      showAppToast(
+        context,
+        'Khung giờ vừa chọn không còn khả dụng. Vui lòng chọn giờ khác.',
+        tone: AppStatusTone.warning,
       );
       context.go('/booking');
       return;

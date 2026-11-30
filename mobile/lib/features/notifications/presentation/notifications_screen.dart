@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -207,12 +208,9 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
                               _showAnnouncementDetails(context, item);
                               return;
                             }
-                            ScaffoldMessenger.of(context).showSnackBar(
-                              const SnackBar(
-                                content: Text(
-                                  'Thông báo này chưa có nội dung chi tiết.',
-                                ),
-                              ),
+                            showAppToast(
+                              context,
+                              'Thông báo này chưa có nội dung chi tiết.',
                             );
                           },
                         ),

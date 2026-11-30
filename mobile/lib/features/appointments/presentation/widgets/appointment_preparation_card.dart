@@ -1,4 +1,5 @@
-import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
@@ -102,13 +103,11 @@ class _AppointmentPreparationCardState
         _completed = previous;
         _isSaving = false;
       });
-      ScaffoldMessenger.of(context)
-        ..hideCurrentSnackBar()
-        ..showSnackBar(
-          const SnackBar(
-            content: Text('Chưa lưu được checklist trên thiết bị.'),
-          ),
-        );
+      showAppToast(
+        context,
+        'Chưa lưu được checklist trên thiết bị.',
+        tone: AppStatusTone.danger,
+      );
     }
   }
 

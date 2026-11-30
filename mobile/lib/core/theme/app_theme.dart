@@ -37,12 +37,12 @@ abstract final class AppTheme {
     );
     final isDark = brightness == Brightness.dark;
 
-    // Chữ gọn và nhẹ cho phông Be Vietnam Pro (nét rộng hơn Roboto): thân 12 đến 15, tiêu đề 14 đến 20, chỉ dùng độ đậm 400, 500, 600.
+    // Chữ gọn và nhẹ cho phông Be Vietnam Pro (nét rộng hơn Roboto): thân 14 đến 16, chú thích 12, tiêu đề 16 đến 22; Display 28 đậm 700, còn lại 400 đến 600.
     const textTheme = TextTheme(
       displaySmall: TextStyle(
-        fontSize: 30,
+        fontSize: 28,
         height: 1.15,
-        fontWeight: AppFontWeight.strong,
+        fontWeight: AppFontWeight.bold,
         letterSpacing: -0.5,
       ),
       headlineMedium: TextStyle(
@@ -52,7 +52,7 @@ abstract final class AppTheme {
         letterSpacing: -0.3,
       ),
       headlineSmall: TextStyle(
-        fontSize: 20,
+        fontSize: 22,
         height: 1.25,
         fontWeight: AppFontWeight.strong,
         letterSpacing: -0.2,
@@ -63,7 +63,7 @@ abstract final class AppTheme {
         fontWeight: AppFontWeight.strong,
       ),
       titleMedium: TextStyle(
-        fontSize: 15,
+        fontSize: 16,
         height: 1.3,
         fontWeight: AppFontWeight.strong,
       ),
@@ -72,12 +72,12 @@ abstract final class AppTheme {
         height: 1.3,
         fontWeight: AppFontWeight.strong,
       ),
-      bodyLarge: TextStyle(fontSize: 15, height: 1.45),
-      bodyMedium: TextStyle(fontSize: 13, height: 1.45),
+      bodyLarge: TextStyle(fontSize: 16, height: 1.45),
+      bodyMedium: TextStyle(fontSize: 14, height: 1.45),
       bodySmall: TextStyle(fontSize: 12, height: 1.4),
-      labelLarge: TextStyle(fontSize: 13, fontWeight: AppFontWeight.medium),
+      labelLarge: TextStyle(fontSize: 14, fontWeight: AppFontWeight.medium),
       labelMedium: TextStyle(fontSize: 12, fontWeight: AppFontWeight.medium),
-      labelSmall: TextStyle(fontSize: 11, fontWeight: AppFontWeight.medium),
+      labelSmall: TextStyle(fontSize: 12, fontWeight: AppFontWeight.medium),
     );
 
     return ThemeData(
@@ -105,7 +105,7 @@ abstract final class AppTheme {
         toolbarHeight: 64,
         titleTextStyle: TextStyle(
           color: c.ink,
-          fontSize: 17,
+          fontSize: 18,
           height: 1.2,
           fontWeight: AppFontWeight.strong,
         ),
@@ -172,7 +172,7 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           textStyle: const TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: AppFontWeight.strong,
           ),
         ),
@@ -190,7 +190,7 @@ abstract final class AppTheme {
             borderRadius: BorderRadius.circular(AppRadius.md),
           ),
           textStyle: const TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: AppFontWeight.strong,
           ),
         ),
@@ -204,7 +204,7 @@ abstract final class AppTheme {
           foregroundColor: c.primary,
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
           textStyle: const TextStyle(
-            fontSize: 13,
+            fontSize: 14,
             fontWeight: AppFontWeight.strong,
           ),
           shape: RoundedRectangleBorder(

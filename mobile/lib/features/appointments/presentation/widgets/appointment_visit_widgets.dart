@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -213,17 +214,13 @@ class AppointmentVisitActions extends ConsumerWidget {
       opened = false;
     }
     if (!context.mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        SnackBar(
-          content: Text(
-            opened
-                ? 'Đã mở lịch thiết bị. Hãy xác nhận lưu và chọn nhắc lịch phù hợp.'
-                : 'Không thể mở ứng dụng lịch trên thiết bị này.',
-          ),
-        ),
-      );
+    showAppToast(
+      context,
+      opened
+          ? 'Đã mở lịch thiết bị. Hãy xác nhận lưu và chọn nhắc lịch phù hợp.'
+          : 'Không thể mở ứng dụng lịch trên thiết bị này.',
+      tone: opened ? AppStatusTone.info : AppStatusTone.danger,
+    );
   }
 }
 

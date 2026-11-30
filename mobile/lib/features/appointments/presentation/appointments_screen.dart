@@ -74,7 +74,13 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
     final next = _nextAppointment(state.items);
     return Scaffold(
       appBar: AppBar(
-        leading: const AppRouteBackButton(fallbackLocation: '/home'),
+        // Là tab gốc thì không có nút quay lại (như Dịch vụ, Tài khoản); mở từ thông báo thì vẫn có.
+        automaticallyImplyLeading: false,
+        leading:
+            GoRouterState.of(context).uri.path == '/appointments' &&
+                !context.canPop()
+            ? null
+            : const AppRouteBackButton(fallbackLocation: '/home'),
         title: const Text('Lịch khám của tôi'),
         actions: [
           IconButton(

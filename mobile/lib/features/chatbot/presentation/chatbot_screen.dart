@@ -1,4 +1,6 @@
-import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -190,10 +192,10 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
         .read(chatbotControllerProvider.notifier)
         .rateMessage(messageId, value);
     if (!sent && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(
-          content: Text('Chưa gửi được đánh giá. Bạn thử lại sau nhé.'),
-        ),
+      showAppToast(
+        context,
+        'Chưa gửi được đánh giá. Bạn thử lại sau nhé.',
+        tone: AppStatusTone.danger,
       );
     }
   }
@@ -262,26 +264,15 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
       ref.read(chatbotControllerProvider.notifier).resetConversation();
       return;
     }
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (dialogContext) => AlertDialog(
-        title: const Text('Bắt đầu cuộc trò chuyện mới?'),
-        content: const Text(
+    final confirmed = await showAppConfirmDialog(
+      context,
+      title: 'Bắt đầu cuộc trò chuyện mới?',
+      message:
           'Nội dung hiện tại chỉ lưu trong phiên này và sẽ được xóa khỏi màn hình.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.pop(dialogContext, false),
-            child: const Text('Tiếp tục trò chuyện'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.pop(dialogContext, true),
-            child: const Text('Tạo cuộc trò chuyện mới'),
-          ),
-        ],
-      ),
+      confirmLabel: 'Tạo cuộc trò chuyện mới',
+      cancelLabel: 'Tiếp tục trò chuyện',
     );
-    if (confirmed == true && mounted) {
+    if (confirmed && mounted) {
       ref.read(chatbotControllerProvider.notifier).resetConversation();
     }
   }

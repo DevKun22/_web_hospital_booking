@@ -234,21 +234,27 @@ class _MainBottomNavigationBar extends StatelessWidget {
                   side: BorderSide(color: context.colors.border),
                 ),
                 shadowColor: context.colors.shadowTint,
-                child: Row(
-                  children: List.generate(_destinations.length, (index) {
-                    if (index == MainNavigationBranch.booking.index) {
-                      return const Expanded(child: SizedBox());
-                    }
-                    return Expanded(
-                      child: _NavigationItem(
-                        key: ValueKey('main-navigation-item-$index'),
-                        destination: _destinations[index],
-                        selected: currentIndex == index,
-                        badgeCount: 0,
-                        onTap: () => onDestinationSelected(index),
-                      ),
-                    );
-                  }),
+                // Chừa lề hai đầu để nhãn "Trang chủ", "Tài khoản" nằm trọn trong khung bo tròn.
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: AppSpacing.md,
+                  ),
+                  child: Row(
+                    children: List.generate(_destinations.length, (index) {
+                      if (index == MainNavigationBranch.booking.index) {
+                        return const Expanded(child: SizedBox());
+                      }
+                      return Expanded(
+                        child: _NavigationItem(
+                          key: ValueKey('main-navigation-item-$index'),
+                          destination: _destinations[index],
+                          selected: currentIndex == index,
+                          badgeCount: 0,
+                          onTap: () => onDestinationSelected(index),
+                        ),
+                      );
+                    }),
+                  ),
                 ),
               ),
             ),
@@ -337,19 +343,22 @@ class _NavigationItem extends StatelessWidget {
                   ),
                 ),
                 const SizedBox(height: AppSpacing.xxs),
-                Text(
-                  destination.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.fade,
-                  softWrap: false,
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: selected
-                        ? context.colors.primary
-                        : context.colors.muted,
-                    height: 1.15,
-                    fontWeight: selected
-                        ? AppFontWeight.strong
-                        : AppFontWeight.medium,
+                // Thu nhỏ vừa đủ thay vì cắt mép: nhãn "Trang chủ", "Tài khoản" sát mép thanh ở cỡ chữ chú thích 12.
+                FittedBox(
+                  fit: BoxFit.scaleDown,
+                  child: Text(
+                    destination.label,
+                    maxLines: 1,
+                    softWrap: false,
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: selected
+                          ? context.colors.primary
+                          : context.colors.muted,
+                      height: 1.15,
+                      fontWeight: selected
+                          ? AppFontWeight.strong
+                          : AppFontWeight.medium,
+                    ),
                   ),
                 ),
               ],

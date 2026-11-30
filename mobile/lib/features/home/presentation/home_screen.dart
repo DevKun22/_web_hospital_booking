@@ -91,8 +91,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
       body: AnnotatedRegion<SystemUiOverlayStyle>(
         value: SystemUiOverlayStyle(
           statusBarColor: Colors.transparent,
-          statusBarIconBrightness: Brightness.light,
-          statusBarBrightness: Brightness.dark,
+          statusBarIconBrightness: isDark ? Brightness.light : Brightness.dark,
+          statusBarBrightness: isDark ? Brightness.dark : Brightness.light,
           systemNavigationBarColor: context.colors.canvas,
           systemNavigationBarIconBrightness: isDark
               ? Brightness.light
@@ -115,14 +115,38 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 physics: const AlwaysScrollableScrollPhysics(),
                 slivers: [
                   SliverToBoxAdapter(
-                    child: _HomeTop(
+                    child: HomeBand(
                       showBell: isAuthenticated,
                       unreadNotificationCount: unreadNotificationCount,
                       onSearch: openSearch,
                       onAsk: openAsk,
                       onNotifications: openNotifications,
-                      hero: HomeHeroCarousel(
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.xxs,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: HomeHeroCarousel(
                         banners: content?.banners ?? const [],
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: FadeSlideIn(
+                        order: order++,
+                        child: const HomeServiceCard(),
                       ),
                     ),
                   ),
@@ -219,20 +243,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.md,
-                      AppSpacing.xs,
-                      AppSpacing.md,
-                      0,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: FadeSlideIn(
-                        order: order++,
-                        child: const HomeServiceCard(),
-                      ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
                       AppSpacing.md,
                       AppSpacing.md,
                       appMainContentBottomInset,
@@ -264,6 +274,22 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             const HomeCachedDataIndicator(),
                             const SizedBox(height: AppSpacing.xs),
                           ],
+                          if (content.departments.isNotEmpty)
+                            _Section(
+                              order: order++,
+                              title: 'Chuyên khoa nổi bật',
+                              onAction: () => context.push('/departments'),
+                              child: HomeDepartmentGrid(
+                                items: content.departments.take(6).toList(),
+                              ),
+                            ),
+                          FadeSlideIn(
+                            order: order++,
+                            child: const Padding(
+                              padding: EdgeInsets.only(bottom: AppSpacing.md),
+                              child: HomeAskKunBanner(),
+                            ),
+                          ),
                           if (content.doctors.isNotEmpty)
                             _Section(
                               order: order++,
@@ -271,15 +297,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               onAction: () => context.push('/doctors'),
                               child: HomeDoctorStrip(
                                 items: content.doctors.take(6).toList(),
-                              ),
-                            ),
-                          if (content.departments.isNotEmpty)
-                            _Section(
-                              order: order++,
-                              title: 'Chuyên khoa',
-                              onAction: () => context.push('/departments'),
-                              child: HomeDepartmentGrid(
-                                items: content.departments.take(6).toList(),
                               ),
                             ),
                           if (content.packages.isNotEmpty)
@@ -323,7 +340,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               left: 0,
               right: 0,
               height: MediaQuery.paddingOf(context).top,
-              child: const ColoredBox(color: AppPalette.heroMid),
+              child: ColoredBox(color: context.colors.primarySoft),
             ),
             // Thanh tìm kiếm thu gọn hiện dần khi cuộn qua dải đầu.
             Positioned(
@@ -342,7 +359,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       child: Transform.translate(
                         offset: Offset(0, -12 * (1 - t)),
                         child: ColoredBox(
-                          color: AppPalette.heroMid,
+                          color: context.colors.primarySoft,
                           child: Padding(
                             padding: EdgeInsets.fromLTRB(
                               12,
@@ -409,51 +426,4 @@ class _Section extends StatelessWidget {
       ),
     ),
   );
-}
-
-/// Dải đầu và banner nổi đè lên phía dưới nó.
-class _HomeTop extends StatelessWidget {
-  const _HomeTop({
-    required this.showBell,
-    required this.unreadNotificationCount,
-    required this.onSearch,
-    required this.onAsk,
-    required this.onNotifications,
-    required this.hero,
-  });
-
-  final bool showBell;
-  final int unreadNotificationCount;
-  final VoidCallback onSearch;
-  final VoidCallback onAsk;
-  final VoidCallback onNotifications;
-  final Widget hero;
-
-  static const double _overlap = 30;
-
-  @override
-  Widget build(BuildContext context) {
-    final bandHeight = homeBandHeight(context);
-    return Stack(
-      clipBehavior: Clip.none,
-      children: [
-        HomeBand(
-          showBell: showBell,
-          unreadNotificationCount: unreadNotificationCount,
-          onSearch: onSearch,
-          onAsk: onAsk,
-          onNotifications: onNotifications,
-        ),
-        Padding(
-          padding: EdgeInsets.fromLTRB(
-            AppSpacing.md,
-            bandHeight - _overlap,
-            AppSpacing.md,
-            0,
-          ),
-          child: hero,
-        ),
-      ],
-    );
-  }
 }

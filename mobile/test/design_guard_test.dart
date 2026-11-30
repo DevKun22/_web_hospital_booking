@@ -89,4 +89,24 @@ void main() {
       expect(File(path).existsSync(), isTrue, reason: path);
     }
   });
+
+  test('thông báo ngắn đi qua showAppToast, không dựng SnackBar rời', () {
+    const allowed = [
+      'lib/core/widgets/app_toast.dart',
+      'lib/app/hospital_booking_app.dart',
+    ];
+    final found = <String>[];
+    for (final file in Directory('lib').listSync(recursive: true)) {
+      if (file is! File || !file.path.endsWith('.dart')) continue;
+      final path = file.path.replaceAll(r'\', '/');
+      if (allowed.contains(path)) continue;
+      final lines = file.readAsLinesSync();
+      for (var i = 0; i < lines.length; i += 1) {
+        if (RegExp(r'(?<![A-Za-z])SnackBar\(').hasMatch(lines[i])) {
+          found.add('$path:${i + 1}');
+        }
+      }
+    }
+    expect(found, isEmpty, reason: 'Dùng showAppToast: ${found.join(', ')}');
+  });
 }

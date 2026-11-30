@@ -111,79 +111,65 @@ class _DependentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    return Material(
-      color: colors.surface,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-      child: InkWell(
-        borderRadius: BorderRadius.circular(AppRadius.lg),
-        onTap: disabled ? null : onOpen,
-        child: Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.sm,
-            AppSpacing.sm,
-            AppSpacing.sm,
-            AppSpacing.sm,
+    return AppSurfaceCard(
+      padding: const EdgeInsets.all(AppSpacing.sm),
+      onTap: disabled ? null : onOpen,
+      child: Row(
+        children: [
+          CircleAvatar(
+            radius: 22,
+            backgroundColor: tint.background,
+            child: Text(
+              dependent.fullName.isEmpty
+                  ? '?'
+                  : dependent.fullName.substring(0, 1).toUpperCase(),
+              style: text.titleSmall?.copyWith(color: tint.foreground),
+            ),
           ),
-          child: Row(
-            children: [
-              CircleAvatar(
-                radius: 22,
-                backgroundColor: tint.background,
-                child: Text(
-                  dependent.fullName.isEmpty
-                      ? '?'
-                      : dependent.fullName.substring(0, 1).toUpperCase(),
-                  style: text.titleSmall?.copyWith(color: tint.foreground),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  dependent.fullName,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: text.titleSmall,
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                const SizedBox(height: AppSpacing.xxs),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
-                    Text(
-                      dependent.fullName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleSmall,
+                    AppPill(
+                      label: dependent.relationship.label,
+                      tint: (
+                        background: tint.background,
+                        foreground: tint.foreground,
+                      ),
                     ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Wrap(
-                      spacing: AppSpacing.xs,
-                      runSpacing: 4,
-                      crossAxisAlignment: WrapCrossAlignment.center,
-                      children: [
-                        AppPill(
-                          label: dependent.relationship.label,
-                          tint: (
-                            background: tint.background,
-                            foreground: tint.foreground,
-                          ),
+                    if (dependent.dateOfBirth != null)
+                      Text(
+                        formatDateVi(dependent.dateOfBirth!),
+                        style: text.bodySmall?.copyWith(color: colors.muted),
+                      ),
+                    if (dependent.hasBhyt)
+                      AppPill(
+                        label: 'Có BHYT',
+                        tint: (
+                          background: colors.infoContainer,
+                          foreground: colors.info,
                         ),
-                        if (dependent.dateOfBirth != null)
-                          Text(
-                            formatDateVi(dependent.dateOfBirth!),
-                            style: text.bodySmall?.copyWith(
-                              color: colors.muted,
-                            ),
-                          ),
-                        if (dependent.hasBhyt)
-                          AppPill(
-                            label: 'Có BHYT',
-                            tint: (
-                              background: colors.infoContainer,
-                              foreground: colors.info,
-                            ),
-                          ),
-                      ],
-                    ),
+                      ),
                   ],
                 ),
-              ),
-              Icon(Icons.chevron_right_outlined, color: colors.muted),
-            ],
+              ],
+            ),
           ),
-        ),
+          Icon(Icons.chevron_right_outlined, color: colors.muted),
+        ],
       ),
     );
   }

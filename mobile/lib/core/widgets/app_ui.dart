@@ -1,17 +1,20 @@
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_status.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
 
 export 'app_brand_mark.dart';
 export 'app_catalog_scaffold.dart';
+export 'app_status.dart';
 export 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 
 /// Đệm cuối trang cho màn hình nằm trong thanh điều hướng chính. Nội dung đã dừng
 /// phía trên thanh nên chỉ cần chừa chỗ cho nút "Đặt khám" nhô lên.
 const double appMainContentBottomInset = 24;
 
-enum AppStatusTone { success, warning, danger, info }
+/// Kiểu nút hành động: chính (nền đặc), phụ (viền), nguy hiểm (nền đỏ).
+enum AppButtonVariant { primary, secondary, danger }
 
 class AppPrimaryButton extends StatelessWidget {
   const AppPrimaryButton({
@@ -20,20 +23,19 @@ class AppPrimaryButton extends StatelessWidget {
     super.key,
     this.icon,
     this.loading = false,
+    this.variant = AppButtonVariant.primary,
   });
 
   final String label;
   final VoidCallback? onPressed;
   final IconData? icon;
   final bool loading;
+  final AppButtonVariant variant;
 
   @override
-  Widget build(BuildContext context) => FilledButton(
-    onPressed: loading ? null : onPressed,
-    style: FilledButton.styleFrom(
-      minimumSize: const Size.fromHeight(AppSize.primaryControlHeight),
-    ),
-    child: loading
+  Widget build(BuildContext context) {
+    final size = const Size.fromHeight(AppSize.primaryControlHeight);
+    final content = loading
         ? const SizedBox.square(
             dimension: 22,
             child: CircularProgressIndicator(strokeWidth: 2),
@@ -46,11 +48,36 @@ class AppPrimaryButton extends StatelessWidget {
                 Icon(icon),
                 const SizedBox(width: AppSpacing.xs),
               ],
-              Text(label),
+              Flexible(child: Text(label, textAlign: TextAlign.center)),
             ],
-          ),
-  );
+          );
+    final handler = loading ? null : onPressed;
+    return switch (variant) {
+      AppButtonVariant.primary => FilledButton(
+        onPressed: handler,
+        style: FilledButton.styleFrom(minimumSize: size),
+        child: content,
+      ),
+      AppButtonVariant.secondary => OutlinedButton(
+        onPressed: handler,
+        style: OutlinedButton.styleFrom(minimumSize: size),
+        child: content,
+      ),
+      AppButtonVariant.danger => FilledButton(
+        onPressed: handler,
+        style: FilledButton.styleFrom(
+          minimumSize: size,
+          backgroundColor: context.colors.danger,
+          foregroundColor: context.colors.surface,
+        ),
+        child: content,
+      ),
+    };
+  }
 }
+
+/// Mức bề mặt của thẻ: phẳng (nhóm thông tin), viền (mặc định), nổi (nội dung cần tách khỏi nền).
+enum AppSurfaceLevel { flat, outlined, raised }
 
 /// Consistent white content surface used by feature screens.
 class AppSurfaceCard extends StatelessWidget {
@@ -62,8 +89,10 @@ class AppSurfaceCard extends StatelessWidget {
     this.semanticLabel,
     this.backgroundColor,
     this.borderColor,
+    this.level = AppSurfaceLevel.outlined,
   });
 
+  final AppSurfaceLevel level;
   final Widget child;
   final EdgeInsetsGeometry padding;
   final VoidCallback? onTap;
@@ -73,20 +102,34 @@ class AppSurfaceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final card = Card(
+    final colors = context.colors;
+    final radius = BorderRadius.circular(AppRadius.card);
+    final tinted = level == AppSurfaceLevel.flat;
+    Widget card = Card(
       clipBehavior: Clip.antiAlias,
-      color: backgroundColor,
-      shape: borderColor == null
+      color: backgroundColor ?? (tinted ? colors.surfaceMuted : null),
+      shape: (borderColor == null && !tinted)
           ? null
           : RoundedRectangleBorder(
-              borderRadius: BorderRadius.circular(AppRadius.lg),
-              side: BorderSide(color: borderColor!),
+              borderRadius: radius,
+              side: tinted && borderColor == null
+                  ? BorderSide.none
+                  : BorderSide(color: borderColor!),
             ),
       child: InkWell(
         onTap: onTap,
         child: Padding(padding: padding, child: child),
       ),
     );
+    if (level == AppSurfaceLevel.raised) {
+      card = DecoratedBox(
+        decoration: BoxDecoration(
+          borderRadius: radius,
+          boxShadow: AppShadow.soft,
+        ),
+        child: card,
+      );
+    }
     if (semanticLabel == null) return card;
     return Semantics(
       button: onTap != null,
@@ -266,70 +309,6 @@ class AppSearchField extends StatelessWidget {
       ),
     ),
   );
-}
-
-class AppStatusBadge extends StatelessWidget {
-  const AppStatusBadge({
-    required this.label,
-    required this.tone,
-    super.key,
-    this.icon,
-  });
-
-  final String label;
-  final AppStatusTone tone;
-  final IconData? icon;
-
-  @override
-  Widget build(BuildContext context) {
-    final (foreground, background) = switch (tone) {
-      AppStatusTone.success => (
-        context.colors.success,
-        context.colors.successContainer,
-      ),
-      AppStatusTone.warning => (
-        context.colors.warning,
-        context.colors.warningContainer,
-      ),
-      AppStatusTone.danger => (
-        context.colors.danger,
-        context.colors.dangerContainer,
-      ),
-      AppStatusTone.info => (context.colors.info, context.colors.infoContainer),
-    };
-
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: background,
-        borderRadius: BorderRadius.circular(AppRadius.pill),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.sm,
-          vertical: AppSpacing.xs,
-        ),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            if (icon != null) ...[
-              Icon(icon, size: 16, color: foreground),
-              const SizedBox(width: AppSpacing.xxs),
-            ],
-            // Flexible để nhãn dài tự xuống dòng thay vì tràn khỏi khung.
-            Flexible(
-              child: Text(
-                label,
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: foreground,
-                  fontWeight: AppFontWeight.strong,
-                ),
-              ),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class AppEmptyState extends StatelessWidget {

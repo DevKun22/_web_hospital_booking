@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -139,19 +141,16 @@ class ProfileScreen extends ConsumerWidget {
     }
     if (confirmed != true || !context.mounted) return;
 
-    final messenger = ScaffoldMessenger.of(context);
     if (pending != null) {
       final discarded = await submissionController.discardPending();
       if (!context.mounted) return;
       if (!discarded) {
         final error = ref.read(bookingSubmissionControllerProvider).error;
-        messenger.showSnackBar(
-          SnackBar(
-            content: Text(
-              error?.message ??
-                  'Chưa thể giải phóng lịch đang giữ. Vui lòng thử lại.',
-            ),
-          ),
+        showAppToast(
+          context,
+          error?.message ??
+              'Chưa thể giải phóng lịch đang giữ. Vui lòng thử lại.',
+          tone: AppStatusTone.danger,
         );
         return;
       }
@@ -160,40 +159,29 @@ class ProfileScreen extends ConsumerWidget {
     final loggedOut = await ref.read(authControllerProvider.notifier).logout();
     if (!context.mounted || !loggedOut) return;
 
+    // Toast trước khi rời màn: context còn dùng được để lấy màu theo giao diện, còn thông báo vẫn hiện sau khi chuyển trang.
+    showAppToast(
+      context,
+      'Đã đăng xuất khỏi thiết bị này.',
+      tone: AppStatusTone.success,
+    );
     context.go('/home');
     // `loggedOut` is a transition state used by the route guard to leave the
     // protected profile without immediately opening login again. Once the
     // guest home is selected, restore the normal guest state so a later tap on
     // a protected feature opens login and preserves that destination.
     ref.read(authControllerProvider.notifier).restartLogin();
-    messenger
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text('Đã đăng xuất khỏi thiết bị này.')),
-      );
   }
 
-  Future<bool?> _showStandardConfirmation(
+  Future<bool> _showStandardConfirmation(
     BuildContext context,
-  ) => showDialog<bool>(
-    context: context,
-    builder: (dialogContext) => AlertDialog(
-      icon: const Icon(Icons.logout_outlined),
-      title: const Text('Đăng xuất khỏi thiết bị?'),
-      content: const Text(
+  ) => showAppConfirmDialog(
+    context,
+    title: 'Đăng xuất khỏi thiết bị?',
+    message:
         'Bạn sẽ cần xác thực OTP khi đăng nhập lại. Các lịch khám đã đặt trên hệ thống không bị xóa.',
-      ),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.pop(dialogContext, false),
-          child: const Text('Ở lại'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.pop(dialogContext, true),
-          child: const Text('Đăng xuất'),
-        ),
-      ],
-    ),
+    confirmLabel: 'Đăng xuất',
+    cancelLabel: 'Ở lại',
   );
 
   Future<bool?> _showPendingBookingConfirmation(

@@ -24,7 +24,7 @@ class AppFilterTabs<T> extends StatelessWidget {
       padding: const EdgeInsets.all(AppSpacing.xxs),
       decoration: BoxDecoration(
         color: colors.primarySoft,
-        borderRadius: BorderRadius.circular(AppRadius.md),
+        borderRadius: BorderRadius.circular(AppRadius.pill),
       ),
       child: Row(
         children: [
@@ -46,9 +46,9 @@ class AppFilterTabs<T> extends StatelessWidget {
                       alignment: Alignment.center,
                       decoration: BoxDecoration(
                         color: item == selected
-                            ? colors.surface
+                            ? colors.primary
                             : Colors.transparent,
-                        borderRadius: BorderRadius.circular(AppRadius.sm),
+                        borderRadius: BorderRadius.circular(AppRadius.pill),
                       ),
                       child: Text(
                         labelOf(item),
@@ -57,7 +57,7 @@ class AppFilterTabs<T> extends StatelessWidget {
                         style: Theme.of(context).textTheme.labelMedium
                             ?.copyWith(
                               color: item == selected
-                                  ? colors.primaryDark
+                                  ? colors.onPrimary
                                   : colors.muted,
                               fontWeight: item == selected
                                   ? AppFontWeight.strong
@@ -120,9 +120,18 @@ class AppFilterChip extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => ChoiceChip(
-    label: Text(label),
-    selected: selected,
-    onSelected: (_) => onTap(),
-  );
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return ChoiceChip(
+      label: Text(label),
+      labelStyle: TextStyle(
+        color: selected ? colors.onPrimary : colors.ink,
+        fontWeight: selected ? AppFontWeight.strong : AppFontWeight.medium,
+      ),
+      selected: selected,
+      selectedColor: colors.primary,
+      showCheckmark: false,
+      onSelected: (_) => onTap(),
+    );
+  }
 }

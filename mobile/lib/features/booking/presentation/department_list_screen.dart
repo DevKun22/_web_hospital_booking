@@ -11,7 +11,10 @@ import 'package:hospital_booking_mobile/features/catalog/presentation/widgets/de
 /// Danh mục chuyên khoa: tìm trước (không dấu, chạy trên máy chủ), lọc nhanh, tải thêm khi cuộn gần cuối.
 /// Không tải toàn bộ bác sĩ để đếm: số bác sĩ, gói và giờ trống của từng khoa do máy chủ trả sẵn.
 class DepartmentListScreen extends ConsumerStatefulWidget {
-  const DepartmentListScreen({super.key});
+  const DepartmentListScreen({super.key, this.embedded = false});
+
+  /// Nhúng trong tab Dịch vụ: không có thanh tiêu đề riêng.
+  final bool embedded;
 
   @override
   ConsumerState<DepartmentListScreen> createState() =>
@@ -69,17 +72,21 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
         state.filter != DepartmentCatalogFilter.popular;
 
     return AppCatalogScaffold(
+      embedded: widget.embedded,
       title: 'Chuyên khoa',
       onRefresh: () => controller.load(),
       onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('department-catalog-list'),
       children: [
-        AppPageIntro(
-          title: 'Tìm đúng nơi chăm sóc',
-          subtitle: 'Gõ tên khoa hoặc triệu chứng, có dấu hay không đều được.',
-          badge: state.total > 0 ? '${state.total} khoa' : null,
-        ),
-        const SizedBox(height: AppSpacing.lg),
+        if (!widget.embedded) ...[
+          AppPageIntro(
+            title: 'Tìm đúng nơi chăm sóc',
+            subtitle:
+                'Gõ tên khoa hoặc triệu chứng, có dấu hay không đều được.',
+            badge: state.total > 0 ? '${state.total} khoa' : null,
+          ),
+          const SizedBox(height: AppSpacing.lg),
+        ],
         AppSearchField(
           key: const Key('department-search'),
           controller: _searchController,
@@ -117,10 +124,13 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
         ],
         const SizedBox(height: AppSpacing.lg),
         if (state.isLoading && state.items.isEmpty)
-          DepartmentGrid(
+          Column(
             children: List.generate(
               4,
-              (_) => const AppLoadingSkeleton(height: 132),
+              (_) => const Padding(
+                padding: EdgeInsets.only(bottom: AppSpacing.sm),
+                child: AppLoadingSkeleton(height: 84),
+              ),
             ),
           )
         else if (state.items.isEmpty)
@@ -145,10 +155,10 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
                   ),
           )
         else
-          DepartmentGrid(
+          DepartmentList(
             children: [
-              for (final department in state.items)
-                DepartmentTile(department: department),
+              for (final (index, department) in state.items.indexed)
+                DepartmentTile(department: department, index: index),
             ],
           ),
         if (state.isLoadingMore)

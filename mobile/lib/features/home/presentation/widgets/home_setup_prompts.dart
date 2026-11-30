@@ -1,7 +1,8 @@
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/features/home/application/setup_prompts_controller.dart';
 import 'package:hospital_booking_mobile/features/notifications/application/push_notifications_controller.dart';
 import 'package:hospital_booking_mobile/features/notifications/domain/push_permission_status.dart';
@@ -100,18 +101,14 @@ class HomeSetupPrompts extends ConsumerWidget {
                     .read(appLockControllerProvider.notifier)
                     .setEnabled(true);
                 if (!context.mounted) return;
-                ScaffoldMessenger.of(context)
-                  ..hideCurrentSnackBar()
-                  ..showSnackBar(
-                    SnackBar(
-                      content: Text(
-                        changed
-                            ? 'Đã bật khóa ứng dụng trên thiết bị này.'
-                            : ref.read(appLockControllerProvider).message ??
-                                  'Cài đặt chưa thay đổi.',
-                      ),
-                    ),
-                  );
+                showAppToast(
+                  context,
+                  changed
+                      ? 'Đã bật khóa ứng dụng trên thiết bị này.'
+                      : ref.read(appLockControllerProvider).message ??
+                            'Cài đặt chưa thay đổi.',
+                  tone: changed ? AppStatusTone.success : AppStatusTone.warning,
+                );
               },
             ),
         ],

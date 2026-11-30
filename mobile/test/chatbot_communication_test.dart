@@ -10,6 +10,7 @@ import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.d
 import 'package:hospital_booking_mobile/features/chatbot/presentation/chatbot_screen.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_follow_ups.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_messages.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_results.dart';
 
 import 'helpers/fake_auth_controller.dart';
 

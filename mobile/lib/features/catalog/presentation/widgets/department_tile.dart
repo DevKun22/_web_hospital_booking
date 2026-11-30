@@ -5,11 +5,15 @@ import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 
-/// Ô chuyên khoa trong lưới, căn giữa: ảnh hoặc chữ viết tắt, tên tối đa hai dòng, số bác sĩ và gói do máy chủ đếm sẵn.
+/// Dòng chuyên khoa trong khối danh sách: vòng tròn ảnh hoặc chữ viết tắt (mỗi khoa một tông màu theo thứ tự),
+/// tên đậm, mô tả một đến hai dòng, số bác sĩ và gói do máy chủ đếm sẵn, mũi tên.
 class DepartmentTile extends StatelessWidget {
-  const DepartmentTile({super.key, required this.department});
+  const DepartmentTile({super.key, required this.department, this.index = 0});
 
   final CatalogDepartment department;
+
+  /// Thứ tự trong danh sách, dùng chọn tông màu vòng tròn.
+  final int index;
 
   String get _meta {
     final parts = [
@@ -24,80 +28,86 @@ class DepartmentTile extends StatelessWidget {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final bookable = department.availableSlotCount > 0;
-    return AppSurfaceCard(
-      onTap: () =>
-          context.push('/departments/${Uri.encodeComponent(department.id)}'),
-      semanticLabel: [
+    final description = department.description?.trim();
+    return Semantics(
+      button: true,
+      label: [
         department.name,
         _meta,
         if (bookable) 'còn lịch trống',
       ].join(', '),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.center,
-        children: [
-          AppEntityMark(name: department.name, image: department.image),
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            department.name,
-            maxLines: 2,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: text.titleSmall,
+      excludeSemantics: true,
+      child: InkWell(
+        onTap: () =>
+            context.push('/departments/${Uri.encodeComponent(department.id)}'),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: Row(
+            children: [
+              AppEntityMark(
+                name: department.name,
+                image: department.image,
+                circle: true,
+                toneIndex: index,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      department.name,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium,
+                    ),
+                    Padding(
+                      padding: const EdgeInsets.only(top: AppSpacing.hair),
+                      child: Text(
+                        description?.isNotEmpty == true ? description! : _meta,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: text.bodySmall?.copyWith(color: colors.muted),
+                      ),
+                    ),
+                    if (description?.isNotEmpty == true)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.hair),
+                        child: Text(
+                          _meta,
+                          style: text.bodySmall?.copyWith(
+                            color: colors.textSoft,
+                          ),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              Icon(Icons.chevron_right_outlined, color: colors.muted),
+            ],
           ),
-          const SizedBox(height: AppSpacing.hair),
-          Text(
-            _meta,
-            maxLines: 1,
-            textAlign: TextAlign.center,
-            overflow: TextOverflow.ellipsis,
-            style: text.bodySmall?.copyWith(color: colors.muted),
-          ),
-          if (bookable) ...[
-            const SizedBox(height: AppSpacing.xxs),
-            Text(
-              'Còn lịch trống',
-              maxLines: 1,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: text.labelSmall?.copyWith(color: colors.success),
-            ),
-          ],
-        ],
+        ),
       ),
     );
   }
 }
 
-/// Lưới hai cột cho chuyên khoa; mỗi hàng cao bằng ô cao nhất để các ô cạnh nhau đều nhau dù tên dài ngắn khác nhau.
-class DepartmentGrid extends StatelessWidget {
-  const DepartmentGrid({super.key, required this.children});
+/// Danh sách dọc các dòng chuyên khoa gom trong một khối, ngăn bằng đường kẻ mảnh.
+class DepartmentList extends StatelessWidget {
+  const DepartmentList({super.key, required this.children});
 
   final List<Widget> children;
 
   @override
-  Widget build(BuildContext context) {
-    final rows = <Widget>[];
-    for (var i = 0; i < children.length; i += 2) {
-      rows.add(
-        Padding(
-          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-          child: IntrinsicHeight(
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                Expanded(child: children[i]),
-                const SizedBox(width: AppSpacing.sm),
-                Expanded(
-                  child: i + 1 < children.length
-                      ? children[i + 1]
-                      : const SizedBox.shrink(),
-                ),
-              ],
-            ),
-          ),
-        ),
-      );
-    }
-    return Column(children: rows);
-  }
+  Widget build(BuildContext context) => AppSurfaceCard(
+    padding: EdgeInsets.zero,
+    child: Column(
+      children: [
+        for (var i = 0; i < children.length; i++) ...[
+          if (i > 0) Divider(height: 1, color: context.colors.divider),
+          children[i],
+        ],
+      ],
+    ),
+  );
 }

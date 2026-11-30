@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_day_strip.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -10,7 +11,6 @@ import 'package:hospital_booking_mobile/features/booking/application/booking_flo
 import 'package:hospital_booking_mobile/features/booking/application/booking_submission_controller.dart';
 import 'package:hospital_booking_mobile/features/booking/domain/booking_catalog.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_journey_indicator.dart';
-import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_selection_widgets.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_calendar_dialog.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_pick_row.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_doctor_picker.dart';
@@ -224,7 +224,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
             ),
             children: [
               BookingJourneyIndicator(
-                currentStep: 0,
+                currentStep: state.selectedDoctor == null ? 0 : 1,
                 finalStepLabel:
                     ref.watch(authControllerProvider).isAuthenticated
                     ? 'Hoàn tất'
@@ -315,26 +315,36 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                   onTap: () => _pickDoctor(state),
                 ),
                 const SizedBox(height: AppSpacing.sm),
-                BookingPickRow(
-                  key: const ValueKey('booking-pick-date'),
-                  icon: Icons.calendar_month_outlined,
-                  label: 'Ngày khám',
-                  placeholder: 'Chọn ngày khám',
-                  value: state.selection.date == null
-                      ? null
-                      : formatDateVi(state.selection.date!),
-                  detail: state.selection.doctorId == null
-                      ? 'Chọn bác sĩ trước'
-                      : null,
-                  enabled: state.selection.doctorId != null,
-                  onTap: () => _pickDate(state),
-                ),
+                if (state.selection.doctorId == null)
+                  BookingPickRow(
+                    key: const ValueKey('booking-pick-date-disabled'),
+                    icon: Icons.calendar_month_outlined,
+                    label: 'Ngày khám',
+                    placeholder: 'Chọn ngày khám',
+                    detail: 'Chọn bác sĩ trước',
+                    enabled: false,
+                    onTap: () {},
+                  )
+                else ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Chọn ngày khám',
+                    style: Theme.of(context).textTheme.titleMedium,
+                  ),
+                  const SizedBox(height: AppSpacing.sm),
+                  BookingDayStrip(
+                    doctorId: state.selection.doctorId!,
+                    selectedDate: state.selection.date,
+                    onSelected: controller.selectDate,
+                    onOpenCalendar: () => _pickDate(state),
+                  ),
+                ],
                 if (state.selection.date != null) ...[
                   const SizedBox(height: AppSpacing.lg),
-                  BookingStepHeader(
+                  Text(
+                    'Chọn khung giờ',
                     key: _slotKey,
-                    number: isPackageMode ? 4 : 3,
-                    title: 'Chọn khung giờ',
+                    style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: AppSpacing.sm),
                   if (state.isSlotsLoading)

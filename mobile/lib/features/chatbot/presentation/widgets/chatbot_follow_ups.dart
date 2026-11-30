@@ -1,7 +1,8 @@
+import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 import 'package:hospital_booking_mobile/core/config/app_brand.dart';
-import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
 
@@ -191,12 +192,10 @@ class ChatbotSourceChips extends StatelessWidget {
                                 final opened =
                                     await (onOpen ?? openChatbotSource)(source);
                                 if (!opened && context.mounted) {
-                                  ScaffoldMessenger.of(context).showSnackBar(
-                                    const SnackBar(
-                                      content: Text(
-                                        'Chưa mở được trang nguồn. Bạn thử lại sau nhé.',
-                                      ),
-                                    ),
+                                  showAppToast(
+                                    context,
+                                    'Chưa mở được trang nguồn. Bạn thử lại sau nhé.',
+                                    tone: AppStatusTone.danger,
                                   );
                                 }
                               },
