@@ -3,7 +3,11 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/network/connection_status.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_notifications_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_providers.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_schedule_providers.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
 
 enum DoctorAuthStatus {
@@ -59,6 +63,7 @@ class DoctorAuthController extends Notifier<DoctorAuthState> {
         .read(doctorSessionEventsProvider)
         .invalidated
         .listen((_) {
+          _clearData();
           state = const DoctorAuthState.unauthenticated(
             error: ApiException(
               kind: ApiErrorKind.unauthorized,
@@ -139,6 +144,7 @@ class DoctorAuthController extends Notifier<DoctorAuthState> {
       final session = await ref
           .read(doctorAuthRepositoryProvider)
           .verifyOtp(challengeId: challenge.challengeId, otp: otp);
+      _clearData();
       state = DoctorAuthState(
         status: DoctorAuthStatus.authenticated,
         user: await _withPermissions(session.user),
@@ -163,6 +169,17 @@ class DoctorAuthController extends Notifier<DoctorAuthState> {
       error.message.contains('hết hạn') ||
       error.message.contains('đã được sử dụng');
 
+  /// Đổi mật khẩu rồi tải lại thông tin để bỏ cờ "phải đổi mật khẩu".
+  Future<void> changePassword(String current, String next) async {
+    final repository = ref.read(doctorAuthRepositoryProvider);
+    await repository.changePassword(
+      currentPassword: current,
+      newPassword: next,
+    );
+    final user = await repository.fetchCurrentUser();
+    state = DoctorAuthState(status: DoctorAuthStatus.authenticated, user: user);
+  }
+
   /// Về bước nhập email và mật khẩu.
   void restart() {
     if (state.isBusy) return;
@@ -171,6 +188,19 @@ class DoctorAuthController extends Notifier<DoctorAuthState> {
 
   Future<void> logout() async {
     await ref.read(doctorAuthRepositoryProvider).logout();
+    _clearData();
     state = const DoctorAuthState.unauthenticated();
+  }
+
+  /// Xóa dữ liệu của bác sĩ đang giữ trong bộ nhớ (lịch hẹn, thông báo, lịch làm việc) khi đăng xuất hoặc hết phiên,
+  /// để người đăng nhập sau không thấy dữ liệu của người trước.
+  void _clearData() {
+    ref.invalidate(doctorAppointmentsControllerProvider);
+    ref.invalidate(doctorNotificationsControllerProvider);
+    ref.invalidate(doctorUnreadCountProvider);
+    ref.invalidate(doctorWorkspaceProvider);
+    ref.invalidate(doctorSlotsProvider);
+    ref.invalidate(doctorShiftsProvider);
+    ref.invalidate(doctorChangeRequestsProvider);
   }
 }

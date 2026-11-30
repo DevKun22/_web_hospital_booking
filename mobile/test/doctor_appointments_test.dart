@@ -227,7 +227,7 @@ void main() {
     final confirm = find.widgetWithText(FilledButton, 'Hủy lịch');
     expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
     await tester.enterText(
-      find.byKey(const Key('doctor-cancel-reason')),
+      find.byKey(const Key('reason-field')),
       'Bác sĩ bận đột xuất',
     );
     await tester.pump();

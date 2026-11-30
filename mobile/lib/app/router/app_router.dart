@@ -37,7 +37,12 @@ import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_account_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointment_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointments_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_schedule.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_change_password_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_change_request_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_gate.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_notifications_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_schedule_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_shell.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_today_screen.dart';
@@ -94,6 +99,22 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/doctor/schedule/request',
+        builder: (_, state) => DoctorGate(
+          child: DoctorChangeRequestScreen(
+            shiftId: state.uri.queryParameters['shift'],
+            initialType: ScheduleChangeType.values
+                .where((t) => t.name == state.uri.queryParameters['type'])
+                .firstOrNull,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/doctor/account/password',
+        builder: (_, _) =>
+            const DoctorGate(child: DoctorChangePasswordScreen()),
+      ),
+      GoRoute(
         path: '/doctor/appointments/:id',
         builder: (_, state) => DoctorGate(
           child: DoctorAppointmentDetailScreen(
@@ -123,6 +144,24 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                 path: '/doctor/appointments',
                 builder: (_, _) =>
                     const DoctorGate(child: DoctorAppointmentsScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/doctor/schedule',
+                builder: (_, _) =>
+                    const DoctorGate(child: DoctorScheduleScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/doctor/notifications',
+                builder: (_, _) =>
+                    const DoctorGate(child: DoctorNotificationsScreen()),
               ),
             ],
           ),

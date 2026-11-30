@@ -7,7 +7,11 @@ import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/storage/token_storage.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_state.dart';
+import 'package:dio/dio.dart';
+import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/data/doctor_appointments_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_providers.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_auth_repository.dart';
@@ -53,11 +57,32 @@ class _FakeRepository implements DoctorAuthRepository {
   Future<DoctorSession?> restoreSession() async => stored;
 
   @override
-  Future<DoctorUser> fetchCurrentUser() async => const DoctorUser(
+  Future<DoctorUser> fetchCurrentUser() async => DoctorUser(
     id: 'u1',
     fullName: 'Trần Hồng Vy',
-    permissions: {'schedule.lock'},
+    mustChangePassword: mustChange,
+    permissions: const {'schedule.lock'},
   );
+
+  String? changedTo;
+  bool mustChange = false;
+  bool wrongCurrent = false;
+
+  @override
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) async {
+    if (wrongCurrent) {
+      throw const ApiException(
+        kind: ApiErrorKind.validation,
+        statusCode: 400,
+        message: 'Mật khẩu hiện tại không chính xác',
+      );
+    }
+    changedTo = newPassword;
+    mustChange = false;
+  }
 
   @override
   Future<void> logout() async {
@@ -122,6 +147,33 @@ void main() {
       );
     },
   );
+
+  test('đăng xuất xóa dữ liệu bác sĩ đang giữ trong bộ nhớ', () async {
+    final repository = _FakeRepository();
+    final container = ProviderContainer(
+      overrides: [
+        doctorAuthRepositoryProvider.overrideWithValue(repository),
+        doctorAppointmentsRepositoryProvider.overrideWithValue(
+          _OneAppointment(),
+        ),
+      ],
+    );
+    addTearDown(container.dispose);
+    final auth = container.read(doctorAuthControllerProvider.notifier);
+    await auth.bootstrap();
+    await auth.login('a@b.vn', 'matkhau1');
+    await auth.verifyOtp('123456');
+
+    final list = container.read(doctorAppointmentsControllerProvider.notifier);
+    await list.load();
+    expect(
+      container.read(doctorAppointmentsControllerProvider).items,
+      hasLength(1),
+    );
+
+    await auth.logout();
+    expect(container.read(doctorAppointmentsControllerProvider).items, isEmpty);
+  });
 
   test('phiên đã lưu được khôi phục khi mở lại app', () async {
     final repository = _FakeRepository()
@@ -278,4 +330,32 @@ void main() {
     expect(find.text('Hoàn tất'), findsOneWidget);
     expect(find.text('Còn phải khám'), findsOneWidget);
   });
+}
+
+class _OneAppointment extends DoctorAppointmentsRepository {
+  _OneAppointment() : super(Dio());
+
+  @override
+  Future<CatalogPage<DoctorAppointment>> fetchPage({
+    required DoctorAppointmentView view,
+    String? search,
+    int page = 1,
+    int limit = 20,
+    CancelToken? cancelToken,
+  }) async => CatalogPage(
+    items: const [
+      DoctorAppointment(
+        id: 'a1',
+        bookingCode: 'BK1',
+        status: 'CONFIRMED',
+        startTime: '08:00',
+        endTime: '08:30',
+        patientName: 'An',
+      ),
+    ],
+    page: 1,
+    limit: 20,
+    total: 1,
+    totalPages: 1,
+  );
 }

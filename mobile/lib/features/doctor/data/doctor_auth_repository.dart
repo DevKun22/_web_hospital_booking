@@ -82,6 +82,17 @@ class DoctorAuthRepository {
     return DoctorUser.fromJson(requireDataMap(response.data));
   });
 
+  /// Đổi mật khẩu: các phiên khác bị thu hồi, phiên hiện tại giữ nguyên. Máy chủ báo lỗi nếu mật khẩu hiện tại sai.
+  Future<void> changePassword({
+    required String currentPassword,
+    required String newPassword,
+  }) => guardApi(() async {
+    await _doctorDio.post<dynamic>(
+      '/auth/dashboard/change-password',
+      data: {'currentPassword': currentPassword, 'newPassword': newPassword},
+    );
+  });
+
   Future<void> logout() async {
     final refreshToken = await _tokenStorage.readRefreshToken();
     try {

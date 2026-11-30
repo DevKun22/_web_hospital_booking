@@ -16,6 +16,7 @@ import 'package:hospital_booking_mobile/features/doctor/application/doctor_appoi
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_appointment_card.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_reason_dialog.dart';
 
 /// Chi tiết một lịch hẹn: người khám, lý do, thông tin sức khỏe (nếu vai được xem) và các thao tác theo trạng thái:
 /// Bắt đầu khám (đã đến), Hoàn tất khám (đang khám), Hủy lịch. Nút chỉ hiện khi đúng trạng thái và vai có quyền.
@@ -231,9 +232,12 @@ class _ActionsState extends ConsumerState<_Actions> {
   }
 
   Future<void> _cancel() async {
-    final reason = await showDialog<String>(
-      context: context,
-      builder: (_) => const _CancelReasonDialog(),
+    final reason = await showReasonDialog(
+      context,
+      title: 'Hủy lịch hẹn',
+      label: 'Lý do hủy',
+      helper: 'Người khám sẽ nhận được thông báo kèm lý do này.',
+      confirmLabel: 'Hủy lịch',
     );
     if (reason != null && mounted) {
       await _run(
@@ -299,48 +303,4 @@ class _ActionsState extends ConsumerState<_Actions> {
       ),
     );
   }
-}
-
-class _CancelReasonDialog extends StatefulWidget {
-  const _CancelReasonDialog();
-
-  @override
-  State<_CancelReasonDialog> createState() => _CancelReasonDialogState();
-}
-
-class _CancelReasonDialogState extends State<_CancelReasonDialog> {
-  final _controller = TextEditingController();
-
-  @override
-  void dispose() {
-    _controller.dispose();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) => AlertDialog(
-    title: const Text('Hủy lịch hẹn'),
-    content: TextField(
-      key: const Key('doctor-cancel-reason'),
-      controller: _controller,
-      maxLines: 3,
-      onChanged: (_) => setState(() {}),
-      decoration: const InputDecoration(
-        labelText: 'Lý do hủy',
-        helperText: 'Người khám sẽ nhận được thông báo kèm lý do này.',
-      ),
-    ),
-    actions: [
-      TextButton(
-        onPressed: () => Navigator.pop(context),
-        child: const Text('Giữ lịch'),
-      ),
-      FilledButton(
-        onPressed: _controller.text.trim().length < 2
-            ? null
-            : () => Navigator.pop(context, _controller.text.trim()),
-        child: const Text('Hủy lịch'),
-      ),
-    ],
-  );
 }
