@@ -1,6 +1,6 @@
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:flutter/material.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/doctor_detail_tabs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -97,18 +97,28 @@ class _DoctorDetailContent extends StatefulWidget {
 
 class _DoctorDetailContentState extends State<_DoctorDetailContent> {
   DoctorDetailTab _tab = DoctorDetailTab.info;
+  final _pager = AppTabPagerController();
 
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    _pager.dispose();
+    super.dispose();
+  }
+
+  static const _side = EdgeInsets.symmetric(horizontal: AppSpacing.md);
+  static const _tabBarHeight = 48.0;
+
+  /// Đầu trang cuộn đi cùng nội dung: ảnh, tên, chuyên khoa, sao và kinh nghiệm.
+  Widget _header(BuildContext context) {
     final doctor = widget.doctor;
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final facts = <(String, String)>[
-      (formatVnd(doctor.consultationFee), 'Phí khám'),
-    ];
-    const side = EdgeInsets.symmetric(horizontal: AppSpacing.md);
-    return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+    final specialization = distinctSpecialization(
+      doctor.specialization,
+      doctor.departmentName,
+    );
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppDetailHero(
           onBack: () {
@@ -126,7 +136,7 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
           ),
         ),
         Padding(
-          padding: side,
+          padding: _side,
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
@@ -137,18 +147,11 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
                 'Chuyên khoa ${doctor.departmentName.replaceFirst(RegExp(r'^[Kk]hoa\s+'), '')}',
                 style: text.bodyMedium?.copyWith(color: colors.textSoft),
               ),
-              if (distinctSpecialization(
-                    doctor.specialization,
-                    doctor.departmentName,
-                  ) !=
-                  null)
+              if (specialization != null)
                 Padding(
                   padding: const EdgeInsets.only(top: AppSpacing.xxs),
                   child: Text(
-                    distinctSpecialization(
-                      doctor.specialization,
-                      doctor.departmentName,
-                    )!,
+                    specialization,
                     style: text.bodySmall?.copyWith(color: colors.muted),
                   ),
                 ),
@@ -162,80 +165,141 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
                       : null,
                 ),
               ),
-              const SizedBox(height: AppSpacing.md),
-              DoctorTabStrip(
-                selected: _tab,
-                onChanged: (tab) => setState(() => _tab = tab),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              // Vuốt ngang chỉ trên phần nội dung của tab (ảnh, tên và thanh tab đứng yên).
-              AppSwipeTabs<DoctorDetailTab>(
-                items: DoctorDetailTab.values,
-                selected: _tab,
-                onChanged: (tab) => setState(() => _tab = tab),
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(minHeight: 260),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      ...switch (_tab) {
-                        DoctorDetailTab.info => [
-                          Text('Giới thiệu', style: text.titleMedium),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            doctor.bio ??
-                                'Bác sĩ đang công tác tại chuyên khoa ${doctor.departmentName}.',
-                            style: text.bodyMedium?.copyWith(
-                              color: colors.textSoft,
-                            ),
-                          ),
-                          const SizedBox(height: AppSpacing.md),
-                          DoctorExpertiseList(items: doctor.expertise),
-                          if (doctor.expertise.isNotEmpty)
-                            const SizedBox(height: AppSpacing.md),
-                          AppDetailFacts(facts: facts),
-                          const SizedBox(height: AppSpacing.sm),
-                          AppSurfaceCard(
-                            onTap: () => context.push(
-                              '/departments/${Uri.encodeComponent(doctor.departmentId)}',
-                            ),
-                            child: Row(
-                              children: [
-                                Expanded(
-                                  child: Text(
-                                    doctor.departmentName
-                                            .toLowerCase()
-                                            .startsWith('khoa')
-                                        ? 'Xem ${doctor.departmentName}'
-                                        : 'Xem chuyên khoa ${doctor.departmentName}',
-                                    style: text.labelLarge,
-                                  ),
-                                ),
-                                Icon(
-                                  Icons.chevron_right_outlined,
-                                  color: colors.muted,
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                        DoctorDetailTab.schedule => [
-                          DoctorScheduleTab(shifts: doctor.schedules),
-                        ],
-                        DoctorDetailTab.reviews => [
-                          DoctorReviewsTab(doctor: doctor),
-                        ],
-                      },
-                    ],
-                  ),
-                ),
-              ),
             ],
           ),
         ),
       ],
     );
   }
+
+  /// Nội dung một tab: danh sách cuộn riêng, nối với cuộn của đầu trang.
+  Widget _page(BuildContext context, DoctorDetailTab tab) {
+    final doctor = widget.doctor;
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final facts = <(String, String)>[
+      (formatVnd(doctor.consultationFee), 'Phí khám'),
+    ];
+    final children = switch (tab) {
+      DoctorDetailTab.info => <Widget>[
+        Text('Giới thiệu', style: text.titleMedium),
+        const SizedBox(height: AppSpacing.xs),
+        Text(
+          doctor.bio ??
+              'Bác sĩ đang công tác tại chuyên khoa ${doctor.departmentName}.',
+          style: text.bodyMedium?.copyWith(color: colors.textSoft),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        DoctorExpertiseList(items: doctor.expertise),
+        if (doctor.expertise.isNotEmpty) const SizedBox(height: AppSpacing.md),
+        AppDetailFacts(facts: facts),
+        const SizedBox(height: AppSpacing.sm),
+        AppSurfaceCard(
+          onTap: () => context.push(
+            '/departments/${Uri.encodeComponent(doctor.departmentId)}',
+          ),
+          child: Row(
+            children: [
+              Expanded(
+                child: Text(
+                  doctor.departmentName.toLowerCase().startsWith('khoa')
+                      ? 'Xem ${doctor.departmentName}'
+                      : 'Xem chuyên khoa ${doctor.departmentName}',
+                  style: text.labelLarge,
+                ),
+              ),
+              Icon(Icons.chevron_right_outlined, color: colors.muted),
+            ],
+          ),
+        ),
+      ],
+      DoctorDetailTab.schedule => <Widget>[
+        DoctorScheduleTab(shifts: doctor.schedules),
+      ],
+      DoctorDetailTab.reviews => <Widget>[DoctorReviewsTab(doctor: doctor)],
+    };
+    return ListView(
+      key: PageStorageKey('doctor-page-${tab.name}'),
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.md,
+        AppSpacing.xl,
+      ),
+      children: children,
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final inset = MediaQuery.paddingOf(context).top;
+    return NestedScrollView(
+      headerSliverBuilder: (context, innerScrolled) => [
+        SliverToBoxAdapter(child: _header(context)),
+        SliverPersistentHeader(
+          pinned: true,
+          delegate: _PinnedTabBar(
+            height: _tabBarHeight + inset,
+            inset: inset,
+            child: DoctorTabStrip(
+              selected: _tab,
+              onChanged: (tab) => setState(() => _tab = tab),
+              scroll: _pager.scroll,
+              position: _pager.position,
+            ),
+          ),
+        ),
+      ],
+      // Vuốt ngang trên nội dung của tab: nội dung đi theo ngón tay, vạch dưới thanh tab trượt theo.
+      body: AppTabPager<DoctorDetailTab>(
+        controller: _pager,
+        items: DoctorDetailTab.values,
+        selected: _tab,
+        onChanged: (tab) => setState(() => _tab = tab),
+        pageBuilder: _page,
+      ),
+    );
+  }
+}
+
+/// Thanh tab ghim dưới thanh trạng thái khi cuộn qua ảnh và tên.
+class _PinnedTabBar extends SliverPersistentHeaderDelegate {
+  _PinnedTabBar({
+    required this.height,
+    required this.inset,
+    required this.child,
+  });
+
+  final double height;
+  final double inset;
+  final Widget child;
+
+  @override
+  double get minExtent => height;
+
+  @override
+  double get maxExtent => height;
+
+  @override
+  Widget build(
+    BuildContext context,
+    double shrinkOffset,
+    bool overlapsContent,
+  ) => ColoredBox(
+    color: context.colors.canvas,
+    child: Padding(
+      padding: EdgeInsets.fromLTRB(
+        AppSpacing.md,
+        overlapsContent ? inset : 0,
+        AppSpacing.md,
+        0,
+      ),
+      child: Align(alignment: Alignment.bottomCenter, child: child),
+    ),
+  );
+
+  @override
+  bool shouldRebuild(covariant _PinnedTabBar oldDelegate) => true;
 }
 
 String _bookingLocation(CatalogDoctor doctor) => Uri(

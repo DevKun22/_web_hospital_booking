@@ -15,72 +15,102 @@ enum DoctorDetailTab {
   final String label;
 }
 
-/// Thanh tab gạch chân: tab đang chọn tô màu chính và có vạch dưới, các tab còn lại màu phụ.
+/// Thanh tab gạch chân: vạch dưới trượt theo trang khi vuốt (truyền [scroll] và [position] của [AppTabPagerController]),
+/// trượt êm khi bấm tab; chữ đổi màu dần theo độ phủ của vạch.
 class DoctorTabStrip extends StatelessWidget {
   const DoctorTabStrip({
     required this.selected,
     required this.onChanged,
     super.key,
+    this.scroll,
+    this.position,
   });
 
   final DoctorDetailTab selected;
   final ValueChanged<DoctorDetailTab> onChanged;
+  final Listenable? scroll;
+  final double Function()? position;
 
   @override
   Widget build(BuildContext context) {
+    final index = DoctorDetailTab.values.indexOf(selected);
+    if (scroll != null && position != null) {
+      return AnimatedBuilder(
+        animation: scroll!,
+        builder: (context, _) => _build(context, position!()),
+      );
+    }
+    return TweenAnimationBuilder<double>(
+      tween: Tween(end: index.toDouble()),
+      duration: AppMotion.responsive(context, AppMotion.standard),
+      curve: AppMotion.emphasized,
+      builder: (context, pos, _) => _build(context, pos),
+    );
+  }
+
+  Widget _build(BuildContext context, double pos) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
+    const tabs = DoctorDetailTab.values;
+    final n = tabs.length;
+    final x = n <= 1 ? 0.0 : -1 + 2 * pos.clamp(0, n - 1) / (n - 1);
     return DecoratedBox(
       decoration: BoxDecoration(
         border: Border(bottom: BorderSide(color: colors.border)),
       ),
-      child: Row(
+      child: Stack(
         children: [
-          for (final tab in DoctorDetailTab.values)
-            Expanded(
-              child: Semantics(
-                button: true,
-                selected: tab == selected,
-                label: tab.label,
-                child: ExcludeSemantics(
-                  child: InkWell(
-                    key: ValueKey('doctor-tab-${tab.name}'),
-                    onTap: () => onChanged(tab),
-                    child: DecoratedBox(
-                      decoration: BoxDecoration(
-                        border: Border(
-                          bottom: BorderSide(
-                            color: tab == selected
-                                ? colors.primary
-                                : Colors.transparent,
-                            width: 2,
+          Row(
+            children: [
+              for (var i = 0; i < n; i++)
+                Expanded(
+                  child: Semantics(
+                    button: true,
+                    selected: tabs[i] == selected,
+                    label: tabs[i].label,
+                    child: ExcludeSemantics(
+                      child: InkWell(
+                        key: ValueKey('doctor-tab-${tabs[i].name}'),
+                        onTap: () => onChanged(tabs[i]),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.sm,
                           ),
-                        ),
-                      ),
-                      child: Padding(
-                        padding: const EdgeInsets.symmetric(
-                          vertical: AppSpacing.sm,
-                        ),
-                        child: Text(
-                          tab.label,
-                          textAlign: TextAlign.center,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: text.labelLarge?.copyWith(
-                            color: tab == selected
-                                ? colors.primary
-                                : colors.muted,
-                            fontWeight: tab == selected
-                                ? AppFontWeight.strong
-                                : AppFontWeight.medium,
+                          child: Text(
+                            tabs[i].label,
+                            textAlign: TextAlign.center,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: text.labelLarge?.copyWith(
+                              color: Color.lerp(
+                                colors.muted,
+                                colors.primary,
+                                (1 - (pos - i).abs() * 2).clamp(0.0, 1.0),
+                              ),
+                              fontWeight: i == pos.round()
+                                  ? AppFontWeight.strong
+                                  : AppFontWeight.medium,
+                            ),
                           ),
                         ),
                       ),
                     ),
                   ),
                 ),
+            ],
+          ),
+          Positioned(
+            left: 0,
+            right: 0,
+            bottom: 0,
+            child: Align(
+              alignment: Alignment(x, 0),
+              child: FractionallySizedBox(
+                widthFactor: 1 / n,
+                child: Container(height: 2, color: colors.primary),
               ),
             ),
+          ),
         ],
       ),
     );
