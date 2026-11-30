@@ -6,6 +6,7 @@ import 'package:hospital_booking_mobile/features/booking/application/booking_flo
 import 'package:hospital_booking_mobile/features/booking/presentation/doctor_detail_screen.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/doctor_detail_tabs.dart';
+import 'package:hospital_booking_mobile/features/booking/presentation/widgets/doctor_profile_sections.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 
 final _json = <String, dynamic>{
@@ -198,5 +199,75 @@ void main() {
     );
     await tester.pumpAndSettle();
     expect(find.text('Thứ 3'), findsOneWidget);
+  });
+
+  test('đọc tâm niệm, quá trình công tác, hiệp hội và người duyệt', () {
+    final doctor = CatalogDoctor.fromJson({
+      ..._json,
+      'motto': 'Lắng nghe người bệnh.',
+      'careerTimeline': [
+        {'period': '2009 - nay', 'place': 'Bệnh viện A', 'role': 'Trưởng khoa'},
+        {'period': '', 'place': 'bỏ qua'},
+      ],
+      'memberships': ['Hội Tim mạch', ''],
+      'profileReviewerName': 'Quản trị',
+      'profileUpdatedAt': '2026-11-20T03:00:00.000Z',
+    });
+    expect(doctor.motto, 'Lắng nghe người bệnh.');
+    expect(doctor.career, hasLength(1));
+    expect(doctor.career.single.role, 'Trưởng khoa');
+    expect(doctor.memberships, ['Hội Tim mạch']);
+    expect(doctor.profileReviewerName, 'Quản trị');
+  });
+
+  testWidgets('các khối giới thiệu hiện đủ khi có dữ liệu và ẩn khi trống', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      _host(
+        Column(
+          children: [
+            const DoctorMottoCard(motto: 'Lắng nghe người bệnh.'),
+            const DoctorCareerSection(
+              entries: [
+                DoctorCareerEntry(
+                  period: '2009 - nay',
+                  place: 'Bệnh viện A',
+                  role: 'Trưởng khoa',
+                ),
+              ],
+            ),
+            const DoctorMembershipsSection(items: ['Hội Tim mạch']),
+            DoctorReviewedNote(
+              reviewerName: 'Quản trị',
+              updatedAt: DateTime(2026, 11, 20),
+            ),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Tâm niệm nghề nghiệp'), findsOneWidget);
+    expect(find.text('Quá trình công tác'), findsOneWidget);
+    expect(find.text('Bệnh viện A'), findsOneWidget);
+    expect(find.text('Hội Tim mạch'), findsOneWidget);
+    expect(
+      find.text('Giới thiệu đã được Quản trị duyệt ngày 20/11/2026.'),
+      findsOneWidget,
+    );
+
+    await tester.pumpWidget(
+      _host(
+        const Column(
+          children: [
+            DoctorMottoCard(motto: null),
+            DoctorCareerSection(entries: []),
+            DoctorMembershipsSection(items: []),
+            DoctorReviewedNote(reviewerName: null, updatedAt: null),
+          ],
+        ),
+      ),
+    );
+    expect(find.text('Quá trình công tác'), findsNothing);
+    expect(find.text('Tâm niệm nghề nghiệp'), findsNothing);
   });
 }

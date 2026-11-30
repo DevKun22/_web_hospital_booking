@@ -107,7 +107,7 @@ class _ArticleBody extends StatelessWidget {
           ClipRRect(
             borderRadius: BorderRadius.circular(AppRadius.lg),
             child: AspectRatio(
-              aspectRatio: 2,
+              aspectRatio: AppMediaRatio.wide,
               child: Image(
                 image: cover,
                 fit: BoxFit.cover,

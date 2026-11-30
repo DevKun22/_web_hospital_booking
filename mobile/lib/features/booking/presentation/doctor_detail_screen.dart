@@ -2,6 +2,7 @@ import 'dart:math' as math;
 
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/features/booking/presentation/widgets/doctor_profile_sections.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/doctor_detail_tabs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -129,7 +130,7 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppDetailHero(
-          aspectRatio: 1.4,
+          aspectRatio: AppMediaRatio.person,
           onAssistant: widget.onAssistant,
           onBack: () => AppDetailHero.popOrGo(context, '/home'),
           image: resizedNetworkImage(
@@ -184,10 +185,21 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
           style: text.bodyMedium?.copyWith(color: colors.textSoft),
         ),
         const SizedBox(height: AppSpacing.md),
+        DoctorMottoCard(motto: doctor.motto),
+        if (doctor.motto?.trim().isNotEmpty ?? false)
+          const SizedBox(height: AppSpacing.md),
         DoctorExpertiseList(items: doctor.expertise),
         if (doctor.expertise.isNotEmpty) const SizedBox(height: AppSpacing.md),
         AppDetailFacts(facts: facts),
         const SizedBox(height: AppSpacing.sm),
+        if (doctor.career.isNotEmpty) ...[
+          DoctorCareerSection(entries: doctor.career),
+          const SizedBox(height: AppSpacing.sm),
+        ],
+        if (doctor.memberships.isNotEmpty) ...[
+          DoctorMembershipsSection(items: doctor.memberships),
+          const SizedBox(height: AppSpacing.sm),
+        ],
         AppSurfaceCard(
           onTap: () => context.push(
             '/departments/${Uri.encodeComponent(doctor.departmentId)}',
@@ -206,6 +218,13 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
             ],
           ),
         ),
+        if (doctor.profileReviewerName != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          DoctorReviewedNote(
+            reviewerName: doctor.profileReviewerName,
+            updatedAt: doctor.profileUpdatedAt,
+          ),
+        ],
       ],
       DoctorDetailTab.schedule => <Widget>[
         DoctorScheduleTab(shifts: doctor.schedules),

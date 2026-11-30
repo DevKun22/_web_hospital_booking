@@ -15,6 +15,7 @@ import { serverApiRequest } from "@/lib/server-api";
 import { absoluteUrl, buildBreadcrumbJsonLd, buildNoIndexMetadata, buildOpenGraph, cleanText, jsonLdString, truncateText } from "@/lib/seo";
 import type { Article, PublicArticleList } from "@/lib/types";
 import { SmartImage } from "@/components/ui/smart-image";
+import { MEDIA_RATIO } from "@/lib/media-ratio";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
@@ -121,7 +122,7 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
       <div className="ui-container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 py-5 sm:py-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <article id="bai-viet" className="min-w-0 max-w-3xl">
           {article.coverImage ? (
-            <SmartImage src={article.coverImage} alt="" width={1200} height={675} fetchPriority="high" decoding="async" className="aspect-[21/9] max-h-72 w-full rounded-xl object-cover" />
+            <SmartImage src={article.coverImage} alt="" width={1200} height={675} fetchPriority="high" decoding="async" className={`${MEDIA_RATIO.wide} w-full rounded-xl object-cover`} />
           ) : null}
 
           <div className="mt-4"><SummarizeWithKun slug={article.slug} /></div>

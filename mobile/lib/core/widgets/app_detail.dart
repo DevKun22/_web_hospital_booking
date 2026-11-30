@@ -55,7 +55,7 @@ class AppDetailHero extends StatelessWidget {
     required this.image,
     required this.onBack,
     this.onAssistant,
-    this.aspectRatio = 1.1,
+    this.aspectRatio = AppMediaRatio.wide,
     this.placeholderIcon = Icons.person_outlined,
   });
 

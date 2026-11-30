@@ -23,6 +23,7 @@ import type { MedicalPackage } from "@/lib/types";
 
 import { formatCurrency } from "@/lib/format";
 import { SmartImage } from "@/components/ui/smart-image";
+import { MEDIA_RATIO } from "@/lib/media-ratio";
 type PageProps = {
   params: Promise<{ slug: string }>;
 };
@@ -148,7 +149,7 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
         <div className="min-w-0 lg:-mt-20">
           <StickyAnchorNav items={[...(packageItem.audience?.length ? [{ id: "doi-tuong", label: "Đối tượng nên làm" }] : []), { id: "hang-muc", label: "Hạng mục" }, ...(packageItem.faq?.length ? [{ id: "hoi-dap", label: "Hỏi đáp" }] : []), { id: "quy-trinh", label: "Cách đặt lịch" }]} />
           {packageItem.image ? (
-            <SmartImage src={packageItem.image} alt={packageItem.name} width={960} height={540} fetchPriority="high" decoding="async" className="mt-5 aspect-[21/9] max-h-72 w-full rounded-xl object-cover border border-[var(--public-border)] object-cover" />
+            <SmartImage src={packageItem.image} alt={packageItem.name} width={960} height={540} fetchPriority="high" decoding="async" className={`mt-5 ${MEDIA_RATIO.wide} w-full rounded-xl border border-[var(--public-border)] object-cover`} />
           ) : null}
 
           {packageItem.audience?.length ? (

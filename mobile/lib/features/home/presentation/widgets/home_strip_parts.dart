@@ -12,9 +12,16 @@ const homeCarouselMaxCards = 6;
 /// để người dùng biết còn nữa. Tự chuyển sang thẻ kế sau mỗi vài giây (hết thẻ thì quay lại đầu); chạm hoặc vuốt thì tạm
 /// dừng, và tắt hẳn khi người dùng đã tắt hoạt ảnh. Chiều cao thẻ theo bề rộng và cỡ chữ.
 class HomeCardCarousel extends StatefulWidget {
-  const HomeCardCarousel({super.key, required this.cards});
+  const HomeCardCarousel({
+    super.key,
+    required this.cards,
+    this.mediaRatio = AppMediaRatio.wide,
+  });
 
   final List<Widget> cards;
+
+  /// Tỉ lệ ảnh của mọi thẻ trong dải (cùng [HomeMediaCard.mediaRatio]) để chiều cao thẻ đều nhau.
+  final double mediaRatio;
 
   @override
   State<HomeCardCarousel> createState() => _HomeCardCarouselState();
@@ -65,7 +72,7 @@ class _HomeCardCarouselState extends State<HomeCardCarousel> {
     return LayoutBuilder(
       builder: (context, box) {
         final cardWidth = box.maxWidth * 0.8;
-        final height = cardWidth * 9 / 16 + 148 * scale - 24;
+        final height = cardWidth / widget.mediaRatio + 148 * scale - 24;
         return SizedBox(
           height: height,
           child: Listener(
@@ -96,6 +103,7 @@ class HomeMediaCard extends StatelessWidget {
     required this.onTap,
     this.lines = const [],
     this.semanticLabel,
+    this.mediaRatio = AppMediaRatio.wide,
   });
 
   /// Ảnh phủ phần trên của thẻ (đã gồm cả trường hợp không có ảnh).
@@ -106,6 +114,7 @@ class HomeMediaCard extends StatelessWidget {
   /// Các dòng phụ dưới tiêu đề (khoa, giá, ngày...).
   final List<Widget> lines;
   final String? semanticLabel;
+  final double mediaRatio;
 
   @override
   Widget build(BuildContext context) {
@@ -128,7 +137,7 @@ class HomeMediaCard extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 AspectRatio(
-                  aspectRatio: 16 / 9,
+                  aspectRatio: mediaRatio,
                   child: SizedBox.expand(child: image),
                 ),
                 Padding(

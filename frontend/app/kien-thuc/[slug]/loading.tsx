@@ -12,7 +12,7 @@ export default function KnowledgeArticleLoading() {
       </div>
       <div className="ui-container py-5 sm:py-8">
         <div className="max-w-3xl space-y-3">
-          <div className="aspect-[16/9] w-full animate-pulse rounded-xl bg-[var(--public-surface-muted)] motion-reduce:animate-none" />
+          <div className="aspect-video w-full animate-pulse rounded-xl bg-[var(--public-surface-muted)] motion-reduce:animate-none" />
           <div className="h-4 w-full animate-pulse rounded bg-[var(--public-surface-muted)] motion-reduce:animate-none" />
           <div className="h-4 w-11/12 animate-pulse rounded bg-[var(--public-surface-muted)] motion-reduce:animate-none" />
           <div className="h-4 w-4/5 animate-pulse rounded bg-[var(--public-surface-muted)] motion-reduce:animate-none" />

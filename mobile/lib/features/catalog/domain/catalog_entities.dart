@@ -45,6 +45,26 @@ class CatalogDepartment {
   };
 }
 
+/// Một mốc trong quá trình công tác của bác sĩ.
+class DoctorCareerEntry {
+  const DoctorCareerEntry({
+    required this.period,
+    required this.place,
+    this.role,
+  });
+
+  factory DoctorCareerEntry.fromJson(Map<String, dynamic> json) =>
+      DoctorCareerEntry(
+        period: jsonString(json['period']),
+        place: jsonString(json['place']),
+        role: jsonNullableString(json['role']),
+      );
+
+  final String period;
+  final String place;
+  final String? role;
+}
+
 class CatalogDoctor {
   const CatalogDoctor({
     required this.id,
@@ -63,6 +83,11 @@ class CatalogDoctor {
     this.expertise = const [],
     this.schedules = const [],
     this.reviews = const [],
+    this.motto,
+    this.career = const [],
+    this.memberships = const [],
+    this.profileReviewerName,
+    this.profileUpdatedAt,
   });
 
   factory CatalogDoctor.fromJson(Map<String, dynamic> json) {
@@ -97,6 +122,21 @@ class CatalogDoctor {
         json['publicReviews'],
         DoctorPublicReview.fromJson,
       ),
+      motto: jsonNullableString(json['motto']),
+      career: decodeJsonList(
+        json['careerTimeline'],
+        DoctorCareerEntry.fromJson,
+      ).where((e) => e.period.isNotEmpty && e.place.isNotEmpty).toList(),
+      memberships: json['memberships'] is List
+          ? [
+              for (final item in json['memberships'] as List<dynamic>)
+                if (jsonNullableString(item) != null) jsonString(item),
+            ]
+          : const [],
+      profileReviewerName: jsonNullableString(json['profileReviewerName']),
+      profileUpdatedAt: DateTime.tryParse(
+        jsonString(json['profileUpdatedAt']),
+      )?.toLocal(),
     );
   }
 
@@ -118,6 +158,13 @@ class CatalogDoctor {
   final List<String> expertise;
   final List<DoctorWeeklyShift> schedules;
   final List<DoctorPublicReview> reviews;
+
+  /// Phần giới thiệu do bác sĩ soạn và quản trị đã duyệt: tâm niệm, quá trình công tác, hiệp hội, người duyệt.
+  final String? motto;
+  final List<DoctorCareerEntry> career;
+  final List<String> memberships;
+  final String? profileReviewerName;
+  final DateTime? profileUpdatedAt;
 
   String get displayName =>
       formatProfessionalName(title: title, fullName: fullName);

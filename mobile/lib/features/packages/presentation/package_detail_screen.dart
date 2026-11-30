@@ -76,7 +76,6 @@ class _PackageDetailBody extends StatelessWidget {
       padding: const EdgeInsets.only(bottom: AppSpacing.xl),
       children: [
         AppDetailHero(
-          aspectRatio: 1.6,
           placeholderIcon: Icons.inventory_2_outlined,
           onBack: () => AppDetailHero.popOrGo(context, '/home'),
           onAssistant: () => context.push(

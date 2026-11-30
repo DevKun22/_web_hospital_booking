@@ -100,7 +100,6 @@ class DepartmentDetailScreen extends ConsumerWidget {
           padding: EdgeInsets.only(bottom: AppSpacing.xl),
           children: [
             AppDetailHero(
-              aspectRatio: 1.6,
               placeholderIcon: Icons.local_hospital_outlined,
               onBack: () => AppDetailHero.popOrGo(context, '/departments'),
               onAssistant: () => context.push(

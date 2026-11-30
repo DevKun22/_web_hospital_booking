@@ -15,6 +15,7 @@ class HomeDoctorStrip extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => HomeCardCarousel(
+    mediaRatio: AppMediaRatio.person,
     cards: [
       for (final doctor in items.take(homeCarouselMaxCards))
         _DoctorCard(doctor: doctor),
@@ -45,6 +46,7 @@ class _DoctorCard extends StatelessWidget {
         ? doctor.averageRating.toStringAsFixed(1).replaceAll('.', ',')
         : null;
     return HomeMediaCard(
+      mediaRatio: AppMediaRatio.person,
       onTap: () => context.push('/doctors/${Uri.encodeComponent(doctor.id)}'),
       semanticLabel: '${doctor.displayName}, $details',
       title: doctor.displayName,
