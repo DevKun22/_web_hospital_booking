@@ -69,6 +69,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
         ],
       ),
       body: AppSwipeTabs<_InvoiceFilter>(
+        animateChild: false,
         items: _InvoiceFilter.values,
         selected: filter,
         onChanged: (value) => setState(() => _filter = value),
@@ -126,39 +127,43 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                           ),
                         )
                       else if (visible.isEmpty)
-                        SliverToBoxAdapter(
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.xl),
-                            child: Text(
-                              filter == _InvoiceFilter.due
-                                  ? 'Bạn không có hóa đơn nào cần thanh toán.'
-                                  : 'Chưa có hóa đơn nào ở mục này.',
-                              textAlign: TextAlign.center,
-                              style: Theme.of(context).textTheme.bodyMedium
-                                  ?.copyWith(color: context.colors.muted),
+                        AppSwipeSliverFade(
+                          sliver: SliverToBoxAdapter(
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.xl),
+                              child: Text(
+                                filter == _InvoiceFilter.due
+                                    ? 'Bạn không có hóa đơn nào cần thanh toán.'
+                                    : 'Chưa có hóa đơn nào ở mục này.',
+                                textAlign: TextAlign.center,
+                                style: Theme.of(context).textTheme.bodyMedium
+                                    ?.copyWith(color: context.colors.muted),
+                              ),
                             ),
                           ),
                         )
                       else
-                        SliverPadding(
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.page,
-                            0,
-                            AppSpacing.page,
-                            AppSpacing.md,
-                          ),
-                          sliver: SliverList.separated(
-                            itemCount: visible.length,
-                            separatorBuilder: (_, _) =>
-                                const SizedBox(height: AppSpacing.sm),
-                            itemBuilder: (context, index) {
-                              final invoice = visible[index];
-                              return _InvoiceCard(
-                                invoice: invoice,
-                                onTap: () =>
-                                    context.push('/invoices/${invoice.id}'),
-                              );
-                            },
+                        AppSwipeSliverFade(
+                          sliver: SliverPadding(
+                            padding: const EdgeInsets.fromLTRB(
+                              AppSpacing.page,
+                              0,
+                              AppSpacing.page,
+                              AppSpacing.md,
+                            ),
+                            sliver: SliverList.separated(
+                              itemCount: visible.length,
+                              separatorBuilder: (_, _) =>
+                                  const SizedBox(height: AppSpacing.sm),
+                              itemBuilder: (context, index) {
+                                final invoice = visible[index];
+                                return _InvoiceCard(
+                                  invoice: invoice,
+                                  onTap: () =>
+                                      context.push('/invoices/${invoice.id}'),
+                                );
+                              },
+                            ),
                           ),
                         ),
                       if (state.hasNextPage)

@@ -1,7 +1,8 @@
+import 'package:hospital_booking_mobile/features/auth/presentation/otp_code_field.dart';
+export 'package:hospital_booking_mobile/features/auth/presentation/otp_code_field.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/config/app_brand.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -12,7 +13,6 @@ import 'package:hospital_booking_mobile/features/auth/application/auth_controlle
 import 'package:hospital_booking_mobile/features/auth/application/auth_state.dart';
 import 'package:hospital_booking_mobile/features/legal/legal.dart';
 
-const _otpLength = 6;
 const _resendCooldown = Duration(seconds: 60);
 final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
@@ -79,7 +79,7 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
     setState(() {});
     final auth = ref.read(authControllerProvider);
     // Đủ 6 số (gõ hoặc dán từ email) thì tự xác nhận.
-    if (_otpController.text.length == _otpLength &&
+    if (_otpController.text.length == otpLength &&
         auth.status == AuthStatus.awaitingOtp &&
         _secondsUntilExpiry(auth) > 0) {
       unawaited(_verify());
@@ -159,7 +159,7 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
 
   Future<void> _verify() async {
     final otp = _otpController.text;
-    if (otp.length != _otpLength) return;
+    if (otp.length != otpLength) return;
     final ok = await ref.read(authControllerProvider.notifier).verifyOtp(otp);
     if (!ok && mounted) _otpController.clear();
   }
@@ -315,7 +315,7 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
       AppPrimaryButton(
         label: 'Xác nhận',
         loading: verifying,
-        onPressed: _otpController.text.length == _otpLength && !expired
+        onPressed: _otpController.text.length == otpLength && !expired
             ? _verify
             : null,
       ),
@@ -344,100 +344,5 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
         style: text.bodySmall?.copyWith(color: colors.muted),
       ),
     ];
-  }
-}
-
-/// Ô mã 6 số: sáu ô hiển thị, một ô nhập ẩn phía trên nhận gõ, dán cả mã và tự điền mã từ hệ thống.
-class OtpCodeField extends StatelessWidget {
-  const OtpCodeField({
-    super.key,
-    required this.controller,
-    required this.focusNode,
-    this.enabled = true,
-  });
-
-  final TextEditingController controller;
-  final FocusNode focusNode;
-  final bool enabled;
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = Theme.of(context).textTheme;
-    return Semantics(
-      label: 'Mã xác thực 6 chữ số',
-      child: Stack(
-        alignment: Alignment.center,
-        children: [
-          ListenableBuilder(
-            listenable: Listenable.merge([controller, focusNode]),
-            builder: (context, _) {
-              final value = controller.text;
-              // Ô đang chờ nhập (ô cuối khi đã đủ số) có viền đậm màu chính.
-              final active = value.length < _otpLength
-                  ? value.length
-                  : _otpLength - 1;
-              return Row(
-                mainAxisAlignment: MainAxisAlignment.center,
-                children: [
-                  for (var i = 0; i < _otpLength; i += 1) ...[
-                    if (i > 0) const SizedBox(width: AppSpacing.xs),
-                    Flexible(
-                      child: ConstrainedBox(
-                        constraints: const BoxConstraints(
-                          maxWidth: AppSize.controlHeight,
-                        ),
-                        child: AspectRatio(
-                          aspectRatio: 0.85,
-                          child: DecoratedBox(
-                            decoration: BoxDecoration(
-                              color: colors.surface,
-                              borderRadius: BorderRadius.circular(AppRadius.sm),
-                              border: focusNode.hasFocus && i == active
-                                  ? Border.all(color: colors.primary, width: 2)
-                                  : Border.all(color: colors.border),
-                            ),
-                            child: Center(
-                              child: Text(
-                                i < value.length ? value[i] : '',
-                                style: text.headlineSmall,
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-                    ),
-                  ],
-                ],
-              );
-            },
-          ),
-          Positioned.fill(
-            child: Opacity(
-              opacity: 0,
-              child: TextField(
-                controller: controller,
-                focusNode: focusNode,
-                enabled: enabled,
-                autofocus: true,
-                keyboardType: TextInputType.number,
-                autofillHints: const [AutofillHints.oneTimeCode],
-                inputFormatters: [
-                  FilteringTextInputFormatter.digitsOnly,
-                  LengthLimitingTextInputFormatter(_otpLength),
-                ],
-                showCursor: false,
-                enableInteractiveSelection: true,
-                decoration: const InputDecoration(
-                  border: InputBorder.none,
-                  filled: false,
-                  counterText: '',
-                ),
-              ),
-            ),
-          ),
-        ],
-      ),
-    );
   }
 }

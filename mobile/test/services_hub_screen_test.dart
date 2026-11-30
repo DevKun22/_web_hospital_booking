@@ -73,37 +73,56 @@ Future<GoRouter> _pump(WidgetTester tester) async {
 }
 
 void main() {
-  testWidgets('groups appear as tabs and each tab lists its services', (
+  testWidgets('tiện ích chỉ còn lối tắt chung, mục cá nhân ở tab Tài khoản', (
     tester,
   ) async {
     await _pump(tester);
-    expect(find.text('Đặt lịch ngay'), findsOneWidget);
-    expect(find.text('Hóa đơn'), findsNothing);
-
-    await tester.tap(find.text('Hồ sơ của tôi'));
-    await tester.pumpAndSettle();
-    expect(find.text('Hóa đơn'), findsOneWidget);
-    expect(find.text('Đặt lịch ngay'), findsNothing);
+    for (final label in ['Đặt lịch ngay', 'Kiến thức', 'Hỏi Kun', 'Hỗ trợ']) {
+      expect(find.text(label), findsOneWidget, reason: label);
+    }
+    for (final label in [
+      'Hóa đơn',
+      'Đơn thuốc',
+      'Kết quả khám',
+      'Người thân',
+    ]) {
+      expect(find.text(label), findsNothing, reason: label);
+    }
   });
 
-  testWidgets('search filters services across every group', (tester) async {
+  testWidgets('tìm tiện ích lọc theo tên', (tester) async {
     await _pump(tester);
-    await tester.enterText(find.byKey(const Key('services-search')), 'hóa');
+    await tester.enterText(find.byKey(const Key('services-search')), 'hỗ');
     await tester.pumpAndSettle();
-    expect(find.text('Hóa đơn'), findsOneWidget);
-    // Chỉ còn nhãn của bộ chọn; ô lối tắt "Bác sĩ" đã bị lọc mất.
-    expect(find.text('Bác sĩ'), findsOneWidget);
+    expect(find.text('Hỗ trợ'), findsOneWidget);
+    expect(find.text('Kiến thức'), findsNothing);
 
     await tester.enterText(find.byKey(const Key('services-search')), 'zzz');
     await tester.pumpAndSettle();
-    expect(find.text('Không có dịch vụ phù hợp'), findsOneWidget);
+    expect(find.text('Không có tiện ích phù hợp'), findsOneWidget);
   });
 
-  testWidgets('tapping a service opens its screen', (tester) async {
-    await _pump(tester);
-    await tester.tap(find.text('Bác sĩ').last);
+  testWidgets('chạm một tiện ích mở màn của nó', (tester) async {
+    final router = GoRouter(
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => const ServicesHubScreen()),
+        GoRoute(path: '/support', builder: (_, _) => const Text('Trung tâm')),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          catalogRepositoryProvider.overrideWithValue(_EmptyCatalog()),
+        ],
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ),
+    );
+    await tester.pump();
+    await tester.tap(find.text('Tiện ích'));
     await tester.pumpAndSettle();
-    expect(find.text('Danh sách bác sĩ'), findsOneWidget);
+    await tester.tap(find.text('Hỗ trợ'));
+    await tester.pumpAndSettle();
+    expect(find.text('Trung tâm'), findsOneWidget);
   });
 
   testWidgets('bộ chọn nhúng danh mục chuyên khoa, bác sĩ, gói khám', (
