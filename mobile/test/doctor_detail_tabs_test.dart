@@ -1,5 +1,9 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
+import 'package:hospital_booking_mobile/features/booking/presentation/doctor_detail_screen.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/doctor_detail_tabs.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
@@ -152,5 +156,47 @@ void main() {
     );
     expect(find.text('Thế mạnh chuyên môn'), findsOneWidget);
     expect(find.text('Tăng huyết áp'), findsOneWidget);
+  });
+
+  testWidgets('vuốt ngang trên hồ sơ bác sĩ để đổi tab', (tester) async {
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    final doctor = CatalogDoctor.fromJson(_json);
+    final router = GoRouter(
+      routes: [
+        GoRoute(
+          path: '/',
+          builder: (_, _) => const DoctorDetailScreen(doctorId: 'd1'),
+        ),
+      ],
+    );
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          doctorDetailProvider('d1').overrideWith((ref) async => doctor),
+        ],
+        child: MaterialApp.router(theme: AppTheme.light, routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Giới thiệu'), findsOneWidget);
+
+    await tester.fling(find.text('Giới thiệu'), const Offset(-300, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(find.text('Thứ 3'), findsOneWidget);
+    expect(find.text('Giới thiệu'), findsNothing);
+
+    await tester.fling(find.text('Thứ 3'), const Offset(-300, 0), 1500);
+    await tester.pumpAndSettle();
+    expect(find.text('Bác sĩ tận tình.'), findsOneWidget);
+
+    await tester.fling(
+      find.text('Bác sĩ tận tình.'),
+      const Offset(300, 0),
+      1500,
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Thứ 3'), findsOneWidget);
   });
 }
