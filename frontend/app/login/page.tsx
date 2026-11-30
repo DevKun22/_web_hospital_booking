@@ -6,6 +6,7 @@ import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react";
 import { DsButton, DsField, DsInput, DsNotice, DsRoot, describedBy } from "@/components/ds";
 import { DebugOtpBox } from "@/components/ui/debug-otp-box";
+import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { maskContactForDisplay } from "@/lib/mask-contact";
 
@@ -44,6 +45,9 @@ export default function LoginPage() {
   const [resendLeft, setResendLeft] = useState(0);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
+  // Khóa tạm do nhập sai nhiều lần: đếm ngược theo số giây máy chủ trả về; attemptsLeft là số lần thử còn lại.
+  const [lockLeft, setLockLeft] = useState(0);
+  const [attemptsLeft, setAttemptsLeft] = useState<number | null>(null);
   const [notice, setNotice] = useState("");
   // Đọc ?expired=1 qua useSyncExternalStore: an toàn khi dựng tĩnh (bản máy chủ luôn rỗng).
   const search = useSyncExternalStore(subscribeNever, () => window.location.search, () => "");
@@ -67,6 +71,12 @@ export default function LoginPage() {
     return () => window.clearInterval(id);
   }, [step]);
 
+  useEffect(() => {
+    if (lockLeft <= 0) return;
+    const id = window.setInterval(() => setLockLeft((current) => Math.max(0, current - 1)), 1000);
+    return () => window.clearInterval(id);
+  }, [lockLeft > 0]); // eslint-disable-line react-hooks/exhaustive-deps
+
   const applyChallenge = (result: Awaited<ReturnType<typeof login>>) => {
     const target = maskContactForDisplay(result.otpTarget);
     setChallengeId(result.challengeId);
@@ -81,6 +91,7 @@ export default function LoginPage() {
   const handleLogin = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     setError("");
+    setAttemptsLeft(null);
     setSubmitting(true);
 
     try {
@@ -88,7 +99,13 @@ export default function LoginPage() {
       setStep("otp");
       window.requestAnimationFrame(() => otpRefs.current[0]?.focus());
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Đăng nhập thất bại");
+      if (err instanceof ApiError && err.code === "LOGIN_RATE_LIMITED" && err.retryAfterSeconds) {
+        setLockLeft(err.retryAfterSeconds);
+        setError("");
+      } else {
+        setError(err instanceof Error ? err.message : "Đăng nhập thất bại");
+        setAttemptsLeft(err instanceof ApiError && typeof err.attemptsLeft === "number" ? err.attemptsLeft : null);
+      }
     } finally {
       setSubmitting(false);
     }
@@ -220,7 +237,21 @@ export default function LoginPage() {
           {sessionExpired && step === "credentials" && !error ? (
             <DsNotice tone="warn">Phiên làm việc đã hết hạn hoặc đã đăng xuất ở nơi khác. Hãy đăng nhập lại.</DsNotice>
           ) : null}
-          {error ? <DsNotice tone="bad">{error}</DsNotice> : null}
+          {lockLeft > 0 && step === "credentials" ? (
+            <DsNotice tone="bad">
+              Đăng nhập tạm khóa do nhập sai nhiều lần. Thử lại sau {lockLeft >= 3600 ? `${Math.floor(lockLeft / 3600)} giờ ${Math.floor((lockLeft % 3600) / 60)} phút` : formatClock(lockLeft)}.
+            </DsNotice>
+          ) : null}
+          {error ? (
+            <DsNotice tone="bad">
+              {error}
+              {attemptsLeft !== null && step === "credentials"
+                ? attemptsLeft > 0
+                  ? ` Còn ${attemptsLeft} lần thử trước khi bị khóa tạm.`
+                  : " Bạn đã hết lượt thử."
+                : ""}
+            </DsNotice>
+          ) : null}
           {notice && !error ? <DsNotice tone="good">{notice}</DsNotice> : null}
 
           {step === "credentials" ? (
@@ -258,7 +289,7 @@ export default function LoginPage() {
                   </button>
                 </span>
               </DsField>
-              <DsButton type="submit" variant="primary" size="lg" disabled={submitting}>
+              <DsButton type="submit" variant="primary" size="lg" disabled={submitting || lockLeft > 0}>
                 {submitting ? <Loader2 className="ds-spin" aria-hidden="true" /> : null}
                 {submitting ? "Đang gửi mã OTP" : "Tiếp tục"}
               </DsButton>

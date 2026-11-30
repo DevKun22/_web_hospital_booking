@@ -123,6 +123,10 @@ class _DoctorChangePasswordScreenState
                     key: const Key('password-current'),
                     controller: _current,
                     obscureText: _hide,
+                    // Giữ bàn phím mật khẩu cả khi hiện chữ: tắt gợi ý và tự sửa để chạm không chọn cả chuỗi như một từ.
+                    keyboardType: TextInputType.visiblePassword,
+                    enableSuggestions: false,
+                    autocorrect: false,
                     decoration: _decoration('Mật khẩu hiện tại'),
                     validator: (value) =>
                         (value ?? '').isEmpty ? 'Nhập mật khẩu hiện tại' : null,
@@ -132,6 +136,10 @@ class _DoctorChangePasswordScreenState
                     key: const Key('password-new'),
                     controller: _next,
                     obscureText: _hide,
+                    // Giữ bàn phím mật khẩu cả khi hiện chữ: tắt gợi ý và tự sửa để chạm không chọn cả chuỗi như một từ.
+                    keyboardType: TextInputType.visiblePassword,
+                    enableSuggestions: false,
+                    autocorrect: false,
                     decoration: _decoration('Mật khẩu mới'),
                     validator: (value) {
                       final v = value ?? '';
@@ -148,6 +156,10 @@ class _DoctorChangePasswordScreenState
                     key: const Key('password-confirm'),
                     controller: _confirm,
                     obscureText: _hide,
+                    // Giữ bàn phím mật khẩu cả khi hiện chữ: tắt gợi ý và tự sửa để chạm không chọn cả chuỗi như một từ.
+                    keyboardType: TextInputType.visiblePassword,
+                    enableSuggestions: false,
+                    autocorrect: false,
                     decoration: _decoration('Nhập lại mật khẩu mới'),
                     validator: (value) =>
                         value == _next.text ? null : 'Hai mật khẩu chưa khớp',
