@@ -21,6 +21,7 @@ class CatalogRepository {
     bool alphabetical = false,
     int page = 1,
     int limit = 20,
+    CancelToken? cancelToken,
   }) async {
     return guardApi(() async {
       final response = await _dio.get<dynamic>(
@@ -32,6 +33,7 @@ class CatalogRepository {
           'page': page,
           'limit': limit,
         },
+        cancelToken: cancelToken,
       );
       return _decodePage(response.data, CatalogDepartment.fromJson);
     });
@@ -42,6 +44,7 @@ class CatalogRepository {
     String? departmentId,
     int page = 1,
     int limit = 10,
+    CancelToken? cancelToken,
   }) async {
     return guardApi(() async {
       final response = await _dio.get<dynamic>(
@@ -52,6 +55,7 @@ class CatalogRepository {
           'page': page,
           'limit': limit,
         },
+        cancelToken: cancelToken,
       );
       return _decodePage(response.data, CatalogDoctor.fromJson);
     });
@@ -64,6 +68,7 @@ class CatalogRepository {
     bool? isBhytSupport,
     int page = 1,
     int limit = 10,
+    CancelToken? cancelToken,
   }) async {
     return guardApi(() async {
       final response = await _dio.get<dynamic>(
@@ -76,6 +81,7 @@ class CatalogRepository {
           'page': page,
           'limit': limit,
         },
+        cancelToken: cancelToken,
       );
       return _decodePage(response.data, MedicalPackage.fromJson);
     });

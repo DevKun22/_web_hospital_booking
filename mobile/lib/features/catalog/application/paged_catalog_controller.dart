@@ -1,4 +1,5 @@
 import 'package:hospital_booking_mobile/core/network/connection_status.dart';
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_page.dart';
@@ -59,6 +60,13 @@ class PagedCatalogState<T, F> {
 abstract class PagedCatalogController<T, F>
     extends Notifier<PagedCatalogState<T, F>> {
   int _requestVersion = 0;
+  CancelToken? _cancelToken;
+
+  /// Hủy yêu cầu đang bay và lấy mã hủy cho yêu cầu mới: đổi tìm kiếm hay bộ lọc không để yêu cầu cũ chạy tới cùng.
+  CancelToken _newCancelToken() {
+    _cancelToken?.cancel();
+    return _cancelToken = CancelToken();
+  }
 
   F get initialFilter;
 
@@ -69,10 +77,12 @@ abstract class PagedCatalogController<T, F>
     required String query,
     required F filter,
     required int page,
+    CancelToken? cancelToken,
   });
 
   @override
   PagedCatalogState<T, F> build() {
+    ref.onDispose(() => _cancelToken?.cancel());
     // Mạng trở lại: danh mục đang lỗi vì đường truyền tự tải lại, không cần kéo hay bấm.
     ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
       if (state.error?.isConnectionIssue ?? false) {
@@ -86,6 +96,7 @@ abstract class PagedCatalogController<T, F>
     final nextQuery = (query ?? state.query).trim();
     final nextFilter = filter ?? state.filter;
     final requestVersion = ++_requestVersion;
+    final cancelToken = _newCancelToken();
     state = state.copyWith(
       query: nextQuery,
       filter: nextFilter,
@@ -98,6 +109,7 @@ abstract class PagedCatalogController<T, F>
         query: nextQuery,
         filter: nextFilter,
         page: 1,
+        cancelToken: cancelToken,
       );
       if (requestVersion != _requestVersion) return;
       state = state.copyWith(
@@ -116,12 +128,14 @@ abstract class PagedCatalogController<T, F>
   Future<void> loadMore() async {
     if (state.isLoading || state.isLoadingMore || !state.hasMore) return;
     final requestVersion = ++_requestVersion;
+    final cancelToken = _newCancelToken();
     state = state.copyWith(isLoadingMore: true, clearError: true);
     try {
       final result = await fetchPage(
         query: state.query,
         filter: state.filter,
         page: state.page + 1,
+        cancelToken: cancelToken,
       );
       if (requestVersion != _requestVersion) return;
       state = state.copyWith(

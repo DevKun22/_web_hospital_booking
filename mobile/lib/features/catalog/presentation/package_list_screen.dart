@@ -68,6 +68,17 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
       onRefresh: () => controller.load(),
       onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('package-catalog-list'),
+      itemCount: state.items.length,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: PackageCatalogCard(item: state.items[index]),
+      ),
+      footer: state.isLoadingMore
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : null,
       children: [
         if (!widget.embedded) ...[
           AppPageIntro(
@@ -147,18 +158,6 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
               icon: const Icon(Icons.restart_alt_outlined),
               label: const Text('Đặt lại bộ lọc'),
             ),
-          )
-        else
-          ...state.items.map(
-            (item) => Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: PackageCatalogCard(item: item),
-            ),
-          ),
-        if (state.isLoadingMore)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-            child: Center(child: CircularProgressIndicator()),
           ),
       ],
     );

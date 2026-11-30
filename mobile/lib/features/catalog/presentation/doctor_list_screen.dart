@@ -76,6 +76,17 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
       onRefresh: () => controller.load(),
       onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('doctor-catalog-list'),
+      itemCount: state.items.length,
+      itemBuilder: (context, index) => Padding(
+        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+        child: DoctorCatalogCard(doctor: state.items[index]),
+      ),
+      footer: state.isLoadingMore
+          ? const Padding(
+              padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
+              child: Center(child: CircularProgressIndicator()),
+            )
+          : null,
       children: [
         if (!widget.embedded) ...[
           AppPageIntro(
@@ -165,18 +176,6 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
               icon: const Icon(Icons.restart_alt_outlined),
               label: const Text('Đặt lại bộ lọc'),
             ),
-          )
-        else
-          ...state.items.map(
-            (doctor) => Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-              child: DoctorCatalogCard(doctor: doctor),
-            ),
-          ),
-        if (state.isLoadingMore)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-            child: Center(child: CircularProgressIndicator()),
           ),
       ],
     );

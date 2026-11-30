@@ -1,3 +1,4 @@
+import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/features/catalog/application/doctor_catalog_controller.dart';
 import 'package:hospital_booking_mobile/features/catalog/application/paged_catalog_controller.dart';
@@ -29,6 +30,7 @@ class DepartmentCatalogController
     required String query,
     required DepartmentCatalogFilter filter,
     required int page,
+    CancelToken? cancelToken,
   }) => ref
       .read(catalogRepositoryProvider)
       .fetchDepartmentCatalog(
@@ -36,5 +38,6 @@ class DepartmentCatalogController
         availableOnly: filter == DepartmentCatalogFilter.available,
         alphabetical: filter == DepartmentCatalogFilter.alphabetical,
         page: page,
+        cancelToken: cancelToken,
       );
 }
