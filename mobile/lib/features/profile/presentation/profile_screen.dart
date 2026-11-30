@@ -79,6 +79,17 @@ class ProfileScreen extends ConsumerWidget {
                         onComplete: () => context.push('/profile/personal'),
                       ),
                       const SizedBox(height: AppSpacing.sm),
+                      Padding(
+                        padding: const EdgeInsets.only(
+                          left: AppSpacing.xxs,
+                          bottom: AppSpacing.xs,
+                        ),
+                        child: Text(
+                          'Y tế của tôi',
+                          style: Theme.of(context).textTheme.labelLarge
+                              ?.copyWith(color: context.colors.muted),
+                        ),
+                      ),
                       const ProfileQuickTiles(),
                       ProfileMenuGroups(
                         profile: state.profile!,
