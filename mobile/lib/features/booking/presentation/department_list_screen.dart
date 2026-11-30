@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -111,7 +112,7 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
               ),
           ],
         ),
-        if (state.error != null) ...[
+        if (state.error != null && state.items.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           AppErrorBanner(
             error: state.error!,
@@ -133,6 +134,12 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
                 child: AppLoadingSkeleton(height: 84),
               ),
             ),
+          )
+        else if (state.items.isEmpty && state.error != null)
+          AppLoadFailure(
+            inline: true,
+            error: state.error!,
+            onRetry: controller.load,
           )
         else if (state.items.isEmpty)
           AppEmptyState(

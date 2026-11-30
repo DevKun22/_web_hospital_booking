@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'dart:async';
 
@@ -123,7 +124,7 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
             ),
           ],
         ),
-        if (state.error != null) ...[
+        if (state.error != null && state.items.isNotEmpty) ...[
           const SizedBox(height: AppSpacing.md),
           AppErrorBanner(
             error: state.error!,
@@ -143,6 +144,12 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
               padding: EdgeInsets.only(bottom: AppSpacing.sm),
               child: AppLoadingSkeleton(height: 220),
             ),
+          )
+        else if (state.items.isEmpty && state.error != null)
+          AppLoadFailure(
+            inline: true,
+            error: state.error!,
+            onRetry: controller.load,
           )
         else if (state.items.isEmpty)
           AppEmptyState(

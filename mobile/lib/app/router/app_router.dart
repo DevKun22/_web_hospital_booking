@@ -19,6 +19,8 @@ import 'package:hospital_booking_mobile/features/catalog/presentation/package_li
 import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_wizard_screen.dart';
 import 'package:hospital_booking_mobile/features/dependents/presentation/dependents_screen.dart';
+import 'package:hospital_booking_mobile/features/articles/presentation/article_detail_screen.dart';
+import 'package:hospital_booking_mobile/features/articles/presentation/articles_screen.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
 import 'package:hospital_booking_mobile/features/auth/presentation/login_screen.dart';
 import 'package:hospital_booking_mobile/features/auth/presentation/auth_gate.dart';
@@ -184,6 +186,17 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/departments',
         builder: (_, _) => const DepartmentListScreen(),
+      ),
+      GoRoute(
+        path: '/articles',
+        builder: (_, state) => ArticlesScreen(
+          initialCategory: state.uri.queryParameters['category'],
+        ),
+      ),
+      GoRoute(
+        path: '/articles/:slug',
+        builder: (_, state) =>
+            ArticleDetailScreen(slug: state.pathParameters['slug']!),
       ),
       GoRoute(
         path: '/doctors',

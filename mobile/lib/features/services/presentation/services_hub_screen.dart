@@ -26,7 +26,7 @@ void _web(String path) => unawaited(
   ),
 );
 
-/// Tiện ích của tab Dịch vụ. Lịch hẹn, kết quả, đơn thuốc, hóa đơn, người thân và thẻ số nằm ở tab Tài khoản.
+/// Tiện ích của tab Dịch vụ. Lịch hẹn, kết quả, đơn thuốc, hóa đơn, và người thân nằm ở tab Tài khoản.
 final List<_Service> _utilities = <_Service>[
   (
     label: 'Đặt lịch ngay',
@@ -36,7 +36,7 @@ final List<_Service> _utilities = <_Service>[
   (
     label: 'Kiến thức',
     icon: Icons.menu_book_outlined,
-    open: (_) => _web('/kien-thuc'),
+    open: (c) => unawaited(c.push<void>('/articles')),
   ),
   (
     label: 'Hỏi Kun',
