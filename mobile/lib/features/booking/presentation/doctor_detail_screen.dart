@@ -1,5 +1,7 @@
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
+import 'package:hospital_booking_mobile/features/booking/presentation/widgets/doctor_detail_tabs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
@@ -84,137 +86,142 @@ class DoctorDetailScreen extends ConsumerWidget {
   }
 }
 
-class _DoctorDetailContent extends StatelessWidget {
+class _DoctorDetailContent extends StatefulWidget {
   const _DoctorDetailContent({required this.doctor});
 
   final CatalogDoctor doctor;
 
   @override
+  State<_DoctorDetailContent> createState() => _DoctorDetailContentState();
+}
+
+class _DoctorDetailContentState extends State<_DoctorDetailContent> {
+  DoctorDetailTab _tab = DoctorDetailTab.info;
+
+  @override
   Widget build(BuildContext context) {
+    final doctor = widget.doctor;
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final facts = <(String, String)>[
       (formatVnd(doctor.consultationFee), 'Phí khám'),
     ];
     const side = EdgeInsets.symmetric(horizontal: AppSpacing.md);
-    return ListView(
-      padding: const EdgeInsets.only(bottom: AppSpacing.xl),
-      children: [
-        AppDetailHero(
-          onBack: () {
-            if (context.canPop()) {
-              context.pop();
-            } else {
-              context.go('/home');
-            }
-          },
-          image: resizedNetworkImage(
-            context,
-            doctor.avatar,
-            logicalWidth: 360,
-            logicalHeight: 260,
+    // Vuốt ngang trên nội dung để đổi tab (trái: tab sau, phải: tab trước), như bộ chọn ở các danh sách.
+    return AppSwipeTabs<DoctorDetailTab>(
+      items: DoctorDetailTab.values,
+      selected: _tab,
+      onChanged: (tab) => setState(() => _tab = tab),
+      child: ListView(
+        padding: const EdgeInsets.only(bottom: AppSpacing.xl),
+        children: [
+          AppDetailHero(
+            onBack: () {
+              if (context.canPop()) {
+                context.pop();
+              } else {
+                context.go('/home');
+              }
+            },
+            image: resizedNetworkImage(
+              context,
+              doctor.avatar,
+              logicalWidth: 360,
+              logicalHeight: 260,
+            ),
           ),
-        ),
-        Padding(
-          padding: side,
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              const SizedBox(height: AppSpacing.md),
-              Text(doctor.displayName, style: text.headlineSmall),
-              const SizedBox(height: AppSpacing.xxs),
-              Text(
-                'Chuyên khoa ${doctor.departmentName.replaceFirst(RegExp(r'^[Kk]hoa\s+'), '')}',
-                style: text.bodyMedium?.copyWith(color: colors.textSoft),
-              ),
-              if (distinctSpecialization(
-                    doctor.specialization,
-                    doctor.departmentName,
-                  ) !=
-                  null)
-                Padding(
-                  padding: const EdgeInsets.only(top: AppSpacing.xxs),
-                  child: Text(
-                    distinctSpecialization(
+          Padding(
+            padding: side,
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                const SizedBox(height: AppSpacing.md),
+                Text(doctor.displayName, style: text.headlineSmall),
+                const SizedBox(height: AppSpacing.xxs),
+                Text(
+                  'Chuyên khoa ${doctor.departmentName.replaceFirst(RegExp(r'^[Kk]hoa\s+'), '')}',
+                  style: text.bodyMedium?.copyWith(color: colors.textSoft),
+                ),
+                if (distinctSpecialization(
                       doctor.specialization,
                       doctor.departmentName,
-                    )!,
-                    style: text.bodySmall?.copyWith(color: colors.muted),
-                  ),
-                ),
-              Padding(
-                padding: const EdgeInsets.only(top: AppSpacing.xs),
-                child: AppRatingLine(
-                  rating: doctor.averageRating,
-                  count: doctor.reviewCount,
-                  extra: doctor.experience != null
-                      ? '${doctor.experience} năm kinh nghiệm'
-                      : null,
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              // Chỉ có tab Thông tin: Lịch làm việc và Đánh giá chờ mở rộng dữ liệu bác sĩ trên app.
-              DecoratedBox(
-                decoration: BoxDecoration(
-                  border: Border(bottom: BorderSide(color: colors.border)),
-                ),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: DecoratedBox(
-                    decoration: BoxDecoration(
-                      border: Border(
-                        bottom: BorderSide(color: colors.primary, width: 2),
-                      ),
-                    ),
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(
-                        vertical: AppSpacing.xs,
-                        horizontal: AppSpacing.xxs,
-                      ),
-                      child: Text(
-                        'Thông tin',
-                        style: text.labelLarge?.copyWith(
-                          color: colors.primary,
-                          fontWeight: AppFontWeight.strong,
-                        ),
-                      ),
+                    ) !=
+                    null)
+                  Padding(
+                    padding: const EdgeInsets.only(top: AppSpacing.xxs),
+                    child: Text(
+                      distinctSpecialization(
+                        doctor.specialization,
+                        doctor.departmentName,
+                      )!,
+                      style: text.bodySmall?.copyWith(color: colors.muted),
                     ),
                   ),
+                Padding(
+                  padding: const EdgeInsets.only(top: AppSpacing.xs),
+                  child: AppRatingLine(
+                    rating: doctor.averageRating,
+                    count: doctor.reviewCount,
+                    extra: doctor.experience != null
+                        ? '${doctor.experience} năm kinh nghiệm'
+                        : null,
+                  ),
                 ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              Text('Giới thiệu', style: text.titleMedium),
-              const SizedBox(height: AppSpacing.xs),
-              Text(
-                doctor.bio ??
-                    'Bác sĩ đang công tác tại chuyên khoa ${doctor.departmentName}.',
-                style: text.bodyMedium?.copyWith(color: colors.textSoft),
-              ),
-              const SizedBox(height: AppSpacing.md),
-              AppDetailFacts(facts: facts),
-              const SizedBox(height: AppSpacing.sm),
-              AppSurfaceCard(
-                onTap: () => context.push(
-                  '/departments/${Uri.encodeComponent(doctor.departmentId)}',
+                const SizedBox(height: AppSpacing.md),
+                DoctorTabStrip(
+                  selected: _tab,
+                  onChanged: (tab) => setState(() => _tab = tab),
                 ),
-                child: Row(
-                  children: [
-                    Expanded(
-                      child: Text(
-                        doctor.departmentName.toLowerCase().startsWith('khoa')
-                            ? 'Xem ${doctor.departmentName}'
-                            : 'Xem chuyên khoa ${doctor.departmentName}',
-                        style: text.labelLarge,
+                const SizedBox(height: AppSpacing.md),
+                ...switch (_tab) {
+                  DoctorDetailTab.info => [
+                    Text('Giới thiệu', style: text.titleMedium),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      doctor.bio ??
+                          'Bác sĩ đang công tác tại chuyên khoa ${doctor.departmentName}.',
+                      style: text.bodyMedium?.copyWith(color: colors.textSoft),
+                    ),
+                    const SizedBox(height: AppSpacing.md),
+                    DoctorExpertiseList(items: doctor.expertise),
+                    if (doctor.expertise.isNotEmpty)
+                      const SizedBox(height: AppSpacing.md),
+                    AppDetailFacts(facts: facts),
+                    const SizedBox(height: AppSpacing.sm),
+                    AppSurfaceCard(
+                      onTap: () => context.push(
+                        '/departments/${Uri.encodeComponent(doctor.departmentId)}',
+                      ),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              doctor.departmentName.toLowerCase().startsWith(
+                                    'khoa',
+                                  )
+                                  ? 'Xem ${doctor.departmentName}'
+                                  : 'Xem chuyên khoa ${doctor.departmentName}',
+                              style: text.labelLarge,
+                            ),
+                          ),
+                          Icon(
+                            Icons.chevron_right_outlined,
+                            color: colors.muted,
+                          ),
+                        ],
                       ),
                     ),
-                    Icon(Icons.chevron_right_outlined, color: colors.muted),
                   ],
-                ),
-              ),
-            ],
+                  DoctorDetailTab.schedule => [
+                    DoctorScheduleTab(shifts: doctor.schedules),
+                  ],
+                  DoctorDetailTab.reviews => [DoctorReviewsTab(doctor: doctor)],
+                },
+              ],
+            ),
           ),
-        ),
-      ],
+        ],
+      ),
     );
   }
 }

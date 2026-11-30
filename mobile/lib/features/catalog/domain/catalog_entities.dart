@@ -60,6 +60,9 @@ class CatalogDoctor {
     this.averageRating = 0,
     this.reviewCount = 0,
     this.todayAvailableSlots = const [],
+    this.expertise = const [],
+    this.schedules = const [],
+    this.reviews = const [],
   });
 
   factory CatalogDoctor.fromJson(Map<String, dynamic> json) {
@@ -83,6 +86,17 @@ class CatalogDoctor {
         json['todayAvailableSlots'],
         CatalogDoctorSlot.fromJson,
       ),
+      expertise: json['expertise'] is List
+          ? [
+              for (final item in json['expertise'] as List<dynamic>)
+                if (jsonNullableString(item) != null) jsonString(item),
+            ]
+          : const [],
+      schedules: decodeJsonList(json['schedules'], DoctorWeeklyShift.fromJson),
+      reviews: decodeJsonList(
+        json['publicReviews'],
+        DoctorPublicReview.fromJson,
+      ),
     );
   }
 
@@ -99,6 +113,11 @@ class CatalogDoctor {
   final double averageRating;
   final int reviewCount;
   final List<CatalogDoctorSlot> todayAvailableSlots;
+
+  /// Thế mạnh chuyên môn, ca khám theo tuần và đánh giá công khai: chỉ có ở hồ sơ chi tiết `/doctors/:id`.
+  final List<String> expertise;
+  final List<DoctorWeeklyShift> schedules;
+  final List<DoctorPublicReview> reviews;
 
   String get displayName =>
       formatProfessionalName(title: title, fullName: fullName);
@@ -117,6 +136,57 @@ class CatalogDoctor {
     'user': {'fullName': fullName, 'avatar': avatar},
     'department': {'id': departmentId, 'name': departmentName},
   };
+}
+
+/// Một ca khám trong tuần của bác sĩ. [dayOfWeek] theo máy chủ: 0 là Chủ nhật, 1 là Thứ 2.
+class DoctorWeeklyShift {
+  const DoctorWeeklyShift({
+    required this.dayOfWeek,
+    required this.startTime,
+    required this.endTime,
+    this.facilityName,
+    this.facilityAddress,
+  });
+
+  factory DoctorWeeklyShift.fromJson(Map<String, dynamic> json) {
+    final facility = jsonMap(json['facility']);
+    return DoctorWeeklyShift(
+      dayOfWeek: jsonInt(json['dayOfWeek']),
+      startTime: jsonString(json['startTime']),
+      endTime: jsonString(json['endTime']),
+      facilityName: jsonNullableString(facility['name']),
+      facilityAddress: jsonNullableString(facility['address']),
+    );
+  }
+
+  final int dayOfWeek;
+  final String startTime;
+  final String endTime;
+  final String? facilityName;
+  final String? facilityAddress;
+}
+
+/// Đánh giá công khai của người khám về bác sĩ: số sao tổng và lời nhận xét.
+class DoctorPublicReview {
+  const DoctorPublicReview({
+    required this.id,
+    required this.rating,
+    required this.comment,
+    this.createdAt,
+  });
+
+  factory DoctorPublicReview.fromJson(Map<String, dynamic> json) =>
+      DoctorPublicReview(
+        id: jsonString(json['id']),
+        rating: jsonInt(json['rating']),
+        comment: jsonString(json['comment']),
+        createdAt: jsonDateTime(json['createdAt']),
+      );
+
+  final String id;
+  final int rating;
+  final String comment;
+  final DateTime? createdAt;
 }
 
 class CatalogDoctorSlot {
