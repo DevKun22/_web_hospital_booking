@@ -167,21 +167,27 @@ class _ServicesHubScreenState extends State<ServicesHubScreen> {
           ),
         ),
         Expanded(
-          child: switch (_pane) {
-            _ServicesPane.departments => const DepartmentListScreen(
-              key: ValueKey('services-departments'),
-              embedded: true,
-            ),
-            _ServicesPane.doctors => const DoctorListScreen(
-              key: ValueKey('services-doctors'),
-              embedded: true,
-            ),
-            _ServicesPane.packages => const PackageListScreen(
-              key: ValueKey('services-packages'),
-              embedded: true,
-            ),
-            _ServicesPane.utilities => const _UtilitiesPane(),
-          },
+          // Vuốt ngang để chuyển giữa Chuyên khoa, Bác sĩ, Gói khám, Tiện ích như bộ chọn phía trên.
+          child: AppSwipeTabs<_ServicesPane>(
+            items: _ServicesPane.values,
+            selected: _pane,
+            onChanged: (pane) => setState(() => _pane = pane),
+            child: switch (_pane) {
+              _ServicesPane.departments => const DepartmentListScreen(
+                key: ValueKey('services-departments'),
+                embedded: true,
+              ),
+              _ServicesPane.doctors => const DoctorListScreen(
+                key: ValueKey('services-doctors'),
+                embedded: true,
+              ),
+              _ServicesPane.packages => const PackageListScreen(
+                key: ValueKey('services-packages'),
+                embedded: true,
+              ),
+              _ServicesPane.utilities => const _UtilitiesPane(),
+            },
+          ),
         ),
       ],
     ),

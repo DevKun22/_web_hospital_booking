@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_row.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
@@ -204,5 +205,88 @@ void main() {
     await tester.tap(find.text('toast'));
     await tester.pump();
     expect(find.text('Đã lưu'), findsOneWidget);
+  });
+
+  group('vuốt đổi tab', () {
+    Future<List<int>> pumpSwipe(
+      WidgetTester tester,
+      Future<void> Function(Finder body) gesture,
+    ) async {
+      final changes = <int>[];
+      var selected = 1;
+      await tester.pumpWidget(
+        _host(
+          AppTheme.light,
+          1,
+          StatefulBuilder(
+            builder: (context, setState) => AppSwipeTabs<int>(
+              items: const [0, 1, 2],
+              selected: selected,
+              onChanged: (value) => setState(() {
+                selected = value;
+                changes.add(value);
+              }),
+              child: SizedBox.expand(
+                child: Center(
+                  child: Text('tab $selected', key: const Key('body')),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await gesture(find.byKey(const Key('body')));
+      await tester.pumpAndSettle();
+      return changes;
+    }
+
+    testWidgets('kéo chậm nhưng đủ xa vẫn đổi tab (không cần hất nhanh)', (
+      tester,
+    ) async {
+      final changes = await pumpSwipe(
+        tester,
+        (body) => tester.drag(body, const Offset(-90, 0)),
+      );
+      expect(changes, [2]);
+      expect(find.text('tab 2'), findsOneWidget);
+    });
+
+    testWidgets('kéo ngắn thì không đổi tab và nội dung về chỗ cũ', (
+      tester,
+    ) async {
+      final changes = await pumpSwipe(
+        tester,
+        (body) => tester.drag(body, const Offset(30, 0)),
+      );
+      expect(changes, isEmpty);
+      expect(find.text('tab 1'), findsOneWidget);
+    });
+
+    testWidgets('hất nhanh đổi tab, vuốt phải về tab trước', (tester) async {
+      final changes = await pumpSwipe(
+        tester,
+        (body) => tester.fling(body, const Offset(200, 0), 1200),
+      );
+      expect(changes, [0]);
+    });
+
+    testWidgets('ở tab cuối vuốt tiếp không đổi', (tester) async {
+      final changes = <int>[];
+      await tester.pumpWidget(
+        _host(
+          AppTheme.light,
+          1,
+          AppSwipeTabs<int>(
+            items: const [0, 1],
+            selected: 1,
+            onChanged: changes.add,
+            child: const SizedBox.expand(child: Center(child: Text('cuối'))),
+          ),
+        ),
+      );
+      await tester.fling(find.text('cuối'), const Offset(-300, 0), 1500);
+      await tester.pumpAndSettle();
+      expect(changes, isEmpty);
+    });
   });
 }
