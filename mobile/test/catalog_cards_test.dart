@@ -174,7 +174,6 @@ void main() {
                   price: '2.810.000 đ',
                   primaryLabel: 'Đặt lịch chuyên khoa',
                   onPrimary: () {},
-                  onAssistant: () {},
                 ),
               ],
             ),

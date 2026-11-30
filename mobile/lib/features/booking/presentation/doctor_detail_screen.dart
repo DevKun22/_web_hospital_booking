@@ -62,7 +62,15 @@ class DoctorDetailScreen extends ConsumerWidget {
                 ),
               );
             },
-            data: (doctor) => _DoctorDetailContent(doctor: doctor),
+            data: (doctor) => _DoctorDetailContent(
+              doctor: doctor,
+              onAssistant: () => context.push(
+                chatbotLocationForContext(
+                  kind: ChatbotEntryKind.doctor,
+                  displayName: doctor.displayName,
+                ),
+              ),
+            ),
           ),
         ),
         bottomNavigationBar: doctor.when(
@@ -73,12 +81,6 @@ class DoctorDetailScreen extends ConsumerWidget {
             primaryIcon: Icons.calendar_today_outlined,
             onPrimary: () =>
                 openBookingFromCurrentRoute(context, _bookingLocation(doctor)),
-            onAssistant: () => context.push(
-              chatbotLocationForContext(
-                kind: ChatbotEntryKind.doctor,
-                displayName: doctor.displayName,
-              ),
-            ),
           ),
         ),
       ),
@@ -87,9 +89,10 @@ class DoctorDetailScreen extends ConsumerWidget {
 }
 
 class _DoctorDetailContent extends StatefulWidget {
-  const _DoctorDetailContent({required this.doctor});
+  const _DoctorDetailContent({required this.doctor, required this.onAssistant});
 
   final CatalogDoctor doctor;
+  final VoidCallback onAssistant;
 
   @override
   State<_DoctorDetailContent> createState() => _DoctorDetailContentState();
@@ -121,6 +124,7 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppDetailHero(
+          onAssistant: widget.onAssistant,
           onBack: () {
             if (context.canPop()) {
               context.pop();

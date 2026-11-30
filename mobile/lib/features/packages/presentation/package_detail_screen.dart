@@ -28,6 +28,17 @@ class PackageDetailScreen extends ConsumerWidget {
         appBar: AppBar(
           leading: const AppRouteBackButton(fallbackLocation: '/home'),
           title: const Text('Chi tiết gói khám'),
+          actions: [
+            if (detail.value case final packageItem?)
+              AppAssistantAction(
+                onPressed: () => context.push(
+                  chatbotLocationForContext(
+                    kind: ChatbotEntryKind.medicalPackage,
+                    displayName: packageItem.name,
+                  ),
+                ),
+              ),
+          ],
         ),
         body: detail.when(
           loading: () => const _PackageDetailLoading(),
@@ -52,12 +63,6 @@ class PackageDetailScreen extends ConsumerWidget {
             onPrimary: () => openBookingFromCurrentRoute(
               context,
               _bookingLocation(packageItem),
-            ),
-            onAssistant: () => context.push(
-              chatbotLocationForContext(
-                kind: ChatbotEntryKind.medicalPackage,
-                displayName: packageItem.name,
-              ),
             ),
           ),
         ),

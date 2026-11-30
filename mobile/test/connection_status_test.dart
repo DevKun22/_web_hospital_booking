@@ -67,7 +67,9 @@ void main() {
     expect(find.text('Mất kết nối. Đang thử lại...'), findsNothing);
   });
 
-  testWidgets('lỗi đường truyền trong màn tự ẩn khi mạng đã ổn', (tester) async {
+  testWidgets('lỗi đường truyền trong màn tự ẩn khi mạng đã ổn', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _host(AppErrorBanner(error: _networkError, onRetry: () {})),
     );

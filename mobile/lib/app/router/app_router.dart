@@ -28,7 +28,6 @@ import 'package:hospital_booking_mobile/features/invoices/presentation/invoices_
 import 'package:hospital_booking_mobile/features/medical_records/presentation/medical_document_screen.dart';
 import 'package:hospital_booking_mobile/features/medical_records/presentation/medical_record_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/medical_records/presentation/medical_records_screen.dart';
-import 'package:hospital_booking_mobile/features/mobile_tools/presentation/mobile_tools_screen.dart';
 import 'package:hospital_booking_mobile/features/notifications/presentation/notifications_screen.dart';
 import 'package:hospital_booking_mobile/features/notifications/presentation/notification_preferences_screen.dart';
 import 'package:hospital_booking_mobile/features/notifications/domain/patient_notification.dart';
@@ -351,11 +350,6 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           title: 'bảo hiểm và sức khỏe',
           child: ProfileHealthScreen(),
         ),
-      ),
-      GoRoute(
-        path: '/mobile-tools',
-        builder: (_, _) =>
-            const AuthGate(title: 'thẻ số', child: MobileToolsScreen()),
       ),
       GoRoute(
         path: '/dependents',

@@ -99,6 +99,16 @@ class DepartmentDetailScreen extends ConsumerWidget {
         appBar: AppBar(
           leading: const AppRouteBackButton(fallbackLocation: '/departments'),
           title: Text(department.name),
+          actions: [
+            AppAssistantAction(
+              onPressed: () => context.push(
+                chatbotLocationForContext(
+                  kind: ChatbotEntryKind.department,
+                  displayName: department.name,
+                ),
+              ),
+            ),
+          ],
         ),
         body: SafeArea(
           child: ListView(
@@ -172,12 +182,6 @@ class DepartmentDetailScreen extends ConsumerWidget {
               path: '/booking',
               queryParameters: {'departmentId': department.id},
             ).toString(),
-          ),
-          onAssistant: () => context.push(
-            chatbotLocationForContext(
-              kind: ChatbotEntryKind.department,
-              displayName: department.name,
-            ),
           ),
         ),
       ),

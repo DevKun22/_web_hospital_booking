@@ -67,11 +67,15 @@ class AppDetailHero extends StatelessWidget {
     super.key,
     required this.image,
     required this.onBack,
+    this.onAssistant,
     this.aspectRatio = 1.1,
   });
 
   final ImageProvider? image;
   final VoidCallback onBack;
+
+  /// Nút "Hỏi trợ lý" tròn ở góc phải ảnh, cùng kiểu nút quay lại.
+  final VoidCallback? onAssistant;
   final double aspectRatio;
 
   @override
@@ -113,6 +117,20 @@ class AppDetailHero extends StatelessWidget {
             ),
           ),
         ),
+        if (onAssistant != null)
+          Positioned(
+            right: AppSpacing.md,
+            top: top + AppSpacing.xs,
+            child: Material(
+              color: colors.surface.withValues(alpha: 0.92),
+              shape: const CircleBorder(),
+              child: IconButton(
+                tooltip: 'Hỏi trợ lý',
+                onPressed: onAssistant,
+                icon: Icon(Icons.smart_toy_outlined, color: colors.primary),
+              ),
+            ),
+          ),
       ],
     );
   }
@@ -259,7 +277,21 @@ class AppDetailSection extends StatelessWidget {
   }
 }
 
-/// Thanh dính đáy: giá (nếu có) bên trái, nút trợ lý nhỏ (nếu có) và một nút chính.
+/// Nút "Hỏi trợ lý" trên thanh tiêu đề của các màn chi tiết có AppBar (chuyên khoa, gói khám).
+class AppAssistantAction extends StatelessWidget {
+  const AppAssistantAction({required this.onPressed, super.key});
+
+  final VoidCallback onPressed;
+
+  @override
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Hỏi trợ lý',
+    onPressed: onPressed,
+    icon: Icon(Icons.smart_toy_outlined, color: context.colors.primary),
+  );
+}
+
+/// Thanh dính đáy: giá (nếu có) bên trái và một nút chính bên phải; có đường kẻ trên để tách khỏi nội dung.
 class AppDetailBar extends StatelessWidget {
   const AppDetailBar({
     super.key,
@@ -267,7 +299,6 @@ class AppDetailBar extends StatelessWidget {
     required this.onPrimary,
     this.priceLabel,
     this.price,
-    this.onAssistant,
     this.primaryIcon,
   });
 
@@ -276,14 +307,16 @@ class AppDetailBar extends StatelessWidget {
   final VoidCallback onPrimary;
   final String? priceLabel;
   final String? price;
-  final VoidCallback? onAssistant;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    return Material(
-      color: colors.surface,
+    return DecoratedBox(
+      decoration: BoxDecoration(
+        color: colors.surface,
+        border: Border(top: BorderSide(color: colors.divider)),
+      ),
       child: SafeArea(
         top: false,
         minimum: const EdgeInsets.fromLTRB(
@@ -296,6 +329,7 @@ class AppDetailBar extends StatelessWidget {
           children: [
             if (price != null) ...[
               Flexible(
+                flex: 2,
                 child: Column(
                   mainAxisSize: MainAxisSize.min,
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -314,17 +348,10 @@ class AppDetailBar extends StatelessWidget {
                   ],
                 ),
               ),
-              const SizedBox(width: AppSpacing.sm),
-            ],
-            if (onAssistant != null) ...[
-              IconButton.outlined(
-                tooltip: 'Hỏi trợ lý',
-                onPressed: onAssistant,
-                icon: const Icon(Icons.smart_toy_outlined),
-              ),
-              const SizedBox(width: AppSpacing.xs),
+              const SizedBox(width: AppSpacing.md),
             ],
             Expanded(
+              flex: 3,
               child: AppPrimaryButton(
                 label: primaryLabel,
                 icon: primaryIcon,
