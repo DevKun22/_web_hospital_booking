@@ -32,7 +32,7 @@ final sessionEventsProvider = Provider<SessionEvents>((ref) {
 });
 
 /// Báo tình trạng đường truyền cho [connectionStatusProvider] từ mọi yêu cầu API.
-ConnectionObserver _connectionObserver(Ref ref) => ConnectionObserver(
+ConnectionObserver connectionObserverOf(Ref ref) => ConnectionObserver(
   onReachable: () =>
       ref.read(connectionStatusProvider.notifier).reportReachable(),
   onUnreachable: () =>
@@ -42,7 +42,7 @@ ConnectionObserver _connectionObserver(Ref ref) => ConnectionObserver(
 final authDioProvider = Provider<Dio>((ref) {
   final dio = createBaseDio(
     ref.watch(appConfigProvider),
-    connection: _connectionObserver(ref),
+    connection: connectionObserverOf(ref),
   );
   ref.onDispose(() => dio.close(force: true));
   return dio;
@@ -62,7 +62,7 @@ final authenticatedDioProvider = Provider<Dio>((ref) {
     config: ref.watch(appConfigProvider),
     accessTokenStore: ref.watch(accessTokenStoreProvider),
     refreshCoordinator: ref.watch(sessionRefreshCoordinatorProvider),
-    connection: _connectionObserver(ref),
+    connection: connectionObserverOf(ref),
   );
   ref.onDispose(() => dio.close(force: true));
   return dio;

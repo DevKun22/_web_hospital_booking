@@ -25,7 +25,10 @@ const createAuthDashboard =
   (options: { allowPasswordChange: boolean }) =>
   async (req: Request, res: Response, next: NextFunction) => {
   try {
-    const token = req.cookies.dashboard_token;
+    // Ứng dụng di động gửi Bearer; trình duyệt dùng cookie httpOnly. Bearer không tự gắn theo yêu cầu chéo trang nên không mở thêm đường CSRF.
+    const authorization = req.get("authorization");
+    const bearer = authorization?.startsWith("Bearer ") ? authorization.slice(7).trim() : undefined;
+    const token = bearer || req.cookies.dashboard_token;
 
     if (!token) {
       return res.status(401).json({

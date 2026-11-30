@@ -33,6 +33,12 @@ import 'package:hospital_booking_mobile/features/medical_records/presentation/me
 import 'package:hospital_booking_mobile/features/notifications/presentation/notifications_screen.dart';
 import 'package:hospital_booking_mobile/features/notifications/presentation/notification_preferences_screen.dart';
 import 'package:hospital_booking_mobile/features/notifications/domain/patient_notification.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_account_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_gate.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_shell.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_today_screen.dart';
 import 'package:hospital_booking_mobile/features/onboarding/presentation/first_run_gate.dart';
 import 'package:hospital_booking_mobile/features/packages/presentation/package_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/profile/presentation/account_deletion_screen.dart';
@@ -53,6 +59,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     ),
     (_, _) => refresh.value += 1,
   );
+  ref.listen(
+    doctorAuthControllerProvider.select((state) => state.status),
+    (_, _) => refresh.value += 1,
+  );
 
   final router = GoRouter(
     initialLocation: '/home',
@@ -60,6 +70,13 @@ final appRouterProvider = Provider<GoRouter>((ref) {
     redirect: (context, routeState) {
       final auth = ref.read(authControllerProvider);
       final location = routeState.matchedLocation;
+      final doctorRedirect = resolveDoctorRedirect(
+        doctorStatus: ref.read(doctorAuthControllerProvider).status,
+        patientStatus: auth.status,
+        location: location,
+      );
+      if (doctorRedirect != null) return doctorRedirect;
+      if (location.startsWith('/doctor')) return null;
       final returnTo = routeState.uri.queryParameters['from'] ?? auth.returnTo;
       return resolveAppRedirect(
         authStatus: auth.status,
@@ -73,6 +90,33 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         builder: (_, state) => LoginScreen(
           returnTo: safeReturnLocation(state.uri.queryParameters['from']),
         ),
+      ),
+      GoRoute(
+        path: '/doctor/login',
+        builder: (_, _) => const DoctorLoginScreen(),
+      ),
+      StatefulShellRoute.indexedStack(
+        builder: (_, _, navigationShell) =>
+            DoctorShell(navigationShell: navigationShell),
+        branches: [
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/doctor',
+                builder: (_, _) => const DoctorGate(child: DoctorTodayScreen()),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: '/doctor/account',
+                builder: (_, _) =>
+                    const DoctorGate(child: DoctorAccountScreen()),
+              ),
+            ],
+          ),
+        ],
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, navigationShell) => MainNavigationShell(
