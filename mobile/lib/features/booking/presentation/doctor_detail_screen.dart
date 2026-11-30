@@ -124,6 +124,7 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         AppDetailHero(
+          aspectRatio: 1.4,
           onAssistant: widget.onAssistant,
           onBack: () => AppDetailHero.popOrGo(context, '/home'),
           image: resizedNetworkImage(
@@ -220,7 +221,7 @@ class _DoctorDetailContentState extends State<_DoctorDetailContent> {
       key: PageStorageKey('doctor-page-${tab.name}'),
       padding: const EdgeInsets.fromLTRB(
         AppSpacing.md,
-        AppSpacing.md,
+        AppSpacing.xs,
         AppSpacing.md,
         AppSpacing.xl,
       ),
@@ -292,7 +293,13 @@ class _PinnedTabBar extends SliverPersistentHeaderDelegate {
         AppSpacing.md,
         0,
       ),
-      child: Align(alignment: Alignment.bottomCenter, child: child),
+      // Chưa ghim thì thanh tab nằm sát phần tên, không chừa khoảng trống của thanh trạng thái phía trên.
+      child: Align(
+        alignment: overlapsContent
+            ? Alignment.bottomCenter
+            : Alignment.topCenter,
+        child: child,
+      ),
     ),
   );
 
