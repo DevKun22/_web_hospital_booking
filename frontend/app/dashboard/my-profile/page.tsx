@@ -12,7 +12,7 @@ import type { DoctorProfileContent, DoctorProfileContentState, TimelineEntry } f
 // Hồ sơ giới thiệu của bác sĩ: soạn bản nháp rồi gửi duyệt. Trang công khai chỉ hiện bản đã được quản trị duyệt.
 
 const queryKey = ["dashboard", "doctor-profile", "me"];
-const formatDate = (value: string) => new Date(value).toLocaleDateString("vi-VN");
+const formatDate = (value: string) => new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 type FormState = { bio: string; motto: string; expertise: string[]; memberships: string[]; careerTimeline: TimelineEntry[] };
 

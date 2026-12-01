@@ -49,8 +49,8 @@ function timeLabel(value: string, group: string) {
   const date = new Date(value);
   if (Number.isNaN(date.getTime())) return "";
   return group === "Trước đó"
-    ? new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit" }).format(date)
-    : new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit" }).format(date);
+    ? new Intl.DateTimeFormat("vi-VN", { day: "2-digit", month: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }).format(date)
+    : new Intl.DateTimeFormat("vi-VN", { hour: "2-digit", minute: "2-digit", timeZone: "Asia/Ho_Chi_Minh" }).format(date);
 }
 
 const GROUP_ORDER = ["Hôm nay", "Hôm qua", "Trước đó"];

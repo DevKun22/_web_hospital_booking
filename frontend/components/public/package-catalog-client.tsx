@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { PublicCatalogSearch, PublicPagination } from "@/components/public/public-catalog-controls";
+import { CATALOG_COPY } from "@/lib/catalog-copy";
 import { CatalogHeader, CatalogStatusBar, ChatbotHint, ChipRow, FilterChip, FlatSelect } from "@/components/public/catalog-parts";
 import { PublicEmptyState } from "@/components/public/public-page-layout";
 import { usePublicPackageCatalog } from "@/lib/public-lists-query";
@@ -102,7 +103,7 @@ export function PackageCatalogClient() {
 
   return (
     <>
-      <CatalogHeader brand current="Gói khám" title="Gói khám" description="Xem hạng mục, chuyên khoa và mức phí từng gói, rồi đặt lịch theo gói bạn chọn.">
+      <CatalogHeader brand {...CATALOG_COPY.packages}>
         <PublicCatalogSearch
           value={searchDraft}
           onChange={setSearchDraft}

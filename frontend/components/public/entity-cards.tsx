@@ -10,7 +10,7 @@ import type { ArticleSummary, DoctorProfile, MedicalPackage } from "@/lib/types"
 // Trang chủ và các trang danh mục đều dùng các thẻ này, nên một loại dữ liệu luôn trông như nhau ở mọi nơi.
 
 const timeOf = (value: string) => value.slice(0, 5);
-const dateOf = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN") : "");
+const dateOf = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "");
 const SLOT_CHIPS = 2;
 
 // Màu theo ý nghĩa, dùng chung mọi thẻ: xanh lá là sẵn sàng, vàng cam là sao và nổi bật, xanh dương là thông tin, xám là không có.

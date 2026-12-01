@@ -3,6 +3,7 @@
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
 import { useMemo, useState } from "react";
 import { PublicCatalogSearch, PublicPagination } from "@/components/public/public-catalog-controls";
+import { CATALOG_COPY } from "@/lib/catalog-copy";
 import { CatalogHeader, CatalogStatusBar, ChatbotHint, ChipRow, FilterChip, FlatSelect } from "@/components/public/catalog-parts";
 import { PublicEmptyState } from "@/components/public/public-page-layout";
 import { DepartmentEntityCard } from "@/components/public/entity-cards";
@@ -87,7 +88,7 @@ export function DepartmentCatalogClient() {
 
   return (
     <>
-      <CatalogHeader brand current="Chuyên khoa" title="Chuyên khoa" description="Chọn chuyên khoa theo nhu cầu khám, hoặc mô tả triệu chứng để được gợi ý.">
+      <CatalogHeader brand {...CATALOG_COPY.departments}>
         <PublicCatalogSearch
           value={searchDraft}
           onChange={setSearchDraft}

@@ -21,7 +21,7 @@ type PageProps = { params: Promise<{ slug: string }> };
 
 const getArticle = cache(async (slug: string) => serverApiRequest<Article>(`/articles/${slug}`, { next: { revalidate: 300 } }));
 
-const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN") : "");
+const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "");
 
 // Bài cùng chuyên mục (không tính bài đang xem); lỗi hoặc không có thì không hiện khối này.
 async function getRelatedArticles(article: Article) {

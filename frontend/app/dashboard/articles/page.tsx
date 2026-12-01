@@ -23,7 +23,7 @@ const stageTabs = [
   { id: "PUBLISHED", label: "Đã xuất bản" },
 ];
 
-const formatDate = (value: string) => new Date(value).toLocaleDateString("vi-VN");
+const formatDate = (value: string) => new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 type Editing = { id: string | null } | null;
 

@@ -12,7 +12,7 @@ import type { LegalDoc, LegalDocuments } from "@/lib/legal";
 // sửa và lưu là tạo phiên bản mới nên mọi người phải đồng ý lại. Để trống nội dung là tắt văn bản đó.
 
 const queryKey = ["dashboard", "legal"];
-const formatDate = (value: string) => new Date(value).toLocaleString("vi-VN");
+const formatDate = (value: string) => new Date(value).toLocaleString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 function LegalEditor({ docKey, label, hint, doc, canEdit }: { docKey: "terms" | "privacy"; label: string; hint: string; doc: LegalDoc | null; canEdit: boolean }) {
   const queryClient = useQueryClient();
