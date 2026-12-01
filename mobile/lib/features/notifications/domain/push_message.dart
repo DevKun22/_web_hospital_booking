@@ -17,6 +17,9 @@ class PushMessage {
 
   String? get notificationId => _text(data['notificationId']);
 
+  /// Push nội bộ dành cho nhân sự (bác sĩ): app người khám không xử lý, tránh mở nhầm màn của người khám.
+  bool get isStaffAudience => _text(data['audience']) == 'staff';
+
   /// Chỉ chuyển tới các route nội bộ đã được kiểm soát. Dữ liệu FCM không
   /// bao giờ được dùng trực tiếp như một URL để tránh điều hướng ngoài ý muốn.
   String get safeDestination {

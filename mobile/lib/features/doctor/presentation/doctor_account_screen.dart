@@ -6,6 +6,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_push_card.dart';
 
 /// Tab Tài khoản của bác sĩ: thông tin đăng nhập và đăng xuất. Khóa vân tay dùng chung với phần người khám.
 class DoctorAccountScreen extends ConsumerWidget {
@@ -58,6 +59,8 @@ class DoctorAccountScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacing.md),
+            const DoctorPushCard(),
             if (user != null) ...[
               const SizedBox(height: AppSpacing.md),
               _Capabilities(user: user),
