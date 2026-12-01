@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { bookingFailureHints, createInitialDraft, createInitialState, estimateAmount, type BookingCatalog, type BookingSlot } from "@/features/booking/model";
+import { bookingFailureCode, bookingFailureHints, createInitialDraft, createInitialState, estimateAmount, type BookingCatalog, type BookingSlot } from "@/features/booking/model";
 import { buildDependentPatch, buildProfilePrefill, buildSelfPatch, hasUrlPrefill, resolveUrlPrefill } from "@/features/booking/prefill";
 import { bookingReducer } from "@/features/booking/reducer";
 import {
@@ -161,10 +161,18 @@ describe("bookingReducer", () => {
 
   it("gợi ý xử lý theo mã lỗi gửi đặt lịch", () => {
     assert.deepEqual(bookingFailureHints("DUPLICATE_SAME_DAY"), { reschedule: true, appointments: true });
-    assert.deepEqual(bookingFailureHints("APPOINTMENT_SLOT_CONFLICT"), { reschedule: true, appointments: false });
+    assert.deepEqual(bookingFailureHints("SLOT_UNAVAILABLE"), { reschedule: true, appointments: false });
     assert.deepEqual(bookingFailureHints("ACTIVE_LIMIT"), { reschedule: false, appointments: true });
     assert.deepEqual(bookingFailureHints("MA_LA"), { reschedule: false, appointments: false });
     assert.deepEqual(bookingFailureHints(""), { reschedule: false, appointments: false });
+  });
+
+  it("giờ vừa bị đặt: mã mới và bản máy chủ cũ (409 không mã) cùng ra SLOT_UNAVAILABLE", () => {
+    assert.equal(bookingFailureCode({ status: 409, code: "SLOT_UNAVAILABLE" }), "SLOT_UNAVAILABLE");
+    assert.equal(bookingFailureCode({ status: 409 }), "SLOT_UNAVAILABLE");
+    assert.equal(bookingFailureCode({ status: 409, code: "REQUEST_FAILED" }), "SLOT_UNAVAILABLE");
+    assert.equal(bookingFailureCode({ status: 409, code: "DUPLICATE_SAME_DAY" }), "DUPLICATE_SAME_DAY");
+    assert.equal(bookingFailureCode({ status: 400, code: "REQUEST_FAILED" }), "REQUEST_FAILED");
   });
 
   it("thông báo lặp lại cũng tăng bộ đếm, hành động khác không tăng", () => {
@@ -204,6 +212,17 @@ describe("bookingReducer", () => {
     assert.equal(dropped.slot, null);
     const held = bookingReducer(state, { type: "hold_created", pending, notice: "", resendAt: 1 });
     assert.equal(bookingReducer(held, { type: "slots_loaded", slots: [] }), held);
+  });
+
+  it("đặt lịch khác sau khi xong: phiếu về trống và không còn chủ hồ sơ, để hồ sơ tài khoản được điền lại", () => {
+    let state = bookingReducer(createInitialState(), { type: "profile_applied", ownerId: "u1", patch: { patientName: "Người A" } });
+    assert.equal(state.profileOwnerId, "u1");
+    state = bookingReducer(state, { type: "reset" });
+    assert.equal(state.profileOwnerId, null);
+    assert.equal(state.draft.patientName, "");
+    // Điền lại cho cùng tài khoản sau khi reset.
+    state = bookingReducer(state, { type: "profile_applied", ownerId: "u1", patch: { patientName: "Người A" } });
+    assert.equal(state.draft.patientName, "Người A");
   });
 
   it("khôi phục phiếu chờ OTP kèm lựa chọn và khung giờ đã giữ", () => {

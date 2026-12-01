@@ -190,7 +190,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       timeSlot.status !== "AVAILABLE" ||
       timeSlot.appointment
     ) {
-      throw new AppError("Khung giờ không khả dụng", 409);
+      throw new AppError("Khung giờ không khả dụng", 409, "SLOT_UNAVAILABLE");
     }
 
     const packageIncludedItemsTotal =
@@ -269,7 +269,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
         });
 
         if (slotUpdate.count !== 1) {
-          throw new AppError("Khung giờ đã được đặt", 409);
+          throw new AppError("Khung giờ đã được đặt", 409, "SLOT_UNAVAILABLE");
         }
 
         const patient = bookingIdentity.patientId

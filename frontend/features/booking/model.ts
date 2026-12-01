@@ -208,6 +208,15 @@ export const estimateAmount = (selection: BookingSelection, catalog: BookingCata
  * lịch hẹn đang có. Mã chưa biết thì không có gợi ý (chỉ hiện nội dung máy chủ trả).
  */
 export const bookingFailureHints = (code: string) => ({
-  reschedule: ["DUPLICATE_SAME_DAY", "TIME_OVERLAP", "APPOINTMENT_SLOT_CONFLICT"].includes(code),
+  reschedule: ["DUPLICATE_SAME_DAY", "TIME_OVERLAP", "SLOT_UNAVAILABLE"].includes(code),
   appointments: ["DUPLICATE_SAME_DAY", "TIME_OVERLAP", "ACTIVE_LIMIT"].includes(code),
 });
+
+/**
+ * Mã lỗi gửi đặt lịch dùng cho giao diện. Giờ vừa bị người khác đặt là `SLOT_UNAVAILABLE`; bản máy chủ cũ trả 409 không kèm mã riêng
+ * (mã mặc định REQUEST_FAILED) cho trường hợp này nên cũng được coi là giờ không còn trống.
+ */
+export const bookingFailureCode = (failure: { status: number; code?: string }) =>
+  failure.code === "SLOT_UNAVAILABLE" || (failure.status === 409 && (!failure.code || failure.code === "REQUEST_FAILED"))
+    ? "SLOT_UNAVAILABLE"
+    : failure.code ?? "";

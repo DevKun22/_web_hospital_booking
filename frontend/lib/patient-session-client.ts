@@ -23,7 +23,8 @@ export function usePatientLookupLink() {
 
 export async function loadOptionalPatientSession(): Promise<PatientUser | null> {
   try {
-    return (await patientApiRequest<PatientUser>("/phien")).data;
+    // Khách trả `data: null` (200); 401 cũ vẫn được coi là chưa đăng nhập để tương thích.
+    return (await patientApiRequest<PatientUser | null>("/phien")).data ?? null;
   } catch (error) {
     if (error instanceof PatientApiError && error.status === 401) return null;
     throw error;
@@ -44,7 +45,8 @@ export const initialSessionSnapshot: SessionSnapshot = { user: null, unavailable
 
 export async function checkPatientSession(): Promise<SessionOutcome> {
   try {
-    return { kind: "user", user: (await patientApiRequest<PatientUser>("/phien")).data };
+    const user = (await patientApiRequest<PatientUser | null>("/phien")).data;
+    return user ? { kind: "user", user } : { kind: "signed-out" };
   } catch (error) {
     return error instanceof PatientApiError && error.status === 401 ? { kind: "signed-out" } : { kind: "unavailable" };
   }

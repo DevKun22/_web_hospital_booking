@@ -1,5 +1,7 @@
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_patient_sections.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/features/booking/application/booking_failure_hints.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
@@ -51,6 +53,25 @@ class BookingPatientSubmitSection extends StatelessWidget {
         if (error != null && !slotTaken) ...[
           const SizedBox(height: AppSpacing.xs),
           AppErrorBanner(error: error!, onDismiss: onDismissError),
+          // Trùng ngày, trùng giờ hoặc đủ số lịch: nêu thẳng việc nên làm tiếp thay vì chỉ báo lỗi.
+          if (BookingFailureHints.forCode(error!.code).any)
+            Wrap(
+              spacing: AppSpacing.xs,
+              children: [
+                if (BookingFailureHints.forCode(error!.code).appointments)
+                  TextButton(
+                    key: const Key('booking-failure-appointments'),
+                    onPressed: () => context.go('/appointments'),
+                    child: const Text('Xem lịch hẹn của tôi'),
+                  ),
+                if (BookingFailureHints.forCode(error!.code).reschedule)
+                  TextButton(
+                    key: const Key('booking-failure-reschedule'),
+                    onPressed: onReselectSlot,
+                    child: const Text('Chọn ngày hoặc giờ khác'),
+                  ),
+              ],
+            ),
         ],
         if (slotTaken) ...[
           const SizedBox(height: AppSpacing.xs),
