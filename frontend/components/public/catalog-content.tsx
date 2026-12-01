@@ -5,7 +5,7 @@ import type { ContentSection } from "@/lib/types";
 
 // Khối nội dung giới thiệu dùng chung cho trang chuyên khoa, bác sĩ, gói khám. Mọi mục để trống đều không hiển thị (không có khung rỗng).
 
-export const formatViDate = (value: string) => new Date(value).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric" });
+export const formatViDate = (value: string) => new Date(value).toLocaleDateString("vi-VN", { day: "2-digit", month: "2-digit", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" });
 
 // Dòng uy tín: ngày cập nhật nội dung và người duyệt chuyên môn; không có thông tin thì không hiện gì.
 export function TrustLine({ updatedAt, reviewerName, subject = "Nội dung" }: { updatedAt?: string | null; reviewerName?: string | null; subject?: string }) {

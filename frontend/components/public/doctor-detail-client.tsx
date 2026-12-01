@@ -29,7 +29,7 @@ const groupWeeklySchedule = (schedules: NonNullable<DoctorProfile["schedules"]> 
     .map((day) => ({ dayOfWeek: day, label: DAY_LABELS[day], shifts: byDay.get(day)! }));
 };
 const dateOnly = (value: string) => value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || value;
-const formatMonthYear = (value: string) => new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric" }).format(new Date(value));
+const formatMonthYear = (value: string) => new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value));
 
 export function DoctorDetailClient({ doctor, initialDate, initialSlots }: DoctorDetailClientProps) {
   const [date, setDate] = useState(initialDate);

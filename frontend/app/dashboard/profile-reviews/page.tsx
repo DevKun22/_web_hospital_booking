@@ -14,7 +14,7 @@ import type { DoctorProfileContent, DoctorProfileContentState, TimelineEntry } f
 type PendingProfile = DoctorProfileContentState & { id: string; slug: string; title: string | null; user: { fullName: string } };
 
 const queryKey = ["dashboard", "doctor-profile", "reviews"];
-const formatDate = (value: string) => new Date(value).toLocaleDateString("vi-VN");
+const formatDate = (value: string) => new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" });
 
 const FIELDS: { key: keyof DoctorProfileContent; label: string }[] = [
   { key: "motto", label: "Tâm niệm" },
