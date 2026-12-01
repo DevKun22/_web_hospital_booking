@@ -52,9 +52,10 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
 
   const error = state.error || (state.step === "schedule" ? slotsError : "");
   // Lỗi và thông báo của luồng hiện thành thông báo nổi góc trên phải (lỗi có role=alert nên trình đọc màn hình vẫn đọc ngay).
-  useMessageToast(error, "error");
+  // Ở bước nhập thông tin, lỗi gửi đặt lịch hiện thành khối cố định ngay trong form (có hướng xử lý), không dùng thông báo nổi.
+  useMessageToast(state.step === "details" ? "" : error, "error", state.errorSeq);
   // "Chưa gửi được OTP" là cảnh báo, không được hiện bằng thông báo thành công.
-  useMessageToast(state.notice ?? "", /^Chưa gửi được/.test(state.notice ?? "") ? "error" : "success");
+  useMessageToast(state.notice ?? "", /^Chưa gửi được/.test(state.notice ?? "") ? "error" : "success", state.noticeSeq);
 
   const summary = <MobileSummaryLine flow={flow} />;
   const bar = {

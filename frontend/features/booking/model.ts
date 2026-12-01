@@ -90,6 +90,11 @@ export type BookingState = {
   submitting: boolean;
   notice: string;
   error: string;
+  // Mã lỗi nghiệp vụ của máy chủ đi kèm `error` (vd. DUPLICATE_SAME_DAY), để giao diện đưa ra hướng xử lý.
+  errorCode: string;
+  // Số lần báo lỗi/thông báo: tăng mỗi lần dù nội dung giống lần trước, để thông báo lặp lại vẫn hiện (bấm lại mà lỗi vẫn còn).
+  errorSeq: number;
+  noticeSeq: number;
   // Lỗi gắn với ô Email (email bị từ chối): hiện ngay dưới ô, xóa khi người dùng sửa email.
   emailError: string;
   // Các ô ở bước thông tin đã rời ô ít nhất một lần: chỉ ô đã chạm tới mới hiện lỗi hoặc dấu đúng.
@@ -163,6 +168,9 @@ export const createInitialState = (): BookingState => ({
   submitting: false,
   notice: "",
   error: "",
+  errorCode: "",
+  errorSeq: 0,
+  noticeSeq: 0,
   emailError: "",
   touched: [],
   submitAttempts: 0,

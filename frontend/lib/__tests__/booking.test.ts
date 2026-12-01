@@ -140,6 +140,34 @@ describe("bookingReducer", () => {
     assert.equal(bookingReducer(held, { type: "url_applied", prefill: { departmentId: "d2", doctorId: "dr2" } }), held);
   });
 
+  it("báo lỗi lặp lại: cùng nội dung vẫn tăng bộ đếm để giao diện hiện lại", () => {
+    const message = "Bạn đã có lịch khám với bác sĩ này trong ngày đã chọn.";
+    let state = bookingReducer(createInitialState(), { type: "error", message, code: "DUPLICATE_SAME_DAY" });
+    assert.equal(state.error, message);
+    assert.equal(state.errorCode, "DUPLICATE_SAME_DAY");
+    assert.equal(state.errorSeq, 1);
+    // Bấm gửi lần nữa, máy chủ trả đúng lỗi cũ: vẫn là một lần báo mới.
+    state = bookingReducer(state, { type: "error", message, code: "DUPLICATE_SAME_DAY" });
+    assert.equal(state.errorSeq, 2);
+    // Sửa thông tin thì lỗi cũ không còn đúng và được xóa.
+    state = bookingReducer(state, { type: "draft_changed", patch: { reason: "đau đầu" } });
+    assert.equal(state.error, "");
+    assert.equal(state.errorSeq, 2);
+    // Giới hạn tần suất là lỗi riêng, không mang mã lỗi cũ.
+    const limited = bookingReducer(state, { type: "rate_limited", until: 1, message: "Thử lại sau." });
+    assert.equal(limited.errorCode, "RATE_LIMITED");
+    assert.equal(limited.errorSeq, 3);
+  });
+
+  it("thông báo lặp lại cũng tăng bộ đếm, hành động khác không tăng", () => {
+    let state = bookingReducer(createInitialState(), { type: "notice", message: "Đã sao chép mã lịch." });
+    assert.equal(state.noticeSeq, 1);
+    state = bookingReducer(state, { type: "notice", message: "Đã sao chép mã lịch." });
+    assert.equal(state.noticeSeq, 2);
+    const other = bookingReducer(state, { type: "draft_changed", patch: { reason: "x" } });
+    assert.equal(other.noticeSeq, 2);
+  });
+
   it("sửa lựa chọn hoặc thông tin thì bỏ phiếu giữ chỗ cũ", () => {
     let state = bookingReducer(createInitialState(), { type: "hold_created", pending, notice: "ok", resendAt: 1 });
     assert.equal(state.step, "verify");
