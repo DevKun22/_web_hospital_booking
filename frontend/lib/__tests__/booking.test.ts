@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { createInitialDraft, createInitialState, estimateAmount, type BookingCatalog, type BookingSlot } from "@/features/booking/model";
-import { buildDependentPatch, buildProfilePrefill, buildSelfPatch, resolveUrlPrefill } from "@/features/booking/prefill";
+import { buildDependentPatch, buildProfilePrefill, buildSelfPatch, hasUrlPrefill, resolveUrlPrefill } from "@/features/booking/prefill";
 import { bookingReducer } from "@/features/booking/reducer";
 import {
   sanitizePhoneInput,
@@ -95,11 +95,49 @@ describe("bookingReducer", () => {
 
   it("áp dụng tham số URL và suy ra hình thức khám", () => {
     const next = bookingReducer(createInitialState(), { type: "url_applied", prefill: { departmentId: "d1", doctorId: "dr1", date: "2026-11-20" } });
-    assert.equal(next.urlApplied, true);
+    assert.equal(next.selection.doctorId, "dr1");
+    assert.equal(next.selection.departmentId, "d1");
     assert.equal(next.selection.serviceMode, "DOCTOR_ONLY");
     assert.equal(next.draft.date, "2026-11-20");
     const withPackage = bookingReducer(createInitialState(), { type: "url_applied", prefill: { packageId: "p1" } });
     assert.equal(withPackage.selection.serviceMode, "PACKAGE");
+  });
+
+  it("liên kết Đặt lịch mới thay lựa chọn cũ trong store dùng chung và quay về bước chọn dịch vụ", () => {
+    // Người dùng đã chọn bác sĩ A, sang bước giờ, rồi bấm "Đặt lịch" ở trang gói khám.
+    let state = bookingReducer(createInitialState(), { type: "url_applied", prefill: { departmentId: "d1", doctorId: "dr1" } });
+    state = bookingReducer(state, { type: "slot_chosen", slot });
+    state = bookingReducer(state, { type: "step_changed", step: "schedule" });
+    const next = bookingReducer(state, { type: "url_applied", prefill: { departmentId: "d1", packageId: "p9" } });
+    assert.equal(next.selection.packageId, "p9");
+    assert.equal(next.selection.doctorId, "");
+    assert.equal(next.selection.serviceMode, "PACKAGE");
+    assert.equal(next.step, "service");
+    assert.equal(next.slot, null);
+    assert.equal(next.draft.timeSlotId, "");
+    // Liên kết chỉ có chuyên khoa: bỏ bác sĩ và gói cũ, để người dùng chọn lại.
+    const department = bookingReducer(state, { type: "url_applied", prefill: { departmentId: "d2" } });
+    assert.equal(department.selection.departmentId, "d2");
+    assert.equal(department.selection.doctorId, "");
+    assert.equal(department.selection.serviceMode, "");
+  });
+
+  it("quay lại đúng liên kết đã áp dụng thì giữ nguyên tiến độ", () => {
+    let state = bookingReducer(createInitialState(), { type: "url_applied", prefill: { departmentId: "d1", doctorId: "dr1" } });
+    state = bookingReducer(state, { type: "slot_chosen", slot });
+    state = bookingReducer(state, { type: "step_changed", step: "details" });
+    const again = bookingReducer(state, { type: "url_applied", prefill: { departmentId: "d1", doctorId: "dr1" } });
+    assert.equal(again, state);
+    // Liên kết cùng bác sĩ nhưng mang giờ khác: nhận giờ mới, bỏ giờ đã giữ trong bộ nhớ.
+    const otherSlot = bookingReducer(state, { type: "url_applied", prefill: { departmentId: "d1", doctorId: "dr1", timeSlotId: "s2" } });
+    assert.equal(otherSlot.draft.timeSlotId, "s2");
+    assert.equal(otherSlot.slot, null);
+    assert.equal(otherSlot.step, "details");
+  });
+
+  it("đang chờ xác thực OTP thì liên kết mới không đụng tới phiếu giữ chỗ", () => {
+    const held = bookingReducer(createInitialState(), { type: "hold_created", pending, notice: "", resendAt: 1 });
+    assert.equal(bookingReducer(held, { type: "url_applied", prefill: { departmentId: "d2", doctorId: "dr2" } }), held);
   });
 
   it("sửa lựa chọn hoặc thông tin thì bỏ phiếu giữ chỗ cũ", () => {
@@ -196,6 +234,13 @@ describe("prefill", () => {
     const unknown = resolveUrlPrefill(new URLSearchParams("doctorId=khong-co&packageId=khong-co"), catalog);
     assert.equal(unknown.doctorId, "");
     assert.equal(unknown.packageId, "");
+  });
+
+  it("liên kết chỉ chứa mã không có trong danh mục thì không được coi là ngữ cảnh", () => {
+    const empty = resolveUrlPrefill(new URLSearchParams("doctorId=khong-co&packageId=khong-co"), catalog);
+    assert.equal(hasUrlPrefill(empty), false);
+    assert.equal(hasUrlPrefill(resolveUrlPrefill(new URLSearchParams("doctorId=dr1"), catalog)), true);
+    assert.equal(hasUrlPrefill(resolveUrlPrefill(new URLSearchParams(""), catalog)), false);
   });
 
   it("tính giá tạm tính theo hình thức khám", () => {

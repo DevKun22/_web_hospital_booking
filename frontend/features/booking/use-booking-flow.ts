@@ -12,7 +12,7 @@ import {
   type PendingAppointment,
 } from "@/features/booking/model";
 import { clearPendingAppointment, readPendingAppointment, writePendingAppointment } from "@/features/booking/pending-storage";
-import { buildDependentPatch, buildProfilePrefill, buildSelfPatch, resolveUrlPrefill } from "@/features/booking/prefill";
+import { buildDependentPatch, buildProfilePrefill, buildSelfPatch, hasUrlPrefill, resolveUrlPrefill } from "@/features/booking/prefill";
 import { useBookingStore } from "@/features/booking/store";
 import { validateDetailFields, validateOtp, validateSchedule, validateService } from "@/features/booking/validation";
 import { portalApi } from "@/features/portal/api";
@@ -82,12 +82,16 @@ export function useBookingFlow(catalog: BookingCatalog) {
   // Ngày mặc định là hôm nay (giờ Việt Nam), điền sau khi tải để tránh lệch giữa máy chủ và trình duyệt.
   useEffect(() => dispatch({ type: "date_defaulted", date: todayInVietnam() }), [dispatch]);
 
-  // Áp dụng tham số trên URL một lần khi danh mục đã có dữ liệu.
+  // Áp dụng tham số trên URL mỗi lần vào trang (một lần cho mỗi lần dựng trang), khi danh mục đã có dữ liệu. Store đặt lịch sống
+  // qua các lần chuyển trang nên không được dùng cờ "đã áp dụng" nằm trong store: nó chặn mọi liên kết sau lần đầu.
   const catalogReady = catalog.departments.length > 0 || catalog.doctors.length > 0 || catalog.packages.length > 0;
+  const urlHandled = useRef(false);
   useEffect(() => {
-    if (state.urlApplied || !catalogReady) return;
-    dispatch({ type: "url_applied", prefill: resolveUrlPrefill(new URLSearchParams(window.location.search), catalog) });
-  }, [state.urlApplied, catalogReady, catalog, dispatch]);
+    if (urlHandled.current || !catalogReady) return;
+    urlHandled.current = true;
+    const prefill = resolveUrlPrefill(new URLSearchParams(window.location.search), catalog);
+    if (hasUrlPrefill(prefill)) dispatch({ type: "url_applied", prefill });
+  }, [catalogReady, catalog, dispatch]);
 
   // Khôi phục phiếu chờ OTP sau khi tải lại trang.
   useEffect(() => {

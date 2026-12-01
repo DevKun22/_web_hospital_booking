@@ -58,24 +58,41 @@ export function bookingReducer(state: BookingState, action: BookingAction): Book
     case "date_defaulted":
       return state.draft.date ? state : { ...state, draft: { ...state.draft, date: action.date } };
     case "url_applied": {
+      // Ngữ cảnh từ liên kết "Đặt lịch" (trang bác sĩ, chuyên khoa, gói khám, chatbot). Store giữ phiếu qua các lần chuyển trang
+      // nên ngữ cảnh mới phải thay lựa chọn cũ, nếu không liên kết sau lần đầu sẽ bị bỏ qua.
       const { prefill } = action;
-      const doctorId = prefill.doctorId ?? state.selection.doctorId;
-      const packageId = prefill.packageId ?? state.selection.packageId;
+      // Đang chờ xác thực OTP: phiếu giữ chỗ còn hiệu lực, không đổi lựa chọn bên dưới nó.
+      if (state.pending) return state;
+      const doctorId = prefill.doctorId || "";
+      const packageId = prefill.packageId || "";
+      const selection: BookingSelection = {
+        departmentId: prefill.departmentId || "",
+        doctorId,
+        packageId,
+        dependentId: state.selection.dependentId,
+        serviceMode: prefill.serviceMode ?? (packageId ? "PACKAGE" : doctorId ? "DOCTOR_ONLY" : ""),
+      };
+      const sameSelection =
+        selection.departmentId === state.selection.departmentId &&
+        selection.doctorId === state.selection.doctorId &&
+        selection.packageId === state.selection.packageId &&
+        selection.serviceMode === state.selection.serviceMode;
+      const date = prefill.date || state.draft.date;
+      if (sameSelection) {
+        // Quay lại đúng liên kết đã dùng: giữ nguyên tiến độ, chỉ nhận thêm ngày hoặc giờ nếu liên kết có.
+        const timeSlotId = prefill.timeSlotId || state.draft.timeSlotId;
+        const slotChanged = timeSlotId !== state.draft.timeSlotId || date !== state.draft.date;
+        return slotChanged
+          ? { ...state, draft: { ...state.draft, date, timeSlotId }, slot: null }
+          : state;
+      }
+      // Đổi bác sĩ, gói hoặc chuyên khoa: giờ đã chọn và các bước sau không còn đúng, quay về bước chọn dịch vụ.
       return {
-        ...state,
-        urlApplied: true,
-        selection: {
-          departmentId: prefill.departmentId || state.selection.departmentId,
-          doctorId,
-          packageId,
-          dependentId: state.selection.dependentId,
-          serviceMode: prefill.serviceMode ?? (packageId ? "PACKAGE" : doctorId ? "DOCTOR_ONLY" : state.selection.serviceMode),
-        },
-        draft: {
-          ...state.draft,
-          date: prefill.date || state.draft.date,
-          timeSlotId: prefill.timeSlotId ?? state.draft.timeSlotId,
-        },
+        ...dropFlowState(state),
+        step: "service",
+        selection,
+        slot: null,
+        draft: { ...state.draft, date, timeSlotId: prefill.timeSlotId || "" },
       };
     }
     case "selection_changed":

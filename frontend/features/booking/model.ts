@@ -102,8 +102,6 @@ export type BookingState = {
   otpError: string;
   // Thời điểm (ms) hết bị giới hạn tần suất; 0 khi không bị giới hạn. Nút gửi bị khóa và đếm ngược tới mốc này.
   cooldownUntil: number;
-  // Đã áp dụng tham số trên URL (doctorId, packageId, ...) một lần.
-  urlApplied: boolean;
 };
 
 export type BookingCatalog = {
@@ -171,7 +169,6 @@ export const createInitialState = (): BookingState => ({
   stepError: "",
   otpError: "",
   cooldownUntil: 0,
-  urlApplied: false,
 });
 
 export { doctorDisplayName } from "@/lib/doctor";
