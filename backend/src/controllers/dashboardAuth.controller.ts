@@ -1,6 +1,8 @@
 import { isProductionLike } from "../config/environment.js";
 import { Request, Response, NextFunction } from "express";
 import DashboardAuthService, { MOBILE_DASHBOARD_ROLES } from "../services/dashboardAuth.service.js";
+import AuthSessionService from "../services/authSession.service.js";
+import { AppError } from "../utils/appError.js";
 import { getClientIp } from "../utils/clientIp.js";
 import { getRuntimeConfig } from "../config/runtimeConfig.js";
 
@@ -183,6 +185,31 @@ export const mobileRefreshHandler = async (req: Request, res: Response) => {
 export const mobileLogoutHandler = async (req: Request, res: Response) => {
   await DashboardAuthService.revokeSession(req.body.refreshToken);
   return res.json({ success: true, message: "Đăng xuất thành công" });
+};
+
+// Push của phiên bác sĩ trên app: token gắn vào đúng phiên đang đăng nhập, đăng xuất hoặc hết phiên thì ngừng nhận.
+const mobileSession = (req: Request) => {
+  const user = req.user;
+  if (!user?.sessionId || !MOBILE_DASHBOARD_ROLES.includes(user.role as (typeof MOBILE_DASHBOARD_ROLES)[number])) {
+    throw new AppError("Phiên đăng nhập không hợp lệ", 401, "SESSION_REVOKED");
+  }
+  return { sessionId: user.sessionId, userId: user.userId };
+};
+
+export const mobileRegisterPushTokenHandler = async (req: Request, res: Response) => {
+  const data = await AuthSessionService.registerPushToken({
+    ...mobileSession(req),
+    kind: "DASHBOARD",
+    pushToken: req.body.pushToken,
+    platform: req.body.platform,
+    appVersion: req.body.appVersion,
+  });
+  return res.json({ success: true, data });
+};
+
+export const mobileDisablePushTokenHandler = async (req: Request, res: Response) => {
+  const data = await AuthSessionService.disablePushToken({ ...mobileSession(req), kind: "DASHBOARD" });
+  return res.json({ success: true, data });
 };
 
 export const meHandler = async (

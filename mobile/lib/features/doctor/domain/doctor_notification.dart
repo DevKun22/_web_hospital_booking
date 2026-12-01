@@ -49,9 +49,13 @@ class DoctorNotification {
   );
 
   /// Màn đích trong app khi bác sĩ chạm vào thông báo; null thì chỉ đánh dấu đã đọc.
-  String? get destination {
+  String? get destination =>
+      destinationOf(entityType: entityType, entityId: entityId);
+
+  /// Màn đích theo loại thực thể; dùng chung cho hộp thư và push. Chỉ trả các route nội bộ đã biết.
+  static String? destinationOf({String? entityType, String? entityId}) {
     final id = entityId;
-    if (id == null) return null;
+    if (id == null || id.trim().isEmpty) return null;
     return switch (entityType?.toUpperCase()) {
       'APPOINTMENT' => '/doctor/appointments/${Uri.encodeComponent(id)}',
       'SCHEDULE_CHANGE_REQUEST' || 'SCHEDULE_REQUEST' => '/doctor/schedule',

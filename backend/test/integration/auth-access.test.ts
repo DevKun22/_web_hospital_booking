@@ -1,5 +1,6 @@
 import { AppointmentService, AuthOtpService, AuthSessionService, InvoiceService, MedicalRecordService, NotificationService, PolicyService, PrescriptionService, RbacService, ScheduleReconciliationService, activeDatabase, activeDatabaseMarker, activeDatabaseSchema, activeDatabaseUrl, after, assert, authCookie, before, beforeEach, bookingBody, buildVnpayCallbackQuery, buildVnpayQueryResponse, buildVnpayRefundResponse, callVnpayRefund, createApp, createDashboardUser, createIssuedPrescription, createMedicineViaApi, createPayableInvoice, createStoredAppointment, createVnpayPaidInvoice, createVnpayPayment, dashboardCall, dashboardHeaders, dateOnly, emailBookingBody, fixture, futureDate, generateDashboardAccessToken, generatePatientAccessToken, getCookie, http, isFirebaseAdminConfigured, isoDateFromToday, jwt, loginPatient, moveAppointmentStart, prisma, receiveViaApi, resetDatabase, seedFixture, startHttpServer, test, vietnamClock, vnpayIpn, withStubbedVnpayQuery, withStubbedVnpayRefund, appointmentLogs, emailOf } from "./support/context.js";
 import { comparePassword, hashPassword } from "../../src/utils/password.js";
+import StaffNotificationService from "../../src/services/staffNotification.service.js";
 
 test("booking OTP verification moves PENDING_OTP to CONFIRMED (auto-confirm)", async () => {
   const booking = await http.request("/api/v1/appointments", {
@@ -303,6 +304,70 @@ test("doctor mobile login returns Bearer tokens, rotates refresh and rejects oth
   });
   assert.equal(adminAttempt.status, 403);
   assert.equal(adminAttempt.body.code, "ROLE_NOT_ALLOWED_ON_MOBILE");
+});
+
+test("doctor app session registers a push token and staff notifications are queued for it", async () => {
+  const doctor = fixture.doctorOneUser;
+  const login = await http.request("/api/v1/auth/dashboard/mobile/login", {
+    method: "POST",
+    body: { email: doctor.email as string, password: fixture.password },
+  });
+  const verification = await http.request("/api/v1/auth/dashboard/mobile/verify-otp", {
+    method: "POST",
+    body: { challengeId: login.body.data.challengeId, otp: login.body.data.debugOtp, deviceId: "test-device-0002", platform: "android", appVersion: "1.0.0" },
+  });
+  const { accessToken } = verification.body.data;
+  const headers = { authorization: `Bearer ${accessToken}` };
+
+  const anonymous = await http.request("/api/v1/auth/dashboard/mobile/push-token", {
+    method: "POST",
+    body: { pushToken: "x".repeat(40), platform: "android" },
+  });
+  assert.equal(anonymous.status, 401);
+
+  const registered = await http.request("/api/v1/auth/dashboard/mobile/push-token", {
+    method: "POST",
+    headers,
+    body: { pushToken: "doctor-device-token-".padEnd(40, "a"), platform: "android", appVersion: "1.0.0" },
+  });
+  assert.equal(registered.status, 200, JSON.stringify(registered.body));
+  assert.equal(registered.body.data.enabled, true);
+
+  const created = await StaffNotificationService.notifyUsers([doctor.id], {
+    type: "APPOINTMENT_CREATED",
+    title: "Có lịch hẹn mới",
+    body: "Lịch thử vừa được đặt.",
+    entityType: "APPOINTMENT",
+    entityId: "00000000-0000-0000-0000-000000000001",
+    eventKey: "push-test",
+  });
+  assert.equal(created, 1);
+  const notification = await prisma.notification.findFirstOrThrow({ where: { userId: doctor.id, dedupeKey: `staff:push-test:${doctor.id}` } });
+  assert.equal(await prisma.notificationDelivery.count({ where: { notificationId: notification.id } }), 1);
+
+  // Cùng một sự kiện gửi lại không tạo thêm thông báo hay dòng chuyển phát.
+  await StaffNotificationService.notifyUsers([doctor.id], {
+    type: "APPOINTMENT_CREATED",
+    title: "Có lịch hẹn mới",
+    body: "Lịch thử vừa được đặt.",
+    entityType: "APPOINTMENT",
+    entityId: "00000000-0000-0000-0000-000000000001",
+    eventKey: "push-test",
+  });
+  assert.equal(await prisma.notificationDelivery.count({ where: { notificationId: notification.id } }), 1);
+
+  const disabled = await http.request("/api/v1/auth/dashboard/mobile/push-token", { method: "DELETE", headers });
+  assert.equal(disabled.status, 200);
+  await StaffNotificationService.notifyUsers([doctor.id], {
+    type: "APPOINTMENT_CANCELLED",
+    title: "Lịch hẹn đã bị hủy",
+    body: "Lịch thử đã bị hủy.",
+    entityType: "APPOINTMENT",
+    entityId: "00000000-0000-0000-0000-000000000001",
+    eventKey: "push-test-off",
+  });
+  const silent = await prisma.notification.findFirstOrThrow({ where: { userId: doctor.id, dedupeKey: `staff:push-test-off:${doctor.id}` } });
+  assert.equal(await prisma.notificationDelivery.count({ where: { notificationId: silent.id } }), 0);
 });
 
 test("dashboard rejects legacy access tokens without strict claims and an active session", async () => {

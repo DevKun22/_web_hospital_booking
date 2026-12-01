@@ -12,6 +12,8 @@ import {
   mobileVerifyOtpHandler,
   mobileRefreshHandler,
   mobileLogoutHandler,
+  mobileRegisterPushTokenHandler,
+  mobileDisablePushTokenHandler,
   changePasswordHandler,
 } from "../controllers/dashboardAuth.controller.js";
 
@@ -22,9 +24,10 @@ import {
   dashboardMobileVerifyOtpSchema,
   dashboardMobileRefreshSchema,
   dashboardMobileLogoutSchema,
+  dashboardPushTokenSchema,
 } from "../validations/dashboardAuth.validation.js";
 
-import { authDashboardAllowPasswordChange } from "../middlewares/auth.middleware.js";
+import { authDashboard, authDashboardAllowPasswordChange } from "../middlewares/auth.middleware.js";
 
 const router = Router();
 
@@ -43,6 +46,9 @@ router.post("/mobile/login", validate(dashboardLoginSchema), mobileLoginHandler)
 router.post("/mobile/verify-otp", validate(dashboardMobileVerifyOtpSchema), mobileVerifyOtpHandler);
 router.post("/mobile/refresh", validate(dashboardMobileRefreshSchema), mobileRefreshHandler);
 router.post("/mobile/logout", validate(dashboardMobileLogoutSchema), mobileLogoutHandler);
+
+router.post("/mobile/push-token", authDashboard, validate(dashboardPushTokenSchema), mobileRegisterPushTokenHandler);
+router.delete("/mobile/push-token", authDashboard, mobileDisablePushTokenHandler);
 
 router.get("/me", authDashboardAllowPasswordChange, meHandler);
 

@@ -8,9 +8,12 @@ import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_file_picker.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_records_repository.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_attachment.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_attachment_section.dart';
 
 /// Thêm hoặc sửa một kết quả xét nghiệm của hồ sơ. [lab] có giá trị là sửa (và có nút xóa), null là thêm mới. Tệp kết
 /// quả đính kèm bằng web; ở đây chỉ nhập số liệu và kết luận.
@@ -34,8 +37,37 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
   late final _conclusion = TextEditingController(text: widget.lab?.conclusion);
   bool _saving = false;
   ApiException? _error;
+  // Tệp mới vừa chọn (chưa tải lên) và cờ gỡ tệp đang đính kèm; chỉ tải lên khi bấm Lưu.
+  DoctorAttachment? _attachment;
+  String? _attachmentProblem;
+  bool _removeExisting = false;
 
   bool get _editing => widget.lab != null;
+  bool get _hasExistingFile =>
+      (widget.lab?.hasFile ?? false) && !_removeExisting;
+
+  Future<void> _pick(
+    Future<DoctorAttachment?> Function(DoctorFilePicker) choose,
+  ) async {
+    DoctorAttachment? file;
+    try {
+      file = await choose(ref.read(doctorFilePickerProvider));
+    } on Object {
+      if (mounted) {
+        setState(
+          () => _attachmentProblem =
+              'Không mở được bộ chọn tệp. Hãy cấp quyền rồi thử lại.',
+        );
+      }
+      return;
+    }
+    if (file == null || !mounted) return;
+    final problem = file.problem;
+    setState(() {
+      _attachmentProblem = problem;
+      if (problem == null) _attachment = file;
+    });
+  }
 
   @override
   void dispose() {
@@ -72,12 +104,19 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
       unit: _unit.text,
       referenceRange: _range.text,
       conclusion: _conclusion.text,
+      // Gỡ tệp cũ mà không chọn tệp mới thì gửi fileUrl rỗng để máy chủ xóa liên kết.
+      changeFile: _removeExisting && _attachment == null,
     );
     final actions = ref.read(doctorRecordActionsProvider);
     await _run(
       () => _editing
-          ? actions.updateLab(widget.recordId, widget.lab!.id, input)
-          : actions.addLab(widget.recordId, input),
+          ? actions.updateLab(
+              widget.recordId,
+              widget.lab!.id,
+              input,
+              attachment: _attachment,
+            )
+          : actions.addLab(widget.recordId, input, attachment: _attachment),
       _editing ? 'Đã lưu kết quả xét nghiệm.' : 'Đã thêm kết quả xét nghiệm.',
     );
   }
@@ -181,6 +220,30 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
                 ),
               ],
             ),
+          ),
+          const SizedBox(height: AppSpacing.md),
+          DoctorAttachmentSection(
+            recordId: widget.recordId,
+            labId: widget.lab?.id,
+            hasExisting: _hasExistingFile,
+            attachment: _attachment,
+            problem: _attachmentProblem,
+            enabled: !_saving,
+            onTakePhoto: () =>
+                unawaited(_pick((picker) => picker.pickPhoto(camera: true))),
+            onPickGallery: () =>
+                unawaited(_pick((picker) => picker.pickPhoto(camera: false))),
+            onPickDocument: () =>
+                unawaited(_pick((picker) => picker.pickDocument())),
+            // Gỡ tệp vừa chọn thì quay về tệp cũ (nếu có); không còn tệp mới thì gỡ tệp cũ.
+            onClear: () => setState(() {
+              _attachmentProblem = null;
+              if (_attachment != null) {
+                _attachment = null;
+              } else if (_editing) {
+                _removeExisting = true;
+              }
+            }),
           ),
           const SizedBox(height: AppSpacing.lg),
           AppPrimaryButton(

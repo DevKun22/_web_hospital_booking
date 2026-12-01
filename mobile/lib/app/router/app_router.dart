@@ -45,6 +45,7 @@ import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_noti
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_schedule_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_file_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_form_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_item_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_screen.dart';
@@ -149,6 +150,15 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           child: DoctorLabFormScreen(
             recordId: state.pathParameters['id']!,
             lab: state.extra as DoctorLabResult?,
+          ),
+        ),
+      ),
+      GoRoute(
+        path: '/doctor/records/:id/lab/:labId/file',
+        builder: (_, state) => DoctorGate(
+          child: DoctorLabFileScreen(
+            recordId: state.pathParameters['id']!,
+            labId: state.pathParameters['labId']!,
           ),
         ),
       ),

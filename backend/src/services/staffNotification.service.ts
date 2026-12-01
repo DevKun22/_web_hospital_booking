@@ -19,8 +19,8 @@ const dateText = (value: Date) =>
   new Intl.DateTimeFormat("vi-VN", { timeZone: "UTC" }).format(value);
 
 /**
- * Thông báo nội bộ cho nhân sự. Chỉ tạo bản ghi hộp thư (không đẩy ra thiết bị),
- * luôn "best effort": lỗi ở đây không được làm hỏng nghiệp vụ chính.
+ * Thông báo nội bộ cho nhân sự: bản ghi hộp thư, và đẩy ra thiết bị cho phiên đăng nhập trên app (hiện chỉ bác sĩ) có
+ * token push. Luôn "best effort": lỗi ở đây không được làm hỏng nghiệp vụ chính.
  */
 class StaffNotificationService {
   private async deliver(userIds: string[], input: StaffEventInput) {
@@ -29,6 +29,7 @@ class StaffNotificationService {
     );
     if (recipients.length === 0) return 0;
     const now = new Date();
+    const dedupeKeyOf = (userId: string) => `staff:${input.eventKey}:${userId}`;
     const result = await prisma.notification.createMany({
       data: recipients.map((userId) => ({
         id: randomUUID(),
@@ -38,13 +39,49 @@ class StaffNotificationService {
         body: input.body,
         entityType: input.entityType,
         entityId: input.entityId,
+        // Đánh dấu thông báo nội bộ: app người khám bỏ qua push này, app bác sĩ mới xử lý.
+        payload: { audience: "staff" },
         scheduledAt: now,
         publishedAt: now,
-        dedupeKey: `staff:${input.eventKey}:${userId}`,
+        dedupeKey: dedupeKeyOf(userId),
       })),
       skipDuplicates: true,
     });
+    if (result.count > 0) await this.queuePush(recipients.map(dedupeKeyOf), now);
     return result.count;
+  }
+
+  /**
+   * Tạo dòng chuyển phát push cho các phiên đăng nhập trên app còn hạn và có token. Phiên web không có token nên không bị
+   * đụng tới. Lỗi ở bước này không làm mất thông báo hộp thư (đã tạo xong), chỉ ghi nhật ký.
+   */
+  private async queuePush(dedupeKeys: string[], now: Date) {
+    try {
+      const notifications = await prisma.notification.findMany({
+        where: { dedupeKey: { in: dedupeKeys }, deliveries: { none: {} } },
+        select: { id: true, userId: true },
+      });
+      if (notifications.length === 0) return;
+      const sessions = await prisma.authSession.findMany({
+        where: {
+          userId: { in: notifications.map((item) => item.userId) },
+          kind: "DASHBOARD",
+          revokedAt: null,
+          expiresAt: { gt: now },
+          pushToken: { not: null },
+          pushDisabledAt: null,
+        },
+        select: { id: true, userId: true },
+      });
+      const data = notifications.flatMap((notification) =>
+        sessions
+          .filter((session) => session.userId === notification.userId)
+          .map((session) => ({ notificationId: notification.id, sessionId: session.id })),
+      );
+      if (data.length > 0) await prisma.notificationDelivery.createMany({ data, skipDuplicates: true });
+    } catch (error) {
+      logger.error("[STAFF_NOTIFICATION] queuePush failed:", error);
+    }
   }
 
   async notifyUsers(userIds: string[], input: StaffEventInput) {

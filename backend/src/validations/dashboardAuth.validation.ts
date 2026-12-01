@@ -32,6 +32,13 @@ export const dashboardMobileLogoutSchema = z.object({
   refreshToken: z.string().trim().min(20).max(512),
 });
 
+// Đăng ký thiết bị nhận push của phiên bác sĩ trên app (cùng dạng với phiên người khám).
+export const dashboardPushTokenSchema = z.object({
+  pushToken: z.string().trim().min(20).max(4096),
+  platform: z.enum(["android", "ios"]),
+  appVersion: z.string().trim().min(1).max(40).optional(),
+});
+
 export const dashboardChangePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Vui lòng nhập mật khẩu hiện tại"),
   newPassword: z

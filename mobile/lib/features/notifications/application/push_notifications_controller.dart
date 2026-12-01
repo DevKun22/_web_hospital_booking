@@ -126,7 +126,11 @@ class PushNotificationsController extends Notifier<PushNotificationsState> {
         await _registerCurrentToken(generation);
       }
       final initialMessage = await gateway.getInitialMessage();
-      if (generation != _generation || initialMessage == null) return;
+      if (generation != _generation ||
+          initialMessage == null ||
+          initialMessage.isStaffAudience) {
+        return;
+      }
       unawaited(_synchronizeMessage(initialMessage));
       _openMessage(initialMessage);
     } catch (error) {
@@ -152,7 +156,11 @@ class PushNotificationsController extends Notifier<PushNotificationsState> {
     );
     _subscriptions.add(
       gateway.foregroundMessages.listen((message) {
-        if (generation != _generation || _patientId == null) return;
+        if (generation != _generation ||
+            _patientId == null ||
+            message.isStaffAudience) {
+          return;
+        }
         state = state.copyWith(
           foregroundMessage: message,
           messageEvent: state.messageEvent + 1,
@@ -162,7 +170,7 @@ class PushNotificationsController extends Notifier<PushNotificationsState> {
     );
     _subscriptions.add(
       gateway.openedMessages.listen((message) {
-        if (generation != _generation) return;
+        if (generation != _generation || message.isStaffAudience) return;
         unawaited(_synchronizeMessage(message));
         _openMessage(message);
       }, onError: _logStreamError),

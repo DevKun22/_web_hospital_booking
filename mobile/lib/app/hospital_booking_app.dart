@@ -17,6 +17,7 @@ import 'package:hospital_booking_mobile/features/security/application/app_lock_c
 import 'package:hospital_booking_mobile/features/security/presentation/app_lock_gate.dart';
 
 import 'package:hospital_booking_mobile/core/config/app_brand.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_push_controller.dart';
 
 final rootScaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 
@@ -98,6 +99,16 @@ class _HospitalBookingAppState extends ConsumerState<HospitalBookingApp>
     final router = ref.watch(appRouterProvider);
     _bindRouter(router);
     ref.watch(searchHistoryAccountGuardProvider);
+    // Push của bác sĩ: chạm vào push thì mở đúng màn trong khu vực bác sĩ.
+    ref.listen(doctorPushControllerProvider, (previous, next) {
+      if (next.messageEvent == (previous?.messageEvent ?? 0)) return;
+      final destination = next.navigationDestination;
+      if (destination == null) return;
+      ref.read(doctorPushControllerProvider.notifier).acknowledgeNavigation();
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        router.push(destination);
+      });
+    });
     ref.listen(pushNotificationsControllerProvider, (previous, next) {
       final controller = ref.read(pushNotificationsControllerProvider.notifier);
       final previousEvent = previous?.messageEvent ?? 0;

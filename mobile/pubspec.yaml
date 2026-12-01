@@ -27,6 +27,8 @@ dependencies:
   url_launcher: ^6.3.2
   cached_network_image: ^3.4.1
   local_auth_android: ^2.0.8
+  image_picker: ^1.2.3
+  file_picker: ^13.4.1
 
 dev_dependencies:
   flutter_test:
