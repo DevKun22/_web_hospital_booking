@@ -49,6 +49,12 @@ export async function backendRequest<T>(path: string, init: RequestInit = {}) {
   return { response, payload: await readJson<T>(response) };
 }
 
+/** Trình duyệt có cookie phiên người khám không (khách chưa từng đăng nhập thì không có, khỏi hỏi máy chủ). */
+export async function hasPatientSessionCookie() {
+  const cookieStore = await cookies();
+  return Boolean(cookieStore.get(ACCESS_COOKIE)?.value || cookieStore.get(REFRESH_COOKIE)?.value);
+}
+
 export async function getAuthorizedPatientRequest<T>(
   path: string,
   init: RequestInit = {},

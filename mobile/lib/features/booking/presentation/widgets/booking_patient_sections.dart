@@ -8,13 +8,16 @@ import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 
 /// Họ tên, số điện thoại và email (nơi nhận OTP) của người đến khám.
 
-/// Xung đột khi tạo lịch do khung giờ vừa có người đặt: máy chủ trả 409 không kèm mã riêng (mã mặc định `REQUEST_FAILED`).
+/// Xung đột khi tạo lịch do khung giờ vừa có người đặt: mã `SLOT_UNAVAILABLE` (bản máy chủ cũ trả 409 không kèm mã riêng, mã mặc định
+/// `REQUEST_FAILED`, nên vẫn được nhận).
 /// Xung đột có mã riêng (trùng ngày, trùng giờ, vượt giới hạn lịch, quá nhiều lịch chờ OTP, email không dùng được, điều khoản
 /// đã đổi) không phải lỗi khung giờ: hiện đúng thông điệp của máy chủ, không bảo người dùng chọn giờ khác.
 bool isSlotTakenError(ApiException? error) =>
     error != null &&
     error.kind == ApiErrorKind.conflict &&
-    (error.code == null || error.code == 'REQUEST_FAILED');
+    (error.code == null ||
+        error.code == 'REQUEST_FAILED' ||
+        error.code == 'SLOT_UNAVAILABLE');
 
 class BookingPatientContactFields extends StatelessWidget {
   const BookingPatientContactFields({

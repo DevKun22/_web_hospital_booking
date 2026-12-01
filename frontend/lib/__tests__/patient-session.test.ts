@@ -5,6 +5,7 @@ import {
   applySessionOutcome,
   checkPatientSession,
   initialSessionSnapshot,
+  loadOptionalPatientSession,
   type SessionSnapshot,
 } from "../patient-session-client";
 import type { PatientUser } from "../patient-portal-types";
@@ -26,6 +27,13 @@ const json = (status: number, body: unknown) => new Response(JSON.stringify(body
 test("phiên còn hạn: trả người dùng", async () => {
   await withFetch(() => json(200, { success: true, data: user }), async () => {
     assert.deepEqual(await checkPatientSession(), { kind: "user", user });
+  });
+});
+
+test("khách trả 200 với data null: chưa đăng nhập, không phải lỗi", async () => {
+  await withFetch(() => json(200, { success: true, data: null }), async () => {
+    assert.deepEqual(await checkPatientSession(), { kind: "signed-out" });
+    assert.equal(await loadOptionalPatientSession(), null);
   });
 });
 
