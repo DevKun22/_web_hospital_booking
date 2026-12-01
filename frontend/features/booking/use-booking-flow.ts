@@ -267,6 +267,8 @@ export function useBookingFlow(catalog: BookingCatalog) {
         const seconds = failure.retryAfterSeconds ?? 60;
         dispatch({ type: "rate_limited", until: Date.now() + seconds * 1000, message: failure.message });
       } else {
+        // Giờ vừa có người khác đặt: tải lại danh sách để giờ không còn trống bị bỏ chọn, người dùng chọn giờ khác ngay.
+        if (failure?.code === "APPOINTMENT_SLOT_CONFLICT") void refreshSlots();
         fail(failure?.message ?? messageOf(err, "Không tạo được lịch hẹn"), failure?.code);
       }
     } finally {

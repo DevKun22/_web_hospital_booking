@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { createInitialDraft, createInitialState, estimateAmount, type BookingCatalog, type BookingSlot } from "@/features/booking/model";
+import { bookingFailureHints, createInitialDraft, createInitialState, estimateAmount, type BookingCatalog, type BookingSlot } from "@/features/booking/model";
 import { buildDependentPatch, buildProfilePrefill, buildSelfPatch, hasUrlPrefill, resolveUrlPrefill } from "@/features/booking/prefill";
 import { bookingReducer } from "@/features/booking/reducer";
 import {
@@ -157,6 +157,14 @@ describe("bookingReducer", () => {
     const limited = bookingReducer(state, { type: "rate_limited", until: 1, message: "Thử lại sau." });
     assert.equal(limited.errorCode, "RATE_LIMITED");
     assert.equal(limited.errorSeq, 3);
+  });
+
+  it("gợi ý xử lý theo mã lỗi gửi đặt lịch", () => {
+    assert.deepEqual(bookingFailureHints("DUPLICATE_SAME_DAY"), { reschedule: true, appointments: true });
+    assert.deepEqual(bookingFailureHints("APPOINTMENT_SLOT_CONFLICT"), { reschedule: true, appointments: false });
+    assert.deepEqual(bookingFailureHints("ACTIVE_LIMIT"), { reschedule: false, appointments: true });
+    assert.deepEqual(bookingFailureHints("MA_LA"), { reschedule: false, appointments: false });
+    assert.deepEqual(bookingFailureHints(""), { reschedule: false, appointments: false });
   });
 
   it("thông báo lặp lại cũng tăng bộ đếm, hành động khác không tăng", () => {

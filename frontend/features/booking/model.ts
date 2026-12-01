@@ -202,3 +202,12 @@ export const estimateAmount = (selection: BookingSelection, catalog: BookingCata
   }
   return 0;
 };
+
+/**
+ * Hướng xử lý cho lỗi gửi đặt lịch theo mã lỗi của máy chủ: `reschedule` gợi ý chọn lại ngày hoặc giờ, `appointments` gợi ý xem lại
+ * lịch hẹn đang có. Mã chưa biết thì không có gợi ý (chỉ hiện nội dung máy chủ trả).
+ */
+export const bookingFailureHints = (code: string) => ({
+  reschedule: ["DUPLICATE_SAME_DAY", "TIME_OVERLAP", "APPOINTMENT_SLOT_CONFLICT"].includes(code),
+  appointments: ["DUPLICATE_SAME_DAY", "TIME_OVERLAP", "ACTIVE_LIMIT"].includes(code),
+});

@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { TermsConsent } from "@/components/public/terms-consent";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { todayInVietnam, type BookingDraft } from "@/features/booking/model";
+import { bookingFailureHints, todayInVietnam, type BookingDraft } from "@/features/booking/model";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { HealthSection } from "@/features/booking/components/health-section";
 import { Field, INPUT_CLASS, StepFrame } from "@/features/booking/components/step-frame";
@@ -60,7 +60,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
     failureRef.current?.focus({ preventScroll: true });
   }, [state.errorSeq, state.error]);
 
-  const sameDayConflict = state.errorCode === "DUPLICATE_SAME_DAY" || state.errorCode === "TIME_OVERLAP";
+  const hints = bookingFailureHints(state.errorCode);
   const appointmentsHref = flow.patient ? "/tai-khoan/lich-hen" : `/tai-khoan/dang-nhap?next=/tai-khoan/lich-hen&email=${encodeURIComponent(draft.patientEmail.trim())}`;
 
   return (
@@ -90,10 +90,10 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
               {state.error}
             </p>
-            {sameDayConflict ? (
+            {hints.appointments || hints.reschedule ? (
               <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-6">
-                <Link href={appointmentsHref} className="font-semibold underline underline-offset-4">Xem lịch hẹn của tôi</Link>
-                <button type="button" onClick={() => flow.actions.goToStep("schedule")} className="font-semibold underline underline-offset-4">Chọn ngày hoặc giờ khác</button>
+                {hints.appointments ? <Link href={appointmentsHref} className="font-semibold underline underline-offset-4">Xem lịch hẹn của tôi</Link> : null}
+                {hints.reschedule ? <button type="button" onClick={() => flow.actions.goToStep("schedule")} className="font-semibold underline underline-offset-4">Chọn ngày hoặc giờ khác</button> : null}
               </p>
             ) : null}
           </div>
