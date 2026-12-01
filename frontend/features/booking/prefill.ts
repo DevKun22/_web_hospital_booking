@@ -80,3 +80,7 @@ export function resolveUrlPrefill(params: URLSearchParams, catalog: BookingCatal
     timeSlotId: params.get("timeSlotId") || "",
   };
 }
+
+/** Có ít nhất một giá trị hợp lệ trong danh mục; URL chỉ chứa mã lạ thì không đổi gì ở phiếu đang soạn. */
+export const hasUrlPrefill = (prefill: UrlPrefill) =>
+  Boolean(prefill.departmentId || prefill.doctorId || prefill.packageId || prefill.date || prefill.timeSlotId);
