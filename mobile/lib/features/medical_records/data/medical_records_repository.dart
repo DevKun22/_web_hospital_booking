@@ -52,23 +52,28 @@ class MedicalRecordsRepository {
         path,
         options: Options(responseType: ResponseType.bytes),
       );
-      final bytes = Uint8List.fromList(response.data ?? const []);
-      if (bytes.isEmpty) {
-        throw const ApiException(
-          kind: ApiErrorKind.unknown,
-          code: 'EMPTY_MEDICAL_FILE',
-          message: 'Tệp kết quả không có dữ liệu.',
-        );
-      }
-      return MedicalDocument(
-        bytes: bytes,
-        contentType:
-            response.headers.value(Headers.contentTypeHeader) ??
-            'application/octet-stream',
-        fileName: _fileName(response.headers.value('content-disposition')),
-      );
+      return medicalDocumentFromResponse(response);
     });
   }
+}
+
+/// Đọc phản hồi tải tệp kết quả (byte và tên tệp trong header); dùng chung cho app người khám và app bác sĩ.
+MedicalDocument medicalDocumentFromResponse(Response<List<int>> response) {
+  final bytes = Uint8List.fromList(response.data ?? const []);
+  if (bytes.isEmpty) {
+    throw const ApiException(
+      kind: ApiErrorKind.unknown,
+      code: 'EMPTY_MEDICAL_FILE',
+      message: 'Tệp kết quả không có dữ liệu.',
+    );
+  }
+  return MedicalDocument(
+    bytes: bytes,
+    contentType:
+        response.headers.value(Headers.contentTypeHeader) ??
+        'application/octet-stream',
+    fileName: _fileName(response.headers.value('content-disposition')),
+  );
 }
 
 String _fileName(String? contentDisposition) {

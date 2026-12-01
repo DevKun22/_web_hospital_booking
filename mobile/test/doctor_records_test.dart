@@ -1,3 +1,5 @@
+import 'dart:typed_data';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -6,12 +8,16 @@ import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_file_picker.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_prescriptions_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_records_repository.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_attachment.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_file_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_form_screen.dart';
+import 'package:hospital_booking_mobile/features/medical_records/domain/patient_medical_record.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_item_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_record_detail_screen.dart';
@@ -114,16 +120,69 @@ class _Records extends DoctorRecordsRepository {
     return getById(id);
   }
 
+  final uploads = <String>[];
+
+  @override
+  Future<String> uploadMedicalFile(
+    DoctorAttachment file, {
+    CancelToken? cancelToken,
+  }) async {
+    uploads.add(file.name);
+    return 'https://files.example/${file.name}';
+  }
+
+  @override
+  Future<MedicalDocument> fetchLabFile(String id, String labId) async =>
+      MedicalDocument(
+        bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
+        contentType: 'text/plain',
+        fileName: 'x.txt',
+      );
+
   @override
   Future<DoctorRecord> addLab(String id, DoctorLabInput input) async {
-    world.log.add('lab:${input.testName}');
+    world.log.add('lab:${input.testName}:file=${input.fileUrl}');
     world.labs.add({
       'id': 'l${world.labs.length + 1}',
       'testName': input.testName,
       'resultValue': input.resultValue,
       'unit': input.unit,
+      'fileUrl': input.fileUrl,
     });
     return getById(id);
+  }
+
+  @override
+  Future<DoctorRecord> updateLab(
+    String id,
+    String labId,
+    DoctorLabInput input,
+  ) async {
+    world.log.add(
+      'lab-update:${input.testName}:change=${input.changeFile}:file=${input.fileUrl}',
+    );
+    final lab = world.labs.firstWhere((entry) => entry['id'] == labId);
+    lab['testName'] = input.testName;
+    if (input.changeFile) lab['fileUrl'] = input.fileUrl;
+    return getById(id);
+  }
+}
+
+class _Picker implements DoctorFilePicker {
+  DoctorAttachment? next;
+  int photos = 0;
+  int documents = 0;
+
+  @override
+  Future<DoctorAttachment?> pickPhoto({required bool camera}) async {
+    photos += 1;
+    return next;
+  }
+
+  @override
+  Future<DoctorAttachment?> pickDocument() async {
+    documents += 1;
+    return next;
   }
 }
 
@@ -207,6 +266,7 @@ Widget _app(
   _World world, {
   String initial = '/doctor/records/r1',
   double textScale = 1,
+  _Picker? picker,
 }) {
   final records = _Records(world);
   return ProviderScope(
@@ -216,6 +276,7 @@ Widget _app(
         _Prescriptions(world),
       ),
       doctorAuthControllerProvider.overrideWith(_Auth.new),
+      if (picker != null) doctorFilePickerProvider.overrideWithValue(picker),
     ],
     child: MaterialApp.router(
       theme: AppTheme.light,
@@ -247,6 +308,13 @@ Widget _app(
             builder: (_, state) => DoctorLabFormScreen(
               recordId: state.pathParameters['id']!,
               lab: state.extra as DoctorLabResult?,
+            ),
+          ),
+          GoRoute(
+            path: '/doctor/records/:id/lab/:labId/file',
+            builder: (_, state) => DoctorLabFileScreen(
+              recordId: state.pathParameters['id']!,
+              labId: state.pathParameters['labId']!,
             ),
           ),
           GoRoute(
@@ -396,7 +464,7 @@ void main() {
     await tester.enterText(find.byKey(const Key('lab-unit')), 'mmol/L');
     await tester.tap(find.byKey(const Key('lab-save')));
     await tester.pumpAndSettle();
-    expect(world.log, ['lab:Đường huyết']);
+    expect(world.log, ['lab:Đường huyết:file=null']);
     expect(find.text('Đường huyết'), findsOneWidget);
     expect(find.text('5,2 mmol/L'), findsOneWidget);
   });
@@ -508,5 +576,102 @@ void main() {
       await tester.pumpAndSettle();
       expect(tester.takeException(), isNull, reason: path);
     }
+  });
+
+  test('tệp đính kèm: loại và dung lượng được kiểm tra trước khi tải lên', () {
+    final ok = DoctorAttachment(name: 'phieu.JPG', bytes: Uint8List(1000));
+    expect(ok.mimeType, 'image/jpeg');
+    expect(ok.problem, isNull);
+    expect(
+      DoctorAttachment(name: 'a.pdf', bytes: Uint8List(5)).mimeType,
+      'application/pdf',
+    );
+    expect(
+      DoctorAttachment(name: 'a.exe', bytes: Uint8List(5)).problem,
+      contains('PDF, JPG, PNG hoặc WEBP'),
+    );
+    expect(
+      DoctorAttachment(name: 'a.pdf', bytes: Uint8List(0)).problem,
+      'Tệp không có dữ liệu.',
+    );
+    expect(
+      DoctorAttachment(
+        name: 'a.png',
+        bytes: Uint8List(doctorAttachmentMaxBytes + 1),
+      ).problem,
+      contains('10 MB'),
+    );
+    expect(formatAttachmentSize(340 * 1024), '340 KB');
+    expect(formatAttachmentSize(1536 * 1024), '1,5 MB');
+  });
+
+  testWidgets('thêm xét nghiệm kèm ảnh: tải tệp lên rồi gắn vào kết quả', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World();
+    final picker = _Picker()
+      ..next = DoctorAttachment(name: 'phieu.jpg', bytes: Uint8List(2048));
+    await tester.pumpWidget(_app(world, picker: picker));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('lab-name')), 'Công thức máu');
+    await tester.tap(find.byKey(const Key('lab-attach-gallery')));
+    await tester.pumpAndSettle();
+    expect(picker.photos, 1);
+    expect(find.text('phieu.jpg'), findsOneWidget);
+    expect(find.textContaining('sẽ tải lên khi bạn bấm Lưu'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('lab-save')));
+    await tester.pumpAndSettle();
+    expect(
+      world.log.last,
+      'lab:Công thức máu:file=https://files.example/phieu.jpg',
+    );
+  });
+
+  testWidgets('tệp sai loại bị từ chối ngay, không đính kèm', (tester) async {
+    _bigScreen(tester);
+    final world = _World();
+    final picker = _Picker()
+      ..next = DoctorAttachment(name: 'virus.exe', bytes: Uint8List(10));
+    await tester.pumpWidget(_app(world, picker: picker));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('lab-attach-document')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('lab-attachment-problem')), findsOneWidget);
+    expect(find.text('virus.exe'), findsNothing);
+  });
+
+  testWidgets('sửa xét nghiệm có tệp: xem tệp và gỡ tệp', (tester) async {
+    _bigScreen(tester);
+    final world = _World()
+      ..labs.add({
+        'id': 'l1',
+        'testName': 'Đường huyết',
+        'fileUrl': 'https://files.example/old.pdf',
+      });
+    await tester.pumpWidget(_app(world));
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('doctor-lab-l1')));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã có tệp đính kèm'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('lab-attachment-view')));
+    await tester.pumpAndSettle();
+    expect(find.text('Tệp xét nghiệm'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byKey(const Key('lab-attachment-clear')));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã có tệp đính kèm'), findsNothing);
+    await tester.tap(find.byKey(const Key('lab-save')));
+    await tester.pumpAndSettle();
+    expect(world.log.last, 'lab-update:Đường huyết:change=true:file=null');
+    expect(world.labs.single['fileUrl'], isNull);
   });
 }

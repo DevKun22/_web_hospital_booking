@@ -7,7 +7,9 @@ import 'package:hospital_booking_mobile/features/doctor/application/doctor_provi
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_prescriptions_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_records_repository.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_attachment.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
+import 'package:hospital_booking_mobile/features/medical_records/domain/patient_medical_record.dart';
 
 final doctorRecordsRepositoryProvider = Provider<DoctorRecordsRepository>(
   (ref) => DoctorRecordsRepository(ref.watch(doctorDioProvider)),
@@ -59,6 +61,19 @@ final doctorRecordDetailProvider = FutureProvider.autoDispose
       ),
     );
 
+/// Tệp đính kèm của một kết quả xét nghiệm, tải về để xem; lỗi đường truyền thì tự tải lại khi có mạng.
+typedef DoctorLabFileKey = ({String recordId, String labId});
+
+final doctorLabFileProvider = FutureProvider.autoDispose
+    .family<MedicalDocument, DoctorLabFileKey>(
+      (ref, key) => reloadOnReconnect(
+        ref,
+        () => ref
+            .watch(doctorRecordsRepositoryProvider)
+            .fetchLabFile(key.recordId, key.labId),
+      ),
+    );
+
 /// Khóa tìm hồ sơ của một lịch hẹn: id và mã đặt lịch (record Dart nên so sánh được theo giá trị).
 typedef DoctorAppointmentKey = ({String appointmentId, String bookingCode});
 
@@ -97,11 +112,43 @@ class DoctorRecordActions {
 
   Future<void> publish(String id) => _run(id, () => _records.publish(id));
 
-  Future<void> addLab(String id, DoctorLabInput input) =>
-      _run(id, () => _records.addLab(id, input));
+  /// Thêm kết quả xét nghiệm; có [attachment] thì tải tệp lên trước rồi gắn địa chỉ tệp vào kết quả.
+  Future<void> addLab(
+    String id,
+    DoctorLabInput input, {
+    DoctorAttachment? attachment,
+  }) => _run(id, () async {
+    final withFile = await _withUploadedFile(input, attachment);
+    return _records.addLab(id, withFile);
+  });
 
-  Future<void> updateLab(String id, String labId, DoctorLabInput input) =>
-      _run(id, () => _records.updateLab(id, labId, input));
+  /// Sửa kết quả xét nghiệm. [attachment] thay tệp cũ; [input.changeFile] true mà không có tệp mới là gỡ tệp.
+  Future<void> updateLab(
+    String id,
+    String labId,
+    DoctorLabInput input, {
+    DoctorAttachment? attachment,
+  }) => _run(id, () async {
+    final withFile = await _withUploadedFile(input, attachment);
+    return _records.updateLab(id, labId, withFile);
+  });
+
+  Future<DoctorLabInput> _withUploadedFile(
+    DoctorLabInput input,
+    DoctorAttachment? attachment,
+  ) async {
+    if (attachment == null) return input;
+    final url = await _records.uploadMedicalFile(attachment);
+    return DoctorLabInput(
+      testName: input.testName,
+      resultValue: input.resultValue,
+      unit: input.unit,
+      referenceRange: input.referenceRange,
+      conclusion: input.conclusion,
+      changeFile: true,
+      fileUrl: url,
+    );
+  }
 
   Future<void> deleteLab(String id, String labId) =>
       _run(id, () => _records.deleteLab(id, labId));

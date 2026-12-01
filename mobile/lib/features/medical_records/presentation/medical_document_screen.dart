@@ -24,53 +24,71 @@ class MedicalDocumentScreen extends ConsumerWidget {
       recordId: recordId,
       labResultId: labResultId,
     );
-    final document = ref.watch(medicalDocumentProvider(request));
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          labResultId == null ? 'Tệp kết quả khám' : 'Tệp xét nghiệm',
-        ),
-        actions: [
-          IconButton(
-            tooltip: 'Tải lại tệp',
-            onPressed: () => ref.invalidate(medicalDocumentProvider(request)),
-            icon: const Icon(Icons.refresh_outlined),
-          ),
-        ],
-      ),
-      body: SafeArea(
-        child: document.when(
-          loading: () => const Center(child: CircularProgressIndicator()),
-          error: (error, _) => AppLoadFailure(
-            error: error,
-            title: 'Không tải được tệp kết quả',
-            onRetry: () => ref.invalidate(medicalDocumentProvider(request)),
-          ),
-          data: (data) {
-            if (data.isPdf) {
-              return _PdfDocumentView(
-                bytes: data.bytes,
-                sourceName: data.fileName,
-              );
-            }
-            if (data.isImage) {
-              return InteractiveViewer(
-                minScale: 0.5,
-                maxScale: 5,
-                child: Center(child: Image.memory(data.bytes)),
-              );
-            }
-            return const AppEmptyState(
-              icon: Icons.insert_drive_file_outlined,
-              title: 'Chưa hỗ trợ định dạng tệp',
-              message:
-                  'Ứng dụng hiện hỗ trợ xem trực tiếp tệp PDF và hình ảnh kết quả.',
-            );
-          },
-        ),
-      ),
+    return MedicalDocumentViewer(
+      title: labResultId == null ? 'Tệp kết quả khám' : 'Tệp xét nghiệm',
+      document: ref.watch(medicalDocumentProvider(request)),
+      onReload: () => ref.invalidate(medicalDocumentProvider(request)),
     );
   }
+}
+
+/// Màn xem tệp kết quả (PDF hoặc ảnh) đã tải về: dùng chung cho người khám và bác sĩ, mỗi bên tự cấp [document] từ API của mình.
+class MedicalDocumentViewer extends StatelessWidget {
+  const MedicalDocumentViewer({
+    required this.title,
+    required this.document,
+    required this.onReload,
+    super.key,
+  });
+
+  final String title;
+  final AsyncValue<MedicalDocument> document;
+  final VoidCallback onReload;
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: Text(title),
+      actions: [
+        IconButton(
+          tooltip: 'Tải lại tệp',
+          onPressed: onReload,
+          icon: const Icon(Icons.refresh_outlined),
+        ),
+      ],
+    ),
+    body: SafeArea(
+      child: document.when(
+        loading: () => const Center(child: CircularProgressIndicator()),
+        error: (error, _) => AppLoadFailure(
+          error: error,
+          title: 'Không tải được tệp kết quả',
+          onRetry: onReload,
+        ),
+        data: (data) {
+          if (data.isPdf) {
+            return _PdfDocumentView(
+              bytes: data.bytes,
+              sourceName: data.fileName,
+            );
+          }
+          if (data.isImage) {
+            return InteractiveViewer(
+              minScale: 0.5,
+              maxScale: 5,
+              child: Center(child: Image.memory(data.bytes)),
+            );
+          }
+          return const AppEmptyState(
+            icon: Icons.insert_drive_file_outlined,
+            title: 'Chưa hỗ trợ định dạng tệp',
+            message:
+                'Ứng dụng hiện hỗ trợ xem trực tiếp tệp PDF và hình ảnh kết quả.',
+          );
+        },
+      ),
+    ),
+  );
 }
 
 class _PdfDocumentView extends StatefulWidget {
