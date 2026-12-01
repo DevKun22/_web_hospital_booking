@@ -4,6 +4,7 @@ import { useMemo } from "react";
 import { CatalogHeader, CatalogStatusBar, ChatbotHint } from "@/components/public/catalog-parts";
 import { PublicEmptyState } from "@/components/public/public-page-layout";
 import { DoctorEntityCard } from "@/components/public/entity-cards";
+import { CATALOG_COPY } from "@/lib/catalog-copy";
 import { getVietnamDateInput } from "@/lib/date";
 import { DoctorFilterBar } from "@/features/doctors/components/doctor-filter-bar";
 import { DoctorPagination } from "@/features/doctors/components/doctor-pagination";
@@ -43,7 +44,7 @@ export function DoctorCatalog() {
 
   return (
     <>
-      <CatalogHeader brand current="Bác sĩ" title="Đội ngũ bác sĩ" description="Tìm bác sĩ theo tên, chuyên khoa, kinh nghiệm. Chọn bác sĩ rồi đặt lịch theo giờ còn trống.">
+      <CatalogHeader brand {...CATALOG_COPY.doctors}>
         <DoctorFilterBar state={state} departments={departments} />
       </CatalogHeader>
 

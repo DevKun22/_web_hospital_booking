@@ -1,6 +1,7 @@
 import { Suspense } from "react";
 import { DoctorCatalog } from "@/features/doctors/components/doctor-catalog";
-import { RowSkeleton } from "@/components/public/catalog-parts";
+import { CatalogHeader, RowSkeleton } from "@/components/public/catalog-parts";
+import { CATALOG_COPY } from "@/lib/catalog-copy";
 import { buildCollectionPageJsonLd, jsonLdString } from "@/lib/seo";
 
 const pageJsonLd = buildCollectionPageJsonLd({
@@ -16,9 +17,12 @@ export default function PublicDoctorsPage() {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(pageJsonLd) }} />
       <Suspense
         fallback={
-          <div className="ui-container py-8" aria-busy="true">
-            <RowSkeleton rows={4} />
-          </div>
+          <>
+            <CatalogHeader brand {...CATALOG_COPY.doctors} />
+            <div className="ui-container py-8" aria-busy="true">
+              <RowSkeleton rows={4} />
+            </div>
+          </>
         }
       >
         <DoctorCatalog />
