@@ -18,7 +18,7 @@ export type BookingAction =
   | { type: "draft_changed"; patch: Partial<BookingDraft> }
   | { type: "slot_chosen"; slot: BookingSlot }
   | { type: "step_changed"; step: BookingStep }
-  | { type: "error"; message: string }
+  | { type: "error"; message: string; code?: string }
   | { type: "email_rejected"; message: string }
   | { type: "field_touched"; field: string }
   | { type: "submit_failed" }
@@ -53,7 +53,7 @@ const dropFlowState = (state: BookingState): BookingState => ({
 
 const dateOnly = (value?: string | null) => value?.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || "";
 
-export function bookingReducer(state: BookingState, action: BookingAction): BookingState {
+function reduceBooking(state: BookingState, action: BookingAction): BookingState {
   switch (action.type) {
     case "date_defaulted":
       return state.draft.date ? state : { ...state, draft: { ...state.draft, date: action.date } };
@@ -113,11 +113,11 @@ export function bookingReducer(state: BookingState, action: BookingAction): Book
     case "step_changed":
       return { ...state, step: action.step, error: "", stepError: "" };
     case "error":
-      return { ...state, error: action.message, submitting: false };
+      return { ...state, error: action.message, errorCode: action.code ?? "", submitting: false };
     case "email_rejected":
       return { ...state, emailError: action.message, error: "", submitting: false };
     case "rate_limited":
-      return { ...state, cooldownUntil: action.until, error: action.message, submitting: false };
+      return { ...state, cooldownUntil: action.until, error: action.message, errorCode: "RATE_LIMITED", submitting: false };
     case "notice":
       return { ...state, notice: action.message };
     case "submitting":
@@ -215,4 +215,22 @@ export function bookingReducer(state: BookingState, action: BookingAction): Book
     default:
       return state;
   }
+}
+
+// Hành động đặt lỗi hoặc thông báo: mỗi lần chạy là một lần báo mới dù nội dung trùng lần trước (vd. bấm Đặt lịch lại mà lỗi trùng
+// ngày vẫn còn), nên giao diện dựa vào bộ đếm chứ không so sánh chuỗi.
+const ERROR_ACTIONS = new Set<BookingAction["type"]>(["error", "rate_limited", "hold_expired"]);
+const NOTICE_ACTIONS = new Set<BookingAction["type"]>(["notice", "hold_created", "pending_restored", "hold_released", "otp_resent", "verified"]);
+
+export function bookingReducer(state: BookingState, action: BookingAction): BookingState {
+  const next = reduceBooking(state, action);
+  if (next === state) return next;
+  const errorRaised = ERROR_ACTIONS.has(action.type) && next.error !== "";
+  const noticeRaised = NOTICE_ACTIONS.has(action.type) && next.notice !== "";
+  if (!errorRaised && !noticeRaised) return next;
+  return {
+    ...next,
+    errorSeq: errorRaised ? state.errorSeq + 1 : next.errorSeq,
+    noticeSeq: noticeRaised ? state.noticeSeq + 1 : next.noticeSeq,
+  };
 }

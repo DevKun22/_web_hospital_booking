@@ -23,6 +23,7 @@ import { usePublicAvailableSlots } from "@/lib/public-slots-query";
 import { usePublicCapabilities } from "@/lib/public-capabilities-query";
 import { queryKeys } from "@/lib/query-keys";
 import { ApiError } from "@/lib/api";
+import { PatientApiError } from "@/lib/patient-portal-api";
 import { legalQueryKey, useLegal } from "@/lib/legal";
 
 const RESEND_COOLDOWN_SECONDS = 30;
@@ -34,6 +35,14 @@ const otpNotice = (bookingCode: string, status?: PendingAppointment["otpDelivery
 };
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
+
+// Lỗi từ API công khai (khách) là ApiError, từ cổng người khám (đã đăng nhập) là PatientApiError: hai lớp khác nhau nên phải đọc chung,
+// kẻo người đã đăng nhập không nhận được xử lý riêng cho điều khoản mới, email trùng hay giới hạn tần suất.
+type ServerFailure = { message: string; status: number; code?: string; retryAfterSeconds?: number };
+const serverFailureOf = (error: unknown): ServerFailure | null =>
+  error instanceof ApiError || error instanceof PatientApiError
+    ? { message: error.message, status: error.status, code: error.code, retryAfterSeconds: error.retryAfterSeconds }
+    : null;
 
 // Điều phối luồng đặt lịch: nối trạng thái (reducer), dữ liệu máy chủ (khung giờ, kênh OTP, hồ sơ)
 // và các bộ đếm giờ. Không chứa giao diện.
@@ -171,7 +180,7 @@ export function useBookingFlow(catalog: BookingCatalog) {
   );
 
   // ---- hành động ----
-  const fail = useCallback((message: string) => dispatch({ type: "error", message }), [dispatch]);
+  const fail = useCallback((message: string, code?: string) => dispatch({ type: "error", message, code }), [dispatch]);
 
   // Chọn người khám: "" là bản thân, ngược lại là mã hồ sơ người thân.
   const choosePerson = useCallback(
@@ -244,20 +253,23 @@ export function useBookingFlow(catalog: BookingCatalog) {
       }
       void refreshSlots();
     } catch (err) {
-      if (err instanceof ApiError && err.code === "TERMS_OUTDATED") {
+      const failure = serverFailureOf(err);
+      if (failure?.code === "TERMS_OUTDATED") {
         // Điều khoản vừa được cập nhật: tải lại bản mới và bắt đồng ý lại.
         dispatch({ type: "draft_changed", patch: { termsAccepted: false } });
         void queryClient.invalidateQueries({ queryKey: legalQueryKey });
-        fail(err.message);
-      } else if (err instanceof ApiError && err.code === "EMAIL_UNAVAILABLE") {
+        fail(failure.message, failure.code);
+      } else if (failure?.code === "EMAIL_UNAVAILABLE") {
         // Lỗi của riêng ô Email: hiện ngay dưới ô (có focus) thay vì thông báo nổi tự tắt.
-        dispatch({ type: "email_rejected", message: err.message });
-      } else if (err instanceof ApiError && err.status === 429) {
+        dispatch({ type: "email_rejected", message: failure.message });
+      } else if (failure?.status === 429) {
         // Bị giới hạn tần suất: khóa nút và đếm ngược đúng số giây máy chủ yêu cầu chờ.
-        const seconds = err.retryAfterSeconds ?? 60;
-        dispatch({ type: "rate_limited", until: Date.now() + seconds * 1000, message: err.message });
+        const seconds = failure.retryAfterSeconds ?? 60;
+        dispatch({ type: "rate_limited", until: Date.now() + seconds * 1000, message: failure.message });
       } else {
-        fail(messageOf(err, "Không tạo được lịch hẹn"));
+        // Giờ vừa có người khác đặt: tải lại danh sách để giờ không còn trống bị bỏ chọn, người dùng chọn giờ khác ngay.
+        if (failure?.code === "APPOINTMENT_SLOT_CONFLICT") void refreshSlots();
+        fail(failure?.message ?? messageOf(err, "Không tạo được lịch hẹn"), failure?.code);
       }
     } finally {
       submitInFlight.current = false;

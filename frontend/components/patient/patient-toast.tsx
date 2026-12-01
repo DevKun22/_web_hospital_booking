@@ -88,10 +88,11 @@ export function useMutationToast(mutation: MutationLike, options: { success?: st
   }, [mutation.status, mutation.error, mutation.submittedAt, success, fallbackError, toast]);
 }
 
-/** Cho nơi chỉ có chuỗi thông báo trong state (luồng đặt lịch): đẩy mỗi giá trị mới thành thông báo nổi. */
-export function useMessageToast(message: string, tone: "success" | "error" | "info") {
+/** Cho nơi chỉ có chuỗi thông báo trong state (luồng đặt lịch): đẩy mỗi lần báo (kể cả nội dung trùng, nhờ bộ đếm `seq`) thành thông báo nổi. */
+export function useMessageToast(message: string, tone: "success" | "error" | "info", seq = 0) {
   const toast = usePatientToast();
   useEffect(() => {
     if (message) toast[tone](message);
-  }, [message, tone, toast]);
+    // `seq` tăng mỗi lần báo, nên cùng một nội dung báo lại (lỗi vẫn còn khi bấm lại) vẫn hiện thay vì bị nuốt.
+  }, [message, tone, toast, seq]);
 }

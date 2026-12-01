@@ -2,7 +2,7 @@ import { useEffect, useRef } from "react";
 import Link from "next/link";
 import { TermsConsent } from "@/components/public/terms-consent";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
-import { todayInVietnam, type BookingDraft } from "@/features/booking/model";
+import { bookingFailureHints, todayInVietnam, type BookingDraft } from "@/features/booking/model";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { HealthSection } from "@/features/booking/components/health-section";
 import { Field, INPUT_CLASS, StepFrame } from "@/features/booking/components/step-frame";
@@ -24,6 +24,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
   const set = (patch: Partial<BookingDraft>) => dispatch({ type: "draft_changed", patch });
   const touch = (field: DetailField) => () => dispatch({ type: "field_touched", field });
   const root = useRef<HTMLDivElement>(null);
+  const failureRef = useRef<HTMLDivElement>(null);
 
   const errors = validateDetailFields(draft, todayInVietnam());
   // Lỗi chỉ hiện ở ô đã rời đi hoặc sau khi bấm gửi; email bị máy chủ từ chối cũng hiện tại ô Email.
@@ -52,6 +53,16 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
     target?.focus({ preventScroll: true });
   }, [submitAttempts, state.emailError]);
 
+  // Mỗi lần gửi mà máy chủ từ chối (kể cả cùng một lý do) đưa người dùng tới khối lỗi, để bấm lại mà lỗi còn vẫn thấy phản hồi.
+  useEffect(() => {
+    if (!state.error) return;
+    failureRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
+    failureRef.current?.focus({ preventScroll: true });
+  }, [state.errorSeq, state.error]);
+
+  const hints = bookingFailureHints(state.errorCode);
+  const appointmentsHref = flow.patient ? "/tai-khoan/lich-hen" : `/tai-khoan/dang-nhap?next=/tai-khoan/lich-hen&email=${encodeURIComponent(draft.patientEmail.trim())}`;
+
   return (
     <div ref={root} className="space-y-4">
       <StepFrame title="Thông tin người khám" description={dependent ? "Email và số điện thoại là của tài khoản đang đặt hộ; mã OTP gửi tới email này." : "Họ tên và email dùng để tạo lịch, gửi mã OTP và đăng nhập xem lại lịch hẹn."}>
@@ -71,6 +82,21 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
             </span>
             <Link href="/tai-khoan/ho-so" className="font-semibold underline underline-offset-4">Kiểm tra hồ sơ</Link>
           </p>
+        ) : null}
+
+        {state.error ? (
+          <div ref={failureRef} role="alert" tabIndex={-1} className="rounded-lg border border-[var(--public-danger)] bg-[var(--public-danger-soft)] px-3 py-2.5 text-sm text-[var(--public-danger)] focus:outline-none">
+            <p className="flex items-start gap-2 font-semibold">
+              <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              {state.error}
+            </p>
+            {hints.appointments || hints.reschedule ? (
+              <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-6">
+                {hints.appointments ? <Link href={appointmentsHref} className="font-semibold underline underline-offset-4">Xem lịch hẹn của tôi</Link> : null}
+                {hints.reschedule ? <button type="button" onClick={() => flow.actions.goToStep("schedule")} className="font-semibold underline underline-offset-4">Chọn ngày hoặc giờ khác</button> : null}
+              </p>
+            ) : null}
+          </div>
         ) : null}
 
         {summary.length ? (
