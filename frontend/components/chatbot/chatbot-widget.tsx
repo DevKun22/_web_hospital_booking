@@ -1,6 +1,6 @@
 "use client";
 
-import { RotateCcw, X } from "lucide-react";
+import { Maximize2, Minimize2, RotateCcw, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatbotSuggestedAction } from "@/lib/types";
@@ -9,6 +9,7 @@ import { ChatComposer } from "@/components/chatbot/chat-composer";
 import { ChatMessage } from "@/components/chatbot/chat-message";
 import { ChatProgress } from "@/components/chatbot/chat-progress";
 import { ChatTyping } from "@/components/chatbot/chat-typing";
+import { ChatWelcome } from "@/components/chatbot/chat-welcome";
 import { ChatbotLauncher } from "@/components/chatbot/chatbot-launcher";
 import { KunAvatar } from "@/components/chatbot/kun-avatar";
 import { useChatbot } from "@/components/chatbot/use-chatbot";
@@ -31,6 +32,8 @@ export function ChatbotWidget() {
   const contact = { hotline: siteSettings.data?.hotline, email: siteSettings.data?.email };
   const chat = useChatbot({ online });
   const [open, setOpen] = useState(false);
+  // Máy tính: phóng to khung khi cần đọc nhiều; điện thoại vốn đã toàn màn hình.
+  const [expanded, setExpanded] = useState(false);
   const dialogRef = useRef<HTMLElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
@@ -81,6 +84,7 @@ export function ChatbotWidget() {
   }, [chat.messages, chat.sending, open]);
 
   const latest = [...chat.messages].reverse().find((item) => item.role === "assistant" || item.role === "alert");
+  const fresh = chat.messages.length === 1 && chat.messages[0].id === "welcome" && !chat.sending;
   const mood = chat.sending ? "thinking" : latest?.role === "alert" ? "alert" : "idle";
 
   return (
@@ -91,7 +95,7 @@ export function ChatbotWidget() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="kun-title"
-          className="kun-panel flex h-[min(640px,calc(100dvh-2rem-env(safe-area-inset-bottom)))] w-[min(400px,calc(100vw-1.5rem))] flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-white shadow-2xl ring-1 ring-[var(--public-primary-soft)] max-sm:fixed max-sm:inset-0 max-sm:h-dvh max-sm:w-screen max-sm:rounded-none"
+          className={`kun-panel transition-[width,height] duration-200 motion-reduce:transition-none ${expanded ? "h-[calc(100dvh-3rem)] w-[min(720px,calc(100vw-3rem))]" : "h-[min(640px,calc(100dvh-2rem-env(safe-area-inset-bottom)))] w-[min(400px,calc(100vw-1.5rem))]"} flex flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-white shadow-2xl ring-1 ring-[var(--public-primary-soft)] max-sm:fixed max-sm:inset-0 max-sm:h-dvh max-sm:w-screen max-sm:rounded-none`}
         >
           <header className="relative flex items-center justify-between gap-2 overflow-hidden bg-[var(--public-solid)] px-4 pb-5 pt-2.5 text-white">
             <div className="relative z-10 flex min-w-0 items-center gap-2.5">
@@ -107,6 +111,7 @@ export function ChatbotWidget() {
               </div>
             </div>
             <div className="relative z-10 flex items-center">
+              {fresh ? null : (
               <button
                 type="button"
                 onClick={chat.reset}
@@ -115,6 +120,17 @@ export function ChatbotWidget() {
                 title="Bắt đầu lại"
               >
                 <RotateCcw className="h-4 w-4" aria-hidden="true" />
+              </button>
+              )}
+              <button
+                type="button"
+                onClick={() => setExpanded((current) => !current)}
+                aria-pressed={expanded}
+                aria-label={expanded ? "Thu nhỏ khung trò chuyện" : "Phóng to khung trò chuyện"}
+                title={expanded ? "Thu nhỏ" : "Phóng to"}
+                className="flex h-11 w-11 items-center justify-center rounded-xl text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white max-sm:hidden"
+              >
+                {expanded ? <Minimize2 className="h-4 w-4" aria-hidden="true" /> : <Maximize2 className="h-4 w-4" aria-hidden="true" />}
               </button>
               <button
                 type="button"
@@ -131,7 +147,9 @@ export function ChatbotWidget() {
           <ChatProgress summary={chat.draftSummary} disabled={chat.sending} onClear={chat.clearSelection} />
 
           <div className="flex-1 space-y-3 overflow-x-hidden overflow-y-auto bg-[var(--public-canvas)] px-3 py-4" aria-live="polite">
-            {chat.messages.map((item) => (
+            {fresh ? (
+              <ChatWelcome actions={chat.messages[0].actions ?? []} disabled={!online} onPick={chat.pick} />
+            ) : chat.messages.map((item) => (
               <ChatMessage
                 key={item.id}
                 message={item}

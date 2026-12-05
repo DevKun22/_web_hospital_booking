@@ -318,3 +318,20 @@ test("icon kính lúp mở khung tìm kiếm: gợi ý, kết quả nhóm theo l
   await page.keyboard.press("Escape");
   await expect(box).toHaveCount(0);
 });
+
+test("khung chat Kun: màn chào bốn lối vào, phóng to rồi thu nhỏ", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto("/");
+  await page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ }).click();
+  const chat = page.getByRole("dialog", { name: "Kun" });
+  await expect(chat.getByRole("heading", { name: "Kun có thể giúp gì cho Quý khách?" })).toBeVisible();
+  await expect(chat.getByRole("list", { name: "Gợi ý nhanh" }).getByRole("button")).toHaveCount(4);
+  await expect(chat.getByRole("link", { name: "115" })).toHaveAttribute("href", "tel:115");
+  await expect(chat.getByRole("button", { name: "Bắt đầu cuộc trò chuyện mới" })).toHaveCount(0);
+  const width = async () => (await chat.boundingBox())!.width;
+  await expect.poll(width).toBeLessThanOrEqual(401);
+  await chat.getByRole("button", { name: "Phóng to khung trò chuyện" }).click();
+  await expect.poll(width).toBeGreaterThan(700);
+  await chat.getByRole("button", { name: "Thu nhỏ khung trò chuyện" }).click();
+  await expect.poll(width).toBeLessThanOrEqual(401);
+});
