@@ -85,6 +85,8 @@ enum PatientAppointmentStatus {
   };
 }
 
+enum RescheduleAvailability { open, expired, used, none }
+
 class PatientAppointment {
   const PatientAppointment({
     required this.id,
@@ -114,6 +116,8 @@ class PatientAppointment {
     this.createdAt,
     this.dependentProfileId,
     this.cancelDeadline,
+    this.rescheduleRemaining,
+    this.rescheduleDeadline,
     this.facilityName,
     this.facilityAddress,
   });
@@ -155,6 +159,10 @@ class PatientAppointment {
       completedAt: jsonDateTime(json['completedAt']),
       createdAt: jsonDateTime(json['createdAt']),
       cancelDeadline: jsonDateTime(json['cancelDeadline']),
+      rescheduleRemaining: json['reschedule'] is Map
+          ? jsonInt(jsonMap(json['reschedule'])['remaining'])
+          : null,
+      rescheduleDeadline: jsonDateTime(jsonMap(json['reschedule'])['deadline']),
       facilityName: jsonNullableString(facility['name']),
       facilityAddress: jsonNullableString(facility['address']),
     );
@@ -189,6 +197,22 @@ class PatientAppointment {
 
   /// Mốc cuối để tự hủy do máy chủ tính theo chính sách khóa hủy; null khi máy chủ cũ chưa trả.
   final DateTime? cancelDeadline;
+
+  /// Người khám tự đổi giờ: số lượt còn lại và hạn đổi do máy chủ tính; null khi lịch không đổi được hoặc đã tắt.
+  final int? rescheduleRemaining;
+  final DateTime? rescheduleDeadline;
+
+  RescheduleAvailability rescheduleAt(DateTime now) {
+    final remaining = rescheduleRemaining;
+    final deadline = rescheduleDeadline;
+    if (remaining == null || deadline == null || doctorId == null) {
+      return RescheduleAvailability.none;
+    }
+    if (!now.isBefore(deadline)) return RescheduleAvailability.expired;
+    return remaining > 0
+        ? RescheduleAvailability.open
+        : RescheduleAvailability.used;
+  }
 
   /// Nơi khám (thiếu: cơ sở mặc định, chưa có thông tin riêng).
   final String? facilityName;

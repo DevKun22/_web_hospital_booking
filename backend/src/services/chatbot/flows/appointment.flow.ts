@@ -103,7 +103,7 @@ const loginRequired = (operation: ChatOperation, draft: ChatBookingDraft): Appoi
   output: output({
     reply:
       operation === "RESCHEDULE_APPOINTMENT"
-        ? "Đổi lịch hẹn cần nhân viên hỗ trợ sắp lại giờ. Bạn đăng nhập tài khoản người khám để xem lịch của mình, hoặc liên hệ nhân viên kèm mã đặt lịch nhé."
+        ? "Bạn đổi giờ khám được ngay trong cổng người khám: đăng nhập, mở chi tiết lịch hẹn rồi chọn Đổi lịch. Cần đổi bác sĩ hoặc đã quá hạn thì liên hệ nhân viên kèm mã đặt lịch nhé."
         : "Để xem hoặc hủy lịch hẹn của bạn, bạn cần đăng nhập tài khoản người khám bằng email đã đặt lịch. Đăng nhập xong, bạn quay lại hỏi Kun là được.",
     intent: operation === "CANCEL_APPOINTMENT" ? "APPOINTMENT_CANCEL" : operation === "RESCHEDULE_APPOINTMENT" ? "APPOINTMENT_RESCHEDULE" : "APPOINTMENT_LOOKUP",
     state: "LOGIN_REQUIRED",
@@ -316,14 +316,14 @@ class AppointmentFlow {
     }
   }
 
-  /** Người khám chưa có thao tác đổi lịch an toàn (chỉ nhân viên đổi được), nên chuyển sang nhân viên hoặc hủy rồi đặt lại. */
+  /** Đổi giờ làm ở cổng người khám (có đối chiếu giờ cũ và mới), không làm trong khung chat. */
   private async reschedule(input: FlowInput, now: Date): Promise<AppointmentFlowResult> {
     const candidates = await cancellableAppointments(input.actor!.userId, now);
     return {
       personal: candidates.length > 0,
       output: output({
         reply:
-          "Hiện việc đổi ngày giờ lịch hẹn do nhân viên cơ sở khám thực hiện để bảo đảm còn chỗ với bác sĩ. Bạn liên hệ nhân viên kèm mã đặt lịch, hoặc tự hủy lịch cũ (khi còn trước mốc khóa hủy) rồi đặt lịch mới.",
+          "Bạn tự đổi giờ khám với cùng bác sĩ trong cổng người khám: mở chi tiết lịch hẹn rồi chọn Đổi lịch (còn trong hạn và còn lượt). Cần đổi bác sĩ hoặc không thấy nút này thì liên hệ nhân viên kèm mã đặt lịch.",
         intent: "APPOINTMENT_RESCHEDULE",
         draft: input.draft,
         results: appointmentCards(candidates, now, "Lịch sắp tới của bạn"),

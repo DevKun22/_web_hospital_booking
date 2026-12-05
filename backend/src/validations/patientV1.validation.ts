@@ -67,6 +67,11 @@ export const patientCancelAppointmentSchema = z.object({
   reason: z.string().trim().min(3).max(500),
 });
 
+export const patientRescheduleAppointmentSchema = z.object({
+  timeSlotId: z.string().uuid("Khung giờ không hợp lệ"),
+  reason: z.string().trim().max(500).optional(),
+});
+
 const dependentFields = {
   fullName: z.string().trim().min(2).max(120),
   relationship: z.enum(["CHILD", "SPOUSE", "PARENT", "SIBLING", "OTHER"]),

@@ -41,6 +41,9 @@ export const portalApi = {
   cancelAppointment: (id: string, reason: string) =>
     patientPortalRequest(`/lich-hen/${id}/huy`, { method: "POST", body: json({ reason }) }),
 
+  rescheduleAppointment: (id: string, input: { timeSlotId: string; reason?: string }) =>
+    data(patientPortalRequest<PatientAppointment>(`/lich-hen/${id}/doi-lich`, { method: "POST", body: json(input) })),
+
   appointmentReview: (id: string) => data(patientPortalRequest<AppointmentReview | null>(`/lich-hen/${id}/danh-gia`)),
   submitReview: (id: string, input: ReviewInput) =>
     data(patientPortalRequest<AppointmentReview>(`/lich-hen/${id}/danh-gia`, { method: "POST", body: json(input) })),

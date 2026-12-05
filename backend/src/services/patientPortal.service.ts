@@ -7,6 +7,7 @@ import { parseDateOnly } from "../utils/time.js";
 import PatientAppointmentReadRepository from "../repositories/patientAppointmentRead.repository.js";
 import AppointmentService, { HEALTH_CONSENT_VERSION } from "./appointment.service.js";
 import PolicyService from "./policy.service.js";
+import PatientReschedule from "./appointment/patientReschedule.js";
 import { cancelDeadlineOf } from "../utils/cancelDeadline.js";
 
 const medicalRecordSelect = {
@@ -332,7 +333,21 @@ class PatientPortalService {
     const item = await PatientAppointmentReadRepository.findById(patientId, id);
     if (!item) throw new AppError("Không tìm thấy lịch hẹn", 404);
     const { patientCancelCutoffHours } = await PolicyService.get();
-    return { ...item, cancelDeadline: cancelDeadlineOf(item, patientCancelCutoffHours) };
+    return {
+      ...item,
+      cancelDeadline: cancelDeadlineOf(item, patientCancelCutoffHours),
+      reschedule: await PatientReschedule.stateOf(item),
+    };
+  }
+
+  async rescheduleAppointment(patientId: string, id: string, input: { timeSlotId: string; reason?: string }) {
+    await this.getAppointment(patientId, id);
+    const created = await AppointmentService.reschedule(
+      id,
+      { timeSlotId: input.timeSlotId, reason: input.reason || "Người khám tự đổi giờ" },
+      { userId: patientId, role: "PATIENT" },
+    );
+    return this.getAppointment(patientId, created.id);
   }
 
   async cancelAppointment(patientId: string, id: string, reason: string) {

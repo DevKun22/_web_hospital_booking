@@ -72,6 +72,7 @@ export class AppointmentServiceSupport {
         userId: actor.userId,
       };
     }
+    if (actor?.role === "PATIENT") where.patientId = actor.userId;
 
     return where;
   }

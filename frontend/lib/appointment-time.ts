@@ -16,6 +16,13 @@ export function isUpcomingAppointment(item: Timed, now = new Date()) {
   return appointmentEnd(item) >= now;
 }
 
+/** Trạng thái tự đổi giờ theo dữ liệu máy chủ: còn đổi được, hết hạn, hết lượt, hoặc không áp dụng. */
+export function rescheduleState(item: { reschedule?: { remaining: number; deadline: string } | null }, now = new Date()): "open" | "expired" | "used" | "none" {
+  if (!item.reschedule) return "none";
+  if (now >= new Date(item.reschedule.deadline)) return "expired";
+  return item.reschedule.remaining > 0 ? "open" : "used";
+}
+
 /** Máy chủ từ chối tự hủy sau mốc `cancelDeadline`; thiếu mốc thì chỉ biết lịch chưa bắt đầu. */
 export function cancelState(item: Timed & { cancelDeadline?: string | null }, now = new Date()): "open" | "expired" | "none" {
   if (!CANCELLABLE_APPOINTMENT_STATUSES.has(item.status)) return "none";

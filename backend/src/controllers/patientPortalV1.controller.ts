@@ -60,6 +60,10 @@ export const listPatientAppointmentsHandler = async (req: Request, res: Response
   return res.json({ success: true, data: result.items, meta: result.meta });
 };
 
+export const reschedulePatientAppointmentHandler = async (req: Request, res: Response) => {
+  return res.json({ success: true, data: await PatientPortalService.rescheduleAppointment(requirePatientId(req), param(req, "id"), req.body) });
+};
+
 export const getPatientAppointmentHandler = async (req: Request, res: Response) => {
   return res.json({ success: true, data: await PatientPortalService.getAppointment(requirePatientId(req), param(req, "id")) });
 };

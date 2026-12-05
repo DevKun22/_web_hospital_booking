@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
@@ -5,6 +7,8 @@ import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
 import 'package:hospital_booking_mobile/features/appointments/data/appointments_repository.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
+import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
+import 'package:hospital_booking_mobile/features/booking/domain/booking_catalog.dart';
 
 import 'package:hospital_booking_mobile/core/state/patient_list_controller.dart';
 import 'package:hospital_booking_mobile/core/state/patient_list_page.dart';
@@ -27,6 +31,16 @@ final appointmentDetailProvider = FutureProvider.autoDispose
       );
     });
 
+/// Giờ trống của một bác sĩ trong một ngày, cho bảng đổi lịch.
+typedef RescheduleSlotsKey = ({String doctorId, String date});
+
+final rescheduleSlotsProvider = FutureProvider.autoDispose
+    .family<List<BookingSlot>, RescheduleSlotsKey>(
+      (ref, key) => ref
+          .watch(bookingCatalogRepositoryProvider)
+          .fetchAvailableSlots(doctorId: key.doctorId, date: key.date),
+    );
+
 typedef AppointmentsState = PatientListState<PatientAppointment>;
 
 class AppointmentsController extends PatientListController<PatientAppointment> {
@@ -43,6 +57,20 @@ class AppointmentsController extends PatientListController<PatientAppointment> {
 
   @override
   String idOf(PatientAppointment item) => item.id;
+
+  /// Đổi giờ rồi tải lại danh sách (lịch cũ đóng, lịch mới xuất hiện); lỗi ném ra để bảng đổi lịch hiện tại chỗ.
+  Future<PatientAppointment> reschedule({
+    required String id,
+    required String timeSlotId,
+    String? reason,
+  }) async {
+    final created = await ref
+        .read(appointmentsRepositoryProvider)
+        .reschedule(id: id, timeSlotId: timeSlotId, reason: reason);
+    ref.invalidate(appointmentDetailProvider(id));
+    unawaited(refresh());
+    return created;
+  }
 
   Future<bool> cancel({required String id, required String reason}) async {
     if (patientId == null || state.busyItemId != null) return false;

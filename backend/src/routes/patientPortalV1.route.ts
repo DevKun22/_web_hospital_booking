@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   cancelPatientAppointmentHandler,
+  reschedulePatientAppointmentHandler,
   confirmPatientAccountDeletionHandler,
   requestPatientAccountDeletionHandler,
   downloadPatientMedicalFileHandler,
@@ -26,6 +27,7 @@ import {
 import {
   patientAccountDeletionConfirmSchema,
   patientCancelAppointmentSchema,
+  patientRescheduleAppointmentSchema,
   patientDependentCreateSchema,
   patientDependentUpdateSchema,
   patientProfileUpdateSchema,
@@ -66,6 +68,7 @@ router.delete("/dependents/:id", archivePatientDependentHandler);
 router.get("/appointments", listPatientAppointmentsHandler);
 router.get("/appointments/:id", getPatientAppointmentHandler);
 router.post("/appointments/:id/cancel", validate(patientCancelAppointmentSchema), cancelPatientAppointmentHandler);
+router.post("/appointments/:id/reschedule", validate(patientRescheduleAppointmentSchema), reschedulePatientAppointmentHandler);
 router.get("/appointments/:id/review", getPatientAppointmentReviewHandler);
 router.post(
   "/appointments/:id/review",

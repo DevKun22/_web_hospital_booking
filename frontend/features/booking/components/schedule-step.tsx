@@ -1,8 +1,9 @@
 "use client";
 
-import { Check, Loader2 } from "lucide-react";
+import { Loader2 } from "lucide-react";
 import { groupSlotsByPeriod } from "@/features/booking/dates";
 import { MonthCalendar } from "@/features/booking/components/month-calendar";
+import { SlotPicker } from "@/features/booking/components/slot-picker";
 import { StepFrame } from "@/features/booking/components/step-frame";
 import { todayInVietnam } from "@/features/booking/model";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
@@ -52,33 +53,7 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
               </div>
             ) : groups.length ? (
               <div className="mt-2 space-y-4">
-                {groups.map((group) => (
-                  <div key={group.key}>
-                    <p className="text-sm font-medium text-[var(--public-muted)]">{group.label}</p>
-                    <div className="mt-1.5 grid grid-cols-3 gap-2" role="radiogroup" aria-label={group.label}>
-                      {group.slots.map((slot) => {
-                        const selected = draft.timeSlotId === slot.id;
-                        return (
-                          <button
-                            key={slot.id}
-                            type="button"
-                            role="radio"
-                            aria-checked={selected}
-                            onClick={() => dispatch({ type: "slot_chosen", slot })}
-                            className={`relative inline-flex min-h-11 items-center justify-center rounded-lg border text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)] ${
-                              selected
-                                ? "border-[var(--public-solid)] bg-[var(--public-solid)] text-[var(--public-on-solid)]"
-                                : "border-[var(--public-border)] bg-[var(--public-surface)] text-[var(--public-ink)] hover:border-[var(--public-primary)] hover:bg-[var(--public-primary-soft)]"
-                            }`}
-                          >
-                            {selected ? <Check className="absolute left-2 h-4 w-4" aria-hidden="true" /> : null}
-                            {formatTime(slot.startTime)}
-                          </button>
-                        );
-                      })}
-                    </div>
-                  </div>
-                ))}
+                <SlotPicker slots={slots} selectedId={draft.timeSlotId} onPick={(slot) => dispatch({ type: "slot_chosen", slot })} />
                 <p className="text-sm text-[var(--public-text-soft)]">
                   {chosen ? <>Đã chọn <strong className="font-semibold tabular-nums text-[var(--public-ink)]">{formatTime(chosen.startTime)}</strong>. Bấm giờ khác để đổi.</> : "Bấm vào một giờ để chọn."}
                 </p>

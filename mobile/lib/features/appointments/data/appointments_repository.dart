@@ -40,6 +40,22 @@ class AppointmentsRepository {
     });
   }
 
+  /// Người khám tự đổi giờ; trả về lịch MỚI (mã mới), lịch cũ chuyển sang đã đổi.
+  Future<PatientAppointment> reschedule({
+    required String id,
+    required String timeSlotId,
+    String? reason,
+  }) async {
+    return guardApi(() async {
+      final note = reason?.trim() ?? '';
+      final response = await _dio.post<dynamic>(
+        '/me/appointments/$id/reschedule',
+        data: {'timeSlotId': timeSlotId, if (note.isNotEmpty) 'reason': note},
+      );
+      return PatientAppointment.fromJson(requireDataMap(response.data));
+    });
+  }
+
   Future<PatientAppointment> cancel({
     required String id,
     required String reason,

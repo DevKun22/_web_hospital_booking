@@ -1,6 +1,8 @@
 import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
 import { isSlotStartInPastVietnamTime } from "../../utils/time.js";
+import BookingLimits from "./bookingLimits.js";
+import PatientReschedule from "./patientReschedule.js";
 import InvoiceService from "../invoice.service.js";
 import MedicalRecordService from "../medicalRecord.service.js";
 import NotificationService from "../notification.service.js";
@@ -100,6 +102,8 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
   ) {
     const reason = input.reason.trim();
     const transition = await prisma.$transaction(async (tx) => {
+      // Người khám tự đổi: khóa theo tài khoản trước khi đọc, để hai yêu cầu đồng thời không cùng vượt số lượt hay trùng giờ.
+      if (actor.role === "PATIENT") await BookingLimits.lockAccount(tx, actor.userId);
       const current = await tx.appointment.findFirst({
         where: {
           ...this.getActorScopedAppointmentWhere(id, actor),
@@ -141,6 +145,8 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
           "APPOINTMENT_SLOT_CONFLICT",
         );
       }
+
+      if (actor.role === "PATIENT") await PatientReschedule.assertAllowed(tx, current, targetSlot);
 
       const reserved = await tx.doctorTimeSlot.updateMany({
         where: {

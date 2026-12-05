@@ -31,6 +31,20 @@ export function useCancelAppointment(onDone?: () => void) {
   });
 }
 
+export function useRescheduleAppointment(id: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (input: { timeSlotId: string; reason?: string }) => portalApi.rescheduleAppointment(id, input),
+    onSuccess: async () => {
+      // Lịch cũ đóng, lịch mới xuất hiện: danh sách, chi tiết và tổng quan đều đổi.
+      await Promise.all([
+        client.invalidateQueries({ queryKey: portalKeys.appointments }),
+        client.invalidateQueries({ queryKey: portalKeys.overview }),
+      ]);
+    },
+  });
+}
+
 export const useAppointmentReview = (id: string) =>
   useQuery({ queryKey: portalKeys.appointmentReview(id), queryFn: () => portalApi.appointmentReview(id), staleTime: 60_000 });
 
