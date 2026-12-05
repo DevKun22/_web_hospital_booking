@@ -14,13 +14,13 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { PublicGlobalSearch } from "@/components/public/public-global-search";
+import { HeaderSearch } from "@/components/public/header-search";
 import { PatientLoginDialog } from "@/components/patient/patient-login-dialog";
 import { MobileSheet } from "@/components/public/mobile-sheet";
 import { ServiceNavInline, ServiceNavProgress, useServiceNav } from "@/components/public/public-sub-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { HeaderAccount, MobileAccountRow } from "@/components/public/header-account";
-import { loadOptionalPatientSession, PATIENT_APPOINTMENTS_PATH, patientSessionQueryKey } from "@/lib/patient-session-client";
+import { loadOptionalPatientSession, PATIENT_APPOINTMENTS_PATH, patientLookupLink, patientSessionQueryKey } from "@/lib/patient-session-client";
 import { openPublicChatbot } from "@/lib/public-ui-events";
 import { handleSamePageClick } from "@/lib/scroll-top";
 import { useTheme } from "@/lib/theme";
@@ -58,6 +58,15 @@ function PrimaryNavLink({ item, pathname, suppressHome = false }: { item: { href
   );
 }
 
+/** Kính lúp xoay thành dấu đóng khi khung tìm kiếm mở. */
+function SearchToggleIcon({ open }: { open: boolean }) {
+  return (
+    <span className={`inline-flex transition-transform duration-300 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}>
+      {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
+    </span>
+  );
+}
+
 /** Nút đổi giao diện sáng/tối cho thanh phụ nền xanh (nút dùng chung có nền sáng nên không hợp ở đây). */
 function TopBarThemeButton() {
   const { theme, toggleTheme } = useTheme();
@@ -84,7 +93,14 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
   const serviceNav = useServiceNav(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
-  const searchRef = useRef<HTMLDivElement | null>(null);
+  const headerRef = useRef<HTMLElement | null>(null);
+  // Mép dưới thanh đầu trang lúc mở, để khung tìm kiếm nằm ngay dưới và thanh vẫn bấm được.
+  const [searchTop, setSearchTop] = useState(0);
+  const openSearch = useCallback(() => {
+    setSearchTop(Math.max(0, Math.round(headerRef.current?.getBoundingClientRect().bottom ?? 0)));
+    setSearchOpen(true);
+  }, []);
+  const closeSearch = useCallback(() => setSearchOpen(false), []);
   const patientSessionQuery = useQuery({
     queryKey: patientSessionQueryKey,
     queryFn: loadOptionalPatientSession,
@@ -92,6 +108,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
+  const lookup = patientLookupLink(patientSessionQuery.data);
   // Popup đăng nhập mở từ "Tra cứu lịch hẹn"; đăng nhập xong thì vào danh sách lịch hẹn.
   const router = useRouter();
   const [loginOpen, setLoginOpen] = useState(false);
@@ -114,16 +131,18 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
     return () => document.documentElement.classList.remove("public-menu-open");
   }, [mobileOpen]);
 
-  // Ô tìm kiếm mở ra thì đưa con trỏ vào ô nhập; Esc đóng lại.
+  // Phím "/" mở nhanh khung tìm kiếm khi đang không gõ vào ô nào.
   useEffect(() => {
-    if (!searchOpen) return;
-    searchRef.current?.querySelector("input")?.focus();
-    const closeOnEscape = (event: KeyboardEvent) => {
-      if (event.key === "Escape") setSearchOpen(false);
+    const onKeyDown = (event: KeyboardEvent) => {
+      if (event.key !== "/" || event.ctrlKey || event.metaKey || event.altKey) return;
+      const target = event.target as HTMLElement | null;
+      if (target?.closest("input, textarea, select, [contenteditable='true'], [role='dialog']")) return;
+      event.preventDefault();
+      openSearch();
     };
-    window.addEventListener("keydown", closeOnEscape);
-    return () => window.removeEventListener("keydown", closeOnEscape);
-  }, [searchOpen]);
+    window.addEventListener("keydown", onKeyDown);
+    return () => window.removeEventListener("keydown", onKeyDown);
+  }, [openSearch]);
 
   useEffect(() => {
     const timer = window.setTimeout(() => setSearchOpen(false), 0);
@@ -167,7 +186,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
         </div>
       </div>
 
-      <header className="sticky top-0 z-[var(--z-header)] border-b border-[var(--public-border)] bg-[var(--public-surface)] shadow-[0_1px_0_rgba(23,43,77,0.05)] backdrop-blur-xl">
+      <header ref={headerRef} className="sticky top-0 z-[var(--z-header)] border-b border-[var(--public-border)] bg-[var(--public-surface)] shadow-[0_1px_0_rgba(23,43,77,0.05)] backdrop-blur-xl">
         <div className="ui-container flex min-h-14 items-center gap-3 py-1.5 xl:min-h-[4.25rem] xl:gap-6 xl:py-2">
           <Link href="/" onClick={(event) => { setMobileOpen(false); handleSamePageClick(event, pathname, "/"); }} className="group flex shrink-0 items-center" aria-label={`${BRAND_NAME} - Trang chủ`}>
             <BrandLogo variant="horizontal" size="md" />
@@ -181,13 +200,13 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
           <div className="ml-auto hidden items-center gap-1.5 xl:flex">
             <button
               type="button"
-              onClick={() => setSearchOpen((current) => !current)}
+              onClick={() => (searchOpen ? closeSearch() : openSearch())}
               aria-label={searchOpen ? "Đóng ô tìm kiếm" : "Tìm bác sĩ, chuyên khoa, gói khám"}
               aria-expanded={searchOpen}
               aria-controls="public-header-search"
               className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--public-text-soft)] transition hover:bg-[var(--public-surface-muted)] hover:text-[var(--public-primary)]"
             >
-              {searchOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
+              <SearchToggleIcon open={searchOpen} />
             </button>
             <HeaderAccount user={patientSessionQuery.data} pending={patientSessionQuery.isPending} onLookup={onLookupClick} />
             <Link
@@ -201,13 +220,13 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
           <div className="ml-auto flex items-center gap-1.5 xl:hidden">
             <button
               type="button"
-              onClick={() => setSearchOpen((current) => !current)}
+              onClick={() => (searchOpen ? closeSearch() : openSearch())}
               aria-label={searchOpen ? "Đóng ô tìm kiếm" : "Tìm bác sĩ, chuyên khoa, gói khám"}
               aria-expanded={searchOpen}
               aria-controls="public-header-search"
               className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--public-text-soft)] transition hover:bg-[var(--public-surface-muted)]"
             >
-              {searchOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
+              <SearchToggleIcon open={searchOpen} />
             </button>
             <button
               type="button"
@@ -223,16 +242,6 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
         </div>
 
         <ServiceNavProgress home={serviceNav.home} />
-
-        {searchOpen ? (
-          <div id="public-header-search" ref={searchRef} className="border-t border-[var(--public-border)] bg-[var(--public-surface-muted)]">
-            <div className="ui-container py-3">
-              <div className="mx-auto max-w-2xl">
-                <PublicGlobalSearch compact />
-              </div>
-            </div>
-          </div>
-        ) : null}
 
       </header>
 
@@ -281,6 +290,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
           </div>
         </nav>
       </MobileSheet>
+      <HeaderSearch open={searchOpen} top={searchTop} onClose={closeSearch} lookupHref={lookup.href} onLookup={onLookupClick} />
       <PatientLoginDialog
         open={loginOpen}
         onClose={closeLogin}

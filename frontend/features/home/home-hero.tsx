@@ -93,7 +93,7 @@ export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pi
       </p>
 
       <div className="relative z-20 mt-6 max-w-xl">
-        <PublicGlobalSearch large />
+        <PublicGlobalSearch />
         {chips.length ? (
           <p className="mt-3 hidden flex-wrap items-center gap-2 text-sm text-white/90 sm:flex">
             <span>Gợi ý:</span>

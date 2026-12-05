@@ -90,6 +90,11 @@ const server = http.createServer(async (req, res) => {
     if (route === "/doctors/catalog")
       // Mỗi bác sĩ có một giờ gần nhất ngày mai, để thẻ có nút đặt lịch như dữ liệu thật.
       return reply(200, { success: true, data: { items: bootstrap.data.doctors.map((doctor) => ({ ...doctor, todayAvailableSlots: [], nextAvailableSlot: { id: "slot-0800", date: `${dayFromNow(1)}T00:00:00.000Z`, startTime: "08:00" } })), pagination: { page: 1, limit: 12, total: bootstrap.data.doctors.length, totalPages: 1 } } });
+    if (route === "/search") {
+      const q = (url.searchParams.get("q") || "").toLowerCase();
+      const items = bootstrap.data.departments.filter((item) => item.name.toLowerCase().includes(q)).map((item) => ({ id: item.id, type: "department", title: item.name, url: `/chuyen-khoa/${item.slug}`, source: "postgres" }));
+      return reply(200, { success: true, data: { items, source: "postgres" } });
+    }
     if (route === "/facilities") return reply(200, facilities);
     const doctorDetail = route.match(/^\/doctors\/([^/]+)$/);
     const found = doctorDetail && bootstrap.data.doctors.find((doctor) => doctor.id === doctorDetail[1] || doctor.slug === doctorDetail[1]);
