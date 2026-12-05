@@ -16,13 +16,14 @@ import { MEDIA_RATIO } from "@/lib/media-ratio";
 const AUTOPLAY_MS = 6500;
 const DRAG_THRESHOLD_PX = 50;
 
-export function HomeHeroSlider({ banners }: { banners: Banner[] }) {
+export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlide?: (index: number) => void }) {
   const slides = banners.slice(0, 5);
   const count = slides.length;
   const [index, setIndex] = useState(0);
   const [hovering, setHovering] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
+  const [hidden, setHidden] = useState(false);
   const dragStart = useRef<{ x: number; id: number } | null>(null);
   const didDrag = useRef(false);
 
@@ -34,8 +35,17 @@ export function HomeHeroSlider({ banners }: { banners: Banner[] }) {
     return () => query.removeEventListener("change", sync);
   }, []);
 
+  // Thẻ trình duyệt bị ẩn thì dừng, quay lại thì chạy tiếp.
+  useEffect(() => {
+    const sync = () => setHidden(document.hidden);
+    document.addEventListener("visibilitychange", sync);
+    return () => document.removeEventListener("visibilitychange", sync);
+  }, []);
+
+  useEffect(() => onSlide?.(index), [index, onSlide]);
+
   const go = useCallback((next: number) => setIndex(((next % count) + count) % count), [count]);
-  const paused = hovering || reducedMotion || count < 2;
+  const paused = hovering || hidden || reducedMotion || count < 2;
 
   useEffect(() => {
     if (paused) return;
@@ -183,7 +193,11 @@ export function HomeHeroSlider({ banners }: { banners: Banner[] }) {
                   aria-current={dotIndex === index}
                   className="inline-flex h-7 w-7 items-center justify-center"
                 >
-                  <span className={`block h-2 rounded-full transition-all ${dotIndex === index ? "w-6 bg-[var(--public-solid)]" : "w-2 bg-[var(--public-border)]"}`} />
+                  <span className={`relative block h-2 overflow-hidden rounded-full transition-all ${dotIndex === index ? "w-8 bg-[var(--public-primary-soft)]" : "w-2 bg-[var(--public-border)]"}`}>
+                    {dotIndex === index ? (
+                      <span key={`${index}-${paused}`} className={`absolute inset-0 origin-left bg-[var(--public-solid)] ${paused ? "" : "hero-progress"}`} style={{ animationDuration: `${AUTOPLAY_MS}ms` }} />
+                    ) : null}
+                  </span>
                 </button>
               </li>
             ))}

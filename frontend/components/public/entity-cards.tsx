@@ -12,6 +12,7 @@ import type { ArticleSummary, DoctorProfile, MedicalPackage } from "@/lib/types"
 const timeOf = (value: string) => value.slice(0, 5);
 const dateOf = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "");
 const SLOT_CHIPS = 2;
+const SLOT_CHIP = "inline-flex min-h-8 items-center rounded-full border border-[var(--public-success)] px-2.5 text-sm font-medium tabular-nums text-[var(--public-success)] hover:bg-[var(--public-success-soft)]";
 
 // Màu theo ý nghĩa, dùng chung mọi thẻ: xanh lá là sẵn sàng, vàng cam là sao và nổi bật, xanh dương là thông tin, xám là không có.
 const Rating = ({ value, count, extra }: { value: number; count: number; extra?: string }) => (
@@ -51,15 +52,17 @@ export function DoctorEntityCard({ doctor, today }: { doctor: DoctorProfile; tod
         slots ? (
           <>
             {todaySlots.slice(0, SLOT_CHIPS).map((slot) => (
-              <Link key={slot.id} href={action.slotHref(today, slot.id)} className="inline-flex min-h-8 items-center rounded-full border border-[var(--public-success)] px-2.5 text-sm font-medium tabular-nums text-[var(--public-success)] hover:bg-[var(--public-success-soft)]">{timeOf(slot.startTime)}</Link>
+              <Link key={slot.id} href={action.slotHref(today, slot.id)} className={SLOT_CHIP}>{timeOf(slot.startTime)}</Link>
             ))}
             {slots > SLOT_CHIPS ? <span className="inline-flex min-h-8 items-center px-1 text-sm text-[var(--public-muted)]">+{slots - SLOT_CHIPS}</span> : null}
           </>
+        ) : next ? (
+          <Link href={action.slotHref(next.date.slice(0, 10), next.id)} aria-label={`Đặt giờ ${timeOf(next.startTime)} ngày ${formatShortDate(next.date)}`} className={SLOT_CHIP}>{timeOf(next.startTime)}</Link>
         ) : null
       }
       highlight={
         slots ? <Ready>Còn {slots} giờ hôm nay</Ready>
-        : next ? <span className="inline-flex items-center gap-1.5 text-[var(--public-info)]"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Gần nhất {timeOf(next.startTime)}, {formatShortDate(next.date)}</span>
+        : next ? <span className="inline-flex items-center gap-1.5 text-[var(--public-info)]"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Gần nhất ngày {formatShortDate(next.date)}</span>
         : <Nothing>Chưa có lịch trống</Nothing>
       }
       cta={slots || next ? { label: action.label, href: action.href } : { label: "Xem hồ sơ" }}
