@@ -124,6 +124,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
           startTime: true,
           endTime: true,
           status: true,
+          facilityId: true,
           appointment: { select: { id: true } },
         },
       });
@@ -226,6 +227,10 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
           bhytDiscount: current.bhytDiscount,
           finalAmount: current.finalAmount,
           patientId: current.patientId,
+          // Giữ đúng người khám: thiếu trường này thì lịch của người thân biến thành của chủ tài khoản.
+          dependentProfileId: current.dependentProfileId,
+          // Nơi khám đi theo khung giờ mới, như khi đặt lịch.
+          facilityId: targetSlot.facilityId,
           doctorId: current.doctorId,
           departmentId: current.departmentId,
           packageId: current.packageId,
