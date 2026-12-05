@@ -11,6 +11,7 @@ import {
 } from "./publicCatalogEligibility.js";
 import PackageService from "./package.service.js";
 import PublicDoctorService from "./publicDoctor.service.js";
+import BookingWindowService from "./bookingWindow.service.js";
 
 const publicDepartmentSelect = {
   id: true,
@@ -44,7 +45,7 @@ const catalogScore = (item: CatalogItem) =>
 // Phần nặng của danh mục: mọi khoa đang hoạt động kèm số bác sĩ nhận lịch, số gói, giờ trống và điểm đánh giá.
 // Kết quả không phụ thuộc câu tìm hay trang nên đệm chung một bản (xem catalogCache).
 const loadDepartmentCatalog = async () => {
-  const slotWhere = buildFeaturedSlotWhere();
+  const slotWhere = buildFeaturedSlotWhere(await BookingWindowService.current());
   const doctorWhere = publicBookableDoctorWhere(slotWhere);
   const packageWhere: Prisma.PackageWhereInput = {
     isActive: true,
@@ -154,7 +155,7 @@ class PublicDepartmentService {
     }
 
     if (query.featured) {
-      const slotWhere = buildFeaturedSlotWhere();
+      const slotWhere = buildFeaturedSlotWhere(await BookingWindowService.current());
       const doctorWhere = publicBookableDoctorWhere(slotWhere);
       const packageWhere: Prisma.PackageWhereInput = {
         isActive: true,
@@ -275,7 +276,7 @@ class PublicDepartmentService {
 
   async getOverviewBySlug(slug: string) {
     const department = await this.getBySlug(slug);
-    const slotWhere = buildFeaturedSlotWhere();
+    const slotWhere = buildFeaturedSlotWhere(await BookingWindowService.current());
     const doctorWhere: Prisma.DoctorProfileWhereInput = {
       ...publicBookableDoctorWhere(slotWhere),
       departmentId: department.id,

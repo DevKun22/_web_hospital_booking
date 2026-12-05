@@ -11,6 +11,8 @@ class BookingFailureHints {
       'DUPLICATE_SAME_DAY',
       'TIME_OVERLAP',
       'SLOT_UNAVAILABLE',
+      'BOOKING_NOT_OPEN',
+      'BOOKING_TOO_SOON',
     }.contains(code),
     appointments: const {
       'DUPLICATE_SAME_DAY',

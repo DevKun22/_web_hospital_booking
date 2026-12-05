@@ -1,35 +1,33 @@
 import { Prisma } from "../../generated/prisma/client.js";
-import { getVietnamNowParts, parseDateOnly } from "../utils/time.js";
+import type { BookingWindow } from "../utils/bookingWindow.js";
 
 const FEATURED_AVAILABILITY_DAYS = 14;
 
-// Cửa sổ "còn giờ trống": hôm nay sau giờ hiện tại và các ngày tới trong availabilityDays. Một nguồn duy nhất cho cả
-// bộ lọc Prisma lẫn truy vấn SQL thô.
-export const getFeaturedAvailabilityWindow = (availabilityDays = FEATURED_AVAILABILITY_DAYS) => {
-  const vietnamNow = getVietnamNowParts();
-  const today = parseDateOnly(vietnamNow.date);
-  const tomorrow = new Date(today);
-  tomorrow.setUTCDate(tomorrow.getUTCDate() + 1);
-  const endExclusive = new Date(today);
-  endExclusive.setUTCDate(endExclusive.getUTCDate() + availabilityDays);
-  return { today, nowTime: vietnamNow.time, tomorrow, endExclusive };
+// Cửa sổ "còn giờ trống": từ mốc đặt sớm nhất và trong availabilityDays, không vượt quá ngày đang mở đặt.
+// Một nguồn duy nhất cho cả bộ lọc Prisma lẫn truy vấn SQL thô.
+export const getFeaturedAvailabilityWindow = (window: BookingWindow, availabilityDays = FEATURED_AVAILABILITY_DAYS) => {
+  const days = Math.min(availabilityDays, window.openDays);
+  const endExclusive = new Date(window.today.getTime() + days * 86_400_000);
+  const afterEarliest = new Date(window.earliestDate.getTime() + 86_400_000);
+  return { earliestDate: window.earliestDate, earliestTime: window.earliestTime, afterEarliest, endExclusive };
 };
 
 export const buildFeaturedSlotWhere = (
+  window: BookingWindow,
   availabilityDays = FEATURED_AVAILABILITY_DAYS,
 ): Prisma.DoctorTimeSlotWhereInput => {
-  const { today, nowTime, tomorrow, endExclusive } = getFeaturedAvailabilityWindow(availabilityDays);
+  const { earliestDate, earliestTime, afterEarliest, endExclusive } = getFeaturedAvailabilityWindow(window, availabilityDays);
 
   return {
     status: "AVAILABLE",
     OR: [
       {
-        date: today,
-        startTime: { gt: nowTime },
+        date: { equals: earliestDate, lt: endExclusive },
+        startTime: { gt: earliestTime },
       },
       {
         date: {
-          gte: tomorrow,
+          gte: afterEarliest,
           lt: endExclusive,
         },
       },
@@ -38,7 +36,7 @@ export const buildFeaturedSlotWhere = (
 };
 
 export const publicBookableDoctorWhere = (
-  slotWhere = buildFeaturedSlotWhere(),
+  slotWhere: Prisma.DoctorTimeSlotWhereInput,
 ): Prisma.DoctorProfileWhereInput => ({
   isAvailable: true,
   user: { isActive: true },

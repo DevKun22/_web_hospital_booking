@@ -5,6 +5,7 @@ import { getVietnamNowParts, parseDateOnly } from "../../utils/time.js";
 import type { ChatBookingDraft, ChatIntent } from "./chatbot.types.js";
 import type { NLUCatalog } from "./ai/nlu.service.js";
 import { getRuntimeConfig } from "../../config/runtimeConfig.js";
+import BookingWindowService from "../bookingWindow.service.js";
 
 export type ChatbotContext = {
   departments: {
@@ -270,12 +271,13 @@ class ChatbotContextService {
   private async getAvailableSlots(draft: ChatBookingDraft): Promise<ChatbotContext["availableSlots"]> {
     const now = getVietnamNowParts();
     const today = now.date;
+    const window = await BookingWindowService.current();
     const requestedDate = draft.date && draft.date >= today ? draft.date : undefined;
     // Lọc buổi, giờ và giờ đã qua NGAY TRONG TRUY VẤN rồi mới giới hạn số dòng: lọc sau `take` từng làm mất hết lịch buổi chiều
     // (20 khung đầu ngày toàn buổi sáng). Giờ lưu dạng chuỗi HH:mm đủ hai chữ số nên so sánh chuỗi đúng thứ tự thời gian.
     const periodFilter = draft.preferredTime ? {} : startTimeOfPeriod(draft.timePeriod);
     const notPast: Prisma.DoctorTimeSlotWhereInput = {
-      OR: [{ date: { gt: parseDateOnly(today) } }, { date: parseDateOnly(today), startTime: { gt: now.time } }],
+      OR: [{ date: { gt: window.earliestDate } }, { date: window.earliestDate, startTime: { gt: window.earliestTime } }],
     };
     const baseWhere: Prisma.DoctorTimeSlotWhereInput = {
       ...(draft.doctorId ? { doctorId: draft.doctorId } : {}),
@@ -287,7 +289,7 @@ class ChatbotContextService {
         user: { isActive: true },
       },
       ...(Object.keys(periodFilter).length ? { startTime: periodFilter } : {}),
-      AND: [notPast],
+      AND: [notPast, { date: { lte: window.lastDate } }],
     };
 
     const findSlots = (date: Date | { gte: Date }, take: number) =>

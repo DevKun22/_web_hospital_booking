@@ -40,7 +40,7 @@ import {
   publicSiteSettingsRouter,
 } from "./siteSettings.route.js";
 import uploadRouter from "./upload.route.js";
-import { patientCapabilitiesHandler } from "../controllers/patientPortalV1.controller.js";
+import { bookingWindowHandler, patientCapabilitiesHandler } from "../controllers/patientPortalV1.controller.js";
 import patientAuthRouter from "./patientAuthV1.route.js";
 import patientNotificationRouter from "./patientNotification.route.js";
 import patientPortalRouter from "./patientPortalV1.route.js";
@@ -48,6 +48,7 @@ import patientPortalRouter from "./patientPortalV1.route.js";
 const router = Router();
 
 router.get("/capabilities", patientCapabilitiesHandler);
+router.get("/booking-window", bookingWindowHandler);
 // Nội dung chuyên khoa, bác sĩ, gói khám, hỏi đáp, thông tin cơ sở và chính sách đặt lịch là nguồn của kho tri thức chatbot: sửa xong thì nạp lại.
 router.use(
   ["/dashboard/departments", "/dashboard/doctors", "/dashboard/packages", "/dashboard/faqs", "/dashboard/site-settings", "/dashboard/policy", "/dashboard/legal"],

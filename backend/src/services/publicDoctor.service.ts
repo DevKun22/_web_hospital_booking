@@ -1,8 +1,8 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import { databaseSchema, prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
-import { getVietnamNowParts, parseDateOnly } from "../utils/time.js";
 import { buildFeaturedSlotWhere, getFeaturedAvailabilityWindow } from "./publicCatalogEligibility.js";
+import BookingWindowService from "./bookingWindow.service.js";
 
 const doctorTimeSlotTable = Prisma.raw(`"${databaseSchema}"."DoctorTimeSlot"`);
 
@@ -83,7 +83,7 @@ class PublicDoctorService {
   // sĩ: `distinct` của Prisma chạy trong bộ nhớ nên bản cũ kéo về mọi khung giờ trống (hàng nghìn dòng) trên mỗi lần mở trang chủ.
   private async earliestSlotPerDoctor(doctorIds: string[], limit: number) {
     if (doctorIds.length === 0) return [];
-    const { today, nowTime, tomorrow, endExclusive } = getFeaturedAvailabilityWindow();
+    const { earliestDate, earliestTime, afterEarliest, endExclusive } = getFeaturedAvailabilityWindow(await BookingWindowService.current());
 
     return prisma.$queryRaw<
       Array<{ id: string; doctorId: string; date: Date; startTime: string; endTime: string }>
@@ -95,8 +95,8 @@ class PublicDoctorService {
         WHERE slot."doctorId" IN (${Prisma.join(doctorIds)})
           AND slot."status" = 'AVAILABLE'
           AND (
-            (slot."date" = ${today} AND slot."startTime" > ${nowTime})
-            OR (slot."date" >= ${tomorrow} AND slot."date" < ${endExclusive})
+            (slot."date" = ${earliestDate} AND slot."date" < ${endExclusive} AND slot."startTime" > ${earliestTime})
+            OR (slot."date" >= ${afterEarliest} AND slot."date" < ${endExclusive})
           )
         ORDER BY slot."doctorId", slot."date", slot."startTime"
       ) AS earliest
@@ -212,7 +212,7 @@ class PublicDoctorService {
       ? {
           AND: [
             baseWhere,
-            { timeSlots: { some: buildFeaturedSlotWhere(1) } },
+            { timeSlots: { some: buildFeaturedSlotWhere(await BookingWindowService.current(), 1) } },
           ],
         }
       : baseWhere;
@@ -240,7 +240,7 @@ class PublicDoctorService {
         where: {
           AND: [
             baseWhere,
-            { timeSlots: { some: buildFeaturedSlotWhere(1) } },
+            { timeSlots: { some: buildFeaturedSlotWhere(await BookingWindowService.current(), 1) } },
           ],
         },
       }),
@@ -303,8 +303,7 @@ class PublicDoctorService {
     if (doctors.length === 0) return [];
 
     const doctorIds = doctors.map((doctor) => doctor.id);
-    const vietnamNow = getVietnamNowParts();
-    const today = parseDateOnly(vietnamNow.date);
+    const bookingWindow = await BookingWindowService.current();
     const [reviewAggregates, availableSlots] = await Promise.all([
       prisma.review.groupBy({
         by: ["doctorId"],
@@ -318,9 +317,8 @@ class PublicDoctorService {
       prisma.doctorTimeSlot.findMany({
         where: {
           doctorId: { in: doctorIds },
-          date: today,
-          startTime: { gt: vietnamNow.time },
-          status: "AVAILABLE",
+          // Giờ còn đặt được trong hôm nay (đã trừ thời gian đặt trước tối thiểu).
+          ...buildFeaturedSlotWhere(bookingWindow, 1),
         },
         select: {
           id: true,

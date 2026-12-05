@@ -22,6 +22,9 @@ export const POLICY_LIMITS = {
   cancelBurstLimit: { min: 1, max: 20 },
   // Số lần người khám tự đổi giờ trên một lịch; 0 = tắt đổi giờ trực tuyến.
   maxPatientReschedules: { min: 0, max: 5 },
+  // Khoảng đặt trực tuyến: số ngày đang mở (tính cả hôm nay, khung giờ tự sinh theo số này) và đặt trước tối thiểu.
+  bookingOpenDays: { min: 7, max: 60 },
+  bookingMinLeadMinutes: { min: 0, max: 1440 },
 } as const;
 
 type PolicyKey = keyof typeof POLICY_LIMITS;
@@ -38,6 +41,8 @@ const getPolicyDefaults = (env: NodeJS.ProcessEnv = process.env): Policy => ({
   maxActiveWithDependents: 8,
   cancelBurstLimit: 5,
   maxPatientReschedules: 2,
+  bookingOpenDays: 14,
+  bookingMinLeadMinutes: 0,
 });
 
 const isValid = (key: PolicyKey, value: unknown): value is number =>

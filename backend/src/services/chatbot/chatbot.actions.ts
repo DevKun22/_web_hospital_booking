@@ -1,5 +1,6 @@
 import { prisma } from "../../config/prisma.js";
-import { isSlotStartInPastVietnamTime } from "../../utils/time.js";
+import { isOpenForBooking } from "../../utils/bookingWindow.js";
+import BookingWindowService from "../bookingWindow.service.js";
 import type {
   ChatBookingDraft,
   SuggestedAction,
@@ -217,7 +218,7 @@ class ChatbotActionService {
       where: { id: timeSlotId, status: "AVAILABLE", appointment: { is: null } },
       select: { date: true, startTime: true },
     });
-    return Boolean(slot) && !isSlotStartInPastVietnamTime(slot!.date, slot!.startTime);
+    return Boolean(slot) && isOpenForBooking(await BookingWindowService.current(), slot!.date, slot!.startTime);
   }
 }
 

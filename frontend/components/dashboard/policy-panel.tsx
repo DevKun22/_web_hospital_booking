@@ -13,7 +13,9 @@ type PolicyKey =
   | "maxActiveAppointments"
   | "maxActiveWithDependents"
   | "cancelBurstLimit"
-  | "maxPatientReschedules";
+  | "maxPatientReschedules"
+  | "bookingOpenDays"
+  | "bookingMinLeadMinutes";
 
 type PolicyData = {
   policy: Record<PolicyKey, number>;
@@ -21,6 +23,8 @@ type PolicyData = {
 };
 
 const fields: { key: PolicyKey; label: string; hint: string; unit: string }[] = [
+  { key: "bookingOpenDays", label: "Số ngày mở đặt lịch", hint: "Tính cả hôm nay. Khung giờ tự sinh theo số này.", unit: "ngày" },
+  { key: "bookingMinLeadMinutes", label: "Đặt trước giờ khám tối thiểu", hint: "0 = đặt được đến sát giờ.", unit: "phút" },
   { key: "bookingHoldMinutes", label: "Giữ chỗ chờ xác thực OTP", hint: "Hết hạn thì khung giờ được trả lại.", unit: "phút" },
   { key: "reminderLeadMinutes", label: "Nhắc lịch trước giờ khám", hint: "Thời điểm gửi thông báo nhắc.", unit: "phút" },
   { key: "patientCancelCutoffHours", label: "Hạn chót người khám tự hủy", hint: "0 = cho hủy đến sát giờ khám.", unit: "giờ trước giờ khám" },
