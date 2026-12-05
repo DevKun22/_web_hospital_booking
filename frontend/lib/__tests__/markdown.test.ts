@@ -38,6 +38,16 @@ test("in đậm, in nghiêng và liên kết an toàn; liên kết nguy hiểm c
   assert.equal(nodes.some((node) => node.type === "text" && node.text === "lừa"), true);
 });
 
+test("ảnh: chỉ dựng ảnh của kho hệ thống đứng riêng một dòng, kèm mô tả", () => {
+  const blocks = parseMarkdown(
+    ["Mở đầu", "![Hình một](https://res.cloudinary.com/a/1.jpg)", "", "![Lạ](https://example.com/x.jpg)", "", "chữ ![giữa dòng](https://res.cloudinary.com/a/2.jpg) tiếp"].join("\n"),
+  );
+  assert.deepEqual(blocks.map((block) => block.type), ["paragraph", "image", "paragraph"]);
+  assert.deepEqual(blocks[1], { type: "image", src: "https://res.cloudinary.com/a/1.jpg", alt: "Hình một" });
+  const last = blocks[2];
+  assert.equal(last.type === "paragraph" ? last.children.map((node) => (node.type === "text" ? node.text : "")).join("") : "", "chữ giữa dòng tiếp");
+});
+
 test("thời gian đọc tối thiểu 1 phút", () => {
   assert.equal(estimateReadingMinutes("ngắn"), 1);
   assert.equal(estimateReadingMinutes(Array(450).fill("từ").join(" ")), 2);

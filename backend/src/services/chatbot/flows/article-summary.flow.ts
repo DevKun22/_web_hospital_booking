@@ -4,6 +4,7 @@ import type { AIChatbotOutput, ChatBookingDraft, ChatbotResponseSource, Suggeste
 import { summarizeArticleText } from "../rag/generator.js";
 import KnowledgeService from "../rag/knowledge.service.js";
 import { TtlCache } from "../../../utils/ttlCache.js";
+import { stripArticleImages } from "../../../utils/articleImages.js";
 import { vary } from "../rules/variants.js";
 import { withFocus } from "./follow-up.js";
 
@@ -23,7 +24,7 @@ const headingsOf = (markdown: string) =>
   [...markdown.matchAll(/^#{2,3}\s+(.+?)\s*#*\s*$/gm)].map((match) => match[1].trim()).filter(Boolean);
 
 const plainLead = (markdown: string) => {
-  const paragraph = markdown
+  const paragraph = stripArticleImages(markdown)
     .split(/\n{2,}/)
     .map((part) => part.replace(/^#{1,6}\s+.*$/gm, "").replace(/[*_`>#-]/g, "").replace(/\s+/g, " ").trim())
     .find((part) => part.length >= 40);

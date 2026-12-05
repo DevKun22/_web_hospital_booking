@@ -14,18 +14,26 @@ export type Block =
   | { type: "heading"; level: 2 | 3; id: string; children: InlineNode[]; text: string }
   | { type: "paragraph"; children: InlineNode[] }
   | { type: "list"; ordered: boolean; items: InlineNode[][] }
-  | { type: "quote"; children: InlineNode[] };
+  | { type: "quote"; children: InlineNode[] }
+  | { type: "image"; src: string; alt: string };
 
 /** Cùng cách tạo neo với backend (createSlug) để liên kết nguồn của chatbot trỏ đúng mục. */
 export const slugifyHeading = createSlug;
 
 const isSafeHref = (href: string) => /^(https?:\/\/|\/(?!\/)|#)/i.test(href.trim());
 
+/** Chỉ hiển thị ảnh nằm trong kho ảnh của hệ thống: nội dung không được kéo ảnh từ nơi lạ (theo dõi người đọc, ảnh đổi nội dung). */
+export const isArticleImageSrc = (src: string) => /^https:\/\/res\.cloudinary\.com\//i.test(src);
+
+const IMAGE_LINE = /^!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)$/;
+// Ảnh lẫn trong dòng chữ không được dựng thành ảnh: chỉ giữ phần mô tả.
+const withoutInlineImages = (text: string) => text.replace(/!\[([^\]]*)\]\([^)]*\)/g, "$1");
+
 const INLINE = /\*\*(.+?)\*\*|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\(([^)\s]+)\)/;
 
 export const parseInline = (text: string): InlineNode[] => {
   const nodes: InlineNode[] = [];
-  let rest = text;
+  let rest = withoutInlineImages(text);
   while (rest) {
     const match = INLINE.exec(rest);
     if (!match) {
@@ -68,9 +76,15 @@ export const parseMarkdown = (source: string): Block[] => {
     const numbered = line.match(/^\s*\d+[.)]\s+(.+)$/);
     const quote = line.match(/^>\s?(.*)$/);
 
+    const image = line.trim().match(IMAGE_LINE);
+
     if (!line.trim()) {
       flushParagraph();
       flushList();
+    } else if (image) {
+      flushParagraph();
+      flushList();
+      if (isArticleImageSrc(image[2])) blocks.push({ type: "image", src: image[2], alt: image[1].trim() });
     } else if (heading) {
       flushParagraph();
       flushList();

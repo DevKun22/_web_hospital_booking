@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { SmartImage } from "@/components/ui/smart-image";
 import type { Block, InlineNode } from "@/lib/markdown";
 
 // Hiển thị nội dung bài viết từ cấu trúc do lib/markdown tạo ra (không dùng dangerouslySetInnerHTML).
@@ -52,6 +53,14 @@ export function ArticleContent({ blocks }: { blocks: Block[] }) {
                 </li>
               ))}
             </List>
+          );
+        }
+        if (block.type === "image") {
+          return (
+            <figure key={index} className="space-y-2">
+              <SmartImage src={block.src} alt={block.alt} widths={[480, 800, 1200]} sizes="(min-width: 768px) 720px, 100vw" className="h-auto w-full rounded-xl" />
+              {block.alt ? <figcaption className="text-center font-[family-name:var(--app-font-sans)] text-sm leading-6 text-[var(--public-muted)]">{block.alt}</figcaption> : null}
+            </figure>
           );
         }
         if (block.type === "quote") {

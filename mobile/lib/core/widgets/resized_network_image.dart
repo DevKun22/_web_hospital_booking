@@ -22,3 +22,14 @@ ImageProvider<Object>? resizedNetworkImage(
     CachedNetworkImageProvider(normalizedUrl),
   );
 }
+
+/// Như [resizedNetworkImage] nhưng chỉ ép bề rộng, giữ nguyên tỉ lệ ảnh (ảnh trong bài viết có tỉ lệ bất kỳ).
+ImageProvider<Object> widthResizedNetworkImage(
+  BuildContext context,
+  String url, {
+  required double logicalWidth,
+}) => ResizeImage.resizeIfNeeded(
+  (logicalWidth * MediaQuery.devicePixelRatioOf(context)).ceil().clamp(1, 4096),
+  null,
+  CachedNetworkImageProvider(url.trim()),
+);
