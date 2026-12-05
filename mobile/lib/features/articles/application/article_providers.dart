@@ -12,6 +12,13 @@ class ArticleCatalogFilter {
   const ArticleCatalogFilter({this.category});
 
   final String? category;
+
+  @override
+  bool operator ==(Object other) =>
+      other is ArticleCatalogFilter && other.category == category;
+
+  @override
+  int get hashCode => category.hashCode;
 }
 
 typedef ArticleCatalogState =

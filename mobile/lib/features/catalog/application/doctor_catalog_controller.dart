@@ -15,6 +15,13 @@ class DoctorCatalogFilter {
   const DoctorCatalogFilter({this.departmentId});
 
   final String? departmentId;
+
+  @override
+  bool operator ==(Object other) =>
+      other is DoctorCatalogFilter && other.departmentId == departmentId;
+
+  @override
+  int get hashCode => departmentId.hashCode;
 }
 
 typedef DoctorCatalogState =
