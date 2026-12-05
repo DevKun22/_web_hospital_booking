@@ -35,7 +35,7 @@ export function DoctorDetailClient({ doctor, initialDate, initialSlots }: Doctor
   const showFacilities = new Set((doctor.schedules ?? []).map((item) => item.facility?.id ?? "")).size > 1;
 
   return (
-    <div className="grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
+    <div className="public-float-gutter grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
       <article className="min-w-0">
         <TrustLine updatedAt={doctor.profileUpdatedAt} reviewerName={doctor.profileReviewerName} subject="Hồ sơ" />
 

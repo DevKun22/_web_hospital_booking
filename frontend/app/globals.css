@@ -1385,6 +1385,14 @@ button:disabled {
   }
 }
 
+@media (min-width: 1024px) {
+  /* Trang có thẻ dính bên phải (lịch trống của bác sĩ): chừa cột cho nút trợ lý và nút lên đầu trang để chúng không đè lên thẻ.
+     Nút rộng 3.5rem, cách mép 1.5rem; màn hình đủ rộng thì lề sẵn có đã đủ và phần chừa thêm bằng 0. */
+  .public-float-gutter {
+    padding-right: max(0px, calc(6rem - (100vw - 100%) / 2));
+  }
+}
+
 /* Đặt lịch: thanh hành động cố định phía dưới trên điện thoại, nằm trong luồng trên máy tính.
    Khi có thanh này, ẩn thanh điều hướng dưới (đang làm một việc, không rời trang) và dành chỗ cho nó. */
 .booking-action-bar {

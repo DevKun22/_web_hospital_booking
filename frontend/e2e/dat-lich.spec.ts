@@ -228,3 +228,17 @@ test("trang bác sĩ: chọn ngày trên bảng lịch tháng, chọn giờ rồ
   await expect(book).toHaveAttribute("href", /timeSlotId=slot-0830/);
   expect(problems).toEqual([]);
 });
+
+test("trang bác sĩ ở màn hình thấp: nút trợ lý không đè lên thẻ lịch trống", async ({ page }) => {
+  for (const width of [1024, 1366, 1440]) {
+    await page.setViewportSize({ width, height: 600 });
+    await page.goto(`/bac-si/${(doctorA as { slug?: string }).slug || doctorA.id}`);
+    const card = await page.getByRole("complementary", { name: "Đặt lịch với bác sĩ" }).boundingBox();
+    const launcher = page.getByRole("button", { name: /^Trò chuyện với Kun/ });
+    await expect(launcher).toBeVisible();
+    // Chờ hiệu ứng phóng của nút xong rồi mới đo.
+    await expect.poll(async () => (await launcher.boundingBox())!.width).toBeGreaterThanOrEqual(56);
+    const bubble = (await launcher.boundingBox())!;
+    expect(bubble.x, `bề rộng ${width}`).toBeGreaterThanOrEqual(card!.x + card!.width);
+  }
+});
