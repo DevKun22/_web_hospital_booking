@@ -20,8 +20,7 @@ class AppointmentPreparationCard extends ConsumerStatefulWidget {
   static bool supports(PatientAppointmentStatus status) => switch (status) {
     PatientAppointmentStatus.pendingOtp ||
     PatientAppointmentStatus.pendingConfirm ||
-    PatientAppointmentStatus.confirmed ||
-    PatientAppointmentStatus.rescheduled => true,
+    PatientAppointmentStatus.confirmed => true,
     _ => false,
   };
 

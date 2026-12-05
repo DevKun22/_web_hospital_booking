@@ -146,7 +146,8 @@ export async function apiRequest<T>(
   return payload?.data as T;
 }
 
-export async function uploadImages(files: File[], folder: string) {
+/** `path`: ảnh bài viết đi cửa riêng để người soạn bài không cần quyền quản lý nội dung. */
+export async function uploadImages(files: File[], folder: string, path = "/uploads/images") {
   const formData = new FormData();
 
   files.forEach((file) => {
@@ -154,7 +155,7 @@ export async function uploadImages(files: File[], folder: string) {
   });
   formData.append("folder", folder);
 
-  const response = await fetch(buildUrl("/uploads/images"), {
+  const response = await fetch(buildUrl(path), {
     method: "POST",
     credentials: "include",
     headers: {

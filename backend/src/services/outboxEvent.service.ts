@@ -9,12 +9,14 @@ import {
 import { databaseSchema, prisma } from "../config/prisma.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
 import AccountChangeNoticeService from "./accountChangeNotice.service.js";
+import AppointmentEmailService, { parseAppointmentEmailPayload, type AppointmentEmailPayload } from "./appointmentEmail.service.js";
 import type { AccountChangeKind } from "./emailTemplates/accountChange.template.js";
 import { logger } from "../observability/logger.js";
 
 type DatabaseClient = Prisma.TransactionClient | typeof prisma;
 
 const ACCOUNT_CHANGE_NOTICE = "ACCOUNT_CHANGE_NOTICE";
+const APPOINTMENT_EMAIL = "APPOINTMENT_EMAIL";
 // Prisma adapter áp dụng `schema=` cho model query nhưng raw SQL cần qualify rõ.
 // databaseSchema đã được config/prisma.ts kiểm tra chỉ chứa identifier an toàn.
 const outboxEventTable = Prisma.raw(`"${databaseSchema}"."OutboxEvent"`);
@@ -74,6 +76,23 @@ class OutboxEventService {
     });
   }
 
+  /** Xếp thư lịch hẹn vào hộp đi trong cùng giao dịch; `availableAt` để hẹn giờ gửi thư nhắc. */
+  enqueueAppointmentEmail(
+    input: AppointmentEmailPayload & { dedupeKey: string; availableAt?: Date },
+    client: DatabaseClient,
+  ) {
+    return client.outboxEvent.upsert({
+      where: { dedupeKey: input.dedupeKey },
+      update: {},
+      create: {
+        type: APPOINTMENT_EMAIL,
+        dedupeKey: input.dedupeKey,
+        payload: { appointmentId: input.appointmentId, kind: input.kind },
+        ...(input.availableAt ? { availableAt: input.availableAt } : {}),
+      },
+    });
+  }
+
   private async claimDue(limit: number, now: Date) {
     const leaseExpiredBefore = new Date(now.getTime() - getOutboxLeaseMs());
     return prisma.$transaction(async (tx) => {
@@ -107,6 +126,10 @@ class OutboxEventService {
       await AccountChangeNoticeService.send(
         parseAccountChangePayload(event.payload),
       );
+      return;
+    }
+    if (event.type === APPOINTMENT_EMAIL) {
+      await AppointmentEmailService.send(parseAppointmentEmailPayload(event.payload));
       return;
     }
     throw new Error(`Unsupported outbox event type: ${event.type}`);

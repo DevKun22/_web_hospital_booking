@@ -7,6 +7,7 @@ import { getBookingHoldMinutes } from "../../config/environment.js";
 import { AppError } from "../../utils/appError.js";
 import { CODE_PREFIX, generateDatedCode } from "../../utils/datedCode.js";
 import NotificationService from "../notification.service.js";
+import OutboxEventService from "../outboxEvent.service.js";
 import { appointmentSelect, flattenPatientInfo, type Actor } from "./appointment.shared.js";
 export class AppointmentServiceSupport {
   protected async releasePendingAppointment(appointmentId: string) {
@@ -157,6 +158,10 @@ export class AppointmentServiceSupport {
       tx,
       appointmentId,
     );
+    await OutboxEventService.enqueueAppointmentEmail(
+      { appointmentId: appointment.id, kind: "CONFIRMED", dedupeKey: `email:appointment:${appointment.id}:confirmed` },
+      tx,
+    );
 
     return NotificationService.create(
       {
@@ -187,6 +192,10 @@ export class AppointmentServiceSupport {
       appointmentId,
     );
     const normalizedReason = reason?.trim();
+    await OutboxEventService.enqueueAppointmentEmail(
+      { appointmentId: appointment.id, kind: "CANCELLED", dedupeKey: `email:appointment:${appointment.id}:cancelled` },
+      tx,
+    );
 
     return NotificationService.create(
       {
@@ -229,6 +238,13 @@ export class AppointmentServiceSupport {
       ),
     );
     const dateKey = appointment.appointmentDate.toISOString().slice(0, 10);
+    // Đặt sát giờ (mốc nhắc gần như ngay lúc này) thì thư xác nhận vừa gửi đã đủ, không gửi thêm thư nhắc.
+    if (scheduledAt.getTime() - now.getTime() > 3_600_000) {
+      await OutboxEventService.enqueueAppointmentEmail(
+        { appointmentId: appointment.id, kind: "REMINDER", dedupeKey: `email:appointment:${appointment.id}:reminder:${dateKey}:${appointment.startTime}`, availableAt: scheduledAt },
+        tx,
+      );
+    }
 
     return NotificationService.create(
       {

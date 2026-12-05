@@ -190,7 +190,7 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
     if (!file || locked) return;
     setUploadingCover(true);
     try {
-      const [asset] = await uploadImages([file], "articles");
+      const [asset] = await uploadImages([file], "articles", "/uploads/article-images");
       if (!asset) throw new Error("Đã tải lên nhưng không nhận được thông tin ảnh");
       setField({ coverImage: asset.url, coverAssetId: asset.id });
       toast.success("Đã tải ảnh bìa lên. Bấm Lưu để áp dụng.");

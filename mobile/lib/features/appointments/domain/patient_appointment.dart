@@ -57,7 +57,7 @@ enum PatientAppointmentStatus {
     PatientAppointmentStatus.completed =>
       'Buổi khám đã hoàn tất. Kết quả sẽ xuất hiện khi được công bố.',
     PatientAppointmentStatus.rescheduled =>
-      'Lịch đã được điều chỉnh. Vui lòng kiểm tra lại thời gian.',
+      'Lịch này đã được đổi sang lịch mới. Xem lịch mới trong danh sách.',
     PatientAppointmentStatus.cancelledByPatient =>
       'Lịch đã được hủy theo yêu cầu của bạn.',
     PatientAppointmentStatus.cancelledByDoctor =>
@@ -78,7 +78,9 @@ enum PatientAppointmentStatus {
     PatientAppointmentStatus.cancelledByPatient ||
     PatientAppointmentStatus.cancelledByDoctor ||
     PatientAppointmentStatus.cancelledByAdmin ||
-    PatientAppointmentStatus.noShow => true,
+    PatientAppointmentStatus.noShow ||
+    // Bản ghi cũ đã được thay bằng lịch mới.
+    PatientAppointmentStatus.rescheduled => true,
     _ => false,
   };
 }

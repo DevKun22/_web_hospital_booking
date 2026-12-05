@@ -44,7 +44,7 @@ export function ResultPanel({ flow }: { flow: BookingFlow }) {
       <div className="text-sm leading-6">
         {when ? <p className="font-semibold">{when}</p> : null}
         {doctorName || facility ? <p>{[doctorName, facility].filter(Boolean).join(" · ")}</p> : null}
-        <p className="mt-1 text-[var(--public-muted)]">Lịch hẹn đã được xác nhận{email ? `. Thông tin gửi tới email ${email}` : ""}.</p>
+        <p className="mt-1 text-[var(--public-muted)]">Lịch hẹn đã được xác nhận{email ? `. Email xác nhận sẽ gửi tới ${email}` : ""}. Cần đổi giờ khám, bạn liên hệ cơ sở khám.</p>
       </div>
 
       <div className="flex flex-col gap-2">
