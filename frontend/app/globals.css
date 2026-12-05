@@ -1601,6 +1601,7 @@ button:disabled {
 .kun-ping::after { content: ""; position: absolute; inset: -2px; border-radius: 9999px; border: 2px solid var(--dk-teal); pointer-events: none; animation: kun-ping 1.8s ease-out 4; }
 .kun-panel { transform-origin: bottom right; animation: kun-panel-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .kun-enter { animation: kun-fade-up 0.22s ease-out both; }
+.header-menu-in { animation: kun-fade-up 0.18s ease-out both; }
 .kun-rise { animation: kun-rise 0.28s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .kun-pop { animation: kun-pop-in 0.26s cubic-bezier(0.2, 0.9, 0.3, 1.2) both; }
 .kun-scroll-x { scrollbar-width: none; }
@@ -1619,7 +1620,7 @@ button:disabled {
 @keyframes kun-pop-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
 @keyframes kun-panel-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .kun--alert, .kun__spark, .kun--thinking .kun__star, .kun-launcher, .kun-launcher:hover .kun__star, .kun-ping::after, .kun-panel, .kun-enter, .kun-rise, .kun-pop { animation: none; }
+  .kun--alert, .kun__spark, .kun--thinking .kun__star, .kun-launcher, .kun-launcher:hover .kun__star, .kun-ping::after, .kun-panel, .kun-enter, .header-menu-in, .kun-rise, .kun-pop { animation: none; }
   .kun-label { transition: none; }
   .kun-dots i { animation: none; opacity: 0.7; }
 }

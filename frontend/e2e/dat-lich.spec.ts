@@ -252,3 +252,33 @@ test("nút trợ lý có chữ ở đầu trang và thu về hình tròn khi cu�
   await page.mouse.wheel(0, 900);
   await expect.poll(width).toBeLessThanOrEqual(61);
 });
+
+test("thanh điều hướng sáu mục nằm một dòng; khách chỉ có một lối tra cứu mở popup", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.goto("/");
+  const nav = page.getByRole("navigation", { name: "Điều hướng chính" }).first();
+  await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Quy trình", "Chuyên khoa", "Bác sĩ", "Gói khám"]); // máy chủ giả không có bài viết nên trang chủ ẩn Kiến thức
+  for (const link of await nav.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeLessThan(44);
+  const header = page.locator("header").first();
+  await expect(header.getByRole("link", { name: /Đăng nhập/ })).toHaveCount(0);
+  await header.getByRole("link", { name: "Tra cứu lịch hẹn" }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+});
+
+test("đã đăng nhập: một nút tài khoản mở menu, Esc đóng, đăng xuất ở lại trang", async ({ page }) => {
+  await signIn(page);
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.goto("/");
+  const header = page.locator("header").first();
+  const account = header.getByRole("button", { name: /^Tài khoản của Nguyễn Thử Nghiệm/ });
+  await expect(account).toContainText("Nghiệm");
+  await expect(header.getByRole("link", { name: "Tra cứu lịch hẹn" })).toHaveCount(0);
+  await account.click();
+  await expect(page.getByRole("navigation", { name: "Tài khoản người khám" }).getByRole("link", { name: "Lịch hẹn của tôi" })).toHaveAttribute("href", "/tai-khoan/lich-hen");
+  await page.keyboard.press("Escape");
+  await expect(account).toHaveAttribute("aria-expanded", "false");
+  await account.click();
+  await page.getByRole("button", { name: "Đăng xuất" }).click();
+  await expect(header.getByRole("link", { name: "Tra cứu lịch hẹn" })).toBeVisible();
+  await expect(page).toHaveURL(/\/$/);
+});
