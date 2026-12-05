@@ -1,11 +1,12 @@
 "use client";
 
-import { ClipboardEvent, FormEvent, KeyboardEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
+import { FormEvent, useEffect, useRef, useState, useSyncExternalStore } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { ArrowLeft, Eye, EyeOff, Loader2 } from "lucide-react";
 import { DsButton, DsField, DsInput, DsNotice, DsRoot, describedBy } from "@/components/ds";
 import { DebugOtpBox } from "@/components/ui/debug-otp-box";
+import { OTP_LENGTH, OtpInput, otpDigits } from "@/components/ui/otp-input";
 import { ApiError } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { maskContactForDisplay } from "@/lib/mask-contact";
@@ -15,7 +16,6 @@ import { BRAND_NAME } from "@/lib/brand";
 type LoginStep = "credentials" | "otp";
 type OtpDeliveryStatus = "PENDING" | "SENT" | "FAILED";
 
-const OTP_LENGTH = 6;
 // Chờ trước khi cho gửi lại mã, để không gửi dồn dập.
 const RESEND_COOLDOWN_SECONDS = 45;
 
@@ -37,7 +37,7 @@ export default function LoginPage() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
-  const [digits, setDigits] = useState<string[]>(() => Array(OTP_LENGTH).fill(""));
+  const [otp, setOtp] = useState("");
   const [challengeId, setChallengeId] = useState("");
   const [otpTarget, setOtpTarget] = useState("");
   const [debugOtp, setDebugOtp] = useState("");
@@ -53,9 +53,7 @@ export default function LoginPage() {
   const search = useSyncExternalStore(subscribeNever, () => window.location.search, () => "");
   const sessionExpired = new URLSearchParams(search).get("expired") === "1";
   const emailInputRef = useRef<HTMLInputElement>(null);
-  const otpRefs = useRef<(HTMLInputElement | null)[]>([]);
-
-  const otp = digits.join("");
+  const otpRef = useRef<HTMLInputElement>(null);
 
   useEffect(() => {
     if (!loading && user) router.replace("/dashboard");
@@ -84,7 +82,7 @@ export default function LoginPage() {
     setDebugOtp(result.debugOtp || "");
     setExpiresLeft(result.otpExpiresIn);
     setResendLeft(RESEND_COOLDOWN_SECONDS);
-    setDigits(Array(OTP_LENGTH).fill(""));
+    setOtp("");
     setNotice(buildOtpNotice(target, result.otpDeliveryStatus));
   };
 
@@ -97,7 +95,7 @@ export default function LoginPage() {
     try {
       applyChallenge(await login(email, password));
       setStep("otp");
-      window.requestAnimationFrame(() => otpRefs.current[0]?.focus());
+      window.requestAnimationFrame(() => otpRef.current?.focus());
     } catch (err) {
       if (err instanceof ApiError && err.code === "LOGIN_RATE_LIMITED" && err.retryAfterSeconds) {
         setLockLeft(err.retryAfterSeconds);
@@ -116,7 +114,7 @@ export default function LoginPage() {
     setSubmitting(true);
     try {
       applyChallenge(await login(email, password));
-      window.requestAnimationFrame(() => otpRefs.current[0]?.focus());
+      window.requestAnimationFrame(() => otpRef.current?.focus());
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không gửi lại được mã OTP");
     } finally {
@@ -138,8 +136,8 @@ export default function LoginPage() {
       router.replace("/dashboard");
     } catch (err) {
       setError(err instanceof Error ? err.message : "Xác thực OTP thất bại");
-      setDigits(Array(OTP_LENGTH).fill(""));
-      window.requestAnimationFrame(() => otpRefs.current[0]?.focus());
+      setOtp("");
+      window.requestAnimationFrame(() => otpRef.current?.focus());
     } finally {
       setSubmitting(false);
     }
@@ -149,7 +147,7 @@ export default function LoginPage() {
     setStep("credentials");
     setEmail("");
     setPassword("");
-    setDigits(Array(OTP_LENGTH).fill(""));
+    setOtp("");
     setChallengeId("");
     setOtpTarget("");
     setDebugOtp("");
@@ -160,53 +158,6 @@ export default function LoginPage() {
     setNotice("");
     window.requestAnimationFrame(() => emailInputRef.current?.focus());
   };
-
-  const setDigitAt = (index: number, value: string) => {
-    setDigits((current) => current.map((item, position) => (position === index ? value : item)));
-  };
-
-  const onDigitChange = (index: number, raw: string) => {
-    const onlyDigits = raw.replace(/\D/g, "");
-    if (!onlyDigits) {
-      setDigitAt(index, "");
-      return;
-    }
-    // Nhiều số cùng lúc (tự điền OTP của điện thoại): rải vào các ô kế tiếp.
-    if (onlyDigits.length > 1) {
-      fillFrom(index, onlyDigits);
-      return;
-    }
-    setDigitAt(index, onlyDigits);
-    if (index < OTP_LENGTH - 1) otpRefs.current[index + 1]?.focus();
-  };
-
-  const fillFrom = (start: number, value: string) => {
-    const incoming = value.replace(/\D/g, "").slice(0, OTP_LENGTH - start).split("");
-    if (incoming.length === 0) return;
-    setDigits((current) => current.map((item, position) => (position >= start && position < start + incoming.length ? incoming[position - start] : item)));
-    otpRefs.current[Math.min(start + incoming.length, OTP_LENGTH - 1)]?.focus();
-  };
-
-  const onDigitKeyDown = (index: number, event: KeyboardEvent<HTMLInputElement>) => {
-    if (event.key === "Backspace" && !digits[index] && index > 0) {
-      event.preventDefault();
-      setDigitAt(index - 1, "");
-      otpRefs.current[index - 1]?.focus();
-    } else if (event.key === "ArrowLeft" && index > 0) {
-      event.preventDefault();
-      otpRefs.current[index - 1]?.focus();
-    } else if (event.key === "ArrowRight" && index < OTP_LENGTH - 1) {
-      event.preventDefault();
-      otpRefs.current[index + 1]?.focus();
-    }
-  };
-
-  const onDigitPaste = (index: number, event: ClipboardEvent<HTMLInputElement>) => {
-    event.preventDefault();
-    fillFrom(index, event.clipboardData.getData("text"));
-  };
-
-  const fillDebugOtp = (value: string) => setDigits(value.replace(/\D/g, "").slice(0, OTP_LENGTH).padEnd(OTP_LENGTH, " ").split("").map((item) => item.trim()));
 
   return (
     <DsRoot className="ds-login">
@@ -296,34 +247,14 @@ export default function LoginPage() {
             </form>
           ) : (
             <form className="ds-login__form" onSubmit={handleVerify}>
-              <DebugOtpBox otp={debugOtp} onFill={fillDebugOtp} />
+              <DebugOtpBox otp={debugOtp} onFill={(value) => setOtp(otpDigits(value))} />
 
               <DsField
                 label="Mã OTP"
-                htmlFor="login-otp-0"
+                htmlFor="login-otp"
                 hint={expiresLeft > 0 ? `Mã còn hiệu lực ${formatClock(expiresLeft)}` : "Mã đã hết hạn, hãy gửi lại mã mới"}
               >
-                <div className="ds-otp" role="group" aria-label="Mã OTP 6 số" data-invalid={error ? "true" : undefined}>
-                  {digits.map((digit, index) => (
-                    <input
-                      key={index}
-                      id={`login-otp-${index}`}
-                      ref={(node) => {
-                        otpRefs.current[index] = node;
-                      }}
-                      value={digit}
-                      onChange={(event) => onDigitChange(index, event.target.value)}
-                      onKeyDown={(event) => onDigitKeyDown(index, event)}
-                      onPaste={(event) => onDigitPaste(index, event)}
-                      onFocus={(event) => event.target.select()}
-                      inputMode="numeric"
-                      autoComplete={index === 0 ? "one-time-code" : "off"}
-                      aria-label={`Số thứ ${index + 1}`}
-                      aria-describedby={index === 0 ? describedBy("login-otp-0", { hint: "x" }) : undefined}
-                      maxLength={OTP_LENGTH}
-                    />
-                  ))}
-                </div>
+                <OtpInput id="login-otp" label="Mã OTP 6 số" inputRef={otpRef} value={otp} onChange={setOtp} invalid={Boolean(error)} describedBy={describedBy("login-otp", { hint: "x" })} />
               </DsField>
 
               <DsButton type="submit" variant="primary" size="lg" disabled={submitting || otp.length !== OTP_LENGTH || expiresLeft === 0}>

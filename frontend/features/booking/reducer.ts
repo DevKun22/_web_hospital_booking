@@ -18,6 +18,8 @@ export type BookingAction =
   | { type: "draft_changed"; patch: Partial<BookingDraft> }
   | { type: "slot_chosen"; slot: BookingSlot }
   | { type: "step_changed"; step: BookingStep }
+  | { type: "review_opened" }
+  | { type: "review_closed" }
   | { type: "error"; message: string; code?: string }
   | { type: "email_rejected"; message: string }
   | { type: "field_touched"; field: string }
@@ -111,13 +113,18 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
     case "slot_chosen":
       return { ...dropFlowState(state), draft: { ...state.draft, timeSlotId: action.slot.id }, slot: action.slot };
     case "step_changed":
-      return { ...state, step: action.step, error: "", stepError: "" };
+      return { ...state, step: action.step, reviewing: false, error: "", stepError: "" };
+    case "review_opened":
+      return { ...state, reviewing: true, error: "", errorCode: "", stepError: "" };
+    case "review_closed":
+      return { ...state, reviewing: false, error: "" };
     case "error":
-      return { ...state, error: action.message, errorCode: action.code ?? "", submitting: false };
+      // Lỗi khi gửi đưa người dùng về trang thông tin (có hướng xử lý tại chỗ); riêng điều khoản đổi thì đồng ý lại ngay trong hộp thoại.
+      return { ...state, reviewing: state.reviewing && action.code === "TERMS_OUTDATED", error: action.message, errorCode: action.code ?? "", submitting: false };
     case "email_rejected":
-      return { ...state, emailError: action.message, error: "", submitting: false };
+      return { ...state, reviewing: false, emailError: action.message, error: "", submitting: false };
     case "rate_limited":
-      return { ...state, cooldownUntil: action.until, error: action.message, errorCode: "RATE_LIMITED", submitting: false };
+      return { ...state, reviewing: false, cooldownUntil: action.until, error: action.message, errorCode: "RATE_LIMITED", submitting: false };
     case "notice":
       return { ...state, notice: action.message };
     case "submitting":
@@ -125,8 +132,8 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
     case "hold_created":
       return {
         ...state,
-        pending: { ...action.pending, snapshot: { selection: state.selection, slot: state.slot } },
-        step: "verify",
+        pending: { ...action.pending, snapshot: { selection: state.selection, slot: state.slot, email: state.draft.patientEmail.trim() } },
+        reviewing: false,
         resendAt: action.resendAt,
         notice: action.notice,
         error: "",
@@ -135,13 +142,14 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
     case "pending_restored": {
       const snapshot = action.pending.snapshot;
       const slot = snapshot?.slot ?? null;
+      const draft = snapshot?.email ? { ...state.draft, patientEmail: snapshot.email } : state.draft;
       return {
         ...state,
         pending: action.pending,
         selection: snapshot?.selection ?? state.selection,
         slot,
-        draft: slot ? { ...state.draft, timeSlotId: slot.id, date: dateOnly(slot.date) || state.draft.date } : state.draft,
-        step: "verify",
+        draft: slot ? { ...draft, timeSlotId: slot.id, date: dateOnly(slot.date) || draft.date } : draft,
+        step: "details",
         resendAt: action.resendAt,
         notice: action.notice,
         error: "",
@@ -149,7 +157,7 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
       };
     }
     case "hold_expired":
-      return { ...state, pending: null, otp: "", resendAt: 0, notice: "", error: action.message, step: "schedule", submitting: false };
+      return { ...state, reviewing: false, pending: null, otp: "", resendAt: 0, notice: "", error: action.message, step: "schedule", submitting: false };
     case "hold_released":
       return {
         ...state,
@@ -183,7 +191,7 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
         submitting: false,
       };
     case "verified":
-      return { ...state, verified: action.appointment, pending: null, otp: "", resendAt: 0, step: "done", notice: action.notice, error: "", submitting: false };
+      return { ...state, verified: action.appointment, reviewing: false, pending: null, otp: "", resendAt: 0, notice: action.notice, error: "", submitting: false };
     case "slots_loaded": {
       // Đã giữ chỗ hoặc đã xác thực: khung giờ không còn nằm trong danh sách trống là bình thường, giữ nguyên.
       if (state.pending || state.verified) return state;

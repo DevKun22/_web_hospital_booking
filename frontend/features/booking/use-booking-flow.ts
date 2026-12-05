@@ -29,10 +29,11 @@ import { legalQueryKey, useLegal } from "@/lib/legal";
 
 const RESEND_COOLDOWN_SECONDS = 30;
 
-const otpNotice = (bookingCode: string, status?: PendingAppointment["otpDeliveryStatus"]) => {
-  if (status === "SENT") return `Đã gửi OTP xác nhận cho lịch ${bookingCode}.`;
-  if (status === "FAILED") return `Chưa gửi được OTP xác nhận cho lịch ${bookingCode}. Vui lòng gửi lại OTP.`;
-  return `Yêu cầu gửi OTP cho lịch ${bookingCode} đã được tiếp nhận. Vui lòng kiểm tra mã trong giây lát.`;
+// Báo kết quả gửi lại mã. Không nêu mã lịch: mã chỉ hiện sau khi lịch đã được xác nhận.
+const otpNotice = (status?: PendingAppointment["otpDeliveryStatus"]) => {
+  if (status === "SENT") return "Đã gửi lại mã OTP.";
+  if (status === "FAILED") return "Chưa gửi được mã OTP. Vui lòng gửi lại.";
+  return "Yêu cầu gửi mã đã được tiếp nhận. Vui lòng kiểm tra email trong giây lát.";
 };
 
 const messageOf = (error: unknown, fallback: string) => (error instanceof Error ? error.message : fallback);
@@ -120,7 +121,7 @@ export function useBookingFlow(catalog: BookingCatalog) {
     dispatch({
       type: "pending_restored",
       pending: restored,
-      notice: `Đã khôi phục phiên xác thực cho lịch ${restored.bookingCode}.`,
+      notice: "",
       resendAt: Date.now() + RESEND_COOLDOWN_SECONDS * 1000,
     });
   }, [dispatch]);
@@ -227,6 +228,23 @@ export function useBookingFlow(catalog: BookingCatalog) {
   // Chặn gửi lặp: `state.submitting` chỉ đổi sau khi giao diện vẽ lại nên bấm đúp rất nhanh vẫn lọt hai yêu cầu; cờ này đổi ngay.
   const submitInFlight = useRef(false);
 
+  // Mở hộp thoại kiểm tra khi mọi ô đã đúng; còn thiếu thì chỉ ra tại chỗ.
+  const openReview = useCallback(() => {
+    const today = todayInVietnam();
+    const earlier = validateService(selection) || validateSchedule(draft, today);
+    if (earlier) return fail(earlier);
+    if (Object.keys(validateDetailFields(draft, today)).length > 0) return dispatch({ type: "submit_failed" });
+    dispatch({ type: "review_opened" });
+  }, [selection, draft, dispatch, fail]);
+
+  const closeReview = useCallback(() => dispatch({ type: "review_closed" }), [dispatch]);
+
+  const editEmail = useCallback(() => {
+    dispatch({ type: "review_closed" });
+    // Sau khi hộp thoại trả tiêu điểm về nút mở nó.
+    window.setTimeout(() => document.getElementById("patientEmail")?.focus(), 0);
+  }, [dispatch]);
+
   const submitDetails = useCallback(async () => {
     if (submitInFlight.current) return;
     const today = todayInVietnam();
@@ -236,10 +254,12 @@ export function useBookingFlow(catalog: BookingCatalog) {
     // Đặt lịch có bước OTP (khách, hoặc người đã đăng nhập đặt cho người thân) phải đồng ý điều khoản (nếu cơ sở đã soạn) trước khi nhận OTP;
     // người đã đăng nhập đặt cho chính mình đã đồng ý lúc đăng nhập.
     const needsTerms = bookingNeedsOtp(Boolean(patient), selection.dependentId) && Boolean(terms);
-    if (Object.keys(validateDetailFields(draft, today)).length > 0 || (needsTerms && !draft.termsAccepted)) {
+    if (Object.keys(validateDetailFields(draft, today)).length > 0) {
+      dispatch({ type: "review_closed" });
       dispatch({ type: "submit_failed" });
       return;
     }
+    if (needsTerms && !draft.termsAccepted) return;
 
     submitInFlight.current = true;
     dispatch({ type: "submitting", value: true });
@@ -253,7 +273,8 @@ export function useBookingFlow(catalog: BookingCatalog) {
         dispatch({
           type: "hold_created",
           pending: created.pending,
-          notice: otpNotice(created.pending.bookingCode, created.pending.otpDeliveryStatus),
+          // Hộp thoại nhập mã đã nói mã gửi đi đâu (và cảnh báo khi gửi lỗi) nên không cần thông báo nổi.
+          notice: "",
           resendAt: Date.now() + RESEND_COOLDOWN_SECONDS * 1000,
         });
       }
@@ -318,7 +339,7 @@ export function useBookingFlow(catalog: BookingCatalog) {
           debugOtp: result.debugOtp,
           holdExpiresAt: result.holdExpiresAt,
         },
-        notice: otpNotice(pending.bookingCode, result.otpDeliveryStatus),
+        notice: otpNotice(result.otpDeliveryStatus),
       });
     } catch (err) {
       fail(messageOf(err, "Không gửi lại được OTP"));
@@ -350,6 +371,21 @@ export function useBookingFlow(catalog: BookingCatalog) {
     dispatch({ type: "date_defaulted", date: todayInVietnam() });
   }, [dispatch]);
 
+  // Đóng hộp thoại kết quả: bắt đầu phiếu mới nhưng vẫn nhắc mã lịch vừa đặt.
+  const finish = useCallback(() => {
+    const code = useBookingStore.getState().state.verified?.bookingCode;
+    startNewBooking();
+    if (code) dispatch({ type: "notice", message: `Đã đặt lịch ${code}.` });
+  }, [startNewBooking, dispatch]);
+
+  // Rời trang sau khi đặt xong thì lần vào sau là phiếu mới, không mở lại hộp thoại kết quả.
+  useEffect(
+    () => () => {
+      if (useBookingStore.getState().state.verified) dispatch({ type: "reset" });
+    },
+    [dispatch],
+  );
+
   return {
     state,
     dispatch,
@@ -367,7 +403,7 @@ export function useBookingFlow(catalog: BookingCatalog) {
     holdSeconds,
     resendCooldown,
     amount: estimateAmount(selection, catalog),
-    actions: { choosePerson, addDependent, continueFromService, continueFromSchedule, goToStep, submitDetails, verifyOtp, resendOtp, abandonPending, startNewBooking },
+    actions: { choosePerson, addDependent, continueFromService, continueFromSchedule, goToStep, openReview, closeReview, editEmail, submitDetails, verifyOtp, resendOtp, abandonPending, startNewBooking, finish },
   };
 }
 

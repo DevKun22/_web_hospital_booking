@@ -110,6 +110,12 @@ const server = http.createServer(async (req, res) => {
     return reply(404, { success: false, message: `Mock API chưa có ${route}` });
   }
 
+  if (req.method === "POST" && /^\/appointments\/[^/]+\/verify-otp$/.test(route)) {
+    const body = JSON.parse((await readBody(req)) || "{}");
+    if (body.otp !== "123456") return reply(400, { success: false, message: "Mã OTP không đúng" });
+    return reply(200, { success: true, data: appointment({}) });
+  }
+  if (req.method === "DELETE" && /^\/appointments\/[^/]+\/pending$/.test(route)) return reply(200, { success: true, data: null });
   if (req.method === "POST" && route === "/appointments") {
     state.calls.create += 1;
     const body = JSON.parse((await readBody(req)) || "{}");

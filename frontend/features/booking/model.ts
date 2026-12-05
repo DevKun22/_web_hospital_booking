@@ -2,7 +2,8 @@ import type { Appointment, DoctorProfile, MedicalPackage } from "@/lib/types";
 import type { PublicDepartment } from "@/components/public/public-home-types";
 import type { PublicSlot } from "@/lib/public-slots-query";
 
-export type BookingStep = "service" | "schedule" | "details" | "verify" | "done";
+// Ba bước trên trang. Kiểm tra, nhập mã OTP và kết quả nằm trong hộp thoại mở từ bước thông tin.
+export type BookingStep = "service" | "schedule" | "details";
 export type ServiceMode = "" | "DOCTOR_ONLY" | "PACKAGE";
 
 export type BookingSelection = {
@@ -48,7 +49,7 @@ export type PendingAppointment = {
   holdExpiresAt?: string | null;
   holdReleaseToken?: string;
   // Lựa chọn tại thời điểm giữ chỗ, để khôi phục phiếu tóm tắt sau khi tải lại trang.
-  snapshot?: { selection: BookingSelection; slot: BookingSlot | null };
+  snapshot?: { selection: BookingSelection; slot: BookingSlot | null; email?: string };
 };
 
 export type BookingSlot = PublicSlot;
@@ -82,6 +83,8 @@ export type BookingState = {
   slot: BookingSlot | null;
   // Tài khoản đã được dùng để tự điền thông tin (tránh tự điền lại / lẫn người).
   profileOwnerId: string | null;
+  // Đang mở hộp thoại kiểm tra trước khi gửi.
+  reviewing: boolean;
   pending: PendingAppointment | null;
   verified: Appointment | null;
   otp: string;
@@ -117,10 +120,9 @@ export type BookingCatalog = {
 
 export const DEPENDENT_RELATIONSHIPS: Record<string, string> = { CHILD: "Con", SPOUSE: "Vợ/chồng", PARENT: "Cha/mẹ", SIBLING: "Anh/chị/em", OTHER: "Khác" };
 
-export const STEP_ORDER: readonly Exclude<BookingStep, "done">[] = ["service", "schedule", "details", "verify"];
+export const STEP_ORDER: readonly BookingStep[] = ["service", "schedule", "details"];
 
-// Bước hiển thị trên thanh tiến trình: "done" vẫn nằm ở bước xác thực cuối cùng.
-export const stepIndex = (step: BookingStep) => (step === "done" ? STEP_ORDER.length - 1 : STEP_ORDER.indexOf(step));
+export const stepIndex = (step: BookingStep) => STEP_ORDER.indexOf(step);
 
 export const todayInVietnam = () =>
   new Intl.DateTimeFormat("en-CA", { timeZone: "Asia/Ho_Chi_Minh" }).format(new Date());
@@ -161,6 +163,7 @@ export const createInitialState = (): BookingState => ({
   draft: createInitialDraft(),
   slot: null,
   profileOwnerId: null,
+  reviewing: false,
   pending: null,
   verified: null,
   otp: "",

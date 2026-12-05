@@ -186,7 +186,6 @@ describe("bookingReducer", () => {
 
   it("sửa lựa chọn hoặc thông tin thì bỏ phiếu giữ chỗ cũ", () => {
     let state = bookingReducer(createInitialState(), { type: "hold_created", pending, notice: "ok", resendAt: 1 });
-    assert.equal(state.step, "verify");
     assert.ok(state.pending);
     state = bookingReducer(state, { type: "draft_changed", patch: { reason: "đau đầu" } });
     assert.equal(state.pending, null);
@@ -231,7 +230,8 @@ describe("bookingReducer", () => {
     const held = bookingReducer(state, { type: "hold_created", pending, notice: "", resendAt: 1 });
     // Tải lại trang: trạng thái mới, phiếu đọc lại từ sessionStorage.
     const restored = bookingReducer(createInitialState(), { type: "pending_restored", pending: held.pending!, notice: "", resendAt: 2 });
-    assert.equal(restored.step, "verify");
+    assert.equal(restored.step, "details");
+    assert.ok(restored.pending);
     assert.equal(restored.selection.doctorId, "dr1");
     assert.equal(restored.slot?.id, "s1");
     assert.equal(restored.draft.date, "2026-11-14");
@@ -245,7 +245,7 @@ describe("bookingReducer", () => {
     assert.equal(expired.error, "hết giờ");
   });
 
-  it("OTP chỉ nhận chữ số, tối đa 6; xác thực xong sang bước hoàn tất", () => {
+  it("OTP chỉ nhận chữ số, tối đa 6; xác thực xong có lịch đã đặt", () => {
     let state = bookingReducer(createInitialState(), { type: "otp_changed", otp: "12a34b567890" });
     assert.equal(state.otp, "123456");
     state = bookingReducer(state, {
@@ -253,9 +253,26 @@ describe("bookingReducer", () => {
       appointment: { id: "a1", bookingCode: "HB1" } as never,
       notice: "xong",
     });
-    assert.equal(state.step, "done");
+    assert.equal(state.verified?.bookingCode, "HB1");
     assert.equal(state.otp, "");
     assert.equal(state.pending, null);
+  });
+
+  it("hộp thoại kiểm tra: lỗi gửi đóng lại để xử lý trên trang, riêng điều khoản đổi thì giữ mở", () => {
+    const open = bookingReducer(createInitialState(), { type: "review_opened" });
+    assert.equal(open.reviewing, true);
+    assert.equal(bookingReducer(open, { type: "error", message: "trùng ngày", code: "DUPLICATE_SAME_DAY" }).reviewing, false);
+    assert.equal(bookingReducer(open, { type: "error", message: "đổi điều khoản", code: "TERMS_OUTDATED" }).reviewing, true);
+    assert.equal(bookingReducer(open, { type: "email_rejected", message: "x" }).reviewing, false);
+    assert.equal(bookingReducer(open, { type: "rate_limited", until: 1, message: "x" }).reviewing, false);
+    assert.equal(bookingReducer(open, { type: "draft_changed", patch: { termsAccepted: true } }).reviewing, true);
+  });
+
+  it("tải lại trang khi đang chờ mã: email đặt lịch được khôi phục", () => {
+    let state = bookingReducer(createInitialState(), { type: "draft_changed", patch: { patientEmail: "khach@example.test" } });
+    state = bookingReducer(state, { type: "hold_created", pending, notice: "", resendAt: 1 });
+    const restored = bookingReducer(createInitialState(), { type: "pending_restored", pending: state.pending!, notice: "", resendAt: 2 });
+    assert.equal(restored.draft.patientEmail, "khach@example.test");
   });
 
   it("đổi tài khoản thì bỏ thông tin người trước, chỉ giữ ngày và giờ", () => {

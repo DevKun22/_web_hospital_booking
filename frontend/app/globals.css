@@ -721,11 +721,29 @@ body {
   -webkit-appearance: none;
 }
 
-.login-otp-input:focus,
-.login-otp-input:focus-visible {
-  outline: 0 !important;
-  outline-offset: 0 !important;
+/* Ô mã 6 số dùng chung (components/ui/otp-input): giao diện khác nhau chỉ đổi biến --otp-*. */
+.otp-field { position: relative; display: block; }
+.otp-field__boxes { display: flex; justify-content: center; gap: 0.5rem; }
+.otp-field__box {
+  display: flex;
+  height: 3.5rem;
+  width: 100%;
+  max-width: 2.75rem;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--otp-line, var(--public-border));
+  border-radius: 0.5rem;
+  background: var(--otp-surface, var(--public-surface));
+  font-size: 1.5rem;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
 }
+.otp-field:focus-within .otp-field__box[data-active] { border: 2px solid var(--otp-accent, var(--public-primary)); }
+.otp-field[data-invalid] .otp-field__box { border-color: var(--otp-danger, var(--public-danger)); }
+.otp-field input { position: absolute; inset: 0; width: 100%; height: 100%; cursor: text; font-size: 16px; opacity: 0; }
+.otp-field input:focus,
+.otp-field input:focus-visible { outline: 0 !important; outline-offset: 0 !important; }
+.ds-login .otp-field { --otp-line: var(--ds-line); --otp-surface: var(--ds-surface); --otp-accent: var(--ds-accent); --otp-danger: var(--ds-bad); }
 
 .public-card {
   display: flex;
