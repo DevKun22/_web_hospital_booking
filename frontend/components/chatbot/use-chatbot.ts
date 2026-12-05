@@ -97,6 +97,8 @@ export function useChatbot({ online }: { online: boolean }) {
   const [hydrated, setHydrated] = useState(false);
   const [ownerId, setOwnerId] = useState<string>();
   const sendingRef = useRef(false);
+  // Tăng mỗi khi bắt đầu lại: câu trả lời của cuộc trò chuyện cũ về muộn thì bỏ.
+  const turnRef = useRef(0);
   const lastRequestRef = useRef<{ content: string; action?: ChatbotSuggestedAction } | undefined>(undefined);
 
   useEffect(() => {
@@ -141,6 +143,7 @@ export function useChatbot({ online }: { online: boolean }) {
       }
 
       sendingRef.current = true;
+      const turn = turnRef.current;
       lastRequestRef.current = { content: text, action };
       if (echo) setMessages((current) => [...current, { id: createId(), role: "user", content: echoText || text }]);
       setNotice("");
@@ -165,6 +168,7 @@ export function useChatbot({ online }: { online: boolean }) {
         } else {
           result = await askGuest();
         }
+        if (turn !== turnRef.current) return;
         setSessionId(result.sessionId);
         setDraft(result.draft);
         setDraftSummary(result.draftSummary);
@@ -182,6 +186,7 @@ export function useChatbot({ online }: { online: boolean }) {
           },
         ]);
       } catch (error) {
+        if (turn !== turnRef.current) return;
         const failure = describeChatError(error, typeof navigator === "undefined" ? true : navigator.onLine);
         setMessages((current) => [
           ...current,
@@ -196,8 +201,10 @@ export function useChatbot({ online }: { online: boolean }) {
           },
         ]);
       } finally {
-        sendingRef.current = false;
-        setSending(false);
+        if (turn === turnRef.current) {
+          sendingRef.current = false;
+          setSending(false);
+        }
       }
     },
     [draft, online, queryClient, router, sessionId, signedIn],
@@ -250,6 +257,9 @@ export function useChatbot({ online }: { online: boolean }) {
   );
 
   const reset = useCallback(() => {
+    turnRef.current += 1;
+    sendingRef.current = false;
+    setSending(false);
     setSessionId(undefined);
     setDraft(undefined);
     setDraftSummary(undefined);

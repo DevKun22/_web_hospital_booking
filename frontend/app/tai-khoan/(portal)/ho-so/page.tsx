@@ -8,6 +8,7 @@ import { FIELD_CLASS, FoldSection, FormSection, PersonSwitcher, READONLY_CLASS, 
 import { usePatientAuth } from "@/lib/patient-auth";
 import type { PatientUser } from "@/lib/patient-portal-types";
 import { usePatientProfile, useUpdateProfile } from "@/features/portal/hooks";
+import { getVietnamDateInput } from "@/lib/date";
 
 type ProfileDraft = { fullName: string; dateOfBirth: string; gender: string; cccd: string; address: string; hasBHYT: boolean; healthInsuranceCode: string; registeredHospital: string; bloodType: string; height: string; weight: string; allergies: string; medicalHistory: string };
 const nullable = (value: string) => value.trim() || null;
@@ -81,7 +82,7 @@ function ProfileForm({ profile }: { profile: PatientUser }) {
       <FormSection title="Thông tin chung">
         <div className="grid gap-4 sm:grid-cols-2">
           <label className="text-sm font-semibold">Họ và tên <span className="text-[var(--public-danger)]">*</span><input className={FIELD_CLASS} value={draft.fullName} onChange={(e) => set("fullName", e.target.value)} required minLength={2} /></label>
-          <label className="text-sm font-semibold">Ngày sinh<VietnamDateInput className={FIELD_CLASS} ariaLabel="Ngày sinh" value={draft.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(value) => set("dateOfBirth", value)} /></label>
+          <label className="text-sm font-semibold">Ngày sinh<VietnamDateInput className={FIELD_CLASS} ariaLabel="Ngày sinh" value={draft.dateOfBirth} max={getVietnamDateInput()} onChange={(value) => set("dateOfBirth", value)} /></label>
           <label className="text-sm font-semibold">Giới tính<select className={FIELD_CLASS} value={draft.gender} onChange={(e) => set("gender", e.target.value)}><option value="">Chưa cập nhật</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select></label>
           <label className="text-sm font-semibold">CCCD/Định danh<input className={FIELD_CLASS} value={draft.cccd} onChange={(e) => set("cccd", e.target.value.replace(/\D/g, "").slice(0, 20))} inputMode="numeric" /></label>
           <label className="text-sm font-semibold">Email đăng nhập<input className={READONLY_CLASS} value={profile.email || ""} readOnly aria-readonly="true" /></label>

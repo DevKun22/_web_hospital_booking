@@ -232,7 +232,14 @@ class PatientAppointment {
     final hour = int.tryParse(timeParts[0]);
     final minute = int.tryParse(timeParts[1]);
     if (hour == null || minute == null) return null;
-    return DateTime(date.year, date.month, date.day, hour, minute);
+    // Giờ khám là giờ Việt Nam; trả về đúng thời điểm đó kể cả khi máy đặt múi giờ khác.
+    return DateTime.utc(
+      date.year,
+      date.month,
+      date.day,
+      hour,
+      minute,
+    ).subtract(vietnamUtcOffset).toLocal();
   }
 
   String get careUnit => packageName ?? departmentName;
