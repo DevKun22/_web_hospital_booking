@@ -214,6 +214,8 @@ void main() {
     expect(go(DoctorAuthStatus.bootstrapping, '/doctor'), isNull);
     expect(go(DoctorAuthStatus.authenticated, '/home'), '/doctor');
     expect(go(DoctorAuthStatus.unauthenticated, '/home'), isNull);
+    expect(go(DoctorAuthStatus.unauthenticated, '/doctors'), isNull);
+    expect(go(DoctorAuthStatus.unauthenticated, '/doctors/doc-1'), isNull);
     expect(
       go(DoctorAuthStatus.authenticated, '/home', AuthStatus.authenticated),
       isNull,

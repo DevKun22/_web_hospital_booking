@@ -16,6 +16,11 @@ String? safeReturnLocation(String? value) {
 String loginLocation(String returnTo) =>
     Uri(path: '/login', queryParameters: {'from': returnTo}).toString();
 
+/// Đường dẫn thuộc khu vực riêng của bác sĩ (`/doctor` hoặc `/doctor/...`),
+/// phân biệt với danh mục công khai `/doctors` và `/doctors/:doctorId`.
+bool isDoctorAreaLocation(String location) =>
+    location == '/doctor' || location.startsWith('/doctor/');
+
 /// Khu vực bác sĩ (`/doctor...`) có phiên riêng: chưa đăng nhập thì về màn đăng nhập bác sĩ, đã đăng nhập thì rời màn đó vào Hôm nay.
 /// Bác sĩ đã đăng nhập mà mở trang chủ người khám thì chuyển thẳng vào khu vực bác sĩ.
 String? resolveDoctorRedirect({
@@ -23,7 +28,7 @@ String? resolveDoctorRedirect({
   required AuthStatus patientStatus,
   required String location,
 }) {
-  final inDoctorArea = location.startsWith('/doctor');
+  final inDoctorArea = isDoctorAreaLocation(location);
   final signedIn = doctorStatus == DoctorAuthStatus.authenticated;
   if (inDoctorArea) {
     if (location == '/doctor/login') return signedIn ? '/doctor' : null;

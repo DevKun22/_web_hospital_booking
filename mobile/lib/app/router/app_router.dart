@@ -91,7 +91,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         location: location,
       );
       if (doctorRedirect != null) return doctorRedirect;
-      if (location.startsWith('/doctor')) return null;
+      if (isDoctorAreaLocation(location)) return null;
       final returnTo = routeState.uri.queryParameters['from'] ?? auth.returnTo;
       return resolveAppRedirect(
         authStatus: auth.status,
