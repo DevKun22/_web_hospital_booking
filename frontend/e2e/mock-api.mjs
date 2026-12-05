@@ -1,0 +1,130 @@
+// Máy chủ API giả cho kiểm thử E2E của luồng đặt lịch: trả dữ liệu cố định (e2e/fixtures) và cho kịch bản chọn kết quả tạo lịch qua
+// POST /__control. Chạy bằng `node e2e/mock-api.mjs` (Playwright tự khởi động). Không phụ thuộc backend, CSDL hay mạng.
+import http from "node:http";
+import { readFileSync } from "node:fs";
+import { fileURLToPath } from "node:url";
+import path from "node:path";
+
+const dir = path.dirname(fileURLToPath(import.meta.url));
+const fixture = (name) => JSON.parse(readFileSync(path.join(dir, "fixtures", name), "utf8"));
+const PORT = Number(process.env.MOCK_API_PORT || 4100);
+
+const bootstrap = fixture("bootstrap.json");
+const facilities = fixture("facilities.json");
+const siteSettings = fixture("site-settings.json");
+
+const legalDoc = (title, body) => ({ title, body, version: "e2e-1", updatedAt: "2026-01-01T00:00:00.000Z" });
+const legal = { success: true, data: { terms: legalDoc("Điều khoản sử dụng", "Điều khoản thử nghiệm."), privacy: legalDoc("Chính sách bảo mật", "Chính sách thử nghiệm.") } };
+
+const user = {
+  id: "11111111-1111-4111-8111-111111111111",
+  fullName: "Nguyễn Thử Nghiệm",
+  phone: "0901234567",
+  email: "thu.nghiem@example.test",
+  avatar: null,
+  isEmailVerified: true,
+  patientProfile: { dateOfBirth: "1990-05-20T00:00:00.000Z", gender: "MALE", address: "12 Đường Thử, Quận 1", hasBHYT: false },
+};
+
+// Ngày mai theo giờ Việt Nam, dạng YYYY-MM-DD.
+const dayFromNow = (offset) => {
+  const base = new Date(Date.now() + 7 * 3600 * 1000 + offset * 86400 * 1000);
+  return base.toISOString().slice(0, 10);
+};
+
+const state = { createMode: "ok-self", calls: { create: 0, slots: 0, dates: 0 } };
+
+const slot = (id, date, start, end) => ({ id, date: `${date}T00:00:00.000Z`, startTime: start, endTime: end });
+
+const send = (res, status, body, headers = {}) => {
+  res.writeHead(status, { "Content-Type": "application/json; charset=utf-8", ...headers });
+  res.end(JSON.stringify(body));
+};
+
+const readBody = (req) =>
+  new Promise((resolve) => {
+    const chunks = [];
+    req.on("data", (chunk) => chunks.push(chunk));
+    req.on("end", () => resolve(Buffer.concat(chunks).toString("utf8")));
+  });
+
+const appointment = (body) => ({
+  id: "22222222-2222-4222-8222-222222222222",
+  bookingCode: "BKE2E0001",
+  status: "CONFIRMED",
+  appointmentDate: `${dayFromNow(1)}T00:00:00.000Z`,
+  startTime: "08:00",
+  endTime: "08:30",
+  patientName: body.patientName,
+});
+
+const server = http.createServer(async (req, res) => {
+  const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
+  const route = url.pathname.replace(/^\/api\/v1/, "");
+  const cors = {
+    "Access-Control-Allow-Origin": req.headers.origin || "*",
+    "Access-Control-Allow-Credentials": "true",
+    "Access-Control-Allow-Headers": req.headers["access-control-request-headers"] || "*",
+    "Access-Control-Allow-Methods": "GET,POST,PUT,PATCH,DELETE,OPTIONS",
+  };
+  if (req.method === "OPTIONS") {
+    res.writeHead(204, cors);
+    return res.end();
+  }
+  const reply = (status, body) => send(res, status, body, cors);
+
+  if (url.pathname === "/__control" && req.method === "POST") {
+    const body = JSON.parse((await readBody(req)) || "{}");
+    if (body.createMode) state.createMode = body.createMode;
+    if (body.reset) state.calls = { create: 0, slots: 0, dates: 0 };
+    return reply(200, { success: true, state });
+  }
+  if (url.pathname === "/__state") return reply(200, { success: true, state });
+
+  if (req.method === "GET") {
+    if (route === "/public/bootstrap") return reply(200, bootstrap);
+    if (route === "/site-settings") return reply(200, siteSettings);
+    if (route === "/departments") return reply(200, { success: true, data: bootstrap.data.departments });
+    if (route === "/doctors/catalog")
+      // Mỗi bác sĩ có một giờ gần nhất ngày mai, để thẻ có nút đặt lịch như dữ liệu thật.
+      return reply(200, { success: true, data: { items: bootstrap.data.doctors.map((doctor) => ({ ...doctor, todayAvailableSlots: [], nextAvailableSlot: { id: "slot-0800", date: `${dayFromNow(1)}T00:00:00.000Z`, startTime: "08:00" } })), pagination: { page: 1, limit: 12, total: bootstrap.data.doctors.length, totalPages: 1 } } });
+    if (route === "/facilities") return reply(200, facilities);
+    if (route === "/legal") return reply(200, legal);
+    if (route === "/chatbot/settings") return reply(200, { success: true, data: { isActive: false, value: { aiEnabled: false, faqEnabled: false, fallbackEnabled: false } } });
+    if (route === "/capabilities")
+      return reply(200, { success: true, data: { apiVersion: "v1", payment: { enabled: false, reason: null, supportedProviders: [] }, otp: { emailOtpAvailable: true }, notifications: { inAppInbox: true, pushDelivery: false }, pushNotifications: { enabled: false } } });
+    if (/^\/doctors\/[^/]+\/available-dates$/.test(route)) {
+      state.calls.dates += 1;
+      return reply(200, { success: true, data: [1, 2, 3].map((n) => ({ date: dayFromNow(n), count: 2 })) });
+    }
+    if (/^\/doctors\/[^/]+\/available-slots$/.test(route)) {
+      state.calls.slots += 1;
+      const date = url.searchParams.get("date") || dayFromNow(1);
+      return reply(200, { success: true, data: [slot("slot-0800", date, "08:00", "08:30"), slot("slot-0830", date, "08:30", "09:00")] });
+    }
+    if (route === "/me") {
+      if (!(req.headers.authorization || "").startsWith("Bearer ")) return reply(401, { success: false, message: "Vui lòng đăng nhập" });
+      return reply(200, { success: true, data: user });
+    }
+    if (route === "/me/dependents") return reply(200, { success: true, data: [] });
+    return reply(404, { success: false, message: `Mock API chưa có ${route}` });
+  }
+
+  if (req.method === "POST" && route === "/appointments") {
+    state.calls.create += 1;
+    const body = JSON.parse((await readBody(req)) || "{}");
+    switch (state.createMode) {
+      case "duplicate":
+        return reply(409, { success: false, code: "DUPLICATE_SAME_DAY", message: "Bạn đã có lịch khám với bác sĩ này trong ngày đã chọn. Vui lòng xem lại lịch hẹn của bạn hoặc chọn ngày khác." });
+      case "slot":
+        return reply(409, { success: false, code: "SLOT_UNAVAILABLE", message: "Khung giờ đã được đặt" });
+      case "ok-guest":
+        return reply(201, { success: true, data: { appointmentId: "33333333-3333-4333-8333-333333333333", bookingCode: "BKE2E0002", patientPhone: body.patientPhone, otpDeliveryStatus: "SENT", debugOtp: "123456", expiresIn: 300, holdExpiresAt: new Date(Date.now() + 10 * 60 * 1000).toISOString(), holdReleaseToken: "release-token" } });
+      default:
+        return reply(201, { success: true, data: { otpRequired: false, appointment: appointment(body) } });
+    }
+  }
+  return reply(404, { success: false, message: `Mock API chưa có ${req.method} ${route}` });
+});
+
+server.listen(PORT, "127.0.0.1", () => console.log(`Mock API: http://127.0.0.1:${PORT}`));

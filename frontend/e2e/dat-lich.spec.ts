@@ -1,0 +1,137 @@
+import { readFileSync } from "node:fs";
+import path from "node:path";
+import { expect, test, type Page } from "@playwright/test";
+
+// Luồng đặt lịch trên trình duyệt thật với API giả (e2e/mock-api.mjs). Mỗi kịch bản giữ một lỗi từng lọt qua kiểm thử đơn vị vì chỉ lộ khi
+// thao tác đúng thứ tự: liên kết Đặt lịch sau lần đầu, lỗi lặp lại bị nuốt, tự điền hồ sơ sau Đặt lịch khác, giờ vừa bị người khác đặt.
+
+type Doctor = { id: string; department: { id: string; name: string }; user: { fullName: string } };
+type Fixture = { data: { departments: { id: string; name: string }[]; doctors: Doctor[]; packages: { id: string; name: string; department?: { id: string } | null }[] } };
+const fixture = JSON.parse(readFileSync(path.join(__dirname, "fixtures", "bootstrap.json"), "utf8")) as Fixture;
+const [doctorA, doctorB] = fixture.data.doctors;
+const MOCK = "http://127.0.0.1:4100";
+const ACCESS_COOKIE = "hb_patient_access";
+const USER_NAME = "Nguyễn Thử Nghiệm";
+
+const control = (page: Page, body: Record<string, unknown>) => page.request.post(`${MOCK}/__control`, { data: body });
+const mockState = async (page: Page) => ((await (await page.request.get(`${MOCK}/__state`)).json()) as { state: { calls: Record<string, number> } }).state.calls;
+
+// Giả lập phiên đã đăng nhập: route handler của Next đọc cookie này rồi gọi API giả /me kèm Bearer.
+const signIn = (page: Page) => page.context().addCookies([{ name: ACCESS_COOKIE, value: "e2e-access-token", url: "http://localhost:3200" }]);
+
+// Lỗi hydration hay lỗi React không được xuất hiện ở bất kỳ trang nào của luồng.
+const watchConsole = (page: Page) => {
+  const problems: string[] = [];
+  page.on("console", (message) => {
+    if (message.type() !== "error") return;
+    const text = message.text();
+    if (/hydrat|did not match|Minified React error/i.test(text)) problems.push(text);
+  });
+  page.on("pageerror", (error) => problems.push(error.message));
+  return problems;
+};
+
+const next = (page: Page) => page.getByRole("button", { name: "Tiếp tục" }).click();
+
+// Bước 2: chọn ngày có giờ trống (ngày đầu tiên còn bật) rồi giờ đầu tiên.
+async function pickSlot(page: Page) {
+  await expect(page.getByRole("heading", { name: "Chọn ngày và giờ khám" })).toBeVisible();
+  await page.getByRole("button", { name: /còn \d+ giờ trống/ }).first().click();
+  await page.getByRole("radio", { name: "08:00" }).click();
+}
+
+async function reachDetails(page: Page) {
+  // Chờ lựa chọn được áp xong (tham số URL áp sau khi trang chạy phía trình duyệt) rồi mới bấm tiếp.
+  await expect(page.getByRole("radiogroup", { name: "Bác sĩ" }).getByRole("radio", { checked: true })).toBeVisible();
+  await next(page); // dịch vụ -> ngày giờ
+  await pickSlot(page);
+  await next(page); // ngày giờ -> thông tin
+  await expect(page.getByRole("heading", { name: "Thông tin người khám" })).toBeVisible();
+}
+
+test.beforeEach(async ({ page }) => {
+  await control(page, { createMode: "ok-self", reset: true });
+});
+
+test("liên kết Đặt lịch sau lần đầu vẫn áp ngữ cảnh mới khi chuyển trang trong ứng dụng", async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
+  await expect(page.getByRole("radio", { name: new RegExp(doctorA.user.fullName) })).toBeChecked();
+
+  // Sang danh sách bác sĩ bằng liên kết trong ứng dụng (không tải lại) rồi bấm Đặt lịch của một bác sĩ khác.
+  await page.getByRole("navigation", { name: "Điều hướng chính" }).getByRole("link", { name: "Bác sĩ", exact: true }).click();
+  // Chế độ dev biên dịch trang ở lần mở đầu tiên nên cần chờ lâu hơn.
+  await expect(page).toHaveURL(/\/bac-si/, { timeout: 45_000 });
+  await page.locator(`a[href*="doctorId=${doctorB.id}"]`).first().click();
+  await expect(page).toHaveURL(/\/dat-lich/);
+  await expect(page.getByRole("radio", { name: new RegExp(doctorB.user.fullName) })).toBeChecked();
+  await expect(page.getByRole("radio", { name: new RegExp(doctorA.user.fullName) })).not.toBeChecked();
+  expect(problems).toEqual([]);
+});
+
+test("lỗi trùng lịch hiện lại mỗi lần bấm và có hướng xử lý (người đã đăng nhập)", async ({ page }) => {
+  await signIn(page);
+  await control(page, { createMode: "duplicate" });
+  await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
+  await reachDetails(page);
+  await expect(page.getByLabel("Họ và tên")).toHaveValue(USER_NAME);
+
+  const submit = page.getByRole("button", { name: "Đặt lịch", exact: true });
+  const alert = page.getByRole("alert").filter({ hasText: "đã có lịch khám" });
+  await submit.click();
+  await expect(alert).toBeVisible();
+  await expect(alert).toBeFocused();
+  await expect(alert.getByRole("link", { name: "Xem lịch hẹn của tôi" })).toBeVisible();
+
+  // Bấm lại khi lỗi vẫn còn: phản hồi phải đến lại (đưa tiêu điểm về khối lỗi), không im lặng.
+  await page.getByLabel("Họ và tên").focus();
+  await expect(alert).not.toBeFocused();
+  await submit.click();
+  await expect(alert).toBeFocused();
+  expect((await mockState(page)).create).toBe(2);
+
+  await alert.getByRole("button", { name: "Chọn ngày hoặc giờ khác" }).click();
+  await expect(page.getByRole("heading", { name: "Chọn ngày và giờ khám" })).toBeVisible();
+});
+
+test("đặt lịch khác sau khi thành công vẫn tự điền hồ sơ tài khoản", async ({ page }) => {
+  await signIn(page);
+  await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
+  await reachDetails(page);
+  await page.getByRole("button", { name: "Đặt lịch", exact: true }).click();
+  await expect(page.getByRole("heading", { name: "Đặt lịch thành công" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Đặt lịch khác" }).click();
+  await page.getByRole("combobox", { name: "Chuyên khoa" }).selectOption(doctorA.department.id);
+  await page.getByRole("button", { name: "Khám theo bác sĩ" }).click();
+  await page.getByRole("radiogroup", { name: "Bác sĩ" }).getByText(doctorA.user.fullName).click();
+  await reachDetails(page);
+  await expect(page.getByLabel("Họ và tên")).toHaveValue(USER_NAME);
+});
+
+test("giờ vừa bị người khác đặt: tải lại khung giờ và mời chọn giờ khác", async ({ page }) => {
+  await signIn(page);
+  await control(page, { createMode: "slot" });
+  await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
+  await reachDetails(page);
+  const before = (await mockState(page)).slots;
+  await page.getByRole("button", { name: "Đặt lịch", exact: true }).click();
+  const alert = page.getByRole("alert").filter({ hasText: "Khung giờ đã được đặt" });
+  await expect(alert).toBeVisible();
+  await expect.poll(async () => (await mockState(page)).slots).toBeGreaterThan(before);
+  await expect(alert.getByRole("button", { name: "Chọn ngày hoặc giờ khác" })).toBeVisible();
+});
+
+test("khách đặt lịch: đồng ý điều khoản, nhận mã OTP, sang bước xác thực", async ({ page }) => {
+  const problems = watchConsole(page);
+  await control(page, { createMode: "ok-guest" });
+  await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
+  await reachDetails(page);
+  await page.getByLabel("Họ và tên").fill("Khách Thử");
+  await page.getByLabel("Email").fill("khach.thu@example.test");
+  await page.getByLabel("Số điện thoại").fill("0912345678");
+  await page.locator("#booking-terms").check();
+  await page.getByRole("button", { name: "Gửi mã OTP" }).click();
+  await expect(page.getByRole("heading", { name: "Nhập mã xác thực" })).toBeVisible();
+  expect(problems).toEqual([]);
+});
