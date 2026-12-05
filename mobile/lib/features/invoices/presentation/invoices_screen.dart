@@ -78,7 +78,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                 children: [
                   // Chưa có hóa đơn nào thì chỉ hiện trạng thái trống, không cần tổng tiền và bộ lọc.
                   if (state.hasItems) ...[
-                    _DueSummary(unpaid: unpaid),
+                    _DueSummary(unpaid: unpaid, partial: state.hasNextPage),
                     const SizedBox(height: AppSpacing.sm),
                   ],
                   if (state.error != null) ...[
@@ -230,9 +230,12 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
 
 /// Tổng tiền còn phải trả của các hóa đơn đã tải; xanh lá khi không còn khoản nào.
 class _DueSummary extends StatelessWidget {
-  const _DueSummary({required this.unpaid});
+  const _DueSummary({required this.unpaid, required this.partial});
 
   final List<PatientInvoice> unpaid;
+
+  /// Còn trang chưa tải: tổng và trạng thái "không có khoản" chưa chắc đúng.
+  final bool partial;
 
   @override
   Widget build(BuildContext context) {
@@ -284,6 +287,11 @@ class _DueSummary extends StatelessWidget {
                     style: text.bodySmall?.copyWith(color: colors.ink),
                   ),
                 ],
+                if (partial)
+                  Text(
+                    'Mới tính các hóa đơn đã tải. Xem thêm để kiểm tra đủ.',
+                    style: text.bodySmall?.copyWith(color: colors.ink),
+                  ),
               ],
             ),
           ),

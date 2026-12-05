@@ -8,6 +8,7 @@ import { useMutationToast } from "@/components/patient/patient-toast";
 import { type NotificationFilter } from "@/features/portal/api";
 import { useNotificationMutations, usePatientNotifications } from "@/features/portal/hooks";
 import type { PatientNotification } from "@/lib/patient-portal-types";
+import { getVietnamDateInput } from "@/lib/date";
 
 type Visual = { icon: ComponentType<{ className?: string }>; danger?: boolean };
 
@@ -34,7 +35,8 @@ function notificationDestination(item: PatientNotification) {
   return null;
 }
 
-const startOfDay = (date: Date) => new Date(date.getFullYear(), date.getMonth(), date.getDate()).getTime();
+// Mốc đầu ngày theo lịch Việt Nam, để nhóm "Hôm nay" khớp với giờ hiển thị.
+const startOfDay = (date: Date) => Date.parse(`${getVietnamDateInput(date)}T00:00:00Z`);
 const DAY = 86_400_000;
 
 function groupOf(value: string, now: number) {

@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 
 /// Nhãn ngắn của lịch khám dùng chung ở danh sách Lịch hẹn và thẻ nhắc ở Trang chủ.
@@ -28,11 +29,7 @@ String appointmentCountdown(PatientAppointment item) {
   final start = item.scheduledStart;
   if (start == null) return '';
   final now = DateTime.now();
-  final days = DateTime(
-    start.year,
-    start.month,
-    start.day,
-  ).difference(DateTime(now.year, now.month, now.day)).inDays;
+  final days = vietnamDateOf(start).difference(vietnamToday(now)).inDays;
   if (days <= 0) return start.isAfter(now) ? 'Hôm nay' : 'Đang diễn ra';
   if (days == 1) return 'Ngày mai';
   return 'Còn $days ngày';

@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_labels.dart';
 
@@ -282,12 +283,7 @@ class _HomeAppointmentCopy {
       case PatientAppointmentStatus.confirmed:
       case PatientAppointmentStatus.rescheduled:
         final start = appointment.scheduledStart;
-        final now = DateTime.now();
-        final isToday =
-            start != null &&
-            start.year == now.year &&
-            start.month == now.month &&
-            start.day == now.day;
+        final isToday = start != null && vietnamDateOf(start) == vietnamToday();
         return _HomeAppointmentCopy(
           title: (item) => isToday
               ? 'Khám hôm nay lúc ${formatTimeShort(item.startTime)}'

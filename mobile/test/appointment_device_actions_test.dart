@@ -17,9 +17,13 @@ void main() {
     finalAmount: 250000,
   );
 
-  test('builds deterministic local calendar timestamps', () {
-    expect(appointment.scheduledStart, DateTime(2030, 4, 5, 9, 15));
-    expect(appointment.scheduledEnd, DateTime(2030, 4, 5, 9, 45));
+  test('builds calendar timestamps from Vietnam time', () {
+    // 09:15 giờ Việt Nam là 02:15 UTC, không phụ thuộc múi giờ của máy chạy.
+    expect(
+      appointment.scheduledStart?.toUtc(),
+      DateTime.utc(2030, 4, 5, 2, 15),
+    );
+    expect(appointment.scheduledEnd?.toUtc(), DateTime.utc(2030, 4, 5, 2, 45));
   });
 
   test('QR payload is only the booking code staff search for at the desk', () {
