@@ -234,11 +234,21 @@ test("trang bác sĩ ở màn hình thấp: nút trợ lý không đè lên th�
     await page.setViewportSize({ width, height: 600 });
     await page.goto(`/bac-si/${(doctorA as { slug?: string }).slug || doctorA.id}`);
     const card = await page.getByRole("complementary", { name: "Đặt lịch với bác sĩ" }).boundingBox();
-    const launcher = page.getByRole("button", { name: /^Trò chuyện với Kun/ });
+    const launcher = page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ });
     await expect(launcher).toBeVisible();
     // Chờ hiệu ứng phóng của nút xong rồi mới đo.
     await expect.poll(async () => (await launcher.boundingBox())!.width).toBeGreaterThanOrEqual(56);
     const bubble = (await launcher.boundingBox())!;
     expect(bubble.x, `bề rộng ${width}`).toBeGreaterThanOrEqual(card!.x + card!.width);
   }
+});
+
+test("nút trợ lý có chữ ở đầu trang và thu về hình tròn khi cuộn", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 500 });
+  await page.goto("/");
+  const launcher = page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ });
+  const width = async () => (await launcher.boundingBox())!.width;
+  await expect.poll(width).toBeGreaterThan(100);
+  await page.mouse.wheel(0, 900);
+  await expect.poll(width).toBeLessThanOrEqual(61);
 });

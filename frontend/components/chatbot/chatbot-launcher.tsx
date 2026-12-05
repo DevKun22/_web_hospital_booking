@@ -10,8 +10,9 @@ import { KunAvatar } from "./kun-avatar";
 const TEASER_KEY = "kun-teaser-seen";
 const TEASER_DELAY_MS = 3000;
 const TEASER_VISIBLE_MS = 14000;
+const COMPACT_AFTER_PX = 120;
 
-// Nút nổi mở trợ lý. Một lần mỗi phiên duyệt web Kun nổi một tin nhắn theo trang đang xem (kèm vài nút hỏi ngay), nhún nhẹ và có
+// Nút nổi mở trợ lý, kèm chữ "Hỏi Kun" khi ở đầu trang. Một lần mỗi phiên duyệt web Kun nổi một tin nhắn theo trang đang xem (kèm vài nút hỏi ngay), nhún nhẹ và có
 // chấm báo "1 tin mới" cho tới khi người dùng mở khung chat. Tin tự ẩn sau ít giây (đứng yên khi rê chuột hay đang tập trung vào nó),
 // tắt được, không bật lại trong phiên và không xuất hiện ở trang biểu mẫu hay thanh toán.
 export function ChatbotLauncher({
@@ -28,7 +29,19 @@ export function ChatbotLauncher({
   const [teaser, setTeaser] = useState(false);
   const [unread, setUnread] = useState(false);
   const [paused, setPaused] = useState(false);
+  const [compact, setCompact] = useState(false);
   const eligible = online && Boolean(teaserContent);
+
+  // Đầu trang hiện đủ chữ "Hỏi Kun"; cuộn xuống thì thu về hình tròn để đỡ che nội dung.
+  useEffect(() => {
+    const sync = () => setCompact(window.scrollY > COMPACT_AFTER_PX);
+    const initial = window.setTimeout(sync, 0);
+    window.addEventListener("scroll", sync, { passive: true });
+    return () => {
+      window.clearTimeout(initial);
+      window.removeEventListener("scroll", sync);
+    };
+  }, [pathname]);
 
   useEffect(() => {
     if (!eligible) return;
@@ -97,11 +110,15 @@ export function ChatbotLauncher({
       <button
         type="button"
         onClick={() => onOpen()}
-        className={`kun-launcher relative flex h-14 w-14 items-center justify-center rounded-full bg-white shadow-lg shadow-black/20 ring-2 transition focus:outline-none focus:ring-4 ${online ? "ring-[var(--dk-teal)] focus:ring-[var(--public-primary-soft)]" : "opacity-70 ring-[var(--public-border)]"} ${showUnread ? "kun-ping" : ""}`}
-        aria-label={showUnread ? "Trò chuyện với Kun, trợ lý ảo, có 1 tin nhắn mới" : "Trò chuyện với Kun, trợ lý ảo"}
+        data-compact={compact}
+        className={`kun-launcher relative flex h-14 min-w-14 items-center justify-center rounded-full bg-white shadow-lg shadow-black/20 ring-2 transition focus:outline-none focus:ring-4 ${online ? "ring-[var(--dk-teal)] focus:ring-[var(--public-primary-soft)]" : "opacity-70 ring-[var(--public-border)]"} ${showUnread ? "kun-ping" : ""}`}
+        aria-label={showUnread ? "Hỏi Kun, trợ lý ảo, có 1 tin nhắn mới" : "Hỏi Kun, trợ lý ảo"}
         title={statusText}
       >
-        <KunAvatar size={40} />
+        <span className="flex h-14 w-14 shrink-0 items-center justify-center">
+          <KunAvatar size={34} />
+        </span>
+        <span className="kun-label text-sm font-semibold text-[var(--public-primary)]" aria-hidden="true">Hỏi Kun</span>
         {showUnread ? (
           <span
             className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--public-danger)] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white"

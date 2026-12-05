@@ -1585,13 +1585,19 @@ button:disabled {
    Chuyển động ngắn (0,2 đến 0,3 giây), mỗi thứ một việc: báo có thứ mới xuất hiện, hoặc cho biết Kun đang nghĩ.
    Người dùng chọn giảm chuyển động thì tắt hết (cuối khối). */
 .kun { display: block; flex: none; overflow: visible; }
-.kun__eyes { transform-origin: 24px 21px; animation: kun-blink 4.8s infinite; }
-.kun--idle { animation: kun-float 3.6s ease-in-out infinite; }
-.kun--thinking { animation: kun-think 1.2s ease-in-out infinite; }
-.kun--thinking .kun__eyes { transform: translate(1.5px, -1.5px); animation: none; }
+.kun__star { transform-origin: 28px 35px; }
+.kun__spark { transform-origin: 49px 14px; animation: kun-twinkle 2.4s ease-in-out infinite; }
+.kun--thinking .kun__star { animation: kun-spin 1.2s ease-in-out infinite; }
+.kun--thinking .kun__spark { animation-duration: 0.8s; }
 .kun--alert { animation: kun-shake 0.5s ease-in-out 2; }
 .kun-launcher { animation: kun-pop-in 0.35s cubic-bezier(0.2, 0.9, 0.3, 1.3) both; }
-.kun-launcher:hover .kun { animation: kun-wave 0.7s ease-in-out; }
+.kun-launcher:hover .kun__star { animation: kun-spin 0.9s ease-in-out; }
+/* Chữ cạnh nút: thu lại khi người dùng cuộn trang, nút trở về hình tròn. */
+.kun-label { max-width: 6rem; overflow: hidden; white-space: nowrap; padding-right: 0.75rem; transition: max-width 0.25s ease, padding 0.25s ease, opacity 0.2s ease; }
+.kun-launcher[data-compact="true"] .kun-label { max-width: 0; padding-right: 0; opacity: 0; }
+/* Điện thoại và trang có thẻ dính bên phải: chỉ giữ hình tròn để không che nội dung. */
+@media (max-width: 639px) { .kun-label { display: none; } }
+.public-site:has(.public-float-gutter) .kun-label { display: none; }
 .kun-ping::after { content: ""; position: absolute; inset: -2px; border-radius: 9999px; border: 2px solid var(--dk-teal); pointer-events: none; animation: kun-ping 1.8s ease-out 4; }
 .kun-panel { transform-origin: bottom right; animation: kun-panel-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .kun-enter { animation: kun-fade-up 0.22s ease-out both; }
@@ -1604,18 +1610,17 @@ button:disabled {
 .kun-dots i:nth-child(2) { animation-delay: 0.15s; }
 .kun-dots i:nth-child(3) { animation-delay: 0.3s; }
 @keyframes kun-ping { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
-@keyframes kun-blink { 0%, 92%, 100% { transform: scaleY(1); } 95% { transform: scaleY(0.1); } }
-@keyframes kun-float { 0%, 100% { transform: translateY(0); } 50% { transform: translateY(-1.5px); } }
-@keyframes kun-think { 0%, 100% { transform: rotate(-3deg); } 50% { transform: rotate(3deg); } }
+@keyframes kun-twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(0.65) rotate(45deg); } }
+@keyframes kun-spin { to { transform: rotate(90deg); } }
 @keyframes kun-shake { 0%, 100% { transform: translateX(0); } 25% { transform: translateX(-2px); } 75% { transform: translateX(2px); } }
-@keyframes kun-wave { 0%, 100% { transform: rotate(0); } 25% { transform: rotate(-10deg); } 75% { transform: rotate(10deg); } }
 @keyframes kun-dot { 0%, 60%, 100% { transform: translateY(0); opacity: 0.45; } 30% { transform: translateY(-4px); opacity: 1; } }
 @keyframes kun-fade-up { from { opacity: 0; transform: translateY(6px); } to { opacity: 1; transform: none; } }
 @keyframes kun-rise { from { opacity: 0; transform: translateY(14px); } to { opacity: 1; transform: none; } }
 @keyframes kun-pop-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
 @keyframes kun-panel-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .kun, .kun__eyes, .kun--idle, .kun--thinking, .kun--alert, .kun-launcher, .kun-ping::after, .kun-launcher:hover .kun, .kun-panel, .kun-enter, .kun-rise, .kun-pop { animation: none; }
+  .kun--alert, .kun__spark, .kun--thinking .kun__star, .kun-launcher, .kun-launcher:hover .kun__star, .kun-ping::after, .kun-panel, .kun-enter, .kun-rise, .kun-pop { animation: none; }
+  .kun-label { transition: none; }
   .kun-dots i { animation: none; opacity: 0.7; }
 }
 
