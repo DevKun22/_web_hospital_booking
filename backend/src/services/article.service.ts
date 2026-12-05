@@ -2,6 +2,7 @@ import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { logger } from "../observability/logger.js";
 import { AppError } from "../utils/appError.js";
+import { findArticleImages } from "../utils/articleImages.js";
 import { createSlug } from "../utils/slug.js";
 import KnowledgeService from "./chatbot/rag/knowledge.service.js";
 import MediaAssetService from "./mediaAsset.service.js";
@@ -119,6 +120,7 @@ class ArticleService {
   }
 
   async create(input: ArticleInput & { title: string; content: string }, actor: Actor) {
+    await this.assertContentImages(input.content);
     const slug = await this.uniqueSlug(input.slug || input.title);
     await this.assertDepartment(input.departmentId);
     const cover = input.imageAssetId ? await MediaAssetService.getUsableAsset(input.imageAssetId) : null;
@@ -138,6 +140,7 @@ class ArticleService {
       select: dashboardDetailSelect,
     });
     if (cover) await MediaAssetService.attachAsset(cover.id, "ARTICLE", article.id);
+    await this.syncImages(article.id, article.content, article.coverImage);
     this.refreshKnowledge();
     return article;
   }
@@ -153,6 +156,7 @@ class ArticleService {
       throw new AppError("Bài đã xuất bản chỉ quản trị sửa được. Hãy tạo bài nháp mới hoặc nhờ quản trị.", 403);
     }
     if (input.departmentId !== undefined) await this.assertDepartment(input.departmentId);
+    if (input.content !== undefined) await this.assertContentImages(input.content, id);
     // Ảnh bìa: đổi hoặc gỡ ảnh không phải đổi nội dung nên không xóa dấu duyệt.
     const cover = input.imageAssetId ? await MediaAssetService.attachAsset(input.imageAssetId, "ARTICLE", id) : input.imageAssetId === null ? null : undefined;
 
@@ -183,7 +187,7 @@ class ArticleService {
       },
       select: dashboardDetailSelect,
     });
-    if (cover !== undefined) await MediaAssetService.detachOwnerAssets("ARTICLE", id, cover?.id);
+    if (cover !== undefined || input.content !== undefined) await this.syncImages(id, article.content, article.coverImage);
     if (contentChanged || current.status === "PUBLISHED") this.refreshKnowledge();
     return article;
   }
@@ -242,6 +246,35 @@ class ArticleService {
   }
 
   // ---- Nội bộ ----
+
+  /** Ảnh trong bài phải là ảnh đã tải lên kho của hệ thống, có mô tả, và không thuộc nội dung khác. Kiểm trước khi ghi. */
+  private async assertContentImages(content: string, articleId?: string) {
+    const images = findArticleImages(content);
+    if (!images.length) return;
+    if (images.some((image) => !image.alt)) {
+      throw new AppError("Mỗi ảnh trong bài cần có mô tả", 400, "ARTICLE_IMAGE_ALT_REQUIRED");
+    }
+    const urls = [...new Set(images.map((image) => image.url))];
+    const assets = await prisma.mediaAsset.findMany({ where: { url: { in: urls } }, select: { url: true, isUsed: true, ownerType: true, ownerId: true } });
+    if (assets.length < urls.length) {
+      throw new AppError("Ảnh trong bài phải được tải lên bằng nút chèn ảnh của trình soạn", 400, "ARTICLE_IMAGE_UNKNOWN");
+    }
+    if (assets.some((asset) => asset.isUsed && (asset.ownerType !== "ARTICLE" || asset.ownerId !== articleId))) {
+      throw new AppError("Có ảnh đang dùng ở nội dung khác. Hãy tải ảnh đó lên lại cho bài này.", 409, "ARTICLE_IMAGE_IN_USE");
+    }
+  }
+
+  /** Đánh dấu mọi ảnh bài đang dùng (bìa và trong nội dung) để không bị dọn; ảnh không còn dùng được trả về kho. */
+  private async syncImages(articleId: string, content: string, coverUrl: string | null) {
+    const urls = [...new Set([...findArticleImages(content).map((image) => image.url), ...(coverUrl ? [coverUrl] : [])])];
+    await prisma.$transaction([
+      prisma.mediaAsset.updateMany({ where: { url: { in: urls } }, data: { isUsed: true, ownerType: "ARTICLE", ownerId: articleId } }),
+      prisma.mediaAsset.updateMany({
+        where: { ownerType: "ARTICLE", ownerId: articleId, url: { notIn: urls } },
+        data: { isUsed: false, ownerType: null, ownerId: null },
+      }),
+    ]);
+  }
 
   /** Cập nhật kho tri thức của chatbot ngay (chỉ đoạn đổi mới được nhúng lại); lỗi không làm hỏng thao tác lưu bài. */
   private refreshKnowledge() {

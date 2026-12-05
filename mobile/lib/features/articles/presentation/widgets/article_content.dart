@@ -6,6 +6,7 @@ import 'package:hospital_booking_mobile/core/config/app_brand.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/features/articles/domain/article_markdown.dart';
+import 'package:hospital_booking_mobile/features/articles/presentation/widgets/article_figure.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Nội dung bài viết từ các khối Markdown: tiêu đề mục, đoạn, danh sách, trích dẫn; liên kết mở bằng trình duyệt.
@@ -130,6 +131,10 @@ class _ArticleContentState extends State<ArticleContent> {
                       ),
                     ),
                 ],
+              ),
+              ArticleImage(:final url, :final alt) => ArticleFigure(
+                url: url,
+                caption: alt,
               ),
               ArticleQuote(:final children) => Container(
                 padding: const EdgeInsets.fromLTRB(

@@ -70,6 +70,27 @@ class _FakeArticles extends ArticlesRepository {
 }
 
 void main() {
+  test('ảnh trong bài: chỉ dựng ảnh của kho hệ thống đứng riêng một dòng', () {
+    final blocks = parseArticleMarkdown(
+      'Mở đầu\n![Hình một](https://res.cloudinary.com/a/1.jpg)\n\n'
+      '![Lạ](https://example.com/x.jpg)\n\n'
+      'chữ ![giữa dòng](https://res.cloudinary.com/a/2.jpg) tiếp',
+    );
+    expect(blocks.map((block) => block.runtimeType), [
+      ArticleParagraph,
+      ArticleImage,
+      ArticleParagraph,
+    ]);
+    final image = blocks[1] as ArticleImage;
+    expect(image.url, 'https://res.cloudinary.com/a/1.jpg');
+    expect(image.alt, 'Hình một');
+    final text = (blocks[2] as ArticleParagraph).children
+        .whereType<ArticleText>()
+        .map((node) => node.text)
+        .join();
+    expect(text, 'chữ giữa dòng tiếp');
+  });
+
   test('đọc Markdown: mục, đoạn, danh sách, trích dẫn và liên kết an toàn', () {
     final blocks = parseArticleMarkdown(
       ArticleDetail.fromJson(_articleJson).blocks.isEmpty

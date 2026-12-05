@@ -1,5 +1,6 @@
 import { z } from "zod";
 import geminiAdapter from "../ai/gemini.adapter.js";
+import { stripArticleImages } from "../../../utils/articleImages.js";
 import type { GenerateReplyInput } from "../ai/ai.adapter.js";
 import { logger } from "../../../observability/logger.js";
 import type { RetrievedChunk } from "./rag.types.js";
@@ -191,7 +192,7 @@ export const summarizeArticleText = async (input: {
   const generate = input.generate ?? ((request) => geminiAdapter.generateReply(request));
   const text = await generate({
     systemPrompt: summarySystemPrompt,
-    userPrompt: `ARTICLE_TITLE: ${JSON.stringify(input.title)}\nARTICLE:\n${input.content.slice(0, MAX_ARTICLE_CHARS)}`,
+    userPrompt: `ARTICLE_TITLE: ${JSON.stringify(input.title)}\nARTICLE:\n${stripArticleImages(input.content).slice(0, MAX_ARTICLE_CHARS)}`,
     model: input.model,
   });
   try {

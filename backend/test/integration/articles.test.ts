@@ -242,3 +242,27 @@ test("ảnh bìa: gắn khi tạo, đổi và gỡ không xóa dấu duyệt, hi
   assert.equal(removed.body.data.coverImage, null);
   assert.equal((await prisma.mediaAsset.findUniqueOrThrow({ where: { id: second.id } })).isUsed, false);
 });
+
+test("ảnh trong nội dung: bắt buộc mô tả, chỉ ảnh của kho, được giữ khi đổi ảnh bìa và trả về kho khi gỡ", async () => {
+  const { admin } = await cookies();
+  const cover = await makeAsset("inline-cover");
+  const inside = await makeAsset("inline-body");
+  const article = await createArticle(admin, { imageAssetId: cover.id });
+  const patch = (body: Record<string, unknown>) => dashboardCall("PATCH", `/api/v1/dashboard/articles/${article.id}`, admin, body);
+  const used = async (id: string) => (await prisma.mediaAsset.findUniqueOrThrow({ where: { id } })).isUsed;
+  const text = "Nội dung bài viết thử nghiệm đủ dài.";
+
+  assert.equal((await patch({ content: `${text}\n\n![](${inside.url})` })).body.code, "ARTICLE_IMAGE_ALT_REQUIRED");
+  assert.equal((await patch({ content: `${text}\n\n![Ảnh lạ](https://example.test/x.jpg)` })).body.code, "ARTICLE_IMAGE_UNKNOWN");
+
+  const saved = await patch({ content: `${text}\n\n![Hình minh họa](${inside.url})` });
+  assert.equal(saved.status, 200, JSON.stringify(saved.body));
+  assert.equal(await used(inside.id), true);
+
+  assert.equal((await patch({ imageAssetId: null })).status, 200);
+  assert.equal(await used(cover.id), false);
+  assert.equal(await used(inside.id), true);
+
+  assert.equal((await patch({ content: text })).status, 200);
+  assert.equal(await used(inside.id), false);
+});

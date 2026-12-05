@@ -51,6 +51,20 @@ class ArticleQuote extends ArticleBlock {
   final List<ArticleInline> children;
 }
 
+class ArticleImage extends ArticleBlock {
+  const ArticleImage({required this.url, required this.alt});
+  final String url;
+  final String alt;
+}
+
+/// Chỉ hiển thị ảnh nằm trong kho ảnh của hệ thống, cùng quy tắc với website.
+final _allowedImage = RegExp(
+  r'^https://res\.cloudinary\.com/',
+  caseSensitive: false,
+);
+final _imageLine = RegExp(r'^!\[([^\]]*)\]\(\s*([^)\s]+)(?:\s+"[^"]*")?\s*\)$');
+final _inlineImage = RegExp(r'!\[([^\]]*)\]\([^)]*\)');
+
 final _inline = RegExp(
   r'\*\*(.+?)\*\*|(?<![*\w])\*(?!\s)(.+?)(?<!\s)\*(?![*\w])|\[([^\]]+)\]\(([^)\s]+)\)',
 );
@@ -58,7 +72,8 @@ final _safeHref = RegExp(r'^(https?://|/(?!/)|#)', caseSensitive: false);
 
 List<ArticleInline> parseArticleInline(String text) {
   final nodes = <ArticleInline>[];
-  var rest = text;
+  // Ảnh lẫn trong dòng chữ không dựng thành ảnh: chỉ giữ phần mô tả.
+  var rest = text.replaceAllMapped(_inlineImage, (match) => match.group(1)!);
   while (rest.isNotEmpty) {
     final match = _inline.firstMatch(rest);
     if (match == null) {
@@ -118,9 +133,18 @@ List<ArticleBlock> parseArticleMarkdown(String source) {
     final bullet = _bulletRe.firstMatch(line);
     final numbered = _numberedRe.firstMatch(line);
     final quote = _quoteRe.firstMatch(line);
+    final image = _imageLine.firstMatch(line.trim());
     if (line.trim().isEmpty) {
       flushParagraph();
       flushList();
+    } else if (image != null) {
+      flushParagraph();
+      flushList();
+      if (_allowedImage.hasMatch(image.group(2)!)) {
+        blocks.add(
+          ArticleImage(url: image.group(2)!, alt: image.group(1)!.trim()),
+        );
+      }
     } else if (heading != null) {
       flushParagraph();
       flushList();

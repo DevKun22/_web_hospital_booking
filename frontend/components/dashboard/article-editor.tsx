@@ -1,21 +1,26 @@
 "use client";
 
+import Image from "@tiptap/extension-image";
 import { Markdown } from "@tiptap/markdown";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
 import StarterKit from "@tiptap/starter-kit";
-import { Bold, Heading2, Heading3, Italic, Link2, List, ListOrdered, Quote, Redo2, Undo2 } from "lucide-react";
+import { Bold, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Quote, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
 import { DsButton, DsInput } from "@/components/ds";
+import { ArticleImagePanel } from "@/components/dashboard/article-image-panel";
+import { isArticleImageSrc } from "@/lib/markdown";
 
 // Trình soạn bài kiểu "gõ là thấy" (TipTap, thư viện soạn thảo phổ biến cho React, xây trên ProseMirror) nhưng LƯU Ở DẠNG MARKDOWN:
 // bài cũ, trang công khai và kho tri thức của chatbot (cắt theo tiêu đề mục) đều đọc Markdown nên không phải đổi gì ở phía sau.
-// Chỉ bật phần Markdown của trang công khai hiểu: mục lớn/nhỏ, in đậm, in nghiêng, danh sách, trích dẫn, liên kết.
+// Chỉ bật phần Markdown của trang công khai hiểu: mục lớn/nhỏ, in đậm, in nghiêng, danh sách, trích dẫn, liên kết, ảnh.
+// Ảnh dán từ nơi khác bị bỏ: ảnh trong bài phải tải lên kho bằng nút chèn ảnh.
+const dropForeignImages = (html: string) => html.replace(/<img\b[^>]*>/gi, (tag) => (isArticleImageSrc(/\ssrc="([^"]*)"/i.exec(tag)?.[1] ?? "") ? tag : ""));
 
 const isSafeHref = (href: string) => /^(https?:\/\/|\/(?!\/)|#)/i.test(href.trim());
 
 type ToolbarButton = { label: string; icon: React.ReactNode; active: boolean; disabled?: boolean; run: () => void };
 
-function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
+function Toolbar({ editor, onLink, onImage }: { editor: Editor; onLink: () => void; onImage: () => void }) {
   const chain = () => editor.chain().focus();
   const buttons: (ToolbarButton | "sep")[] = [
     { label: "Mục lớn", icon: <Heading2 aria-hidden="true" />, active: editor.isActive("heading", { level: 2 }), run: () => chain().toggleHeading({ level: 2 }).run() },
@@ -24,6 +29,7 @@ function Toolbar({ editor, onLink }: { editor: Editor; onLink: () => void }) {
     { label: "In đậm (Ctrl+B)", icon: <Bold aria-hidden="true" />, active: editor.isActive("bold"), run: () => chain().toggleBold().run() },
     { label: "In nghiêng (Ctrl+I)", icon: <Italic aria-hidden="true" />, active: editor.isActive("italic"), run: () => chain().toggleItalic().run() },
     { label: "Liên kết", icon: <Link2 aria-hidden="true" />, active: editor.isActive("link"), run: onLink },
+    { label: "Chèn ảnh", icon: <ImagePlus aria-hidden="true" />, active: editor.isActive("image"), run: onImage },
     "sep",
     { label: "Danh sách gạch đầu dòng", icon: <List aria-hidden="true" />, active: editor.isActive("bulletList"), run: () => chain().toggleBulletList().run() },
     { label: "Danh sách đánh số", icon: <ListOrdered aria-hidden="true" />, active: editor.isActive("orderedList"), run: () => chain().toggleOrderedList().run() },
@@ -73,6 +79,8 @@ export function ArticleEditor({
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
+  // Khung ảnh: "new" để chèn ảnh mới, hoặc ảnh đang chọn để sửa mô tả, gỡ.
+  const [imagePanel, setImagePanel] = useState<null | "new" | { src: string; alt: string }>(null);
 
   const editor = useEditor({
     extensions: [
@@ -87,15 +95,23 @@ export function ArticleEditor({
         hardBreak: false,
         link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer nofollow" } },
       }),
+      Image.configure({ inline: false, allowBase64: false }),
       Markdown,
     ],
     content: initialMarkdown,
     contentType: "markdown",
     editable: !disabled,
     immediatelyRender: false,
-    editorProps: { attributes: { class: "ds-prose", "aria-label": "Nội dung bài viết", role: "textbox", "aria-multiline": "true" } },
+    editorProps: { attributes: { class: "ds-prose", "aria-label": "Nội dung bài viết", role: "textbox", "aria-multiline": "true" }, transformPastedHTML: dropForeignImages },
     onCreate: ({ editor: created }) => onReady(created.getMarkdown()),
     onUpdate: ({ editor: updated }) => onChange(updated.getMarkdown()),
+    // Bấm vào ảnh đã chèn thì mở khung sửa mô tả; chọn chỗ khác thì đóng khung sửa.
+    onSelectionUpdate: ({ editor: updated }) => {
+      if (updated.isActive("image")) {
+        const { src, alt } = updated.getAttributes("image") as { src: string; alt?: string };
+        setImagePanel({ src, alt: alt ?? "" });
+      } else setImagePanel((current) => (current === "new" ? current : null));
+    },
   });
 
   useEffect(() => {
@@ -121,7 +137,23 @@ export function ArticleEditor({
 
   return (
     <div className="ds-editor-shell">
-      {disabled ? null : <Toolbar editor={editor} onLink={openLink} />}
+      {disabled ? null : <Toolbar editor={editor} onLink={openLink} onImage={() => { setLinkOpen(false); setImagePanel((current) => current ?? "new"); }} />}
+      {imagePanel && !disabled ? (
+        <ArticleImagePanel
+          key={imagePanel === "new" ? "new" : imagePanel.src}
+          current={imagePanel === "new" ? null : imagePanel}
+          onSubmit={(image) => {
+            if (imagePanel === "new") editor.chain().focus().setImage(image).run();
+            else editor.chain().focus().updateAttributes("image", { alt: image.alt }).run();
+            setImagePanel(null);
+          }}
+          onRemove={() => {
+            editor.chain().focus().deleteSelection().run();
+            setImagePanel(null);
+          }}
+          onClose={() => setImagePanel(null)}
+        />
+      ) : null}
       {linkOpen ? (
         <div className="ds-editor-link">
           <DsInput
