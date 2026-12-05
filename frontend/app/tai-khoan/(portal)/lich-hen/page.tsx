@@ -7,6 +7,7 @@ import { PersonFilter, usePersonFilter } from "@/components/patient/person-filte
 import { DateBlock, doctorLine, StatusChip, timeRange } from "@/components/patient/appointment-parts";
 import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { usePatientAppointments } from "@/features/portal/hooks";
+import { appointmentStart, isUpcomingAppointment } from "@/lib/appointment-time";
 import { formatWeekdayDate } from "@/lib/format";
 import type { PatientAppointment } from "@/lib/patient-portal-types";
 import { ACTIVE_APPOINTMENT_STATUSES, CANCELLED_APPOINTMENT_STATUSES } from "@/lib/patient-status";
@@ -23,18 +24,17 @@ const TABS: { key: Filter; label: string; empty: string }[] = [
 const personKey = (item: PatientAppointment) => item.dependentProfileId || "";
 const personName = (item: PatientAppointment) => item.patientName;
 const NONE: PatientAppointment[] = [];
-const startOf = (item: PatientAppointment) => new Date(`${item.appointmentDate.slice(0, 10)}T${item.startTime || "00:00"}`);
 
 function applyFilter(items: PatientAppointment[], filter: Filter) {
   const now = new Date();
   const matches = items.filter((item) => {
     if (filter === "cancelled") return CANCELLED_APPOINTMENT_STATUSES.has(item.status);
-    const active = ACTIVE_APPOINTMENT_STATUSES.has(item.status);
-    if (filter === "upcoming") return active && startOf(item) >= now;
-    return item.status === "COMPLETED" || (active && startOf(item) < now);
+    const upcoming = isUpcomingAppointment(item, now);
+    if (filter === "upcoming") return upcoming;
+    return item.status === "COMPLETED" || (ACTIVE_APPOINTMENT_STATUSES.has(item.status) && !upcoming);
   });
   // Sắp tới: gần nhất trước. Còn lại: mới nhất trước.
-  return matches.sort((a, b) => (filter === "upcoming" ? 1 : -1) * (startOf(a).getTime() - startOf(b).getTime()));
+  return matches.sort((a, b) => (filter === "upcoming" ? 1 : -1) * (appointmentStart(a).getTime() - appointmentStart(b).getTime()));
 }
 
 export default function PatientAppointmentsPage() {

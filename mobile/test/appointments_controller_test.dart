@@ -111,12 +111,13 @@ void main() {
   });
 
   test('only allows cancellation before a cancellable appointment starts', () {
-    final now = DateTime(2030, 1, 2, 8, 59);
+    // Lịch 09:00 giờ Việt Nam là 02:00 UTC.
+    final now = DateTime.utc(2030, 1, 2, 1, 59);
     final appointment = _appointment('future');
 
     expect(appointment.canCancelAt(now), isTrue);
     expect(
-      appointment.canCancelAt(DateTime(2030, 1, 2, 9)),
+      appointment.canCancelAt(DateTime.utc(2030, 1, 2, 2)),
       isFalse,
       reason: 'Cancellation closes as soon as the visit starts.',
     );

@@ -1,3 +1,4 @@
+import { fetchAllPages } from "@/lib/fetch-all-pages";
 import { patientApiRequest, patientPortalRequest } from "@/lib/patient-portal-api";
 import type {
   PatientAppointment,
@@ -30,11 +31,12 @@ export type ReviewInput = { doctorRating: number; serviceRating: number; facilit
 
 const data = async <T>(request: Promise<{ data: T }>) => (await request).data;
 const json = (value: unknown) => JSON.stringify(value);
+const list = <T>(resource: string) => fetchAllPages((page) => patientPortalRequest<T[]>(`/${resource}?page=${page}&limit=${LIST_LIMIT}`));
 
 export const portalApi = {
   overview: () => data(patientApiRequest<PatientPortalOverview>("/tong-quan")),
 
-  appointments: () => data(patientPortalRequest<PatientAppointment[]>(`/lich-hen?page=1&limit=${LIST_LIMIT}`)),
+  appointments: () => list<PatientAppointment>("lich-hen"),
   appointment: (id: string) => data(patientPortalRequest<PatientAppointment>(`/lich-hen/${id}`)),
   cancelAppointment: (id: string, reason: string) =>
     patientPortalRequest(`/lich-hen/${id}/huy`, { method: "POST", body: json({ reason }) }),
@@ -43,7 +45,7 @@ export const portalApi = {
   submitReview: (id: string, input: ReviewInput) =>
     data(patientPortalRequest<AppointmentReview>(`/lich-hen/${id}/danh-gia`, { method: "POST", body: json(input) })),
 
-  invoices: () => data(patientPortalRequest<PatientInvoice[]>(`/hoa-don?page=1&limit=${LIST_LIMIT}`)),
+  invoices: () => list<PatientInvoice>("hoa-don"),
   invoice: (id: string) => data(patientPortalRequest<PatientInvoice>(`/hoa-don/${id}`)),
   // Cổng thanh toán ít đổi và chỉ cần khi hóa đơn chưa thanh toán; tách riêng để dùng chung giữa các hóa đơn.
   paymentProviders: async () => (await patientPortalRequest<{ providers: PaymentProvider[] }>("/kha-nang-thanh-toan")).data.providers,
@@ -58,11 +60,8 @@ export const portalApi = {
     ),
 
   healthRecords: async () => {
-    const [records, prescriptions] = await Promise.all([
-      patientPortalRequest<PatientMedicalRecord[]>(`/ket-qua?page=1&limit=${LIST_LIMIT}`),
-      patientPortalRequest<PatientPrescription[]>(`/don-thuoc?page=1&limit=${LIST_LIMIT}`),
-    ]);
-    return { records: records.data, prescriptions: prescriptions.data };
+    const [records, prescriptions] = await Promise.all([list<PatientMedicalRecord>("ket-qua"), list<PatientPrescription>("don-thuoc")]);
+    return { records, prescriptions };
   },
   medicalRecord: (id: string) => data(patientPortalRequest<PatientMedicalRecord>(`/ket-qua/${id}`)),
   prescription: (id: string) => data(patientPortalRequest<PatientPrescription>(`/don-thuoc/${id}`)),

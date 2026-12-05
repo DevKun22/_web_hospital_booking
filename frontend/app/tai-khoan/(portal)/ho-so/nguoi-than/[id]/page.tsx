@@ -10,6 +10,7 @@ import { FIELD_CLASS, FoldSection, FormSection, PersonSwitcher, SaveBar, StateBa
 import { DEPENDENT_RELATIONSHIPS } from "@/features/booking/model";
 import { useArchiveDependent, usePatientDependent, useUpdateDependent } from "@/features/portal/hooks";
 import type { PatientDependent } from "@/lib/patient-portal-types";
+import { getVietnamDateInput } from "@/lib/date";
 
 type Draft = {
   fullName: string; relationship: string; dateOfBirth: string; gender: string; cccd: string; address: string;
@@ -72,7 +73,7 @@ function DependentForm({ dependent }: { dependent: PatientDependent }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-semibold">Họ và tên <span className="text-[var(--public-danger)]">*</span><input className={FIELD_CLASS} value={draft.fullName} onChange={(e) => set("fullName", e.target.value)} required minLength={2} /></label>
             <label className="text-sm font-semibold">Mối quan hệ<select className={FIELD_CLASS} value={draft.relationship} onChange={(e) => set("relationship", e.target.value)}>{Object.entries(DEPENDENT_RELATIONSHIPS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label className="text-sm font-semibold">Ngày sinh<VietnamDateInput className={FIELD_CLASS} ariaLabel="Ngày sinh" value={draft.dateOfBirth} max={new Date().toISOString().slice(0, 10)} onChange={(value) => set("dateOfBirth", value)} /></label>
+            <label className="text-sm font-semibold">Ngày sinh<VietnamDateInput className={FIELD_CLASS} ariaLabel="Ngày sinh" value={draft.dateOfBirth} max={getVietnamDateInput()} onChange={(value) => set("dateOfBirth", value)} /></label>
             <label className="text-sm font-semibold">Giới tính<select className={FIELD_CLASS} value={draft.gender} onChange={(e) => set("gender", e.target.value)}><option value="">Chưa cập nhật</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select></label>
             <label className="text-sm font-semibold">CCCD/Định danh<input className={FIELD_CLASS} inputMode="numeric" value={draft.cccd} onChange={(e) => set("cccd", e.target.value.replace(/\D/g, "").slice(0, 20))} /></label>
             <label className="text-sm font-semibold">Địa chỉ<input className={FIELD_CLASS} value={draft.address} onChange={(e) => set("address", e.target.value)} maxLength={300} /></label>
