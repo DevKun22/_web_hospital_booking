@@ -294,3 +294,27 @@ test("trang chủ: lời văn mới, quy trình bốn bước, lưới chuyên k
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(problems.filter((item) => !item.includes("404"))).toEqual([]);
 });
+
+test("icon kính lúp mở khung tìm kiếm: gợi ý, kết quả nhóm theo loại, nhớ từ khóa, Esc đóng", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 700 });
+  await page.goto("/");
+  const toggle = page.locator("header").first().getByRole("button", { name: "Tìm bác sĩ, chuyên khoa, gói khám" });
+  await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible(); // trang đã chạy mã phía trình duyệt
+  await toggle.click();
+  const box = page.getByRole("dialog", { name: "Tìm kiếm" });
+  await expect(box.getByRole("searchbox")).toBeFocused();
+  await expect(box.getByRole("region", { name: "Lối tắt" })).toBeVisible();
+  await box.getByRole("searchbox").fill("da");
+  await expect(box.getByRole("region", { name: "Chuyên khoa" }).getByRole("link", { name: /Da liễu/ })).toBeVisible();
+  await page.keyboard.press("ArrowDown");
+  await page.keyboard.press("ArrowDown");
+  await box.getByRole("searchbox").fill("khongco");
+  await expect(box.getByRole("button", { name: /Hỏi Kun về “khongco”/ })).toBeVisible();
+  await box.getByRole("searchbox").press("Enter");
+  await expect(page).toHaveURL(/\/tim-kiem\?q=khongco/);
+  await expect(box).toHaveCount(0);
+  await page.keyboard.press("/");
+  await expect(box.getByRole("region", { name: "Tìm gần đây" }).getByRole("button", { name: "khongco" })).toBeVisible();
+  await page.keyboard.press("Escape");
+  await expect(box).toHaveCount(0);
+});
