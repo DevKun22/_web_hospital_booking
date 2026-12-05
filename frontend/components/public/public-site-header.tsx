@@ -11,7 +11,7 @@ import {
   X,
 } from "lucide-react";
 import Link from "next/link";
-import { usePathname, useRouter } from "next/navigation";
+import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { HeaderSearch } from "@/components/public/header-search";
@@ -27,6 +27,7 @@ import { useTheme } from "@/lib/theme";
 import type { SiteSettingsValue } from "@/lib/types";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { BRAND_NAME } from "@/lib/brand";
+import { usePublicPathname } from "@/lib/use-public-pathname";
 
 
 // Dưới 1024px bốn danh mục dịch vụ nằm ở nhóm "Dịch vụ" của thanh dưới nên menu chỉ giữ Hỗ trợ; từ 1024px (thanh dưới ẩn) menu liệt kê đủ.
@@ -89,7 +90,7 @@ function TopBarThemeButton() {
 // Header công khai: thanh phụ (liên hệ, giờ làm việc, tiện ích) và thanh chính (logo, điều hướng có menu con, tìm kiếm, lối vào cổng người khám, nút đặt lịch).
 // Dưới 1280px chỉ còn thanh chính gọn với nút menu; menu điện thoại liệt kê đủ mục và lối vào.
 export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | null }) {
-  const pathname = usePathname();
+  const pathname = usePublicPathname();
   const serviceNav = useServiceNav(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
   const [searchOpen, setSearchOpen] = useState(false);
