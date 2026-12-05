@@ -282,3 +282,15 @@ test("đã đăng nhập: một nút tài khoản mở menu, Esc đóng, đăng 
   await expect(header.getByRole("link", { name: "Tra cứu lịch hẹn" })).toBeVisible();
   await expect(page).toHaveURL(/\/$/);
 });
+
+test("trang chủ: lời văn mới, quy trình bốn bước, lưới chuyên khoa mở được Kun", async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Đặt lịch khám trực tuyến, biết trước giờ trống và chi phí");
+  await expect(page.locator("#quy-trinh ol > li")).toHaveCount(4);
+  await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible(); // khung chat tải sau trang
+  await page.locator("#departments").getByRole("button", { name: /Hỏi Kun để được gợi ý/ }).click();
+  await expect(page.getByRole("dialog")).toBeVisible();
+  expect(problems.filter((item) => !item.includes("404"))).toEqual([]);
+});

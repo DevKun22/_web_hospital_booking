@@ -1,14 +1,12 @@
 import Link from "next/link";
-import type { ReactNode } from "react";
 import { ChevronRight } from "lucide-react";
-import type { PublicHomeData } from "@/components/public/public-home-types";
 import { safeHref } from "@/lib/safe-href";
-import { AskKunBanner } from "@/components/public/ask-kun-banner";
 import { AutoScrollRow } from "@/components/public/auto-scroll-row";
-import { DepartmentEntityCard, DoctorEntityCard, PackageEntityCard } from "@/components/public/entity-cards";
+import { DoctorEntityCard } from "@/components/public/entity-cards";
 import { getVietnamDateInput } from "@/lib/date";
 import { SmartImage } from "@/components/ui/smart-image";
-import type { Banner, DoctorProfile, HomePageConfigValue, HomePageSectionConfig, MedicalPackage, PublicFAQ } from "@/lib/types";
+import { Band, SectionTitle, Skeleton } from "@/features/home/home-parts";
+import type { Banner, DoctorProfile, HomePageConfigValue, HomePageSectionConfig, PublicFAQ } from "@/lib/types";
 
 // Thông báo chỉ hiện khi đang bật, có nội dung và đang trong khoảng ngày cấu hình (nếu có).
 export function isAnnouncementActive(announcement: HomePageConfigValue["announcement"] | undefined, now = Date.now()) {
@@ -33,43 +31,12 @@ export function Notice({ announcement }: { announcement?: HomePageConfigValue["a
   );
 }
 
-function Band({ id, tone = "plain", labelledBy, children }: { id?: string; tone?: "plain" | "tint" | "blue"; labelledBy?: string; children: ReactNode }) {
-  const toneClass = tone === "tint" ? "bg-[var(--public-canvas)]" : tone === "blue" ? "bg-[var(--public-solid)] text-white" : "bg-[var(--public-surface)]";
-  return (
-    <section id={id} aria-labelledby={labelledBy} className={`scroll-mt-24 ${toneClass}`}>
-      <div className="ui-container py-6 sm:py-12">{children}</div>
-    </section>
-  );
-}
-
-// Tiêu đề mục: tên bên trái, liên kết "Xem tất cả" bên phải trên cùng một dòng. Gạch nhấn và mô tả chỉ hiện từ khổ sm (điện thoại cần gọn).
-export function SectionTitle({ id, title, description, href, linkLabel, onBlue = false }: { id: string; title: string; description?: string; href?: string; linkLabel?: string; onBlue?: boolean }) {
-  return (
-    <div data-reveal="up" className="flex items-start justify-between gap-x-4">
-      <div className="min-w-0 flex-1">
-        <h2 id={id} className="text-xl font-bold sm:text-2xl">{title}</h2>
-        <span aria-hidden="true" className={`mt-2 block h-[3px] w-10 rounded max-sm:hidden ${onBlue ? "bg-white/80" : "bg-[var(--public-care-mint)]"}`} />
-        {description ? <p className={`mt-2 hidden text-base sm:block ${onBlue ? "text-white/90" : "text-[var(--public-muted)]"}`}>{description}</p> : null}
-      </div>
-      {href && linkLabel ? <Link href={href} className={`shrink-0 whitespace-nowrap py-1 text-sm font-semibold underline underline-offset-4 ${onBlue ? "text-white" : "text-[var(--public-primary)]"}`}>{linkLabel}</Link> : null}
-    </div>
-  );
-}
-
-function Skeleton({ count = 3 }: { count?: number }) {
-  return (
-    <div className="grid gap-3 sm:grid-cols-2 lg:grid-cols-3" aria-busy="true">
-      {Array.from({ length: count }).map((_, index) => <span key={index} className="skeleton-shimmer block h-40 rounded-xl" />)}
-    </div>
-  );
-}
-
 export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorProfile[]; config?: HomePageSectionConfig; loading: boolean }) {
   if (!loading && !doctors.length) return null;
   const today = getVietnamDateInput();
   return (
     <Band id="doctors" tone="tint" labelledBy="doctors-title">
-      <SectionTitle id="doctors-title" title={config?.title || "Bác sĩ đang nhận lịch"} description={config?.description || "Chọn giờ còn trống để đặt lịch ngay."} href="/bac-si" linkLabel="Xem tất cả" />
+      <SectionTitle id="doctors-title" title={config?.title || "Bác sĩ đang nhận lịch"} description={config?.description || "Chọn một giờ để đặt ngay."} href="/bac-si" linkLabel="Xem tất cả" />
       <div className="mt-4 sm:mt-6">
         {loading ? <Skeleton /> : <AutoScrollRow>{doctors.map((doctor) => <li key={doctor.id}><DoctorEntityCard doctor={doctor} today={today} /></li>)}</AutoScrollRow>}
       </div>
@@ -77,65 +44,30 @@ export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorPr
   );
 }
 
-export function DepartmentsSection({ departments, config, loading }: { departments: PublicHomeData["departments"]; config?: HomePageSectionConfig; loading: boolean }) {
-  if (!loading && !departments.length) return null;
-  return (
-    <Band id="departments" labelledBy="departments-title">
-      <SectionTitle id="departments-title" title={config?.title || "Chuyên khoa"} description={config?.description || "Chọn chuyên khoa theo nhu cầu khám của bạn."} href="/chuyen-khoa" linkLabel="Xem tất cả" />
-      <div className="mt-4 sm:mt-6">
-        {loading ? (
-          <Skeleton count={4} />
-        ) : (
-          <AutoScrollRow>
-            {departments.map((item) => <li key={item.id}><DepartmentEntityCard department={item} /></li>)}
-          </AutoScrollRow>
-        )}
-        {!loading ? <AskKunBanner /> : null}
-      </div>
-    </Band>
-  );
-}
-
-// Gói khám: nền gradient nhạt kèm hai vòng tròn mờ trang trí; gói được đánh dấu "nổi bật" (hoặc gói đầu tiên) là thẻ nổi bật rộng suốt hàng,
-// các gói còn lại là thẻ đứng. Chỉ hiện nhãn, giá, hạng mục, thời gian trả kết quả khi gói có dữ liệu đó; không có giá gốc nên không hiện giảm giá.
-export function PackagesSection({ packages, config, loading }: { packages: MedicalPackage[]; config?: HomePageSectionConfig; loading: boolean }) {
-  if (!loading && !packages.length) return null;
-  return (
-    <section id="packages" aria-labelledby="packages-title" className="scroll-mt-24 bg-[linear-gradient(180deg,var(--public-canvas)_0%,var(--public-primary-soft)_100%)]">
-      <div className="ui-container py-6 sm:py-14">
-        <SectionTitle id="packages-title" title={config?.title || "Gói khám"} description={config?.description || "Chi phí dự kiến được hiển thị trước khi đặt lịch."} href="/goi-kham" linkLabel="Xem tất cả" />
-        <div className="mt-4 sm:mt-6">
-          {loading ? (
-            <Skeleton />
-          ) : (
-            <AutoScrollRow>
-              {packages.map((item) => <li key={item.id}><PackageEntityCard item={item} /></li>)}
-            </AutoScrollRow>
-          )}
-        </div>
-      </div>
-    </section>
-  );
-}
-
-// Hỏi đáp rút gọn dùng thẻ details nên không cần JavaScript; cùng dữ liệu với trang Hỏi đáp.
-// Thông tin liên hệ và nút đặt lịch đã có ở chân trang nên không lặp lại ở đây; chưa có câu hỏi nào thì ẩn cả mục.
+// Hỏi đáp rút gọn dùng thẻ details nên không cần JavaScript; cùng dữ liệu với trang Hỏi đáp. Máy tính: tiêu đề và lối liên hệ bên trái,
+// câu hỏi bên phải. Chưa có câu hỏi nào thì ẩn cả mục.
 export function SupportSection({ faqs }: { faqs: PublicFAQ[] }) {
   const items = faqs.slice(0, 5);
   if (!items.length) return null;
   return (
     <Band id="hoi-dap" labelledBy="faq-title">
-      <SectionTitle id="faq-title" title="Câu hỏi thường gặp" href="/hoi-dap" linkLabel="Xem tất cả" />
-      <div className="mt-4 divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border sm:mt-6 border-[var(--public-border)] bg-[var(--public-surface)]">
-        {items.map((item, index) => (
-          <details key={item.id} className={`group ${index >= 3 ? "max-sm:hidden" : ""}`}>
-            <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 font-semibold text-[var(--public-ink)] hover:bg-[var(--public-surface-muted)]">
-              <span className="min-w-0 flex-1">{item.question}</span>
-              <ChevronRight className="h-4 w-4 shrink-0 text-[var(--public-muted)] transition-transform group-open:rotate-90" aria-hidden="true" />
-            </summary>
-            <p className="px-4 pb-4 text-base leading-7 text-[var(--public-text-soft)]">{item.answer}</p>
-          </details>
-        ))}
+      <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10">
+        <div>
+          <SectionTitle id="faq-title" title="Câu hỏi thường gặp" href="/hoi-dap" linkLabel="Xem tất cả" />
+          <p className="mt-3 hidden text-base text-[var(--public-muted)] sm:block">Chưa thấy câu trả lời Quý khách cần?</p>
+          <Link href="/ho-tro" className="public-button-secondary mt-3 hidden min-h-11 items-center rounded-lg px-4 text-sm font-semibold sm:inline-flex">Liên hệ hỗ trợ</Link>
+        </div>
+        <div className="divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
+          {items.map((item, index) => (
+            <details key={item.id} className={`group ${index >= 3 ? "max-sm:hidden" : ""}`}>
+              <summary className="flex min-h-14 cursor-pointer list-none items-center gap-3 px-4 py-3 font-semibold text-[var(--public-ink)] hover:bg-[var(--public-surface-muted)]">
+                <span className="min-w-0 flex-1">{item.question}</span>
+                <ChevronRight className="h-4 w-4 shrink-0 text-[var(--public-muted)] transition-transform group-open:rotate-90" aria-hidden="true" />
+              </summary>
+              <p className="px-4 pb-4 text-base leading-7 text-[var(--public-text-soft)]">{item.answer}</p>
+            </details>
+          ))}
+        </div>
       </div>
     </Band>
   );

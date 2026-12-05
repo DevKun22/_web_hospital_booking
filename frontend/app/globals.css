@@ -1681,6 +1681,18 @@ button:disabled {
 @keyframes blob-float { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(4%, 7%, 0) scale(1.12); } }
 @keyframes wave-drift { to { transform: translate3d(-50%, 0, 0); } }
 .hero-blob { position: absolute; border-radius: 9999px; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), transparent); animation: blob-float 18s ease-in-out infinite; }
+/* Nền chìm theo banner: mỗi ảnh một lớp, lớp đang chiếu hiện dần và phóng rất chậm; lớp phủ màu thương hiệu giữ chữ trắng đủ tương phản. */
+.hero-ambient__layer { position: absolute; inset: 0; opacity: 0; transition: opacity 1.1s ease; }
+.hero-ambient__layer[data-active="true"] { opacity: 1; }
+.hero-ambient__layer img { width: 100%; height: 100%; object-fit: cover; filter: blur(28px) saturate(1.15); transform: scale(1.15); transition: transform 8s ease-out; }
+.hero-ambient__layer[data-active="true"] img { transform: scale(1.32) translate3d(-1.5%, 1%, 0); }
+.hero-ambient__shade { position: absolute; inset: 0; background: linear-gradient(100deg, color-mix(in srgb, var(--hero-from) 86%, transparent) 0%, color-mix(in srgb, var(--hero-via) 86%, transparent) 50%, color-mix(in srgb, var(--hero-to) 60%, transparent) 100%); }
+.hero-progress { animation-name: hero-progress; animation-timing-function: linear; animation-fill-mode: both; }
+@keyframes hero-progress { from { transform: scaleX(0); } }
+@media (prefers-reduced-motion: reduce) {
+  .hero-ambient__layer, .hero-ambient__layer img { transition: none; }
+  .hero-ambient__layer[data-active="true"] img { transform: scale(1.15); }
+}
 .hero-wave { position: absolute; left: 0; bottom: -1px; width: 200%; height: clamp(2.5rem, 6vw, 4.5rem); pointer-events: none; will-change: transform; }
 .hero-wave--slim { height: clamp(0.9rem, 2.2vw, 1.5rem); }
 .hero-wave--a { animation: wave-drift 24s linear infinite; }

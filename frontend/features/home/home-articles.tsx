@@ -1,26 +1,55 @@
 import Link from "next/link";
-import { AutoScrollRow } from "@/components/public/auto-scroll-row";
-import { ArticleEntityCard } from "@/components/public/entity-cards";
-import { SectionTitle } from "@/features/home/home-sections";
-import type { PublicArticleList } from "@/lib/types";
+import { ShieldCheck } from "lucide-react";
+import { EntityMark } from "@/components/public/entity-mark";
+import { SmartImage } from "@/components/ui/smart-image";
+import { SectionTitle } from "@/features/home/home-parts";
+import { MEDIA_RATIO } from "@/lib/media-ratio";
+import type { ArticleSummary, PublicArticleList } from "@/lib/types";
 
 const MAX_CATEGORIES = 5;
-const MAX_ARTICLES = 8;
+const SIDE_ARTICLES = 3;
 
-// Mục kiến thức sức khỏe ở trang chủ: các bài mới nhất dùng chung khung thẻ với chuyên khoa, bác sĩ, gói khám (ảnh bìa, nhãn danh mục, tiêu đề,
-// bác sĩ duyệt và ngày, nút Đọc bài). Nhờ Kun tóm tắt nằm ở trang bài viết. Dữ liệu tải trên máy chủ cùng trang; chưa có bài nào được xuất bản thì ẩn hẳn mục.
+const dateOf = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "");
+const metaOf = (article: ArticleSummary) => [article.category || "Kiến thức sức khỏe", dateOf(article.publishedAt ?? article.reviewedAt)].filter(Boolean).join(" · ");
+
+function ArticleTile({ article, lead = false }: { article: ArticleSummary; lead?: boolean }) {
+  return (
+    <article className={`group relative flex h-full overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] transition-colors hover:border-[var(--public-primary)] ${lead ? "flex-col" : "items-stretch"}`}>
+      <div className={`relative shrink-0 overflow-hidden bg-[var(--public-primary-soft)] ${lead ? MEDIA_RATIO.wide : "w-24 sm:w-32"}`}>
+        {article.coverImage ? (
+          <SmartImage src={article.coverImage} widths={lead ? [480, 800, 1200] : [160, 320]} sizes={lead ? "(max-width: 1023px) 100vw, 50vw" : "8rem"} alt="" width={lead ? 800 : 160} height={lead ? 450 : 120} className="absolute inset-0 h-full w-full object-cover" />
+        ) : (
+          <EntityMark name={article.title} className="text-2xl" />
+        )}
+      </div>
+      <div className="flex min-w-0 flex-1 flex-col justify-center gap-1 p-3 sm:p-4">
+        <p className="truncate text-sm text-[var(--public-muted)]">{metaOf(article)}</p>
+        <h3 className={`line-clamp-2 font-semibold leading-snug text-[var(--public-ink)] ${lead ? "text-lg sm:text-xl" : "text-base"}`}>
+          <Link href={`/kien-thuc/${article.slug}`} className="after:absolute after:inset-0 after:content-[''] group-hover:text-[var(--public-primary)]">{article.title}</Link>
+        </h3>
+        {article.reviewerName ? (
+          <p className="inline-flex items-center gap-1.5 text-sm text-[var(--public-success)]"><ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />Bác sĩ duyệt</p>
+        ) : null}
+      </div>
+    </article>
+  );
+}
+
+// Mục kiến thức sức khỏe ở trang chủ: bài mới nhất làm bài lớn, ba bài kế tiếp xếp gọn bên cạnh. Nhờ Kun tóm tắt nằm ở trang bài viết.
+// Dữ liệu tải trên máy chủ cùng trang; chưa có bài nào được xuất bản thì ẩn hẳn mục.
 export function HomeArticles({ articles }: { articles: PublicArticleList | null | undefined }) {
-  const items = (articles?.items ?? []).slice(0, MAX_ARTICLES);
-  if (!items.length) return null;
+  const [lead, ...rest] = articles?.items ?? [];
+  if (!lead) return null;
+  const side = rest.slice(0, SIDE_ARTICLES);
   const categories = (articles?.categories ?? []).slice(0, MAX_CATEGORIES);
 
   return (
     <section id="kien-thuc" aria-labelledby="articles-title" className="scroll-mt-24 bg-[var(--public-surface)]">
       <div className="ui-container py-6 sm:py-14">
-        <SectionTitle id="articles-title" title="Kiến thức sức khỏe" description="Bài viết do bác sĩ biên soạn và duyệt, để bạn tham khảo trước khi đi khám." href="/kien-thuc" linkLabel="Xem tất cả" />
+        <SectionTitle id="articles-title" title="Kiến thức sức khỏe" description="Bài viết được bác sĩ duyệt trước khi đăng." href="/kien-thuc" linkLabel="Xem tất cả" />
 
         {categories.length ? (
-          <nav aria-label="Danh mục bài viết" className="mt-5 flex gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:pr-10 max-sm:[mask-image:linear-gradient(to_right,#000_88%,transparent)] max-sm:[scrollbar-width:none] sm:mt-5 sm:flex-wrap">
+          <nav aria-label="Danh mục bài viết" className="mt-5 flex gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:pr-10 max-sm:[mask-image:linear-gradient(to_right,#000_88%,transparent)] max-sm:[scrollbar-width:none] sm:flex-wrap">
             {categories.map((item) => (
               <Link
                 key={item.name}
@@ -33,9 +62,14 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
           </nav>
         ) : null}
 
-        <AutoScrollRow className="mt-4 sm:mt-6">
-          {items.map((article) => <li key={article.id}><ArticleEntityCard article={article} /></li>)}
-        </AutoScrollRow>
+        <div className={`mt-4 grid gap-4 sm:mt-6 ${side.length ? "lg:grid-cols-2" : ""}`}>
+          <ArticleTile article={lead} lead />
+          {side.length ? (
+            <ul className="grid auto-rows-fr gap-3">
+              {side.map((article) => <li key={article.id}><ArticleTile article={article} /></li>)}
+            </ul>
+          ) : null}
+        </div>
       </div>
     </section>
   );

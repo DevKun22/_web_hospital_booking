@@ -45,26 +45,23 @@ const defaultHomePageConfig: HomePageConfigValue = {
     serviceHub: { enabled: true },
     departments: {
       enabled: true,
-      eyebrow: "Chuyên khoa mũi nhọn",
-      title: "Trung tâm chẩn đoán và điều trị toàn diện",
-      description:
-        "Tìm đúng chuyên khoa theo nhu cầu khám và xem thông tin trước khi đặt lịch.",
+      eyebrow: "Chuyên khoa",
+      title: "Chuyên khoa",
+      description: "Chọn theo dấu hiệu Quý khách đang gặp.",
       limit: 4,
     },
     doctors: {
       enabled: true,
-      eyebrow: "Chuyên gia đầu ngành",
-      title: "Bác sĩ tiêu biểu đang tiếp nhận lịch khám",
-      description:
-        "Xem chuyên môn, đánh giá, chi phí và các giờ khám gần nhất từ dữ liệu hệ thống.",
+      eyebrow: "Bác sĩ",
+      title: "Bác sĩ đang nhận lịch",
+      description: "Chọn một giờ để đặt ngay.",
       limit: 3,
     },
     packages: {
       enabled: true,
-      eyebrow: "Chủ động chăm sóc sức khỏe",
-      title: "Gói khám sức khỏe và tầm soát toàn diện",
-      description:
-        "So sánh minh bạch chi phí, hạng mục thực hiện và chính sách hỗ trợ BHYT.",
+      eyebrow: "Gói khám",
+      title: "Gói khám",
+      description: "Chi phí và hạng mục hiển thị trước khi đặt.",
       limit: 3,
     },
     partners: {

@@ -221,7 +221,7 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
           ) : null}
 
           <section id="quy-trinh" aria-labelledby="quy-trinh-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
-            <h2 id="quy-trinh-title" className="text-xl font-bold">Đặt lịch trong 5 bước</h2>
+            <h2 id="quy-trinh-title" className="text-xl font-bold">Đặt lịch trong 4 bước</h2>
             <BookingSteps />
           </section>
 
