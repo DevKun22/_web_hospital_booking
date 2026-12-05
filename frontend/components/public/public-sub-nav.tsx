@@ -5,10 +5,11 @@ import { useEffect, useRef, useState } from "react";
 import { scrollProgress } from "@/lib/scroll-progress";
 import { scrollToSection } from "@/lib/scroll-top";
 
-// Bốn mục dịch vụ nằm ngay trong hàng điều hướng chính (không gọi API). Ở trang chủ là liên kết cuộn tới đúng mục (mục đang xem tô đậm, vạch dưới header
+// Quy trình và bốn mục dịch vụ nằm ngay trong hàng điều hướng chính (không gọi API). Ở trang chủ là liên kết cuộn tới đúng mục (mục đang xem tô đậm, vạch dưới header
 // chạy theo tiến độ cuộn); ở các trang khác dẫn tới trang tương ứng. Dưới 1280px các mục này nằm ở nhóm Dịch vụ của thanh dưới và trong menu.
 
 const ITEMS = [
+  { key: "process", label: "Quy trình", href: "/huong-dan/dat-lich", anchor: "quy-trinh" },
   { key: "departments", label: "Chuyên khoa", href: "/chuyen-khoa", anchor: "departments" },
   { key: "doctors", label: "Bác sĩ", href: "/bac-si", anchor: "doctors" },
   { key: "packages", label: "Gói khám", href: "/goi-kham", anchor: "packages" },
@@ -17,7 +18,7 @@ const ITEMS = [
 
 const isActivePath = (pathname: string, href: string) => pathname === href || pathname.startsWith(`${href}/`);
 
-const INLINE_CLASS = "rounded-lg px-3 py-2 text-sm font-medium transition-colors";
+const INLINE_CLASS = "whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors";
 const INLINE_ACTIVE = "font-semibold text-[var(--public-primary)]";
 const INLINE_IDLE = "text-[var(--public-text-soft)] hover:text-[var(--public-primary)]";
 

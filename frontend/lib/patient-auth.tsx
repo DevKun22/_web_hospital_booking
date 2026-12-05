@@ -1,7 +1,7 @@
 "use client";
 
 import { createContext, useCallback, useContext, useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useQueryClient, type QueryClient } from "@tanstack/react-query";
 import type { PatientUser } from "@/lib/patient-portal-types";
 import { portalKeys } from "@/features/portal/keys";
 import { patientApiRequest } from "@/lib/patient-portal-api";
@@ -59,6 +59,16 @@ export const verifyPatientOtp = async (challengeId: string, otp: string) =>
     body: JSON.stringify({ challengeId, otp }),
   })).user;
 
+/** Đăng xuất và dọn mọi dữ liệu của người vừa dùng; dùng cho cổng người khám và menu tài khoản ở đầu trang công khai. */
+export async function endPatientSession(queryClient: QueryClient) {
+  // Dù máy chủ không phản hồi, vẫn xóa phiên phía trình duyệt.
+  await patientApiRequest("/auth/logout", { method: "POST", allowEmpty: true }).catch(() => undefined);
+  clearStoredChatbotConversation();
+  queryClient.setQueryData(patientSessionQueryKey, null);
+  // Máy dùng chung: người đăng nhập kế tiếp không được thấy dữ liệu của người trước.
+  queryClient.removeQueries({ queryKey: portalKeys.all });
+}
+
 export function PatientAuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
   const [session, setSession] = useState<SessionSnapshot>(initialSessionSnapshot);
@@ -106,14 +116,9 @@ export function PatientAuthProvider({ children }: { children: React.ReactNode })
   }, [commitSession, queryClient]);
 
   const logout = useCallback(async () => {
-    // Dù máy chủ không phản hồi, vẫn xóa phiên phía trình duyệt.
-    await patientApiRequest("/auth/logout", { method: "POST", allowEmpty: true }).catch(() => undefined);
-    clearStoredChatbotConversation();
+    await endPatientSession(queryClient);
     commitSession({ user: null, unavailable: false });
     setIdleWarning(false);
-    queryClient.setQueryData(patientSessionQueryKey, null);
-    // Máy dùng chung: người đăng nhập kế tiếp không được thấy dữ liệu của người trước.
-    queryClient.removeQueries({ queryKey: portalKeys.all });
   }, [commitSession, queryClient]);
 
   useEffect(() => {

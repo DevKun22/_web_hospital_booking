@@ -1,7 +1,6 @@
 "use client";
 
 import {
-  CalendarCheck,
   Clock3,
   MapPin,
   Menu,
@@ -9,32 +8,23 @@ import {
   Phone,
   Search,
   Sun,
-  UserRound,
   X,
 } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
-import type { ReactNode } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { PublicGlobalSearch } from "@/components/public/public-global-search";
 import { PatientLoginDialog } from "@/components/patient/patient-login-dialog";
 import { MobileSheet } from "@/components/public/mobile-sheet";
 import { ServiceNavInline, ServiceNavProgress, useServiceNav } from "@/components/public/public-sub-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
-import type { PatientUser } from "@/lib/patient-portal-types";
-import {
-  loadOptionalPatientSession,
-  PATIENT_APPOINTMENTS_PATH,
-  patientLookupLink,
-  patientSessionQueryKey,
-} from "@/lib/patient-session-client";
+import { HeaderAccount, MobileAccountRow } from "@/components/public/header-account";
+import { loadOptionalPatientSession, PATIENT_APPOINTMENTS_PATH, patientSessionQueryKey } from "@/lib/patient-session-client";
 import { openPublicChatbot } from "@/lib/public-ui-events";
 import { handleSamePageClick } from "@/lib/scroll-top";
 import { useTheme } from "@/lib/theme";
 import type { SiteSettingsValue } from "@/lib/types";
-
-import Image from "next/image";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { BRAND_NAME } from "@/lib/brand";
 
@@ -45,11 +35,11 @@ const mobileNavItems = [
   { href: "/bac-si", label: "Bác sĩ", aliases: [], serviceLink: true },
   { href: "/goi-kham", label: "Gói khám", aliases: [], serviceLink: true },
   { href: "/kien-thuc", label: "Kiến thức", aliases: [], serviceLink: true },
-  { href: "/ho-tro", label: "Hỗ trợ", aliases: ["/hoi-dap", "/huong-dan"], serviceLink: false },
+  { href: "/huong-dan/dat-lich", label: "Quy trình", aliases: [], serviceLink: false },
+  { href: "/ho-tro", label: "Hỗ trợ", aliases: ["/hoi-dap"], serviceLink: false },
 ] as const;
 
 const homeNavItem = { href: "/", label: "Trang chủ", aliases: [] as string[] };
-const supportNavItem = { href: "/ho-tro", label: "Hỗ trợ", aliases: ["/hoi-dap", "/huong-dan"] };
 
 const isActivePath = (pathname: string, href: string) =>
   pathname === href || pathname.startsWith(`${href}/`);
@@ -61,79 +51,9 @@ function PrimaryNavLink({ item, pathname, suppressHome = false }: { item: { href
       href={item.href}
       onClick={(event) => handleSamePageClick(event, pathname, item.href)}
       aria-current={active ? "page" : undefined}
-      className={`rounded-lg px-3 py-2 text-sm font-medium transition-colors ${active ? "text-[var(--public-primary)]" : "text-[var(--public-text-soft)] hover:text-[var(--public-primary)]"}`}
+      className={`whitespace-nowrap rounded-lg px-2.5 py-2 text-sm font-medium transition-colors ${active ? "text-[var(--public-primary)]" : "text-[var(--public-text-soft)] hover:text-[var(--public-primary)]"}`}
     >
       {item.label}
-    </Link>
-  );
-}
-
-function getPatientInitials(fullName: string) {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  if (!parts.length) return "NK";
-  if (parts.length === 1) return parts[0].slice(0, 2).toLocaleUpperCase("vi-VN");
-  return `${parts[0][0]}${parts.at(-1)?.[0] || ""}`.toLocaleUpperCase("vi-VN");
-}
-
-function getPatientDisplayName(fullName: string) {
-  const parts = fullName.trim().split(/\s+/).filter(Boolean);
-  return parts.at(-1) || "Người khám";
-}
-
-// Đã đăng nhập: liên kết vào cổng người khám. Chưa đăng nhập: nút mở popup đăng nhập, không rời trang đang xem.
-function PatientIdentity({
-  user,
-  mobile = false,
-  onNavigate,
-  onLogin,
-}: {
-  user: PatientUser | null | undefined;
-  mobile?: boolean;
-  onNavigate?: () => void;
-  onLogin: () => void;
-}) {
-  const label = user ? `Mở cổng người khám của ${user.fullName}` : "Đăng nhập cổng người khám";
-  const className = mobile
-    ? "flex min-h-12 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-left text-sm font-medium text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]"
-    : "inline-flex min-h-11 min-w-11 items-center justify-center gap-2 rounded-lg px-2 py-1.5 text-sm font-medium text-[var(--public-text-soft)] transition hover:bg-[var(--public-surface-muted)] hover:text-[var(--public-primary)]";
-  const content = (
-    <>
-      {user ? (
-        user.avatar ? (
-          <span className="relative h-8 w-8 shrink-0 overflow-hidden rounded-full border border-[var(--public-border)] bg-[var(--public-primary-soft)]">
-            <Image src={user.avatar} alt="" fill sizes="32px" quality={70} className="object-cover" />
-          </span>
-        ) : (
-          <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--public-primary-soft)] text-xs font-semibold text-[var(--public-primary-dark)]" aria-hidden="true">
-            {getPatientInitials(user.fullName)}
-          </span>
-        )
-      ) : (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--public-surface-muted)]" aria-hidden="true">
-          <UserRound className="h-4 w-4" />
-        </span>
-      )}
-      {mobile ? (
-        <span className="min-w-0">
-          <span className="block truncate">{user ? `Chào, ${getPatientDisplayName(user.fullName)}` : "Đăng nhập"}</span>
-          <span className="block truncate text-xs font-normal text-[var(--public-muted)]">
-            {user ? "Xem lịch và hồ sơ của bạn" : "Quản lý lịch và hồ sơ người khám"}
-          </span>
-        </span>
-      ) : null}
-    </>
-  );
-
-  if (!user) {
-    return (
-      <button type="button" onClick={() => { onNavigate?.(); onLogin(); }} aria-label={label} title="Đăng nhập" aria-haspopup="dialog" className={className}>
-        {content}
-      </button>
-    );
-  }
-  return (
-    <Link href="/tai-khoan" onClick={onNavigate} aria-label={label} title={user.fullName} className={className}>
-      {content}
     </Link>
   );
 }
@@ -157,15 +77,9 @@ function TopBarThemeButton() {
   );
 }
 
-// Header công khai: thanh phụ (liên hệ, giờ làm việc, tiện ích) và thanh chính (logo, điều hướng có menu con, tìm kiếm, hai nút hành động).
+// Header công khai: thanh phụ (liên hệ, giờ làm việc, tiện ích) và thanh chính (logo, điều hướng có menu con, tìm kiếm, lối vào cổng người khám, nút đặt lịch).
 // Dưới 1280px chỉ còn thanh chính gọn với nút menu; menu điện thoại liệt kê đủ mục và lối vào.
-export function PublicSiteHeader({
-  settings,
-  accountSlot,
-}: {
-  settings: SiteSettingsValue | null;
-  accountSlot?: ReactNode;
-}) {
+export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | null }) {
   const pathname = usePathname();
   const serviceNav = useServiceNav(pathname);
   const [mobileOpen, setMobileOpen] = useState(false);
@@ -178,17 +92,15 @@ export function PublicSiteHeader({
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
-  const lookup = patientLookupLink(patientSessionQuery.data);
-  // Popup đăng nhập; `next` là trang cần mở sau khi đăng nhập (vd. bấm "Tra cứu lịch hẹn" khi chưa đăng nhập).
+  // Popup đăng nhập mở từ "Tra cứu lịch hẹn"; đăng nhập xong thì vào danh sách lịch hẹn.
   const router = useRouter();
-  const [login, setLogin] = useState<{ next?: string } | null>(null);
-  const closeLogin = useCallback(() => setLogin(null), []);
-  const openLogin = (next?: string) => setLogin({ next });
+  const [loginOpen, setLoginOpen] = useState(false);
+  const closeLogin = useCallback(() => setLoginOpen(false), []);
   // Chưa đăng nhập thì "Tra cứu lịch hẹn" mở popup thay vì chuyển sang trang đăng nhập.
   const onLookupClick = (event: React.MouseEvent) => {
     if (patientSessionQuery.data !== null) return;
     event.preventDefault();
-    openLogin(PATIENT_APPOINTMENTS_PATH);
+    setLoginOpen(true);
   };
   // Chỉ hiện số điện thoại khi cơ sở đã cấu hình; không dùng số giả để lấp chỗ trống.
   const hotline = settings?.hotline?.trim() || settings?.emergencyHotline?.trim() || "";
@@ -264,7 +176,6 @@ export function PublicSiteHeader({
           <nav aria-label="Điều hướng chính" className="hidden min-w-0 flex-1 items-center gap-1 xl:flex">
             <PrimaryNavLink item={homeNavItem} pathname={pathname} suppressHome={Boolean(serviceNav.active)} />
             <ServiceNavInline nav={serviceNav} />
-            <PrimaryNavLink item={supportNavItem} pathname={pathname} />
           </nav>
 
           <div className="ml-auto hidden items-center gap-1.5 xl:flex">
@@ -278,15 +189,7 @@ export function PublicSiteHeader({
             >
               {searchOpen ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
             </button>
-            {accountSlot ?? <PatientIdentity user={patientSessionQuery.data} onLogin={() => openLogin()} />}
-            <Link
-              href={lookup.href}
-              onClick={onLookupClick}
-              className="public-button-secondary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 py-2 text-sm font-semibold"
-            >
-              <CalendarCheck className="h-4 w-4" aria-hidden="true" />
-              {lookup.label}
-            </Link>
+            <HeaderAccount user={patientSessionQuery.data} pending={patientSessionQuery.isPending} onLookup={onLookupClick} />
             <Link
               href="/dat-lich"
               className="public-button-primary inline-flex min-h-11 items-center justify-center rounded-lg px-5 py-2 text-sm font-semibold"
@@ -356,10 +259,7 @@ export function PublicSiteHeader({
           <Link href="/tim-kiem" onClick={() => setMobileOpen(false)} className="block min-h-12 rounded-xl px-4 py-3 text-sm font-medium text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]">
             Tìm kiếm dịch vụ
           </Link>
-          <Link href={lookup.href} onClick={(event) => { setMobileOpen(false); onLookupClick(event); }} className="block min-h-12 rounded-xl px-4 py-3 text-sm font-medium text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]">
-            {lookup.label}
-          </Link>
-          <PatientIdentity user={patientSessionQuery.data} mobile onNavigate={() => setMobileOpen(false)} onLogin={() => openLogin()} />
+          <MobileAccountRow user={patientSessionQuery.data} onNavigate={() => setMobileOpen(false)} onLookup={onLookupClick} />
           <ThemeToggle showLabel className="w-full justify-start px-4" />
           <button
             type="button"
@@ -382,12 +282,11 @@ export function PublicSiteHeader({
         </nav>
       </MobileSheet>
       <PatientLoginDialog
-        open={login !== null}
+        open={loginOpen}
         onClose={closeLogin}
         onSuccess={() => {
-          const next = login?.next;
-          setLogin(null);
-          if (next) router.push(next);
+          setLoginOpen(false);
+          router.push(PATIENT_APPOINTMENTS_PATH);
         }}
       />
     </>
