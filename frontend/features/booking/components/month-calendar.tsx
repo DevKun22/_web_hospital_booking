@@ -3,10 +3,12 @@
 import { useMemo, useState } from "react";
 import { ChevronLeft, ChevronRight, Loader2 } from "lucide-react";
 import { addDays } from "@/features/booking/dates";
+import { useBookingWindow } from "@/lib/booking-window";
 import { usePublicAvailableDates } from "@/lib/public-slots-query";
 
 const WEEKDAY_HEADS = ["T2", "T3", "T4", "T5", "T6", "T7", "CN"] as const;
 const WEEKDAY_NAMES = ["Chủ nhật", "Thứ Hai", "Thứ Ba", "Thứ Tư", "Thứ Năm", "Thứ Sáu", "Thứ Bảy"];
+// Dùng khi chưa biết cơ sở mở đặt đến ngày nào.
 const MAX_MONTHS_AHEAD = 3;
 
 const monthKey = (value: string) => value.slice(0, 7);
@@ -51,7 +53,8 @@ export function MonthCalendar({ doctorId, today, value, onChange }: MonthCalenda
   const days = Array.from({ length: Number(lastDayOf(month).slice(8, 10)) }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`);
   const leading = (weekdayOf(firstOfMonth) + 6) % 7;
   const currentMonth = monthKey(today);
-  const lastMonth = shiftMonth(currentMonth, MAX_MONTHS_AHEAD);
+  const lastOpen = useBookingWindow().data?.lastDate;
+  const lastMonth = lastOpen ? monthKey(lastOpen) : shiftMonth(currentMonth, MAX_MONTHS_AHEAD);
   const [year, monthNumber] = month.split("-");
 
   return (
@@ -77,10 +80,11 @@ export function MonthCalendar({ doctorId, today, value, onChange }: MonthCalenda
         {days.map((day) => {
           const count = available.get(day) ?? 0;
           const past = day < today;
-          const disabled = past || (loaded && count === 0);
+          const closed = Boolean(lastOpen && day > lastOpen);
+          const disabled = past || closed || (loaded && count === 0);
           const selected = value === day;
           const isToday = day === today;
-          const stateLabel = loaded && !past ? (count ? `, còn ${count} giờ trống` : ", hết giờ trống") : "";
+          const stateLabel = closed ? ", chưa mở lịch" : loaded && !past ? (count ? `, còn ${count} giờ trống` : ", hết giờ trống") : "";
           const label = `${WEEKDAY_NAMES[weekdayOf(day)]} ${day.slice(8, 10)}/${day.slice(5, 7)}${isToday ? ", hôm nay" : ""}${stateLabel}`;
           const tone = selected
             ? "border-[var(--public-solid)] bg-[var(--public-solid)] font-semibold text-[var(--public-on-solid)]"
@@ -107,6 +111,7 @@ export function MonthCalendar({ doctorId, today, value, onChange }: MonthCalenda
       </div>
       <p className="mt-3 text-sm text-[var(--public-muted)]">
         {query.isError ? "Chưa tải được ngày còn giờ trống, bạn vẫn có thể chọn ngày." : "Chấm xanh là ngày còn giờ trống."}
+        {lastOpen ? ` Mở đặt lịch đến ngày ${lastOpen.slice(8, 10)}/${lastOpen.slice(5, 7)}.` : ""}
       </p>
     </div>
   );

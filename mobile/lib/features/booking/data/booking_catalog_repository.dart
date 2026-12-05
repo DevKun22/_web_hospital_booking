@@ -72,6 +72,15 @@ class BookingCatalogRepository {
     });
   }
 
+  /// Số ngày đang mở đặt trực tuyến theo cấu hình của cơ sở khám.
+  Future<int> fetchOpenDays() async {
+    return guardApi(() async {
+      final response = await _dio.get<dynamic>('/booking-window');
+      final days = jsonInt(requireDataMap(response.data)['openDays']);
+      return days > 0 ? days : 60;
+    });
+  }
+
   Future<List<BookingSlot>> fetchAvailableSlots({
     required String doctorId,
     required String date,

@@ -12,7 +12,6 @@ import { writeAppointmentLog } from "../appointmentLog.service.js";
 import { AppError } from "../../utils/appError.js";
 import {
   getVietnamNowParts,
-  isSlotStartInPastVietnamTime,
   parseDateOnly,
 } from "../../utils/time.js";
 import StaffNotificationService from "../staffNotification.service.js";
@@ -36,6 +35,7 @@ import {
 import { AppointmentServiceSupport } from "./appointment.support.js";
 import type { AppointmentLifecycleUseCases } from "./appointmentLifecycle.service.js";
 import { logger } from "../../observability/logger.js";
+import BookingWindowService from "../bookingWindow.service.js";
 const verifiedAppointmentSelect = {
   id: true,
   patientId: true,
@@ -215,9 +215,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       Date.now() + (await PolicyService.get()).bookingHoldMinutes * 60 * 1000,
     );
 
-    if (isSlotStartInPastVietnamTime(timeSlot.date, timeSlot.startTime)) {
-      throw new AppError("Khung giờ khám đã qua", 400);
-    }
+    await BookingWindowService.assertOpen(timeSlot);
 
     if (
       patientDateOfBirth &&

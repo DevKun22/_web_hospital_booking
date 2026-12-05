@@ -13,9 +13,8 @@ import {
 import StaffNotificationService from "./staffNotification.service.js";
 import type { Actor } from "../types/actor.js";
 import { logger } from "../observability/logger.js";
+import PolicyService from "./policy.service.js";
 
-// Số ngày tới được tự sinh khung giờ từ lịch mẫu theo tuần.
-const ROLLING_WINDOW_DAYS = 14;
 // Giới hạn một lần sinh hoặc đóng/mở theo khoảng ngày.
 const MAX_RANGE_DAYS = 62;
 const ROLLING_THROTTLE_MS = 30 * 60 * 1000;
@@ -139,10 +138,11 @@ class SlotPlannerService {
       select: { id: true },
     });
     const today = getVietnamToday();
+    const { bookingOpenDays } = await PolicyService.get();
     let generatedCount = 0;
     for (const doctor of doctors) {
       try {
-        const result = await this.generateRange(doctor.id, today, addDays(today, ROLLING_WINDOW_DAYS - 1));
+        const result = await this.generateRange(doctor.id, today, addDays(today, bookingOpenDays - 1));
         generatedCount += result.generatedCount;
       } catch (error) {
         logger.error(`[SLOT_PLANNER] doctor=${doctor.id} failed:`, error);
@@ -229,7 +229,8 @@ class SlotPlannerService {
   /** Sau khi tạo/sửa ca mẫu: sinh lại cửa sổ khung giờ cho bác sĩ đó. */
   async refreshDoctor(doctorId: string) {
     const today = getVietnamToday();
-    return this.generateRange(doctorId, today, addDays(today, ROLLING_WINDOW_DAYS - 1));
+    const { bookingOpenDays } = await PolicyService.get();
+    return this.generateRange(doctorId, today, addDays(today, bookingOpenDays - 1));
   }
 
   private assertDoctorScope(doctorUserId: string, actor: Actor) {

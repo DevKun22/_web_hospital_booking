@@ -1,6 +1,11 @@
-import { PolicyService, assert, bookingBody, dateOnly, emailOf, fixture, futureDate, http, loginPatient, prisma, test } from "./support/context.js";
+import { PolicyService, assert, beforeEach, bookingBody, dateOnly, emailOf, fixture, futureDate, http, loginPatient, prisma, test } from "./support/context.js";
 
 // Giới hạn đặt lịch theo kịch bản: trần lịch sắp tới, chống trùng bác sĩ/giờ, người thân, hủy liên tục, đặt đồng thời, dò email.
+
+// Các ca ở đây đặt lịch cách vài tuần để không đụng giới hạn khác: mở khoảng đặt tối đa, việc chặn ngày chưa mở đã có tệp riêng.
+beforeEach(async () => {
+  await PolicyService.update({ bookingOpenDays: 60 });
+});
 
 type Auth = Awaited<ReturnType<typeof loginPatient>>;
 
@@ -164,7 +169,7 @@ test("family booking is counted per person, and an account with dependents gets 
 
   // Có hồ sơ người thân thì trần là 8: thêm 4 lịch nữa (tổng 6 sắp tới) vẫn đặt được.
   for (const day of distinctDates(4, 30)) await seed(patient, { date: day });
-  const target = await slotOn(fixture.doctorOne.id, futureDate(60), "09:00", "09:30");
+  const target = await slotOn(fixture.doctorOne.id, futureDate(55), "09:00", "09:30");
   const ok = await bookAs(patient, target.id);
   assert.equal(ok.status, 201, JSON.stringify(ok.body));
 });

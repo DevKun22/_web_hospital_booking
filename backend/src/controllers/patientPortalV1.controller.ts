@@ -9,6 +9,7 @@ import PaymentService from "../services/payment.service.js";
 import { getOtpCapabilities } from "../config/otpChannels.js";
 import PatientAccountDeletionService from "../services/patientAccountDeletion.service.js";
 import { getClientIp } from "../utils/clientIp.js";
+import BookingWindowService from "../services/bookingWindow.service.js";
 
 const appointmentStatuses = new Set<AppointmentStatus>([
   "PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN",
@@ -111,6 +112,10 @@ export const listPatientInvoicesHandler = async (req: Request, res: Response) =>
 
 export const getPatientInvoiceHandler = async (req: Request, res: Response) => {
   return res.json({ success: true, data: await PatientPortalService.getInvoice(requirePatientId(req), param(req, "id")) });
+};
+
+export const bookingWindowHandler = async (_req: Request, res: Response) => {
+  return res.json({ success: true, data: await BookingWindowService.describe() });
 };
 
 export const patientCapabilitiesHandler = (_req: Request, res: Response) => {

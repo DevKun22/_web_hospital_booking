@@ -34,7 +34,9 @@ final doctorAvailableDatesProvider = FutureProvider.autoDispose
     .family<Map<String, int>, String>((ref, doctorId) {
       final today = vietnamToday();
       final from = DateTime(today.year, today.month, today.day);
-      final to = from.add(const Duration(days: bookingWindowDays - 1));
+      final openDays =
+          ref.watch(bookingOpenDaysProvider).value ?? bookingWindowDays;
+      final to = from.add(Duration(days: openDays - 1));
       return ref
           .watch(bookingCatalogRepositoryProvider)
           .fetchAvailableDates(
@@ -46,7 +48,13 @@ final doctorAvailableDatesProvider = FutureProvider.autoDispose
 
 /// Số ngày tính từ hôm nay (gồm hôm nay) app cho chọn ngày khám. Máy chủ không đặt hạn ngày đặt, chỉ cho hỏi ngày còn giờ
 /// tối đa 62 ngày một lần; ngày nào hết giờ trống thì lịch không đánh dấu.
+/// Trần số ngày chọn được khi chưa biết cơ sở mở đặt bao lâu (máy chủ vẫn chặn đúng).
 const bookingWindowDays = 60;
+
+/// Số ngày cơ sở đang mở đặt trực tuyến (tính cả hôm nay).
+final bookingOpenDaysProvider = FutureProvider.autoDispose<int>(
+  (ref) => ref.watch(bookingCatalogRepositoryProvider).fetchOpenDays(),
+);
 
 final bookingFlowControllerProvider =
     NotifierProvider<BookingFlowController, BookingFlowState>(

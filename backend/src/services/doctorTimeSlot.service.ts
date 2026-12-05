@@ -12,6 +12,8 @@ import {
 import type { Actor } from "../types/actor.js";
 import { logger } from "../observability/logger.js";
 import { MAX_AVAILABLE_DATE_RANGE_DAYS, summarizeAvailableDates } from "../utils/availableDates.js";
+import BookingWindowService from "./bookingWindow.service.js";
+import { isOpenForBooking } from "../utils/bookingWindow.js";
 
 
 const doctorTimeSlotSelect = {
@@ -349,9 +351,8 @@ class DoctorTimeSlotService {
       },
     });
 
-    return slots.filter(
-      (slot) => !isSlotStartInPastVietnamTime(slot.date, slot.startTime),
-    );
+    const window = await BookingWindowService.current();
+    return slots.filter((slot) => isOpenForBooking(window, slot.date, slot.startTime));
   }
 
   /** Các ngày còn khung giờ trống của bác sĩ trong khoảng [from, to], để lịch đặt khám đánh dấu ngày còn giờ. */
@@ -373,7 +374,8 @@ class DoctorTimeSlotService {
       select: { date: true, startTime: true },
     });
 
-    return summarizeAvailableDates(slots);
+    const window = await BookingWindowService.current();
+    return summarizeAvailableDates(slots, (date, startTime) => !isOpenForBooking(window, date, startTime));
   }
 
   private assertDoctorCanManageSlot(

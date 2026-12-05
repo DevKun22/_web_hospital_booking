@@ -211,7 +211,7 @@ export const estimateAmount = (selection: BookingSelection, catalog: BookingCata
  * lịch hẹn đang có. Mã chưa biết thì không có gợi ý (chỉ hiện nội dung máy chủ trả).
  */
 export const bookingFailureHints = (code: string) => ({
-  reschedule: ["DUPLICATE_SAME_DAY", "TIME_OVERLAP", "SLOT_UNAVAILABLE"].includes(code),
+  reschedule: ["DUPLICATE_SAME_DAY", "TIME_OVERLAP", "SLOT_UNAVAILABLE", "BOOKING_NOT_OPEN", "BOOKING_TOO_SOON"].includes(code),
   appointments: ["DUPLICATE_SAME_DAY", "TIME_OVERLAP", "ACTIVE_LIMIT"].includes(code),
 });
 

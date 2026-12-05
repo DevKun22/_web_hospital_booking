@@ -37,8 +37,10 @@ class BookingCalendarDialog extends ConsumerStatefulWidget {
 class _BookingCalendarDialogState extends ConsumerState<BookingCalendarDialog> {
   late final DateTime _today = vietnamToday();
   late final DateTime _first = DateTime(_today.year, _today.month, _today.day);
-  late final DateTime _last = _first.add(
-    const Duration(days: bookingWindowDays - 1),
+  DateTime get _last => _first.add(
+    Duration(
+      days: (ref.watch(bookingOpenDaysProvider).value ?? bookingWindowDays) - 1,
+    ),
   );
   late DateTime _month = _initialMonth();
 
@@ -152,6 +154,13 @@ class _BookingCalendarDialogState extends ConsumerState<BookingCalendarDialog> {
                   onPick: (value) => Navigator.of(context).pop(value),
                 ),
               ),
+              if (ref.watch(bookingOpenDaysProvider).hasValue) ...[
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  'Mở đặt lịch đến ngày ${_last.day}/${_last.month}. Ngày sau đó chưa mở.',
+                  style: text.bodySmall?.copyWith(color: colors.muted),
+                ),
+              ],
               const SizedBox(height: AppSpacing.sm),
               Row(
                 children: [

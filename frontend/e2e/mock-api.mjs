@@ -92,6 +92,7 @@ const server = http.createServer(async (req, res) => {
       return reply(200, { success: true, data: { items: bootstrap.data.doctors.map((doctor) => ({ ...doctor, todayAvailableSlots: [], nextAvailableSlot: { id: "slot-0800", date: `${dayFromNow(1)}T00:00:00.000Z`, startTime: "08:00" } })), pagination: { page: 1, limit: 12, total: bootstrap.data.doctors.length, totalPages: 1 } } });
     if (route === "/facilities") return reply(200, facilities);
     if (route === "/legal") return reply(200, legal);
+    if (route === "/booking-window") return reply(200, { success: true, data: { openDays: 14, minLeadMinutes: 0, lastDate: dayFromNow(13) } });
     if (route === "/chatbot/settings") return reply(200, { success: true, data: { isActive: false, value: { aiEnabled: false, faqEnabled: false, fallbackEnabled: false } } });
     if (route === "/capabilities")
       return reply(200, { success: true, data: { apiVersion: "v1", payment: { enabled: false, reason: null, supportedProviders: [] }, otp: { emailOtpAvailable: true }, notifications: { inAppInbox: true, pushDelivery: false }, pushNotifications: { enabled: false } } });

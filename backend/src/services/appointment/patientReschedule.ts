@@ -2,6 +2,7 @@ import type { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
 import { cancelDeadlineOf } from "../../utils/cancelDeadline.js";
+import BookingWindowService from "../bookingWindow.service.js";
 import PolicyService from "../policy.service.js";
 import BookingLimits from "./bookingLimits.js";
 
@@ -77,6 +78,7 @@ const PatientReschedule = {
         "PATIENT_RESCHEDULE_LIMIT",
       );
     }
+    await BookingWindowService.assertOpen(target);
     await BookingLimits.assertNoClash(
       tx,
       {
