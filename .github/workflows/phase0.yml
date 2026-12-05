@@ -168,6 +168,20 @@ jobs:
       - name: Build frontend
         working-directory: frontend
         run: npm run build
+      - name: Frontend E2E (luồng đặt lịch, API giả)
+        working-directory: frontend
+        run: |
+          npx playwright install --with-deps chromium
+          npm run test:e2e
+      - name: Lưu báo cáo E2E khi lỗi
+        if: failure()
+        uses: actions/upload-artifact@v4
+        with:
+          name: playwright-report
+          path: |
+            frontend/playwright-report
+            frontend/test-results
+          retention-days: 7
 
   mobile:
     name: Mobile

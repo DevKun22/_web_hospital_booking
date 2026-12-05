@@ -1,0 +1,259 @@
+{
+ "success": true,
+ "data": {
+  "view": "full",
+  "siteSettings": {
+   "hospitalName": "DevKunCare",
+   "logo": null,
+   "favicon": null,
+   "hotline": "0352412318",
+   "emergencyHotline": null,
+   "email": "lienhe@care.ngoloi.dev",
+   "address": null,
+   "workingHours": "Thứ 2 - Thứ 7: 7h - 17h· Chủ nhật: 7h - 12h",
+   "mapUrl": "https://www.google.com/maps/search/?api=1&query=123+%C4%90%C6%B0%E1%BB%9Dng+Nguy%E1%BB%85n+V%C4%83n+Linh%2C+Qu%E1%BA%ADn+7%2C+TP.+H%E1%BB%93+Ch%C3%AD+Minh",
+   "socialLinks": {}
+  },
+  "homeConfig": {
+   "announcement": {
+    "enabled": true,
+    "label": "Chương trình sức khỏe",
+    "message": "Chủ động chọn bác sĩ, ngày khám và gói chăm sóc phù hợp cho bạn và gia đình.",
+    "ctaLabel": "Xem chương trình",
+    "ctaHref": "/goi-kham",
+    "startAt": null,
+    "endAt": null
+   },
+   "sections": {
+    "serviceHub": {
+     "enabled": true
+    },
+    "departments": {
+     "enabled": true,
+     "eyebrow": "Chuyên khoa mũi nhọn",
+     "title": "Trung tâm chẩn đoán và điều trị toàn diện",
+     "description": "Tìm đúng chuyên khoa theo nhu cầu khám và xem thông tin trước khi đặt lịch.",
+     "limit": 5
+    },
+    "doctors": {
+     "enabled": true,
+     "eyebrow": "Chuyên gia đầu ngành",
+     "title": "Bác sĩ tiêu biểu đang tiếp nhận lịch khám",
+     "description": "Xem chuyên môn, đánh giá, chi phí và các giờ khám gần nhất từ dữ liệu hệ thống.",
+     "limit": 5
+    },
+    "packages": {
+     "enabled": true,
+     "eyebrow": "Chủ động chăm sóc sức khỏe",
+     "title": "Gói khám sức khỏe và tầm soát toàn diện",
+     "description": "So sánh minh bạch chi phí, hạng mục thực hiện và chính sách hỗ trợ BHYT.",
+     "limit": 5
+    },
+    "partners": {
+     "enabled": true,
+     "eyebrow": "Mạng lưới đồng hành",
+     "title": "Kết nối hệ sinh thái chăm sóc sức khỏe",
+     "description": "Các đơn vị hợp tác đã được cơ sở khám xác thực và công bố.",
+     "limit": 12
+    }
+   }
+  },
+  "banners": [],
+  "departments": [
+   {
+    "id": "fd41ad76-76aa-4868-9c6d-5a4edafbfcd2",
+    "name": "Da liễu",
+    "slug": "da-lieu",
+    "description": "Khám và điều trị mụn, viêm da, dị ứng, chăm sóc da y khoa.",
+    "sections": [],
+    "contentReviewerName": "BS.CKII Nguyễn Minh Hùng",
+    "contentUpdatedAt": "2026-11-21T09:03:15.754Z",
+    "image": null,
+    "symptomKeywords": [
+     "ngứa da",
+     "nổi mẩn",
+     "phát ban",
+     "mụn",
+     "viêm da",
+     "dị ứng da"
+    ],
+    "triageDescription": "Các vấn đề về da, tóc, móng, ngứa và phát ban."
+   },
+   {
+    "id": "feb347a9-4cbf-427b-b4ae-dd6e988cb262",
+    "name": "Khoa cơ xương khớp",
+    "slug": "khoa-co-xuong-khop",
+    "description": "Khám đau lưng, thoái hóa khớp, đau cổ vai gáy và chấn thương vận động nhẹ.",
+    "sections": [],
+    "contentReviewerName": "BS.CKII Nguyễn Minh Hùng",
+    "contentUpdatedAt": "2026-11-21T09:03:15.625Z",
+    "image": null,
+    "symptomKeywords": [
+     "đau lưng",
+     "đau khớp",
+     "đau cổ vai gáy",
+     "tê tay chân",
+     "cứng khớp buổi sáng"
+    ],
+    "triageDescription": "Đau và hạn chế vận động ở cột sống, khớp và cơ."
+   }
+  ],
+  "doctors": [
+   {
+    "id": "85d45cbd-676e-4ea1-bc13-141c90a67daf",
+    "slug": "do-quang-huy",
+    "title": "BS.CKII",
+    "bio": null,
+    "motto": "Y đức đặt lên trước, chuyên môn đi cùng.",
+    "careerTimeline": [],
+    "memberships": [],
+    "expertise": [
+     "Mụn trứng cá",
+     "Viêm da cơ địa",
+     "Dị ứng da"
+    ],
+    "profileReviewerName": "Quản trị DevKunCare",
+    "profileUpdatedAt": "2026-10-10T11:29:23.282Z",
+    "specialization": "Da liễu",
+    "experience": 15,
+    "consultationFee": 250000,
+    "isAvailable": true,
+    "updatedAt": "2026-11-30T11:29:24.344Z",
+    "user": {
+     "fullName": "Đỗ Quang Huy",
+     "avatar": null
+    },
+    "department": {
+     "id": "fd41ad76-76aa-4868-9c6d-5a4edafbfcd2",
+     "name": "Da liễu",
+     "slug": "da-lieu"
+    }
+   },
+   {
+    "id": "1b452417-ee7d-4fb1-ac94-055aec0c736d",
+    "slug": "duong-hong-vy-25",
+    "title": "BS.CKI",
+    "bio": null,
+    "motto": "Lắng nghe người bệnh là bước đầu của điều trị.",
+    "careerTimeline": [],
+    "memberships": [],
+    "expertise": [
+     "Mụn trứng cá",
+     "Viêm da cơ địa",
+     "Dị ứng da"
+    ],
+    "profileReviewerName": "Quản trị DevKunCare",
+    "profileUpdatedAt": "2026-09-15T11:29:23.282Z",
+    "specialization": "Da liễu",
+    "experience": 27,
+    "consultationFee": 320000,
+    "isAvailable": true,
+    "updatedAt": "2026-11-30T11:29:23.650Z",
+    "user": {
+     "fullName": "Dương Hồng Vy",
+     "avatar": null
+    },
+    "department": {
+     "id": "fd41ad76-76aa-4868-9c6d-5a4edafbfcd2",
+     "name": "Da liễu",
+     "slug": "da-lieu"
+    }
+   },
+   {
+    "id": "0e1aba71-08a1-4cd1-8d9c-35a4a4ea4477",
+    "slug": "ho-thuy-ngoc-4",
+    "title": "ThS.BS",
+    "bio": null,
+    "motto": "Y đức đặt lên trước, chuyên môn đi cùng.",
+    "careerTimeline": [],
+    "memberships": [],
+    "expertise": [
+     "Khám sức khỏe tổng quát",
+     "Tư vấn điều trị",
+     "Theo dõi bệnh mạn tính",
+     "Tầm soát sớm"
+    ],
+    "profileReviewerName": "Quản trị DevKunCare",
+    "profileUpdatedAt": "2026-09-25T11:29:23.282Z",
+    "specialization": "cơ xương khớp",
+    "experience": 13,
+    "consultationFee": 390000,
+    "isAvailable": true,
+    "updatedAt": "2026-11-30T11:29:23.493Z",
+    "user": {
+     "fullName": "Hồ Thùy Ngọc",
+     "avatar": null
+    },
+    "department": {
+     "id": "feb347a9-4cbf-427b-b4ae-dd6e988cb262",
+     "name": "Khoa cơ xương khớp",
+     "slug": "khoa-co-xuong-khop"
+    }
+   }
+  ],
+  "packages": [
+   {
+    "id": "d0c5e9f7-36f7-4cc6-864e-b7d468df6d6f",
+    "name": "Gói khám da liễu",
+    "slug": "goi-kham-da-lieu",
+    "description": "Khám mụn, viêm da, dị ứng và tư vấn chăm sóc da.",
+    "department": {
+     "id": "fd41ad76-76aa-4868-9c6d-5a4edafbfcd2",
+     "name": "Da liễu",
+     "slug": "da-lieu"
+    },
+    "basePrice": 430000,
+    "serviceFee": 25000,
+    "summary": "Soi da, khám da liễu và xây dựng phác đồ chăm sóc.",
+    "note": "Nhịn ăn 8 giờ trước khi lấy máu; mang theo thẻ BHYT nếu có.",
+    "audience": [
+     "Người bị mụn, viêm da hoặc dị ứng da",
+     "Người cần xây dựng phác đồ chăm sóc da"
+    ],
+    "resultTime": "Khám và tư vấn ngay trong buổi khám",
+    "faq": [
+     {
+      "answer": "Nên hạn chế trang điểm vùng cần khám để bác sĩ quan sát rõ tình trạng da.",
+      "question": "Tôi có nên trang điểm khi đi khám không?"
+     },
+     {
+      "answer": "Bạn có thể đổi hoặc hủy lịch trong mục Lịch hẹn của tôi theo thời hạn ghi trên điều khoản đặt lịch.",
+      "question": "Tôi có thể đổi giờ hoặc hủy lịch không?"
+     }
+    ],
+    "image": null,
+    "isPopular": false,
+    "isBHYTSupport": false,
+    "items": [
+     {
+      "id": "6a8ed62c-1a6f-494b-96a5-9ef99c0347ce",
+      "name": "Khám da liễu",
+      "description": "Đánh giá tình trạng da hiện tại.",
+      "price": 250000,
+      "included": true,
+      "order": 1
+     },
+     {
+      "id": "9f992e34-c5be-490e-9605-2ef1968e442e",
+      "name": "Soi da",
+      "description": "Soi da bằng máy phóng đại.",
+      "price": 100000,
+      "included": true,
+      "order": 2
+     },
+     {
+      "id": "b72e1497-775f-4ac7-8b44-3ab517727cca",
+      "name": "Tư vấn phác đồ",
+      "description": "Hướng dẫn chăm sóc và dùng thuốc.",
+      "price": 80000,
+      "included": true,
+      "order": 3
+     }
+    ],
+    "includedItemsTotal": 430000,
+    "finalPrice": 455000
+   }
+  ],
+  "faqs": []
+ }
+}
