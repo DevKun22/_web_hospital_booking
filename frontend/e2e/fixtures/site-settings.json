@@ -1,0 +1,15 @@
+{
+ "success": true,
+ "data": {
+  "hospitalName": "DevKunCare",
+  "logo": null,
+  "favicon": null,
+  "hotline": "0352412318",
+  "emergencyHotline": null,
+  "email": "lienhe@care.ngoloi.dev",
+  "address": null,
+  "workingHours": "Thứ 2 - Thứ 7: 7h - 17h· Chủ nhật: 7h - 12h",
+  "mapUrl": "https://www.google.com/maps/search/?api=1&query=123+%C4%90%C6%B0%E1%BB%9Dng+Nguy%E1%BB%85n+V%C4%83n+Linh%2C+Qu%E1%BA%ADn+7%2C+TP.+H%E1%BB%93+Ch%C3%AD+Minh",
+  "socialLinks": {}
+ }
+}

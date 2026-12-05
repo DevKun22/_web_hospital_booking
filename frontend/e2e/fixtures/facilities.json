@@ -1,0 +1,25 @@
+{
+ "success": true,
+ "data": [
+  {
+   "id": "fdd4deef-a7bd-4ca1-81be-932d466b4247",
+   "name": "DevKunCare - Cơ sở Bình Thạnh",
+   "slug": "co-so-binh-thanh",
+   "address": "475A Điện Biên Phủ, Phường 25, Quận Bình Thạnh, TP. Hồ Chí Minh",
+   "phone": "028 3812 3456",
+   "workingHours": "Thứ 2 - Thứ 7, 08:00 - 16:30",
+   "mapUrl": "https://maps.google.com/?q=475A+Điện+Biên+Phủ,+Bình+Thạnh",
+   "isDefault": true
+  },
+  {
+   "id": "a985f07c-b0b2-4364-8cb3-6cf64074b7f2",
+   "name": "DevKunCare - Cơ sở Thủ Đức",
+   "slug": "co-so-thu-duc",
+   "address": "1 Võ Văn Ngân, Phường Linh Chiểu, TP. Thủ Đức, TP. Hồ Chí Minh",
+   "phone": "028 3812 3456",
+   "workingHours": "Thứ 2 - Thứ 6, 08:00 - 16:30",
+   "mapUrl": "https://maps.google.com/?q=1+Võ+Văn+Ngân,+Thủ+Đức",
+   "isDefault": false
+  }
+ ]
+}
