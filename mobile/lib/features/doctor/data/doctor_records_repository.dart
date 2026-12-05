@@ -10,7 +10,7 @@ import 'package:hospital_booking_mobile/features/medical_records/data/medical_re
 import 'package:hospital_booking_mobile/features/medical_records/domain/patient_medical_record.dart';
 
 /// Cách xem danh sách hồ sơ khám của bác sĩ, ánh xạ sang tham số `status` của `/dashboard/medical-records`.
-enum DoctorRecordView { draft, published, all }
+enum DoctorRecordView { draft, published, archived, all }
 
 /// Nội dung khám bác sĩ ghi vào hồ sơ. Trường rỗng được gửi là `null` để xóa nội dung cũ.
 class DoctorRecordContent {
@@ -88,13 +88,36 @@ class DoctorRecordsRepository {
       queryParameters: {
         if (view == DoctorRecordView.draft) 'status': 'DRAFT',
         if (view == DoctorRecordView.published) 'status': 'PUBLISHED',
+        if (view == DoctorRecordView.archived) 'status': 'ARCHIVED',
         if (search != null && search.trim().isNotEmpty) 'q': search.trim(),
         'page': page,
         'limit': limit,
       },
       cancelToken: cancelToken,
     );
-    final data = requireDataMap(response.data);
+    return _page(response.data, page: page, limit: limit);
+  });
+
+  /// Các lần khám trước của đúng người khám trong hồ sơ [recordId] (máy chủ lọc, không trộn hồ sơ người thân), mới nhất trước.
+  /// Chỉ gồm hồ sơ do bác sĩ đang đăng nhập lập.
+  Future<CatalogPage<DoctorRecord>> fetchPrevious(String recordId) =>
+      guardApi(() async {
+        final response = await _dio.get<dynamic>(
+          '/dashboard/medical-records',
+          queryParameters: {'previousOf': recordId, 'limit': previousLimit},
+        );
+        return _page(response.data, page: 1, limit: previousLimit);
+      });
+
+  /// Trần một trang của máy chủ; nhiều hơn thì màn danh sách ghi rõ chỉ hiện chừng này lần gần nhất.
+  static const previousLimit = 100;
+
+  CatalogPage<DoctorRecord> _page(
+    dynamic body, {
+    required int page,
+    required int limit,
+  }) {
+    final data = requireDataMap(body);
     final meta = jsonMap(data['pagination']);
     return CatalogPage<DoctorRecord>(
       items: decodeJsonList(data['items'], DoctorRecord.fromJson),
@@ -103,7 +126,15 @@ class DoctorRecordsRepository {
       total: jsonInt(meta['total']),
       totalPages: jsonInt(meta['totalPages']),
     );
-  });
+  }
+
+  /// Lưu trữ hồ sơ: người khám không còn thấy kết quả.
+  Future<DoctorRecord> archive(String id) => _record(
+    () => _dio.patch<dynamic>(
+      '/dashboard/medical-records/${Uri.encodeComponent(id)}/archive',
+    ),
+    id,
+  );
 
   Future<DoctorRecord> getById(String id) => guardApi(() async {
     final response = await _dio.get<dynamic>(

@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
@@ -20,6 +21,7 @@ import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_
 import 'package:hospital_booking_mobile/features/medical_records/domain/patient_medical_record.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_item_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_previous_records_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_record_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_record_edit_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_records_screen.dart';
@@ -37,6 +39,8 @@ class _World {
   final labs = <Map<String, dynamic>>[];
   final prescriptions = <Map<String, dynamic>>[];
   final log = <String>[];
+  final previous = <Map<String, dynamic>>[];
+  bool previousFails = false;
 
   Map<String, dynamic> get json => {
     'id': 'r1',
@@ -69,6 +73,28 @@ class _Records extends DoctorRecordsRepository {
 
   final _World world;
   final views = <DoctorRecordView>[];
+
+  @override
+  Future<CatalogPage<DoctorRecord>> fetchPrevious(String recordId) async {
+    if (world.previousFails) {
+      throw const ApiException(kind: ApiErrorKind.unknown, message: 'Lỗi thử');
+    }
+    final items = world.previous.map(DoctorRecord.fromJson).toList();
+    return CatalogPage(
+      items: items,
+      page: 1,
+      limit: 100,
+      total: items.length,
+      totalPages: 1,
+    );
+  }
+
+  @override
+  Future<DoctorRecord> archive(String id) async {
+    world.log.add('archive');
+    world.status = 'ARCHIVED';
+    return getById(id);
+  }
 
   @override
   Future<CatalogPage<DoctorRecord>> fetchPage({
@@ -255,6 +281,7 @@ class _Auth extends DoctorAuthController {
       permissions: {
         'record.view',
         'record.edit',
+        'record.archive',
         'prescription.view',
         'prescription.write',
       },
@@ -297,6 +324,12 @@ Widget _app(
             path: '/doctor/records/:id',
             builder: (_, state) =>
                 DoctorRecordDetailScreen(recordId: state.pathParameters['id']!),
+          ),
+          GoRoute(
+            path: '/doctor/records/:id/history',
+            builder: (_, state) => DoctorPreviousRecordsScreen(
+              recordId: state.pathParameters['id']!,
+            ),
           ),
           GoRoute(
             path: '/doctor/records/:id/edit',
@@ -477,6 +510,8 @@ void main() {
     await tester.pumpWidget(_app(world));
     await tester.pumpAndSettle();
 
+    await tester.ensureVisible(find.text('Kê đơn'));
+    await tester.pumpAndSettle();
     await tester.tap(find.text('Kê đơn'));
     await tester.pumpAndSettle();
     expect(find.text('DT001'), findsWidgets);
@@ -673,5 +708,83 @@ void main() {
     await tester.pumpAndSettle();
     expect(world.log.last, 'lab-update:Đường huyết:change=true:file=null');
     expect(world.labs.single['fileUrl'], isNull);
+  });
+
+  Map<String, dynamic> visit(String id, String date, String? diagnosis) => {
+    'id': id,
+    'recordCode': 'HS-$id',
+    'status': 'PUBLISHED',
+    'diagnosis': diagnosis,
+    'appointment': {
+      'id': 'a-$id',
+      'bookingCode': 'BK-$id',
+      'patientName': 'Nguyễn Văn An',
+      'appointmentDate': '${date}T00:00:00.000Z',
+    },
+  };
+
+  testWidgets('lần khám trước: hiện hai lần gần nhất và mở danh sách đầy đủ', (
+    tester,
+  ) async {
+    final world = _World()
+      ..previous.addAll([
+        visit('p1', '2026-10-12', 'Viêm họng'),
+        visit('p2', '2026-08-03', null),
+        visit('p3', '2026-05-20', 'Viêm mũi'),
+      ]);
+    await tester.pumpWidget(_app(world));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Xem tất cả (3)'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.textContaining('Viêm họng'), findsOneWidget);
+    expect(find.textContaining('Chưa ghi chẩn đoán'), findsWidgets);
+    expect(find.textContaining('Viêm mũi'), findsNothing);
+
+    await tester.tap(find.text('Xem tất cả (3)'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('chỉ hồ sơ do bạn lập'), findsOneWidget);
+    expect(find.text('Viêm mũi'), findsOneWidget);
+  });
+
+  testWidgets(
+    'lần khám trước: tải lỗi thì nói rõ, không giả như chưa từng khám',
+    (tester) async {
+      _bigScreen(tester);
+      final world = _World()..previousFails = true;
+      await tester.pumpWidget(_app(world));
+      await tester.pumpAndSettle();
+      expect(find.text('Chưa tải được các lần khám trước.'), findsOneWidget);
+      expect(find.textContaining('Chưa có lần khám trước'), findsNothing);
+    },
+  );
+
+  testWidgets('lưu trữ hồ sơ: hỏi lại, giữ lại thì không gọi máy chủ', (
+    tester,
+  ) async {
+    final world = _World()..status = 'PUBLISHED';
+    await tester.pumpWidget(_app(world));
+    await tester.pumpAndSettle();
+    Future<void> openArchive() async {
+      await tester.tap(find.byKey(const Key('doctor-record-menu')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Lưu trữ hồ sơ'));
+      await tester.pumpAndSettle();
+    }
+
+    await openArchive();
+    expect(find.textContaining('không còn thấy kết quả này'), findsOneWidget);
+    await tester.tap(find.text('Giữ lại'));
+    await tester.pumpAndSettle();
+    expect(world.log, isEmpty);
+
+    await openArchive();
+    await tester.tap(find.widgetWithText(FilledButton, 'Lưu trữ'));
+    await tester.pumpAndSettle();
+    expect(world.log, ['archive']);
+    expect(find.byKey(const Key('doctor-record-menu')), findsNothing);
+    await tester.pump(const Duration(seconds: 5));
   });
 }

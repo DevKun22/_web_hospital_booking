@@ -61,6 +61,16 @@ final doctorRecordDetailProvider = FutureProvider.autoDispose
       ),
     );
 
+/// Các lần khám trước của người khám trong một hồ sơ; lỗi đường truyền thì tự tải lại khi có mạng.
+final doctorPreviousRecordsProvider = FutureProvider.autoDispose
+    .family<CatalogPage<DoctorRecord>, String>(
+      (ref, recordId) => reloadOnReconnect(
+        ref,
+        () =>
+            ref.watch(doctorRecordsRepositoryProvider).fetchPrevious(recordId),
+      ),
+    );
+
 /// Tệp đính kèm của một kết quả xét nghiệm, tải về để xem; lỗi đường truyền thì tự tải lại khi có mạng.
 typedef DoctorLabFileKey = ({String recordId, String labId});
 
@@ -111,6 +121,8 @@ class DoctorRecordActions {
       _run(id, () => _records.updateContent(id, content));
 
   Future<void> publish(String id) => _run(id, () => _records.publish(id));
+
+  Future<void> archive(String id) => _run(id, () => _records.archive(id));
 
   /// Thêm kết quả xét nghiệm; có [attachment] thì tải tệp lên trước rồi gắn địa chỉ tệp vào kết quả.
   Future<void> addLab(
@@ -223,6 +235,7 @@ class DoctorRecordActions {
 
   Future<void> _refresh(String id) async {
     _ref.invalidate(doctorRecordDetailProvider(id));
+    _ref.invalidate(doctorPreviousRecordsProvider);
     _ref.invalidate(doctorRecordOfAppointmentProvider);
     _ref.invalidate(doctorWorkspaceProvider);
     await _ref.read(doctorRecordsControllerProvider.notifier).load();

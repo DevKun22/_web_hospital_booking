@@ -17,7 +17,9 @@ import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_info_row.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_previous_records.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_record_card.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_record_menu.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_record_sections.dart';
 
 /// Chi tiết một hồ sơ khám: nội dung khám, kết quả xét nghiệm và các đơn thuốc. Nút sửa, thêm và công bố chỉ hiện khi vai
@@ -39,6 +41,12 @@ class DoctorRecordDetailScreen extends ConsumerWidget {
             fallbackLocation: '/doctor/records',
           ),
           title: const Text('Hồ sơ khám'),
+          actions: [
+            if (detail.hasValue &&
+                (user?.can('record.archive') ?? false) &&
+                detail.requireValue.status != 'ARCHIVED')
+              DoctorRecordMenu(record: detail.requireValue),
+          ],
         ),
         body: detail.when(
           loading: () => const Padding(
@@ -126,6 +134,8 @@ class _Body extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.sm),
         DoctorRecordContentSection(record: record, editable: editable),
+        const SizedBox(height: AppSpacing.sm),
+        DoctorPreviousRecordsSection(recordId: record.id),
         const SizedBox(height: AppSpacing.sm),
         DoctorLabSection(record: record, editable: editable),
         if (record.prescriptionAccess) ...[

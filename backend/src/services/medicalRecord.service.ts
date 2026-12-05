@@ -166,6 +166,8 @@ class MedicalRecordService {
       /** Tìm gần đúng theo mã hồ sơ, mã lịch hoặc tên người khám. */
       q?: string;
       date?: string;
+      /** Mã một hồ sơ: chỉ trả các lần khám trước đó của đúng người khám trong hồ sơ ấy. */
+      previousOf?: string;
       page?: number;
       limit?: number;
     },
@@ -176,18 +178,20 @@ class MedicalRecordService {
     const skip = (page - 1) * limit;
     const searchTerm = query.q?.trim() || undefined;
 
+    const conditions: Prisma.MedicalRecordWhereInput[] = [];
+    if (searchTerm) {
+      conditions.push({
+        OR: [
+          { recordCode: { contains: searchTerm, mode: "insensitive" as const } },
+          { appointment: { is: { bookingCode: { contains: searchTerm, mode: "insensitive" as const } } } },
+          { patient: { is: { fullName: { contains: searchTerm, mode: "insensitive" as const } } } },
+        ],
+      });
+    }
+    if (query.previousOf) conditions.push(await this.previousVisitsOf(query.previousOf, actor));
+
     const where: Prisma.MedicalRecordWhereInput = {
-      AND: searchTerm
-        ? [
-            {
-              OR: [
-                { recordCode: { contains: searchTerm, mode: "insensitive" as const } },
-                { appointment: { is: { bookingCode: { contains: searchTerm, mode: "insensitive" as const } } } },
-                { patient: { is: { fullName: { contains: searchTerm, mode: "insensitive" as const } } } },
-              ],
-            },
-          ]
-        : undefined,
+      AND: conditions.length ? conditions : undefined,
       status: query.status,
       doctorId: query.doctorId,
       patientId: query.patientId,
@@ -209,9 +213,9 @@ class MedicalRecordService {
       prisma.medicalRecord.findMany({
         where,
         select: medicalRecordSelect,
-        orderBy: {
-          createdAt: "desc",
-        },
+        orderBy: query.previousOf
+          ? [{ appointment: { appointmentDate: "desc" } }, { appointment: { startTime: "desc" } }]
+          : { createdAt: "desc" },
         skip,
         take: limit,
       }),
@@ -485,6 +489,36 @@ class MedicalRecordService {
       previousUrl: labResult.fileUrl,
     });
     return labResult;
+  }
+
+  /**
+   * Điều kiện "các lần khám trước" của đúng người khám trong một hồ sơ. Người thân dùng chung tài khoản với chủ tài khoản nên lọc
+   * theo tài khoản sẽ trộn hồ sơ của nhiều người: người thân khớp theo mã hồ sơ người thân; đặt cho bản thân (hoặc lịch không gắn
+   * hồ sơ người thân) phải khớp cả họ tên chụp lại lúc đặt. Thà thiếu một lần khám còn hơn hiện nhầm của người khác.
+   */
+  private async previousVisitsOf(recordId: string, actor: Actor): Promise<Prisma.MedicalRecordWhereInput> {
+    const current = await prisma.medicalRecord.findFirst({
+      where: this.withActorScope({ id: recordId }, actor),
+      select: {
+        id: true,
+        patientId: true,
+        appointment: { select: { appointmentDate: true, startTime: true, patientName: true, dependentProfileId: true } },
+      },
+    });
+    if (!current) throw new AppError("Không tìm thấy hồ sơ khám", 404);
+    const { appointmentDate, startTime, patientName, dependentProfileId } = current.appointment;
+    return {
+      id: { not: current.id },
+      patientId: current.patientId,
+      appointment: {
+        is: {
+          ...(dependentProfileId
+            ? { dependentProfileId }
+            : { dependentProfileId: null, patientName: { equals: patientName, mode: "insensitive" } }),
+          OR: [{ appointmentDate: { lt: appointmentDate } }, { appointmentDate, startTime: { lt: startTime } }],
+        },
+      },
+    };
   }
 
   private withActorScope(where: Prisma.MedicalRecordWhereInput, actor: Actor) {
