@@ -6,6 +6,7 @@ import { DateBlock, doctorLine, StatusChip, timeRange } from "@/components/patie
 import { PersonName } from "@/components/patient/person-tag";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { usePortalOverview, useUnreadNotificationCount } from "@/features/portal/hooks";
+import { appointmentStart, isUpcomingAppointment } from "@/lib/appointment-time";
 import { PORTAL_GROUPS } from "@/features/portal/nav";
 import { formatMoney, formatShortDate } from "@/lib/format";
 import { usePatientAuth } from "@/lib/patient-auth";
@@ -15,16 +16,14 @@ import { useRouter } from "next/navigation";
 
 const RECENT_RESULT_DAYS = 14;
 
-const startOf = (item: PatientAppointment) => new Date(`${item.appointmentDate.slice(0, 10)}T${item.startTime || "00:00"}`);
-
 const UPCOMING_LIMIT = 3;
 
 // Lịch sắp tới của mọi người khám trong tài khoản, gần nhất trước.
 function findUpcoming(items: PatientAppointment[]) {
   const now = new Date();
   return items
-    .filter((item) => ACTIVE_APPOINTMENT_STATUSES.has(item.status) && startOf(item) >= now)
-    .sort((a, b) => startOf(a).getTime() - startOf(b).getTime())
+    .filter((item) => isUpcomingAppointment(item, now))
+    .sort((a, b) => appointmentStart(a).getTime() - appointmentStart(b).getTime())
     .slice(0, UPCOMING_LIMIT);
 }
 
