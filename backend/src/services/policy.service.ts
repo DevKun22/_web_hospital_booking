@@ -20,6 +20,8 @@ export const POLICY_LIMITS = {
   maxActiveAppointments: { min: 1, max: 20 },
   maxActiveWithDependents: { min: 1, max: 50 },
   cancelBurstLimit: { min: 1, max: 20 },
+  // Số lần người khám tự đổi giờ trên một lịch; 0 = tắt đổi giờ trực tuyến.
+  maxPatientReschedules: { min: 0, max: 5 },
 } as const;
 
 type PolicyKey = keyof typeof POLICY_LIMITS;
@@ -35,6 +37,7 @@ const getPolicyDefaults = (env: NodeJS.ProcessEnv = process.env): Policy => ({
   maxActiveAppointments: 5,
   maxActiveWithDependents: 8,
   cancelBurstLimit: 5,
+  maxPatientReschedules: 2,
 });
 
 const isValid = (key: PolicyKey, value: unknown): value is number =>

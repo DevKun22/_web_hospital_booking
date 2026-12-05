@@ -12,7 +12,8 @@ type PolicyKey =
   | "noShowGraceMinutes"
   | "maxActiveAppointments"
   | "maxActiveWithDependents"
-  | "cancelBurstLimit";
+  | "cancelBurstLimit"
+  | "maxPatientReschedules";
 
 type PolicyData = {
   policy: Record<PolicyKey, number>;
@@ -27,6 +28,7 @@ const fields: { key: PolicyKey; label: string; hint: string; unit: string }[] = 
   { key: "maxActiveAppointments", label: "Số lịch sắp tới tối đa mỗi tài khoản", hint: "Lịch đã xác thực, chưa khám. Chống giữ chỗ hàng loạt.", unit: "lịch" },
   { key: "maxActiveWithDependents", label: "Số lịch tối đa khi có hồ sơ người thân", hint: "Áp dụng cho tài khoản đặt hộ người thân.", unit: "lịch" },
   { key: "cancelBurstLimit", label: "Số lần hủy lịch tối đa trong 24 giờ", hint: "Vượt mức thì tạm khóa đặt mới 1 giờ.", unit: "lần" },
+  { key: "maxPatientReschedules", label: "Số lần người khám tự đổi giờ mỗi lịch", hint: "0 = tắt đổi giờ trực tuyến. Hạn đổi trùng hạn tự hủy.", unit: "lần" },
 ];
 
 const queryKey = ["dashboard", "policy"];

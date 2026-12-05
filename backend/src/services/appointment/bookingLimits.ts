@@ -30,6 +30,41 @@ const BookingLimits = {
     await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtext(${"booking-limit:" + patientId}))) AS locked`;
   },
 
+  /** Không trùng bác sĩ trong ngày và không trùng giờ với lịch khác; dùng khi đặt mới và khi người khám tự đổi giờ. */
+  async assertNoClash(
+    tx: Prisma.TransactionClient,
+    input: BookingLimitInput,
+    options: { excludeAppointmentId?: string; now?: Date } = {},
+  ) {
+    const now = options.now ?? new Date();
+    // Cùng một người khám (bản thân hoặc một người thân): không trùng bác sĩ trong ngày, không trùng giờ với lịch khác.
+    const sameDay = await tx.appointment.findMany({
+      where: {
+        patientId: input.patientId,
+        dependentProfileId: input.dependentProfileId,
+        appointmentDate: input.date,
+        ...(options.excludeAppointmentId ? { id: { not: options.excludeAppointmentId } } : {}),
+        OR: [{ status: { in: [...ACTIVE_STATUSES] } }, { status: "PENDING_OTP", holdExpiresAt: { gt: now } }],
+      },
+      select: { doctorId: true, startTime: true, endTime: true },
+    });
+    if (sameDay.some((item) => item.doctorId === input.doctorId)) {
+      throw new AppError(
+        "Bạn đã có lịch khám với bác sĩ này trong ngày đã chọn. Vui lòng xem lại lịch hẹn của bạn hoặc chọn ngày khác.",
+        409,
+        "DUPLICATE_SAME_DAY",
+      );
+    }
+    // Giờ dạng HH:MM nên so sánh chuỗi đúng thứ tự thời gian.
+    if (sameDay.some((item) => item.startTime < input.endTime && item.endTime > input.startTime)) {
+      throw new AppError(
+        "Khung giờ này trùng với một lịch khám khác của bạn. Vui lòng chọn khung giờ khác.",
+        409,
+        "TIME_OVERLAP",
+      );
+    }
+  },
+
   async assertAllowed(tx: Prisma.TransactionClient, input: BookingLimitInput, now = new Date()) {
     await this.lockAccount(tx, input.patientId);
     const policy = await PolicyService.get();
@@ -58,31 +93,7 @@ const BookingLimits = {
       }
     }
 
-    // Cùng một người khám (bản thân hoặc một người thân): không trùng bác sĩ trong ngày, không trùng giờ với lịch khác.
-    const sameDay = await tx.appointment.findMany({
-      where: {
-        patientId: input.patientId,
-        dependentProfileId: input.dependentProfileId,
-        appointmentDate: input.date,
-        OR: [{ status: { in: [...ACTIVE_STATUSES] } }, { status: "PENDING_OTP", holdExpiresAt: { gt: now } }],
-      },
-      select: { doctorId: true, startTime: true, endTime: true },
-    });
-    if (sameDay.some((item) => item.doctorId === input.doctorId)) {
-      throw new AppError(
-        "Bạn đã có lịch khám với bác sĩ này trong ngày đã chọn. Vui lòng xem lại lịch hẹn của bạn hoặc chọn ngày khác.",
-        409,
-        "DUPLICATE_SAME_DAY",
-      );
-    }
-    // Giờ dạng HH:MM nên so sánh chuỗi đúng thứ tự thời gian.
-    if (sameDay.some((item) => item.startTime < input.endTime && item.endTime > input.startTime)) {
-      throw new AppError(
-        "Khung giờ này trùng với một lịch khám khác của bạn. Vui lòng chọn khung giờ khác.",
-        409,
-        "TIME_OVERLAP",
-      );
-    }
+    await this.assertNoClash(tx, input, { now });
 
     // Trần số lịch sắp tới của tài khoản; tài khoản đặt hộ người thân được nới cao hơn.
     const today = parseDateOnly(getVietnamNowParts().date);

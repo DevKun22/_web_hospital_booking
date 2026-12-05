@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { appointmentStart, cancelState, isUpcomingAppointment } from "@/lib/appointment-time";
+import { appointmentStart, cancelState, isUpcomingAppointment, rescheduleState } from "@/lib/appointment-time";
 
 const item = { appointmentDate: "2026-12-10T00:00:00.000Z", startTime: "08:00", endTime: "08:30", status: "CONFIRMED" };
 
@@ -18,6 +18,14 @@ describe("giờ khám theo múi giờ Việt Nam", () => {
     // Bản ghi cũ của lịch đã đổi không còn hiệu lực dù ngày cũ chưa tới.
     assert.equal(isUpcomingAppointment({ ...item, status: "RESCHEDULED" }, new Date("2026-12-01T00:00:00Z")), false);
     assert.equal(cancelState({ ...item, status: "RESCHEDULED" }, new Date("2026-12-01T00:00:00Z")), "none");
+  });
+
+  it("trạng thái tự đổi giờ theo hạn và số lượt", () => {
+    const reschedule = { remaining: 1, deadline: "2026-12-09T01:00:00.000Z" };
+    assert.equal(rescheduleState({ reschedule }, new Date("2026-12-09T00:00:00Z")), "open");
+    assert.equal(rescheduleState({ reschedule }, new Date("2026-12-09T01:00:00Z")), "expired");
+    assert.equal(rescheduleState({ reschedule: { ...reschedule, remaining: 0 } }, new Date("2026-12-01T00:00:00Z")), "used");
+    assert.equal(rescheduleState({ reschedule: null }), "none");
   });
 
   it("chỉ cho tự hủy trước mốc của máy chủ", () => {

@@ -14,6 +14,7 @@ function resolveBackendPath(parts: string[]) {
   if (resource === "lich-hen" && !id) return "/me/appointments";
   if (resource === "lich-hen" && id && UUID.test(id) && !action) return `/me/appointments/${id}`;
   if (resource === "lich-hen" && id && UUID.test(id) && action === "huy") return `/me/appointments/${id}/cancel`;
+  if (resource === "lich-hen" && id && UUID.test(id) && action === "doi-lich") return `/me/appointments/${id}/reschedule`;
   if (resource === "lich-hen" && id && UUID.test(id) && action === "danh-gia") return `/me/appointments/${id}/review`;
   if (resource === "nguoi-than" && !id) return "/me/dependents";
   if (resource === "nguoi-than" && id && UUID.test(id) && !action) return `/me/dependents/${id}`;

@@ -1,7 +1,12 @@
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
+import 'dart:async';
+
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_reschedule_sheet.dart';
+import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
+import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointments_controller.dart';
@@ -122,6 +127,32 @@ class AppointmentDetailScreen extends ConsumerWidget {
                     children: [Text(appointment.cancelledReason!)],
                   ),
                 ],
+                ...switch (appointment.rescheduleAt(DateTime.now())) {
+                  RescheduleAvailability.open => [
+                    const SizedBox(height: AppSpacing.lg),
+                    FilledButton.icon(
+                      key: const Key('appointment-reschedule'),
+                      onPressed: () =>
+                          unawaited(_reschedule(context, appointment)),
+                      icon: const Icon(Icons.edit_calendar_outlined),
+                      label: const Text('Đổi lịch'),
+                    ),
+                    const SizedBox(height: AppSpacing.xs),
+                    Text(
+                      'Còn đổi được ${appointment.rescheduleRemaining} lần, trước ${formatDateTimeVi(appointment.rescheduleDeadline!)}.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  RescheduleAvailability.expired ||
+                  RescheduleAvailability.used => [
+                    const SizedBox(height: AppSpacing.lg),
+                    Text(
+                      'Không tự đổi giờ được nữa. Liên hệ cơ sở khám nếu cần đổi.',
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  RescheduleAvailability.none => const <Widget>[],
+                },
                 if (appointment.canCancel) ...[
                   const SizedBox(height: AppSpacing.lg),
                   OutlinedButton.icon(
@@ -148,6 +179,15 @@ class AppointmentDetailScreen extends ConsumerWidget {
         ),
       ),
     );
+  }
+
+  Future<void> _reschedule(
+    BuildContext context,
+    PatientAppointment appointment,
+  ) async {
+    final newId = await showRescheduleSheet(context, appointment);
+    if (newId == null || !context.mounted) return;
+    context.pushReplacement('/appointments/$newId');
   }
 
   Future<void> _requestCancellation(

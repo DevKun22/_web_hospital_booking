@@ -13,19 +13,30 @@ class BookingSlot {
     required this.date,
     required this.startTime,
     required this.endTime,
+    this.facilityName,
+    this.facilityAddress,
   });
 
-  factory BookingSlot.fromJson(Map<String, dynamic> json) => BookingSlot(
-    id: json['id']?.toString() ?? '',
-    date: jsonDateOnly(json['date']?.toString() ?? ''),
-    startTime: json['startTime']?.toString() ?? '',
-    endTime: json['endTime']?.toString() ?? '',
-  );
+  factory BookingSlot.fromJson(Map<String, dynamic> json) {
+    final facility = jsonMap(json['facility']);
+    return BookingSlot(
+      id: json['id']?.toString() ?? '',
+      date: jsonDateOnly(json['date']?.toString() ?? ''),
+      startTime: json['startTime']?.toString() ?? '',
+      endTime: json['endTime']?.toString() ?? '',
+      facilityName: jsonNullableString(facility['name']),
+      facilityAddress: jsonNullableString(facility['address']),
+    );
+  }
 
   final String id;
   final String date;
   final String startTime;
   final String endTime;
+
+  /// Nơi khám của khung giờ (thiếu: cơ sở mặc định).
+  final String? facilityName;
+  final String? facilityAddress;
 }
 
 class BookingSelection {

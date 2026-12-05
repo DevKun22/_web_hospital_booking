@@ -58,6 +58,8 @@ const appointment = (body) => ({
   patientName: body.patientName,
 });
 
+const NEW_APPOINTMENT = "55555555-5555-4555-8555-555555555555";
+
 const server = http.createServer(async (req, res) => {
   const url = new URL(req.url, `http://127.0.0.1:${PORT}`);
   const route = url.pathname.replace(/^\/api\/v1/, "");
@@ -107,6 +109,9 @@ const server = http.createServer(async (req, res) => {
       return reply(200, { success: true, data: user });
     }
     if (route === "/me/dependents") return reply(200, { success: true, data: [] });
+    const detail = route.match(/^\/me\/appointments\/([0-9a-f-]{36})$/);
+    if (detail) return reply(200, { success: true, data: portalAppointment(detail[1]) });
+    if (route === "/me/notifications/unread-count") return reply(200, { success: true, data: { unreadCount: 0 } });
     return reply(404, { success: false, message: `Mock API chưa có ${route}` });
   }
 
@@ -116,6 +121,10 @@ const server = http.createServer(async (req, res) => {
     return reply(200, { success: true, data: appointment({}) });
   }
   if (req.method === "DELETE" && /^\/appointments\/[^/]+\/pending$/.test(route)) return reply(200, { success: true, data: null });
+  if (req.method === "POST" && /^\/me\/appointments\/[^/]+\/reschedule$/.test(route)) {
+    state.rescheduled = JSON.parse((await readBody(req)) || "{}");
+    return reply(200, { success: true, data: portalAppointment(NEW_APPOINTMENT) });
+  }
   if (req.method === "POST" && route === "/appointments") {
     state.calls.create += 1;
     const body = JSON.parse((await readBody(req)) || "{}");
@@ -132,5 +141,26 @@ const server = http.createServer(async (req, res) => {
   }
   return reply(404, { success: false, message: `Mock API chưa có ${req.method} ${route}` });
 });
+
+function portalAppointment(id) {
+  const moved = id === NEW_APPOINTMENT;
+  const doctor = bootstrap.data.doctors[0];
+  return {
+    id,
+    bookingCode: moved ? "BKE2E0010" : "BKE2E0009",
+    appointmentDate: `${dayFromNow(moved ? 2 : 3)}T00:00:00.000Z`,
+    startTime: moved ? "08:30" : "08:00",
+    endTime: moved ? "09:00" : "08:30",
+    status: "CONFIRMED",
+    patientName: user.fullName,
+    finalAmount: 250000,
+    cancelDeadline: `${dayFromNow(2)}T00:00:00.000Z`,
+    reschedule: { remaining: moved ? 1 : 2, limit: 2, deadline: `${dayFromNow(2)}T00:00:00.000Z` },
+    doctor: { id: doctor.id, title: null, specialization: null, user: { fullName: doctor.user.fullName, avatar: null } },
+    department: { name: doctor.department.name, slug: null },
+    facility: null,
+    package: null,
+  };
+}
 
 server.listen(PORT, "127.0.0.1", () => console.log(`Mock API: http://127.0.0.1:${PORT}`));

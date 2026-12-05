@@ -46,7 +46,10 @@ export type PatientAppointment = {
   completedAt?: string | null;
   // Mốc cuối để tự hủy do máy chủ tính theo chính sách.
   cancelDeadline?: string | null;
+  // Người khám tự đổi giờ: còn mấy lượt và đến lúc nào; null khi lịch không đổi được hoặc đã tắt.
+  reschedule?: { remaining: number; limit: number; deadline: string } | null;
   doctor: {
+    id: string;
     title: string | null;
     specialization: string | null;
     user: { fullName: string; avatar: string | null };

@@ -194,3 +194,25 @@ test("đang nhập mã: Back và Esc hỏi lại, tải lại trang mở lại �
   await expect(page.getByRole("dialog")).toHaveCount(0);
   await expect(page.getByRole("heading", { name: "Chọn ngày và giờ khám" })).toBeVisible();
 });
+
+test("người khám đổi giờ từ chi tiết lịch hẹn rồi mở lịch mới", async ({ page }) => {
+  await signIn(page);
+  await page.goto("/tai-khoan/lich-hen/44444444-4444-4444-8444-444444444444");
+  await page.getByRole("button", { name: "Đổi lịch", exact: true }).click();
+  const box = dialog(page);
+  await box.getByRole("button", { name: /còn \d+ giờ trống/ }).first().click();
+  await box.getByRole("radio", { name: "08:30" }).click();
+  await box.getByRole("button", { name: "Tiếp tục" }).click();
+  await expect(box.getByRole("heading", { name: "Kiểm tra giờ mới" })).toBeVisible();
+  // Back từ bước xác nhận quay lại chọn giờ, không rời trang.
+  await page.goBack();
+  await expect(box.getByRole("heading", { name: "Đổi lịch" })).toBeVisible();
+  await box.getByRole("button", { name: "Tiếp tục" }).click();
+  await box.getByRole("button", { name: "Đổi lịch", exact: true }).click();
+  await expect(box.getByRole("heading", { name: "Đã đổi lịch" })).toBeVisible();
+  await expect(box).toContainText("BKE2E0010");
+  await box.getByRole("link", { name: "Xem lịch mới" }).click();
+  await expect(page).toHaveURL(/55555555-5555-4555-8555-555555555555/, { timeout: 45_000 });
+  await expect(page.getByRole("heading", { name: "#BKE2E0010" })).toBeVisible();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+});

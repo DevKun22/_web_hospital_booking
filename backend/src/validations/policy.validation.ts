@@ -9,4 +9,5 @@ export const updatePolicySchema = z.object({
   maxActiveAppointments: z.number().int().optional(),
   maxActiveWithDependents: z.number().int().optional(),
   cancelBurstLimit: z.number().int().optional(),
+  maxPatientReschedules: z.number().int().optional(),
 });

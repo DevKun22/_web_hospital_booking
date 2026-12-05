@@ -55,6 +55,15 @@ class _DetailRepository extends AppointmentsRepository {
   Future<PatientAppointment> getById(String id) async => _appointment;
 }
 
+class _RescheduleRepository extends _DetailRepository {
+  _RescheduleRepository(this.item);
+
+  final PatientAppointment item;
+
+  @override
+  Future<PatientAppointment> getById(String id) async => item;
+}
+
 void main() {
   testWidgets(
     'closing cancellation sheet keeps its controller alive through animation',
@@ -93,6 +102,64 @@ void main() {
       expect(tester.takeException(), isNull);
     },
   );
+
+  testWidgets('đổi lịch: chỉ hiện nút khi máy chủ còn cho đổi', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final open = PatientAppointment.fromJson({
+      'id': 'appointment-1',
+      'bookingCode': 'BK1',
+      'appointmentDate': '2099-01-02',
+      'startTime': '09:00',
+      'endTime': '09:30',
+      'status': 'CONFIRMED',
+      'doctor': {'id': 'd1'},
+      'reschedule': {'remaining': 2, 'deadline': '2099-01-01T00:00:00.000Z'},
+    });
+    expect(open.rescheduleAt(DateTime.now()), RescheduleAvailability.open);
+    expect(
+      open.rescheduleAt(DateTime.utc(2099, 1, 1)),
+      RescheduleAvailability.expired,
+    );
+    final used = PatientAppointment.fromJson({
+      'id': 'a',
+      'doctor': {'id': 'd1'},
+      'reschedule': {'remaining': 0, 'deadline': '2099-01-01T00:00:00.000Z'},
+    });
+    expect(used.rescheduleAt(DateTime.now()), RescheduleAvailability.used);
+    expect(
+      PatientAppointment.fromJson({'id': 'b'}).rescheduleAt(DateTime.now()),
+      RescheduleAvailability.none,
+    );
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authControllerProvider.overrideWith(_AuthenticatedController.new),
+          appointmentsRepositoryProvider.overrideWithValue(
+            _RescheduleRepository(open),
+          ),
+        ],
+        child: const MaterialApp(
+          home: AppointmentDetailScreen(appointmentId: 'appointment-1'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final button = find.byKey(const Key('appointment-reschedule'));
+    await tester.scrollUntilVisible(
+      button,
+      350,
+      scrollable: find.byType(Scrollable).first,
+    );
+    await tester.tap(button);
+    await tester.pumpAndSettle();
+    expect(find.text('Chọn ngày mới'), findsOneWidget);
+    await tester.tap(find.byTooltip('Đóng'));
+    await tester.pumpAndSettle();
+    expect(find.text('Chọn ngày mới'), findsNothing);
+    expect(tester.takeException(), isNull);
+  });
 
   testWidgets('does not offer cancellation after the appointment start time', (
     tester,
