@@ -5,7 +5,7 @@ import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 
 /// Trạng thái một danh mục tải theo trang từ máy chủ (bác sĩ, gói khám, chuyên khoa).
-/// [F] là bộ lọc riêng của từng danh mục; tìm kiếm và phân trang dùng chung.
+/// [F] là bộ lọc riêng của từng danh mục, so sánh được bằng `==`; tìm kiếm và phân trang dùng chung.
 class PagedCatalogState<T, F> {
   const PagedCatalogState({
     required this.filter,
@@ -97,7 +97,14 @@ abstract class PagedCatalogController<T, F>
     final nextFilter = filter ?? state.filter;
     final requestVersion = ++_requestVersion;
     final cancelToken = _newCancelToken();
+    // Đổi bộ lọc thì mục cũ không thuộc cách xem mới: bỏ ngay để hiện khung chờ, không để người dùng đọc nhầm.
+    // Làm mới và gõ tìm kiếm vẫn giữ danh sách đang xem.
+    final switched = nextFilter != state.filter;
     state = state.copyWith(
+      items: switched ? <T>[] : null,
+      page: switched ? 0 : null,
+      total: switched ? 0 : null,
+      totalPages: switched ? 0 : null,
       query: nextQuery,
       filter: nextFilter,
       clearError: true,
