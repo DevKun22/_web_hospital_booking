@@ -2,15 +2,6 @@ import type { BookingSlot } from "@/features/booking/model";
 
 const WEEKDAYS = ["CN", "T2", "T3", "T4", "T5", "T6", "T7"] as const;
 
-export type DayOption = {
-  value: string; // yyyy-mm-dd
-  weekday: (typeof WEEKDAYS)[number];
-  day: string; // dd
-  month: string; // mm
-  isToday: boolean;
-  isSunday: boolean;
-};
-
 const parts = (value: string) => {
   const [year, month, day] = value.split("-").map(Number);
   return { year, month, day };
@@ -26,22 +17,6 @@ const weekdayOf = (value: string) => {
   const { year, month, day } = parts(value);
   return new Date(Date.UTC(year, month - 1, day)).getUTCDay();
 };
-
-// Dải ngày để chọn nhanh: từ hôm nay trở đi, `count` ngày.
-export function buildDayStrip(today: string, count = 14): DayOption[] {
-  return Array.from({ length: count }, (_, index) => {
-    const value = addDays(today, index);
-    const weekday = weekdayOf(value);
-    return {
-      value,
-      weekday: WEEKDAYS[weekday],
-      day: value.slice(8, 10),
-      month: value.slice(5, 7),
-      isToday: index === 0,
-      isSunday: weekday === 0,
-    };
-  });
-}
 
 export type SlotGroup = { key: "morning" | "afternoon"; label: string; slots: BookingSlot[] };
 

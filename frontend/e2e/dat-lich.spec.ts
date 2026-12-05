@@ -216,3 +216,15 @@ test("người khám đổi giờ từ chi tiết lịch hẹn rồi mở lịch
   await expect(page.getByRole("heading", { name: "#BKE2E0010" })).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("trang bác sĩ: chọn ngày trên bảng lịch tháng, chọn giờ rồi mang sang bước đặt", async ({ page }) => {
+  const problems = watchConsole(page);
+  await page.goto(`/bac-si/${(doctorA as { slug?: string }).slug || doctorA.id}`);
+  const card = page.getByRole("complementary", { name: "Đặt lịch với bác sĩ" });
+  await expect(card.getByText(/^Tháng \d+, \d{4}$/)).toBeVisible();
+  await card.getByRole("button", { name: /còn \d+ giờ trống/ }).nth(1).click();
+  await card.getByRole("radio", { name: "08:30" }).click();
+  const book = card.getByRole("link", { name: /^Đặt lịch 08:30, \d{2}\/\d{2}$/ });
+  await expect(book).toHaveAttribute("href", /timeSlotId=slot-0830/);
+  expect(problems).toEqual([]);
+});
