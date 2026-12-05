@@ -12,7 +12,7 @@ import 'package:hospital_booking_mobile/features/doctor/data/doctor_records_repo
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_bell_action.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_record_card.dart';
 
-/// Tab Hồ sơ: hồ sơ khám của bác sĩ theo ba cách xem (Nháp, Đã công bố, Tất cả) và ô tìm theo tên, mã hồ sơ hoặc mã lịch.
+/// Tab Hồ sơ: hồ sơ khám của bác sĩ theo bốn cách xem (Nháp, Đã công bố, Lưu trữ, Tất cả) và ô tìm theo tên, mã hồ sơ hoặc mã lịch.
 /// Danh sách tải theo trang và chỉ dựng các thẻ đang gần vùng nhìn.
 class DoctorRecordsScreen extends ConsumerStatefulWidget {
   const DoctorRecordsScreen({super.key});
@@ -26,6 +26,7 @@ class _DoctorRecordsScreenState extends ConsumerState<DoctorRecordsScreen> {
   static const _views = <(DoctorRecordView, String)>[
     (DoctorRecordView.draft, 'Nháp'),
     (DoctorRecordView.published, 'Đã công bố'),
+    (DoctorRecordView.archived, 'Lưu trữ'),
     (DoctorRecordView.all, 'Tất cả'),
   ];
 
@@ -158,11 +159,14 @@ class _DoctorRecordsScreenState extends ConsumerState<DoctorRecordsScreen> {
             else if (state.items.isEmpty)
               AppEmptyState(
                 icon: Icons.folder_open_outlined,
-                title: state.filter == DoctorRecordView.draft
-                    ? 'Không có hồ sơ nháp'
-                    : 'Không có hồ sơ',
-                message:
-                    'Hồ sơ được tạo khi bạn bắt đầu khám một lịch hẹn. Thử đổi cách xem hoặc từ khóa tìm kiếm.',
+                title: switch (state.filter) {
+                  DoctorRecordView.draft => 'Không có hồ sơ nháp',
+                  DoctorRecordView.archived => 'Chưa lưu trữ hồ sơ nào',
+                  _ => 'Không có hồ sơ',
+                },
+                message: state.filter == DoctorRecordView.archived
+                    ? 'Hồ sơ bạn lưu trữ sẽ nằm ở đây.'
+                    : 'Hồ sơ được tạo khi bạn bắt đầu khám một lịch hẹn. Thử đổi cách xem hoặc từ khóa tìm kiếm.',
               ),
           ],
         ),

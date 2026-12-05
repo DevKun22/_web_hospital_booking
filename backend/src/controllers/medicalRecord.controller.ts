@@ -38,6 +38,7 @@ export const listMedicalRecordsHandler = async (
         parseStringQuery(req.query.recordCode),
       q: parseStringQuery(req.query.q),
       date: parseStringQuery(req.query.date),
+      previousOf: parseStringQuery(req.query.previousOf),
       page: parseNumberQuery(req.query.page),
       limit: parseNumberQuery(req.query.limit),
     },
