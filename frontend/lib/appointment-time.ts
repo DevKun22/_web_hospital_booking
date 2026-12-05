@@ -1,0 +1,24 @@
+import { getVietnamDateInput } from "@/lib/date";
+import { ACTIVE_APPOINTMENT_STATUSES, CANCELLABLE_APPOINTMENT_STATUSES } from "@/lib/patient-status";
+
+// Giờ khám luôn là giờ Việt Nam, kể cả khi trình duyệt đặt múi giờ khác. Cùng luật với ứng dụng Android.
+type Timed = { appointmentDate: string; startTime: string; endTime: string; status: string };
+
+const at = (date: string, time: string) => new Date(`${date.slice(0, 10)}T${time || "00:00"}:00+07:00`);
+
+export const appointmentStart = (item: Timed) => at(item.appointmentDate, item.startTime);
+export const appointmentEnd = (item: Timed) => at(item.appointmentDate, item.endTime || item.startTime);
+
+/** Lịch còn hiệu lực và chưa qua. Lượt đã tiếp nhận hoặc đang khám giữ ở "sắp tới" đến hết ngày khám dù quá khung giờ. */
+export function isUpcomingAppointment(item: Timed, now = new Date()) {
+  if (!ACTIVE_APPOINTMENT_STATUSES.has(item.status)) return false;
+  if (item.status === "CHECKED_IN" || item.status === "IN_PROGRESS") return item.appointmentDate.slice(0, 10) >= getVietnamDateInput(now);
+  return appointmentEnd(item) >= now;
+}
+
+/** Máy chủ từ chối tự hủy sau mốc `cancelDeadline`; thiếu mốc thì chỉ biết lịch chưa bắt đầu. */
+export function cancelState(item: Timed & { cancelDeadline?: string | null }, now = new Date()): "open" | "expired" | "none" {
+  if (!CANCELLABLE_APPOINTMENT_STATUSES.has(item.status)) return "none";
+  const deadline = item.cancelDeadline ? new Date(item.cancelDeadline) : appointmentStart(item);
+  return now < deadline ? "open" : "expired";
+}

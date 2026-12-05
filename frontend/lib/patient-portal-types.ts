@@ -44,6 +44,8 @@ export type PatientAppointment = {
   cancelledAt?: string | null;
   cancelledReason?: string | null;
   completedAt?: string | null;
+  // Mốc cuối để tự hủy do máy chủ tính theo chính sách.
+  cancelDeadline?: string | null;
   doctor: {
     title: string | null;
     specialization: string | null;
