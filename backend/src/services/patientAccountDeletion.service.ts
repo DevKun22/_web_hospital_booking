@@ -18,7 +18,7 @@ const ANONYMOUS_NAME = "Người khám đã xóa tài khoản";
 const ANONYMOUS_DEPENDENT_NAME = "Người thân (tài khoản đã xóa)";
 
 // Lịch còn hiệu lực: phải hủy (hoặc khám xong) trước khi xóa, để cơ sở khám không giữ chỗ cho tài khoản không còn liên lạc được.
-const ACTIVE_APPOINTMENT_STATUSES: AppointmentStatus[] = ["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "RESCHEDULED"];
+const ACTIVE_APPOINTMENT_STATUSES: AppointmentStatus[] = ["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"];
 
 const anonymousEmail = (userId: string) => `deleted-${userId}@deleted.invalid`;
 

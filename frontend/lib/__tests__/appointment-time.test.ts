@@ -15,6 +15,9 @@ describe("giờ khám theo múi giờ Việt Nam", () => {
     assert.equal(isUpcomingAppointment({ ...item, status: "IN_PROGRESS" }, new Date("2026-12-10T10:00:00Z")), true);
     assert.equal(isUpcomingAppointment({ ...item, status: "CHECKED_IN" }, new Date("2026-12-10T17:30:00Z")), false);
     assert.equal(isUpcomingAppointment({ ...item, status: "COMPLETED" }, new Date("2026-12-01T00:00:00Z")), false);
+    // Bản ghi cũ của lịch đã đổi không còn hiệu lực dù ngày cũ chưa tới.
+    assert.equal(isUpcomingAppointment({ ...item, status: "RESCHEDULED" }, new Date("2026-12-01T00:00:00Z")), false);
+    assert.equal(cancelState({ ...item, status: "RESCHEDULED" }, new Date("2026-12-01T00:00:00Z")), "none");
   });
 
   it("chỉ cho tự hủy trước mốc của máy chủ", () => {

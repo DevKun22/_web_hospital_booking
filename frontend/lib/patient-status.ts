@@ -41,9 +41,10 @@ export const APPOINTMENT_STATUS_DETAIL: Record<string, string> = {
 
 export const APPOINTMENT_PROGRESS = ["PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "COMPLETED"];
 
-export const ACTIVE_APPOINTMENT_STATUSES = new Set(["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "RESCHEDULED"]);
-export const CANCELLED_APPOINTMENT_STATUSES = new Set(["CANCELLED_BY_PATIENT", "CANCELLED_BY_DOCTOR", "CANCELLED_BY_ADMIN", "NO_SHOW"]);
-export const CANCELLABLE_APPOINTMENT_STATUSES = new Set(["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED", "RESCHEDULED"]);
+// "Đã đổi lịch" là bản ghi cũ đã được thay bằng lịch mới nên không còn hiệu lực (máy chủ cũng không cho hủy).
+export const ACTIVE_APPOINTMENT_STATUSES = new Set(["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"]);
+export const CANCELLED_APPOINTMENT_STATUSES = new Set(["CANCELLED_BY_PATIENT", "CANCELLED_BY_DOCTOR", "CANCELLED_BY_ADMIN", "NO_SHOW", "RESCHEDULED"]);
+export const CANCELLABLE_APPOINTMENT_STATUSES = new Set(["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED"]);
 
 export const appointmentStatusDisplay = (status: string): StatusDisplay =>
   APPOINTMENT_STATUS[status] || { label: status, style: NEUTRAL };

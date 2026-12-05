@@ -281,7 +281,6 @@ class _HomeAppointmentCopy {
           guidance: 'Kết quả hiện sau khi cơ sở phát hành.',
         );
       case PatientAppointmentStatus.confirmed:
-      case PatientAppointmentStatus.rescheduled:
         final start = appointment.scheduledStart;
         final isToday = start != null && vietnamDateOf(start) == vietnamToday();
         return _HomeAppointmentCopy(

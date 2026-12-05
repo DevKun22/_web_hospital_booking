@@ -4,6 +4,7 @@ import { isSlotStartInPastVietnamTime } from "../../utils/time.js";
 import InvoiceService from "../invoice.service.js";
 import MedicalRecordService from "../medicalRecord.service.js";
 import NotificationService from "../notification.service.js";
+import OutboxEventService from "../outboxEvent.service.js";
 import StaffNotificationService from "../staffNotification.service.js";
 import {
   DASHBOARD_CANCEL_ALLOWED_STATUSES,
@@ -242,6 +243,11 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
         actor,
         note: `Đổi từ lịch ${current.bookingCode}: ${reason}`,
       });
+
+      await OutboxEventService.enqueueAppointmentEmail(
+        { appointmentId: created.id, kind: "RESCHEDULED", dedupeKey: `email:appointment:${created.id}:rescheduled` },
+        tx,
+      );
 
       const notification = await NotificationService.create(
         {

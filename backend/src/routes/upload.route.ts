@@ -7,6 +7,7 @@ import {
   uploadMedicalFileHandler,
 } from "../controllers/upload.controller.js";
 import { authDashboard, requirePermission } from "../middlewares/auth.middleware.js";
+import type { NextFunction, Request, Response } from "express";
 import { uploadImages, uploadMedicalFile } from "../middlewares/upload.middleware.js";
 import {
   limitMedicalFileUpload,
@@ -16,6 +17,12 @@ import { validate } from "../middlewares/validate.middleware.js";
 import { cleanupUnusedMediaAssetsSchema } from "../validations/mediaAsset.validation.js";
 
 const router = Router();
+
+const forceUploadFolder =
+  (folder: string) => (req: Request, _res: Response, next: NextFunction) => {
+    req.body = { ...req.body, folder };
+    next();
+  };
 
 router.get(
   "/images",
@@ -30,6 +37,17 @@ router.post(
   requirePermission("content.manage"),
   limitPublicImageUpload,
   uploadImages,
+  uploadImagesHandler,
+);
+
+// Ảnh của bài viết: người soạn bài (kể cả bác sĩ, vốn không có quyền quản lý nội dung) tải được, luôn vào thư mục bài viết.
+router.post(
+  "/article-images",
+  authDashboard,
+  requirePermission("article.write"),
+  limitPublicImageUpload,
+  uploadImages,
+  forceUploadFolder("articles"),
   uploadImagesHandler,
 );
 

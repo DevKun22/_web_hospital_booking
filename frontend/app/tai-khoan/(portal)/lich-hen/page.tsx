@@ -17,7 +17,7 @@ type Filter = "upcoming" | "history" | "cancelled";
 const TABS: { key: Filter; label: string; empty: string }[] = [
   { key: "upcoming", label: "Sắp tới", empty: "Chưa có lịch khám sắp tới" },
   { key: "history", label: "Đã khám", empty: "Chưa có lịch đã khám" },
-  { key: "cancelled", label: "Đã hủy", empty: "Không có lịch đã hủy" },
+  { key: "cancelled", label: "Đã hủy, đổi", empty: "Không có lịch đã hủy hoặc đã đổi" },
 ];
 
 // Lịch cũ chưa gắn hồ sơ người thân tính là của bản thân.

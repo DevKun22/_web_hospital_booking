@@ -43,6 +43,10 @@ export const getRuntimeConfig = (env: NodeJS.ProcessEnv = process.env) => {
   const redisProfile = REDIS_PROFILES[redisProfileName];
 
   return {
+    // Địa chỉ website công khai dùng trong liên kết gửi qua email.
+    web: {
+      baseUrl: trimmed(env.PUBLIC_WEB_URL) || frontendUrl,
+    },
     server: {
       port: positiveInteger(env.PORT, 4000),
       frontendUrls,

@@ -7,6 +7,7 @@ type SendMailInput = {
   subject: string;
   text: string;
   html?: string;
+  attachments?: { filename: string; content: Buffer; contentType?: string }[];
 };
 
 class EmailService {
@@ -34,6 +35,7 @@ class EmailService {
       subject: input.subject,
       text: input.text,
       html: input.html,
+      attachments: input.attachments,
     });
 
     if (error) {

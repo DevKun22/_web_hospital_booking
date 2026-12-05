@@ -182,7 +182,6 @@ class AppointmentDetailScreen extends ConsumerWidget {
 
 bool _supportsVisitActions(PatientAppointmentStatus status) => switch (status) {
   PatientAppointmentStatus.pendingConfirm ||
-  PatientAppointmentStatus.confirmed ||
-  PatientAppointmentStatus.rescheduled => true,
+  PatientAppointmentStatus.confirmed => true,
   _ => false,
 };

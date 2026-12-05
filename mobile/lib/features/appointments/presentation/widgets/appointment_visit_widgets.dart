@@ -24,12 +24,12 @@ class AppointmentJourneyTimeline extends StatelessWidget {
         status == PatientAppointmentStatus.cancelledByPatient ||
         status == PatientAppointmentStatus.cancelledByDoctor ||
         status == PatientAppointmentStatus.cancelledByAdmin ||
-        status == PatientAppointmentStatus.noShow;
+        status == PatientAppointmentStatus.noShow ||
+        status == PatientAppointmentStatus.rescheduled;
     final currentIndex = switch (status) {
       PatientAppointmentStatus.pendingOtp ||
       PatientAppointmentStatus.pendingConfirm => 0,
-      PatientAppointmentStatus.confirmed ||
-      PatientAppointmentStatus.rescheduled => 1,
+      PatientAppointmentStatus.confirmed => 1,
       PatientAppointmentStatus.checkedIn => 2,
       PatientAppointmentStatus.inProgress => 3,
       PatientAppointmentStatus.completed => 4,
