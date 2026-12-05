@@ -1,12 +1,9 @@
 "use client";
 
-import Link from "next/link";
-import { useState } from "react";
-import { Check, Loader2, MapPin, Star } from "lucide-react";
+import { MapPin, Star } from "lucide-react";
 import { TrustLine } from "@/components/public/catalog-content";
-import { DayStrip } from "@/features/booking/components/day-strip";
-import { groupSlotsByPeriod } from "@/features/booking/dates";
-import { type PublicSlot, usePublicAvailableSlots } from "@/lib/public-slots-query";
+import { DoctorSlotCard } from "@/components/public/doctor-slot-card";
+import type { PublicSlot } from "@/lib/public-slots-query";
 import type { DoctorProfile } from "@/lib/types";
 export type { PublicSlot };
 
@@ -28,21 +25,9 @@ const groupWeeklySchedule = (schedules: NonNullable<DoctorProfile["schedules"]> 
     .filter((day) => byDay.has(day))
     .map((day) => ({ dayOfWeek: day, label: DAY_LABELS[day], shifts: byDay.get(day)! }));
 };
-const dateOnly = (value: string) => value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || value;
 const formatMonthYear = (value: string) => new Intl.DateTimeFormat("vi-VN", { month: "long", year: "numeric", timeZone: "Asia/Ho_Chi_Minh" }).format(new Date(value));
 
 export function DoctorDetailClient({ doctor, initialDate, initialSlots }: DoctorDetailClientProps) {
-  const [date, setDate] = useState(initialDate);
-  const [slotId, setSlotId] = useState<string | null>(null);
-  const query = usePublicAvailableSlots({ doctorId: doctor.id, date });
-  // Ngày đầu tiên dùng khung giờ máy chủ đã tải sẵn để không phải chờ.
-  const slots = query.data ?? (date === initialDate ? initialSlots : []);
-  const loading = query.isLoading && !slots.length;
-  const groups = groupSlotsByPeriod(slots);
-  const bookingUrl = `/dat-lich?departmentId=${doctor.department.id}&doctorId=${doctor.id}`;
-  const selectedSlot = slots.find((slot) => slot.id === slotId);
-  // Chọn giờ rồi mới bấm Đặt lịch: giờ đã chọn được mang sang bước đặt, người khám vẫn đổi được sang giờ hoặc ngày khác.
-  const bookingHref = selectedSlot ? `${bookingUrl}&date=${dateOnly(selectedSlot.date)}&timeSlotId=${selectedSlot.id}` : bookingUrl;
   const summary = doctor.reviewSummary;
   const weeklySchedule = groupWeeklySchedule(doctor.schedules);
   // Chỉ nêu tên cơ sở khi bác sĩ khám ở từ hai cơ sở trở lên.
@@ -174,49 +159,7 @@ export function DoctorDetailClient({ doctor, initialDate, initialSlots }: Doctor
         ) : null}
       </article>
 
-      <aside id="lich-trong" aria-label="Đặt lịch với bác sĩ" className="h-fit rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-4 lg:sticky lg:top-28">
-        <h2 className="text-lg font-semibold">Lịch trống</h2>
-        <div className="mt-3">
-          <DayStrip today={initialDate} value={date} onChange={(next) => { setDate(next); setSlotId(null); }} />
-        </div>
-
-        <div className="mt-4 min-h-16" aria-live="polite">
-          {loading ? (
-            <p className="flex items-center gap-2 text-sm text-[var(--public-muted)]" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Đang tải khung giờ</p>
-          ) : query.isError && !slots.length ? (
-            <p role="alert" className="text-sm text-[var(--public-danger)]">Không tải được khung giờ. Thử lại sau.</p>
-          ) : groups.length ? (
-            <div className="space-y-3">
-              {groups.map((group) => (
-                <div key={group.key}>
-                  <p className="text-xs font-semibold text-[var(--public-muted)]">{group.label}</p>
-                  <div className="mt-1.5 grid grid-cols-3 gap-2">
-                    {group.slots.map((slot) => (
-                      <button
-                        key={slot.id}
-                        type="button"
-                        aria-pressed={slot.id === slotId}
-                        onClick={() => setSlotId(slot.id === slotId ? null : slot.id)}
-                        className={`relative inline-flex min-h-11 items-center justify-center rounded-lg border text-sm font-semibold tabular-nums transition focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)] ${slot.id === slotId ? "border-[var(--public-solid)] bg-[var(--public-solid)] text-[var(--public-on-solid)]" : "border-[var(--public-border)] hover:border-[var(--public-primary)] hover:bg-[var(--public-primary-soft)]"}`}
-                      >
-                        {slot.id === slotId ? <Check className="absolute left-2 h-4 w-4" aria-hidden="true" /> : null}
-                        {formatTime(slot.startTime)}
-                      </button>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          ) : (
-            <p className="rounded-lg border border-dashed border-[var(--public-border)] px-3 py-3 text-sm text-[var(--public-muted)]">Ngày này chưa có khung giờ trống. Chọn ngày khác.</p>
-          )}
-        </div>
-
-        {selectedSlot ? <p className="mt-4 text-sm text-[var(--public-text-soft)]">Đã chọn <strong className="font-semibold tabular-nums text-[var(--public-ink)]">{formatTime(selectedSlot.startTime)}</strong>. Bấm lại giờ đó để bỏ chọn, hoặc chọn giờ khác.</p> : null}
-        <Link href={bookingHref} className={`public-button-primary inline-flex min-h-12 w-full items-center justify-center rounded-lg px-4 text-base font-semibold ${selectedSlot ? "mt-2" : "mt-4"}`}>
-          Đặt lịch với bác sĩ này
-        </Link>
-      </aside>
+      <DoctorSlotCard doctor={doctor} today={initialDate} initialSlots={initialSlots} />
 
       {/* Điện thoại: thanh nút cố định dưới màn hình, bấm cuộn tới mục Lịch trống (dùng chung kiểu với trang đặt lịch). */}
       <div className="lg:hidden">
