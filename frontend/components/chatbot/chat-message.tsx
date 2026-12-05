@@ -168,8 +168,7 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
           <FollowUps
             actions={getQuickReplies(message.actions || [], message.results)}
             disabled={disabled}
-            variant={message.id === "welcome" ? "grid" : "list"}
-            title={message.id === "welcome" ? undefined : "Bạn có thể hỏi tiếp"}
+            title="Quý khách có thể hỏi tiếp"
             onPick={onAction}
           />
         ) : null}

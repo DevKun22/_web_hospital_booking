@@ -51,7 +51,7 @@ const FALLBACK_ACTIONS: ChatbotSuggestedAction[] = [
 const WELCOME: ChatWidgetMessage = {
   id: "welcome",
   role: "assistant",
-  content: "Chào bạn, mình là Kun, trợ lý ảo của DevKunCare. Mình giúp bạn tìm bác sĩ, gói khám, xem lịch trống và đặt lịch. Bạn muốn bắt đầu từ đâu?",
+  content: "Chào Quý khách, Kun là trợ lý ảo của DevKunCare, giúp tìm bác sĩ, gói khám, xem lịch trống và đặt lịch.",
   actions: STARTER_ACTIONS,
 };
 
