@@ -1,11 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
 import { useState } from "react";
 import { BookOpenText, CalendarDays, CalendarPlus, Home, LayoutGrid, Package, Stethoscope, UserRound, UserRoundCheck, type LucideIcon } from "lucide-react";
 import { MobileSheet } from "@/components/public/mobile-sheet";
 import { handleSamePageClick } from "@/lib/scroll-top";
+import { usePublicPathname } from "@/lib/use-public-pathname";
 
 type NavItem = {
   href: string;
@@ -42,7 +42,7 @@ const ITEMS: NavItem[] = [
 // Điều hướng chính trên điện thoại: năm đích dùng nhiều nhất, luôn ở tầm ngón cái. Đặt lịch là nút giữa nổi bật; Dịch vụ mở tấm trượt bốn danh mục.
 // Bấm lại mục đang chọn (đúng trang đó) thì cuộn lên đầu. Chỉ hiện dưới 1024px; trang cần khoảng chừa phía dưới thì thêm lớp public-has-bottom-nav.
 export function PublicBottomNav() {
-  const pathname = usePathname() || "/";
+  const pathname = usePublicPathname();
   const [servicesOpen, setServicesOpen] = useState(false);
 
   return (
