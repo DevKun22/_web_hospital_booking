@@ -1,24 +1,30 @@
 "use client";
 
-import { RefObject, useEffect } from "react";
+import { RefObject, useEffect, useRef } from "react";
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href], textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Hành vi chuẩn của hộp thoại khi đang mở: Esc để đóng, Tab quay vòng trong hộp, trả tiêu điểm về nơi mở,
- * và khóa cuộn trang nền trên điện thoại (khi hộp phủ kín màn hình).
+ * Hành vi chuẩn của hộp thoại khi đang mở: Esc để đóng, Tab quay vòng trong hộp, trả tiêu điểm về nơi mở, và khóa cuộn trang nền
+ * (mặc định chỉ trên điện thoại, nơi hộp phủ kín màn hình; `lockScroll: "always"` cho hộp thoại che cả trang).
  */
-export function useDialogA11y(open: boolean, ref: RefObject<HTMLElement | null>, onClose: () => void) {
+export function useDialogA11y(open: boolean, ref: RefObject<HTMLElement | null>, onClose: () => void, { lockScroll = "mobile" }: { lockScroll?: "mobile" | "always" } = {}) {
+  // Giữ hàm đóng mới nhất để đổi hàm không làm chạy lại hiệu ứng (chạy lại sẽ giật tiêu điểm về nơi mở).
+  const close = useRef(onClose);
+  useEffect(() => {
+    close.current = onClose;
+  }, [onClose]);
+
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
     const previousOverflow = document.body.style.overflow;
-    if (window.matchMedia("(max-width: 639px)").matches) document.body.style.overflow = "hidden";
+    if (lockScroll === "always" || window.matchMedia("(max-width: 639px)").matches) document.body.style.overflow = "hidden";
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
         event.preventDefault();
-        onClose();
+        close.current();
         return;
       }
       if (event.key !== "Tab" || !ref.current) return;
@@ -41,5 +47,5 @@ export function useDialogA11y(open: boolean, ref: RefObject<HTMLElement | null>,
       document.removeEventListener("keydown", onKeyDown);
       opener?.focus({ preventScroll: true });
     };
-  }, [onClose, open, ref]);
+  }, [lockScroll, open, ref]);
 }

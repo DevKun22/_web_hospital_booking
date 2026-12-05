@@ -6,13 +6,12 @@ import { ChevronRight } from "lucide-react";
 import { useMessageToast } from "@/components/patient/patient-toast";
 import { WaveEdge } from "@/components/public/wave-edge";
 import { ActionBar } from "@/features/booking/components/action-bar";
+import { BookingDialog } from "@/features/booking/components/booking-dialog";
 import { BookingSummary, MobileSummaryLine } from "@/features/booking/components/booking-summary";
 import { DetailsStep } from "@/features/booking/components/details-step";
 import { ScheduleStep } from "@/features/booking/components/schedule-step";
 import { ServiceStep } from "@/features/booking/components/service-step";
 import { StepProgress } from "@/features/booking/components/step-progress";
-import { SuccessStep } from "@/features/booking/components/success-step";
-import { VerifyStep } from "@/features/booking/components/verify-step";
 import type { BookingCatalog } from "@/features/booking/model";
 import { useBookingFlow } from "@/features/booking/use-booking-flow";
 
@@ -65,14 +64,11 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
       <ActionBar
         summary={summary}
         onBack={() => actions.goToStep("schedule")}
-        primaryLabel={flow.skipsOtp ? "Đặt lịch" : "Gửi mã OTP"}
-        onPrimary={() => void actions.submitDetails()}
-        loading={state.submitting}
+        primaryLabel={flow.skipsOtp ? "Xem lại và đặt lịch" : "Xem lại và nhận mã"}
+        onPrimary={actions.openReview}
         cooldownUntil={state.cooldownUntil}
       />
     ),
-    verify: <ActionBar primaryLabel="Xác nhận" onPrimary={() => void actions.verifyOtp()} loading={state.submitting} />,
-    done: null,
   }[state.step];
 
   return (
@@ -107,8 +103,6 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
             {state.step === "service" ? <ServiceStep flow={flow} loading={loading} /> : null}
             {state.step === "schedule" ? <ScheduleStep flow={flow} /> : null}
             {state.step === "details" ? <DetailsStep flow={flow} /> : null}
-            {state.step === "verify" ? <VerifyStep flow={flow} /> : null}
-            {state.step === "done" ? <SuccessStep flow={flow} /> : null}
           </div>
 
           {bar}
@@ -117,6 +111,7 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
         <BookingSummary flow={flow} hotline={hotline} />
       </div>
     </section>
+    <BookingDialog flow={flow} />
     </>
   );
 }

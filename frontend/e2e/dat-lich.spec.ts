@@ -31,6 +31,14 @@ const watchConsole = (page: Page) => {
   return problems;
 };
 
+const dialog = (page: Page) => page.getByRole("dialog");
+
+// Người đã đăng nhập đặt cho chính mình: mở hộp thoại kiểm tra rồi xác nhận.
+async function confirmSelfBooking(page: Page) {
+  await page.getByRole("button", { name: "Xem lại và đặt lịch" }).click();
+  await dialog(page).getByRole("button", { name: "Đặt lịch", exact: true }).click();
+}
+
 const next = (page: Page) => page.getByRole("button", { name: "Tiếp tục" }).click();
 
 // Bước 2: chọn ngày có giờ trống (ngày đầu tiên còn bật) rồi giờ đầu tiên.
@@ -76,9 +84,8 @@ test("lỗi trùng lịch hiện lại mỗi lần bấm và có hướng xử l
   await reachDetails(page);
   await expect(page.getByLabel("Họ và tên")).toHaveValue(USER_NAME);
 
-  const submit = page.getByRole("button", { name: "Đặt lịch", exact: true });
   const alert = page.getByRole("alert").filter({ hasText: "đã có lịch khám" });
-  await submit.click();
+  await confirmSelfBooking(page);
   await expect(alert).toBeVisible();
   await expect(alert).toBeFocused();
   await expect(alert.getByRole("link", { name: "Xem lịch hẹn của tôi" })).toBeVisible();
@@ -86,7 +93,7 @@ test("lỗi trùng lịch hiện lại mỗi lần bấm và có hướng xử l
   // Bấm lại khi lỗi vẫn còn: phản hồi phải đến lại (đưa tiêu điểm về khối lỗi), không im lặng.
   await page.getByLabel("Họ và tên").focus();
   await expect(alert).not.toBeFocused();
-  await submit.click();
+  await confirmSelfBooking(page);
   await expect(alert).toBeFocused();
   expect((await mockState(page)).create).toBe(2);
 
@@ -98,7 +105,7 @@ test("đặt lịch khác sau khi thành công vẫn tự điền hồ sơ tài 
   await signIn(page);
   await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
   await reachDetails(page);
-  await page.getByRole("button", { name: "Đặt lịch", exact: true }).click();
+  await confirmSelfBooking(page);
   await expect(page.getByRole("heading", { name: "Đặt lịch thành công" })).toBeVisible();
 
   await page.getByRole("button", { name: "Đặt lịch khác" }).click();
@@ -115,23 +122,75 @@ test("giờ vừa bị người khác đặt: tải lại khung giờ và mời 
   await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
   await reachDetails(page);
   const before = (await mockState(page)).slots;
-  await page.getByRole("button", { name: "Đặt lịch", exact: true }).click();
+  await confirmSelfBooking(page);
   const alert = page.getByRole("alert").filter({ hasText: "Khung giờ đã được đặt" });
   await expect(alert).toBeVisible();
   await expect.poll(async () => (await mockState(page)).slots).toBeGreaterThan(before);
   await expect(alert.getByRole("button", { name: "Chọn ngày hoặc giờ khác" })).toBeVisible();
 });
 
-test("khách đặt lịch: đồng ý điều khoản, nhận mã OTP, sang bước xác thực", async ({ page }) => {
-  const problems = watchConsole(page);
+async function guestToDialog(page: Page) {
   await control(page, { createMode: "ok-guest" });
   await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
   await reachDetails(page);
   await page.getByLabel("Họ và tên").fill("Khách Thử");
   await page.getByLabel("Email").fill("khach.thu@example.test");
   await page.getByLabel("Số điện thoại").fill("0912345678");
-  await page.locator("#booking-terms").check();
-  await page.getByRole("button", { name: "Gửi mã OTP" }).click();
-  await expect(page.getByRole("heading", { name: "Nhập mã xác thực" })).toBeVisible();
+  await page.getByRole("button", { name: "Xem lại và nhận mã" }).click();
+  await expect(dialog(page).getByRole("heading", { name: "Kiểm tra trước khi nhận mã" })).toBeVisible();
+}
+
+async function guestToOtp(page: Page) {
+  await guestToDialog(page);
+  await dialog(page).locator("#booking-terms").check();
+  await dialog(page).getByRole("button", { name: "Gửi mã OTP" }).click();
+  await expect(dialog(page).getByRole("heading", { name: "Nhập mã 6 số" })).toBeVisible();
+}
+
+test("khách đặt lịch: kiểm tra, đồng ý điều khoản, nhập mã sai rồi đúng trong cùng hộp thoại", async ({ page }) => {
+  const problems = watchConsole(page);
+  await guestToDialog(page);
+  // Chưa đồng ý điều khoản thì chưa giữ khung giờ.
+  await dialog(page).getByRole("button", { name: "Gửi mã OTP" }).click();
+  await expect(dialog(page).getByRole("alert")).toContainText("đồng ý điều khoản");
+  expect((await mockState(page)).create).toBe(0);
+
+  await dialog(page).locator("#booking-terms").check();
+  await dialog(page).getByRole("button", { name: "Gửi mã OTP" }).click();
+  const code = dialog(page).getByRole("textbox", { name: "Mã xác thực 6 chữ số" });
+  await expect(code).toBeFocused();
+  await expect(dialog(page)).not.toContainText("BKE2E");
+  // Đủ 6 số thì tự xác nhận.
+  await code.fill("000000");
+  await expect(dialog(page).getByRole("alert")).toContainText("Mã OTP không đúng");
+  await code.fill("123456");
+  await expect(dialog(page).getByRole("heading", { name: "Đặt lịch thành công" })).toBeVisible();
+  await dialog(page).getByRole("button", { name: "Đóng" }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("combobox", { name: "Chuyên khoa" })).toBeVisible();
   expect(problems).toEqual([]);
+});
+
+test("nút Back đóng hộp thoại kiểm tra và giữ nguyên thông tin đã nhập", async ({ page }) => {
+  await guestToDialog(page);
+  await page.goBack();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByLabel("Họ và tên")).toHaveValue("Khách Thử");
+  await expect(page).toHaveURL(/\/dat-lich/);
+});
+
+test("đang nhập mã: Back và Esc hỏi lại, tải lại trang mở lại đúng bước, trả khung giờ về chọn giờ", async ({ page }) => {
+  await guestToOtp(page);
+  await page.goBack();
+  await dialog(page).getByRole("button", { name: "Nhập mã tiếp" }).click();
+  await page.keyboard.press("Escape");
+  await dialog(page).getByRole("button", { name: "Nhập mã tiếp" }).click();
+
+  await page.reload();
+  await expect(dialog(page).getByRole("heading", { name: "Nhập mã 6 số" })).toBeVisible();
+  await expect(dialog(page)).toContainText("khach.thu@example.test");
+
+  await dialog(page).getByRole("button", { name: "Trả khung giờ", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByRole("heading", { name: "Chọn ngày và giờ khám" })).toBeVisible();
 });

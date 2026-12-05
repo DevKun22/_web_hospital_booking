@@ -5,6 +5,7 @@ import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
 import { Loader2, Mail, RotateCcw, X } from "lucide-react";
 import { DebugOtpBox } from "@/components/ui/debug-otp-box";
+import { OTP_LENGTH, OtpInput } from "@/components/ui/otp-input";
 import { TermsConsent } from "@/components/public/terms-consent";
 import { PatientApiError } from "@/lib/patient-portal-api";
 import type { PatientUser } from "@/lib/patient-portal-types";
@@ -12,7 +13,6 @@ import { TERMS_REQUIRED_MESSAGE, termsPayload, useLegal } from "@/lib/legal";
 import { requestPatientOtp, verifyPatientOtp } from "@/lib/patient-auth";
 import { patientSessionQueryKey } from "@/lib/patient-session-client";
 
-const OTP_LENGTH = 6;
 const RESEND_COOLDOWN = 60;
 const formatCountdown = (total: number) => `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
 
@@ -244,17 +244,7 @@ export function PatientLoginDialog({
           </form>
         ) : (
           <form onSubmit={handleOtp} className="mt-5 space-y-3">
-            <label className="block">
-              <span className="sr-only">Mã xác thực 6 chữ số</span>
-              <span className="relative block">
-                <span className="flex justify-center gap-2" aria-hidden="true">
-                  {Array.from({ length: OTP_LENGTH }, (_, index) => (
-                    <span key={index} className={`flex h-14 w-11 items-center justify-center rounded-lg border bg-[var(--public-surface)] text-2xl font-semibold ${index === Math.min(otp.length, OTP_LENGTH - 1) ? "border-2 border-[var(--public-primary)]" : "border-[var(--public-border)]"}`}>{otp[index] ?? ""}</span>
-                  ))}
-                </span>
-                <input ref={otpRef} value={otp} onChange={(event) => setOtp(event.target.value.replace(/\D/g, "").slice(0, OTP_LENGTH))} inputMode="numeric" autoComplete="one-time-code" aria-label="Mã xác thực 6 chữ số" className="login-otp-input absolute inset-0 h-full w-full cursor-text opacity-0" required pattern="[0-9]{6}" />
-              </span>
-            </label>
+            <OtpInput inputRef={otpRef} value={otp} onChange={setOtp} invalid={Boolean(error)} />
             {debugOtp ? <DebugOtpBox otp={debugOtp} onFill={setOtp} /> : null}
             <button disabled={submitting || otp.length !== OTP_LENGTH || seconds === 0} className="public-button-primary flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold disabled:cursor-not-allowed disabled:opacity-60">
               {submitting ? <Loader2 className="h-5 w-5 animate-spin" aria-hidden="true" /> : null} Xác nhận

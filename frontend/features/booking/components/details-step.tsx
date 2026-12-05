@@ -1,6 +1,5 @@
 import { useEffect, useRef } from "react";
 import Link from "next/link";
-import { TermsConsent } from "@/components/public/terms-consent";
 import { AlertCircle, CheckCircle2 } from "lucide-react";
 import { bookingFailureHints, todayInVietnam, type BookingDraft } from "@/features/booking/model";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
@@ -18,7 +17,7 @@ const FIELD_LABELS: Record<DetailField, string> = {
 };
 
 export function DetailsStep({ flow }: { flow: BookingFlow }) {
-  const { state, dispatch, emailOtpAvailable, profilePrefilled, termsRequired } = flow;
+  const { state, dispatch, emailOtpAvailable, profilePrefilled } = flow;
   const { draft, touched, submitAttempts } = state;
   const dependent = flow.dependents.find((item) => item.id === state.selection.dependentId) ?? null;
   const set = (patch: Partial<BookingDraft>) => dispatch({ type: "draft_changed", patch });
@@ -31,12 +30,10 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
   const shown = (field: DetailField) => touched.includes(field) || submitAttempts > 0;
   const errorOf = (field: DetailField) => (field === "patientEmail" && state.emailError ? state.emailError : shown(field) ? errors[field] : "");
   const successOf = (field: DetailField, value: string) => touched.includes(field) && !errorOf(field) && Boolean(value.trim());
-  const termsInvalid = termsRequired && submitAttempts > 0 && !draft.termsAccepted;
 
-  const summary: { id: string; text: string }[] = [
-    ...(Object.keys(errors) as DetailField[]).filter(() => submitAttempts > 0).map((field) => ({ id: field, text: `${FIELD_LABELS[field]}: ${errors[field]}` })),
-    ...(termsInvalid ? [{ id: "booking-terms", text: "Điều khoản: chưa đồng ý điều khoản sử dụng." }] : []),
-  ];
+  const summary = (submitAttempts > 0 ? (Object.keys(errors) as DetailField[]) : []).map((field) => ({ id: field as string, text: `${FIELD_LABELS[field]}: ${errors[field]}` }));
+  // Đang mở hộp thoại thì lỗi hiện trong hộp thoại, không lặp ở trang phía sau.
+  const failure = state.pending || state.reviewing ? "" : state.error;
 
   const goTo = (id: string) => {
     const target = document.getElementById(id);
@@ -55,10 +52,10 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
 
   // Mỗi lần gửi mà máy chủ từ chối (kể cả cùng một lý do) đưa người dùng tới khối lỗi, để bấm lại mà lỗi còn vẫn thấy phản hồi.
   useEffect(() => {
-    if (!state.error) return;
+    if (!failure) return;
     failureRef.current?.scrollIntoView({ behavior: "smooth", block: "center" });
     failureRef.current?.focus({ preventScroll: true });
-  }, [state.errorSeq, state.error]);
+  }, [state.errorSeq, failure]);
 
   const hints = bookingFailureHints(state.errorCode);
   const appointmentsHref = flow.patient ? "/tai-khoan/lich-hen" : `/tai-khoan/dang-nhap?next=/tai-khoan/lich-hen&email=${encodeURIComponent(draft.patientEmail.trim())}`;
@@ -84,11 +81,11 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
           </p>
         ) : null}
 
-        {state.error ? (
+        {failure ? (
           <div ref={failureRef} role="alert" tabIndex={-1} className="rounded-lg border border-[var(--public-danger)] bg-[var(--public-danger-soft)] px-3 py-2.5 text-sm text-[var(--public-danger)] focus:outline-none">
             <p className="flex items-start gap-2 font-semibold">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              {state.error}
+              {failure}
             </p>
             {hints.appointments || hints.reschedule ? (
               <p className="mt-2 flex flex-wrap gap-x-4 gap-y-1 pl-6">
@@ -155,8 +152,6 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
       </StepFrame>
 
       {dependent ? null : <HealthSection flow={flow} />}
-
-      {flow.termsRequired ? <TermsConsent checked={draft.termsAccepted} onChange={(termsAccepted) => set({ termsAccepted })} invalid={termsInvalid} inputId="booking-terms" /> : null}
     </div>
   );
 }
