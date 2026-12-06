@@ -14,6 +14,8 @@ import { BRAND_NAME } from "@/lib/brand";
 import { doctorDisplayName } from "@/lib/doctor";
 type PageProps = { params: Promise<{ slug: string }> };
 
+import { legacyDoctorSlug } from "@/lib/legacy-doctor-slug";
+
 const getDoctor = cache(async (identifier: string) => serverApiRequest<DoctorProfile>(`/doctors/${identifier}`));
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
@@ -49,6 +51,10 @@ export default async function PublicDoctorDetailPage({ params }: PageProps) {
   try {
     doctor = await getDoctor(slug);
   } catch {
+    // Địa chỉ cũ (tên kèm số thứ tự): tìm bác sĩ theo địa chỉ mới rồi chuyển hướng vĩnh viễn.
+    const next = legacyDoctorSlug(slug);
+    const moved = next ? await getDoctor(next).catch(() => null) : null;
+    if (moved) permanentRedirect(`/bac-si/${moved.slug || next}`);
     notFound();
   }
 

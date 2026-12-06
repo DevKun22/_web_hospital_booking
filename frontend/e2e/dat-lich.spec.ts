@@ -377,3 +377,10 @@ test("trang bác sĩ: các mục thành tab, chọn tab đổi nội dung và d�
   await expect(tabs.getByRole("tab", { name: "Giới thiệu" })).toHaveAttribute("aria-selected", "true");
   await expect(page.getByRole("heading", { name: "Giới thiệu" })).toBeVisible();
 });
+
+test("địa chỉ bác sĩ cũ (tên kèm số thứ tự) chuyển hướng sang địa chỉ mới", async ({ page }) => {
+  const slug = (doctorA as { slug?: string }).slug || doctorA.id;
+  await page.goto(`/bac-si/${slug}-24`);
+  await expect(page).toHaveURL(new RegExp(`/bac-si/${slug}$`));
+  await expect(page.getByRole("complementary", { name: "Đặt lịch với bác sĩ" })).toBeVisible();
+});
