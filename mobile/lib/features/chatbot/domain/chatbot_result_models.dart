@@ -20,7 +20,7 @@ const chatbotAppointmentStatusLabels = {
   'IN_PROGRESS': 'Đang khám',
   'COMPLETED': 'Đã khám xong',
   'RESCHEDULED': 'Đã dời lịch',
-  'CANCELLED_BY_PATIENT': 'Bạn đã hủy',
+  'CANCELLED_BY_PATIENT': 'Quý khách đã hủy',
   'CANCELLED_BY_DOCTOR': 'Bác sĩ đã hủy',
   'CANCELLED_BY_ADMIN': 'Cơ sở đã hủy',
   'NO_SHOW': 'Không đến khám',

@@ -138,7 +138,7 @@ export function useChatbot({ online }: { online: boolean }) {
         return;
       }
       if (!online) {
-        setNotice("Chatbot đang tạm tắt. Bạn gửi yêu cầu tư vấn để nhân viên hỗ trợ nhé.");
+        setNotice("Chatbot đang tạm tắt. Quý khách gửi yêu cầu tư vấn để nhân viên hỗ trợ nhé.");
         return;
       }
 
@@ -233,7 +233,7 @@ export function useChatbot({ online }: { online: boolean }) {
         await apiRequest("/chatbot/feedback", { method: "POST", body: { sessionId, messageId, value } });
       } catch {
         set(undefined);
-        setNotice("Chưa gửi được phản hồi, bạn thử lại sau nhé.");
+        setNotice("Chưa gửi được phản hồi, Quý khách thử lại sau nhé.");
       }
     },
     [sessionId],

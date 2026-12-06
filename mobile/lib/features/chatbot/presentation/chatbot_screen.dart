@@ -159,7 +159,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
                     const SizedBox(width: AppSpacing.xs),
                     const Expanded(
                       child: Text(
-                        'Đã điền câu hỏi theo nội dung bạn vừa xem. Bạn có thể chỉnh sửa trước khi gửi.',
+                        'Đã điền câu hỏi theo nội dung Quý khách vừa xem. Quý khách có thể chỉnh sửa trước khi gửi.',
                       ),
                     ),
                   ],
@@ -204,7 +204,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     if (!sent && mounted) {
       showAppToast(
         context,
-        'Chưa gửi được đánh giá. Bạn thử lại sau nhé.',
+        'Chưa gửi được đánh giá. Quý khách thử lại sau nhé.',
         tone: AppStatusTone.danger,
       );
     }

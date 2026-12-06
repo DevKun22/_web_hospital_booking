@@ -504,7 +504,7 @@ void main() {
       await tester.tap(find.byKey(const Key('chatbot-feedback-helpful')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Cảm ơn bạn đã phản hồi.'), findsOneWidget);
+      expect(find.text('Cảm ơn Quý khách đã phản hồi.'), findsOneWidget);
       expect(find.byKey(const Key('chatbot-feedback-helpful')), findsNothing);
       expect(repository.feedback, ['session-2|msg-2|HELPFUL']);
       expect(
@@ -543,7 +543,7 @@ void main() {
         find.byKey(const Key('chatbot-feedback-not-helpful')),
         findsOneWidget,
       );
-      expect(find.text('Cảm ơn bạn đã phản hồi.'), findsNothing);
+      expect(find.text('Cảm ơn Quý khách đã phản hồi.'), findsNothing);
     },
   );
 

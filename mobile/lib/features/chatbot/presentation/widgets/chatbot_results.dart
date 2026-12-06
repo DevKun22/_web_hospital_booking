@@ -299,7 +299,7 @@ class ChatbotFeedbackRow extends StatelessWidget {
     if (feedback != null) {
       return Padding(
         padding: const EdgeInsets.only(top: AppSpacing.xs),
-        child: Text('Cảm ơn bạn đã phản hồi.', style: label),
+        child: Text('Cảm ơn Quý khách đã phản hồi.', style: label),
       );
     }
     return Padding(

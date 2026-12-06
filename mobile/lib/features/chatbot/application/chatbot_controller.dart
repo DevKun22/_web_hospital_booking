@@ -103,7 +103,7 @@ class ChatbotState {
         role: ChatMessageRole.assistant,
         source: ChatbotSource.system,
         content:
-            'Chào bạn, mình là Kun, trợ lý ảo của DevKunCare. Mình giúp bạn tìm chuyên khoa, bác sĩ, gói khám, xem lịch trống và đặt lịch. Bạn muốn bắt đầu từ đâu?',
+            'Chào Quý khách, Kun là trợ lý ảo của DevKunCare. Kun giúp tìm chuyên khoa, bác sĩ, gói khám, xem lịch trống và đặt lịch. Quý khách muốn bắt đầu từ đâu?',
         actions: _starterActions,
       ),
     ],
@@ -391,8 +391,8 @@ ApiException _friendlyError(ApiException error) {
     errors: error.errors,
     retryAfterSeconds: seconds,
     message: seconds == null
-        ? 'Bạn gửi hơi nhanh, Kun cần nghỉ một chút. Bạn thử lại sau ít giây nhé.'
-        : 'Bạn gửi hơi nhanh, Kun cần nghỉ một chút. Bạn thử lại sau khoảng $seconds giây nhé.',
+        ? 'Quý khách gửi hơi nhanh, Kun cần nghỉ một chút. Quý khách thử lại sau ít giây nhé.'
+        : 'Quý khách gửi hơi nhanh, Kun cần nghỉ một chút. Quý khách thử lại sau khoảng $seconds giây nhé.',
   );
 }
 
@@ -408,8 +408,8 @@ String? _flowStatus(String state, String nextStep) {
     'BOOKING_GUIDE' => 'Hướng dẫn đặt lịch',
     'EMERGENCY_CARE' => 'Cần hỗ trợ khẩn cấp',
     'LOGIN_REQUIRED' => 'Cần đăng nhập',
-    'SHOWING_APPOINTMENTS' => 'Lịch hẹn của bạn',
-    'AWAITING_CONFIRMATION' => 'Chờ bạn xác nhận',
+    'SHOWING_APPOINTMENTS' => 'Lịch hẹn của Quý khách',
+    'AWAITING_CONFIRMATION' => 'Chờ Quý khách xác nhận',
     _ => null,
   };
 }

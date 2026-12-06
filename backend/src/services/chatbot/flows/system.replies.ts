@@ -14,8 +14,8 @@ const starterActions = (): SuggestedAction[] => [
 
 export const greetingOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
   reply: vary([
-    "Chào bạn, mình là Kun, trợ lý ảo của DevKunCare. Bạn đang cần tìm bác sĩ, chọn gói khám hay xem lịch trống? Chọn một hướng bên dưới hoặc cứ nhắn cho mình nhé.",
-    "Xin chào, Kun đây. Mình giúp bạn tìm chuyên khoa, bác sĩ, gói khám, xem lịch trống và đặt lịch. Bạn muốn bắt đầu từ đâu?",
+    "Chào Quý khách, Kun là trợ lý ảo của DevKunCare. Quý khách đang cần tìm bác sĩ, chọn gói khám hay xem lịch trống? Chọn một hướng bên dưới hoặc cứ nhắn cho Kun nhé.",
+    "Xin chào, Kun đây. Kun giúp Quý khách tìm chuyên khoa, bác sĩ, gói khám, xem lịch trống và đặt lịch. Quý khách muốn bắt đầu từ đâu?",
   ]),
   intent: "GENERAL_HOSPITAL_INFO",
   state: "BOOKING_GUIDE",
@@ -27,7 +27,7 @@ export const greetingOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
 
 export const capabilitiesOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
   reply:
-    "Mình có thể gợi ý chuyên khoa từ triệu chứng, tìm bác sĩ và gói khám, xem lịch trống rồi giúp bạn đặt lịch. Mình cũng trả lời về giá, giờ làm việc và chính sách kèm nguồn để bạn kiểm tra lại; khi bạn đã đăng nhập, mình xem và hủy lịch hẹn giúp bạn (luôn hỏi xác nhận trước khi hủy). Mình không chẩn đoán bệnh hay kê đơn thay bác sĩ nhé. Bạn muốn bắt đầu từ đâu?",
+    "Kun có thể gợi ý chuyên khoa từ triệu chứng, tìm bác sĩ và gói khám, xem lịch trống rồi giúp Quý khách đặt lịch. Kun cũng trả lời về giá, giờ làm việc và chính sách kèm nguồn để Quý khách kiểm tra lại; khi Quý khách đã đăng nhập, Kun xem và hủy lịch hẹn giúp Quý khách (luôn hỏi xác nhận trước khi hủy). Kun không chẩn đoán bệnh hay kê đơn thay bác sĩ nhé. Quý khách muốn bắt đầu từ đâu?",
   intent: "GENERAL_HOSPITAL_INFO",
   state: "BOOKING_GUIDE",
   nextStep: "SHOW_BOOKING_GUIDE",
@@ -38,7 +38,7 @@ export const capabilitiesOutput = (draft: ChatBookingDraft): AIChatbotOutput => 
 
 export const resetOutput = (): AIChatbotOutput => ({
   reply:
-    "Mình đã xóa các lựa chọn trước đó. Bạn chọn một chuyên khoa hoặc kể cho mình nghe nhu cầu khám nhé.",
+    "Kun đã xóa các lựa chọn trước đó. Quý khách chọn một chuyên khoa hoặc kể cho Kun nghe nhu cầu khám nhé.",
   intent: "BOOKING_START",
   state: "BOOKING_GUIDE",
   nextStep: "CHOOSE_DEPARTMENT",
@@ -55,9 +55,9 @@ export const NATIONAL_EMERGENCY_NUMBER = "115";
 
 export const emergencyOutput = (draft: ChatBookingDraft, facilityHotline?: string | null): AIChatbotOutput => ({
   reply: [
-    `Triệu chứng bạn kể có thể cần xử lý khẩn cấp. Bạn hãy gọi ngay ${NATIONAL_EMERGENCY_NUMBER} (cấp cứu) hoặc đến cơ sở y tế gần nhất, đừng chờ đặt lịch khám.`,
+    `Triệu chứng Quý khách kể có thể cần xử lý khẩn cấp. Quý khách hãy gọi ngay ${NATIONAL_EMERGENCY_NUMBER} (cấp cứu) hoặc đến cơ sở y tế gần nhất, đừng chờ đặt lịch khám.`,
     facilityHotline ? `Đường dây cấp cứu của cơ sở: ${facilityHotline}.` : null,
-    "Nếu có người ở cạnh, hãy nhờ họ hỗ trợ bạn.",
+    "Nếu có người ở cạnh, hãy nhờ họ hỗ trợ Quý khách.",
   ]
     .filter(Boolean)
     .join(" "),
@@ -85,10 +85,10 @@ export const fallbackOutput = (
 ): AIChatbotOutput => ({
   // Lỗi tạm thời của AI khác với "Kun chưa hiểu ý": nói rõ là do Kun đang bận và cho thử lại đúng câu vừa gửi.
   reply: aiUnavailable
-    ? "Kun đang bận một chút nên chưa xử lý được câu này. Bạn bấm \"Thử lại\" sau ít giây, hoặc chọn một hướng bên dưới nhé."
+    ? "Kun đang bận một chút nên chưa xử lý được câu này. Quý khách bấm \"Thử lại\" sau ít giây, hoặc chọn một hướng bên dưới nhé."
     : vary([
-        "Mình chưa nắm rõ bạn cần gì. Bạn muốn khám vì một triệu chứng, khám sức khỏe định kỳ, hay đã biết bác sĩ muốn gặp? Chọn một hướng bên dưới hoặc nói cụ thể hơn giúp mình nhé.",
-        "Bạn nói rõ hơn một chút giúp mình nhé: bạn đang gặp triệu chứng nào, muốn khám tổng quát, hay muốn đặt lịch với một bác sĩ cụ thể? Mình sẽ hỗ trợ đúng hướng.",
+        "Kun chưa nắm rõ Quý khách cần gì. Quý khách muốn khám vì một triệu chứng, khám sức khỏe định kỳ, hay đã biết bác sĩ muốn gặp? Chọn một hướng bên dưới hoặc nói cụ thể hơn giúp Kun nhé.",
+        "Quý khách nói rõ hơn một chút giúp Kun nhé: Quý khách đang gặp triệu chứng nào, muốn khám tổng quát, hay muốn đặt lịch với một bác sĩ cụ thể? Kun sẽ hỗ trợ đúng hướng.",
       ]),
   intent: "UNKNOWN",
   state: "BOOKING_GUIDE",

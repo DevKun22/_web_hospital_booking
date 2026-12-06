@@ -120,7 +120,7 @@ const HEALTH_DISCLAIMER = "Đây là thông tin tham khảo, không thay thế t
 
 /** Hỏi lại đúng câu vừa hỏi mà vẫn chưa có thông tin: nói thẳng và đưa người dùng tới nhân viên, không lặp y nguyên. */
 export const noInformationRepeatOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
-  reply: "Mình vẫn chưa có thông tin về câu này nên không muốn nói bừa. Bạn thử hỏi cách khác, hoặc nhờ nhân viên hỗ trợ trả lời trực tiếp giúp bạn nhé.",
+  reply: "Kun vẫn chưa có thông tin về câu này nên không muốn nói bừa. Quý khách thử hỏi cách khác, hoặc nhờ nhân viên hỗ trợ trả lời trực tiếp giúp Quý khách nhé.",
   intent: "GENERAL_HOSPITAL_INFO",
   state: "BOOKING_GUIDE",
   nextStep: "SHOW_BOOKING_GUIDE",
@@ -133,14 +133,14 @@ export const noInformationRepeatOutput = (draft: ChatBookingDraft): AIChatbotOut
 });
 
 const NO_INFORMATION_REPLIES = [
-  "Mình chưa tìm thấy thông tin phù hợp về câu này. Mình trả lời tốt nhất về chuyên khoa, bác sĩ, gói khám, giá, giờ làm việc và chính sách đặt lịch, hoặc bạn nhờ nhân viên hỗ trợ nhé.",
-  "Câu này nằm ngoài những gì mình có thông tin nên mình không muốn nói bừa. Bạn thử hỏi về chuyên khoa, bác sĩ, gói khám, giá hay cách đặt lịch, hoặc nhờ nhân viên hỗ trợ giúp bạn nhé.",
+  "Kun chưa tìm thấy thông tin phù hợp về câu này. Kun trả lời tốt nhất về chuyên khoa, bác sĩ, gói khám, giá, giờ làm việc và chính sách đặt lịch, hoặc Quý khách nhờ nhân viên hỗ trợ nhé.",
+  "Câu này nằm ngoài những gì Kun có thông tin nên Kun không muốn nói bừa. Quý khách thử hỏi về chuyên khoa, bác sĩ, gói khám, giá hay cách đặt lịch, hoặc nhờ nhân viên hỗ trợ giúp Quý khách nhé.",
 ];
 
 // Có câu hỏi thường gặp gần nghĩa: nói thẳng là chưa có đúng câu trả lời và chỉ ra câu gần nhất để bấm.
 const NO_INFORMATION_WITH_NEARBY = [
-  "Mình chưa có thông tin đúng với câu này nên không muốn nói bừa. Có thể bạn muốn hỏi một trong các câu bên dưới, hoặc bạn nhờ nhân viên hỗ trợ nhé.",
-  "Mình chưa tìm thấy câu trả lời chính xác cho điều bạn hỏi. Bạn xem thử các câu gần nghĩa bên dưới, hoặc nhờ nhân viên hỗ trợ giúp bạn nhé.",
+  "Kun chưa có thông tin đúng với câu này nên không muốn nói bừa. Có thể Quý khách muốn hỏi một trong các câu bên dưới, hoặc Quý khách nhờ nhân viên hỗ trợ nhé.",
+  "Kun chưa tìm thấy câu trả lời chính xác cho điều Quý khách hỏi. Quý khách xem thử các câu gần nghĩa bên dưới, hoặc nhờ nhân viên hỗ trợ giúp Quý khách nhé.",
 ];
 
 export const noInformationOutput = (draft: ChatBookingDraft, nearby: AIChatbotOutput["suggestedActions"] = []): AIChatbotOutput => ({

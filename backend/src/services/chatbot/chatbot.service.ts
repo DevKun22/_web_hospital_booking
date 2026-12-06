@@ -431,7 +431,7 @@ class ChatbotService {
       // Riêng lượt đã thay đổi dữ liệu thật (hủy lịch đã xong) thì kết quả là sự thật, vẫn phải báo cho người dùng.
       if (!trace.mutated) {
         logger.info("[CHATBOT_TRACE]", JSON.stringify(trace));
-        throw new AppError("Kun đang trả lời tin trước của bạn. Bạn đợi một chút rồi gửi lại nhé.", 409, "CHATBOT_CONFLICT");
+        throw new AppError("Kun đang trả lời tin trước. Quý khách đợi một chút rồi gửi lại nhé.", 409, "CHATBOT_CONFLICT");
       }
     }
     const messageId = await this.saveLog({

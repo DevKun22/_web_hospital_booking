@@ -36,7 +36,7 @@ export const fallbackSummary = (article: { title: string; summary: string | null
   const lead = article.summary?.trim() || plainLead(article.content);
   const headings = headingsOf(article.content).slice(0, MAX_FALLBACK_HEADINGS);
   const parts = [lead ? `• ${lead}` : "", headings.length ? `• Bài gồm các mục: ${headings.join(", ")}.` : ""].filter(Boolean);
-  return parts.length ? parts.join("\n") : `• Bài "${article.title}" chưa có đủ nội dung để tóm tắt, bạn mở bài để đọc nhé.`;
+  return parts.length ? parts.join("\n") : `• Bài "${article.title}" chưa có đủ nội dung để tóm tắt, Quý khách mở bài để đọc nhé.`;
 };
 
 class ArticleSummaryFlow {
@@ -70,7 +70,7 @@ class ArticleSummaryFlow {
       });
     }
     const summary = aiSummary ?? fallbackSummary(article);
-    const intro = vary([`Mình tóm tắt bài "${article.title}" cho bạn nhé:`, `Đây là những ý chính của bài "${article.title}":`]);
+    const intro = vary([`Kun tóm tắt bài "${article.title}" cho Quý khách nhé:`, `Đây là những ý chính của bài "${article.title}":`]);
 
     const actions: SuggestedAction[] = article.department
       ? [
