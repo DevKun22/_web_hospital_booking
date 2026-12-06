@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
@@ -163,10 +164,8 @@ class HomeSearchPill extends StatelessWidget {
                       color: colors.primarySoft,
                       shape: BoxShape.circle,
                     ),
-                    child: Icon(
-                      Icons.auto_awesome_outlined,
-                      size: 21,
-                      color: colors.primary,
+                    child: Center(
+                      child: KunMark(size: 21, color: colors.primary),
                     ),
                   ),
                 ),

@@ -5,13 +5,20 @@ import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 class AppIconTile extends StatelessWidget {
   const AppIconTile({
     super.key,
-    required this.icon,
+    this.icon,
+    this.glyph,
     required this.tint,
     this.size = AppTileSize.md,
     this.circle = false,
-  });
+  }) : assert(
+         (icon == null) != (glyph == null),
+         'Truyền đúng một trong icon hoặc glyph',
+       );
 
-  final IconData icon;
+  final IconData? icon;
+
+  /// Hình vẽ riêng (như `KunMark`) thay cho biểu tượng phông; nhận cỡ và màu qua [IconTheme].
+  final Widget? glyph;
   final ({Color background, Color foreground}) tint;
   final AppTileSize size;
   final bool circle;
@@ -25,7 +32,12 @@ class AppIconTile extends StatelessWidget {
       shape: circle ? BoxShape.circle : BoxShape.rectangle,
       borderRadius: circle ? null : BorderRadius.circular(AppRadius.md),
     ),
-    child: Icon(icon, size: size.icon, color: tint.foreground),
+    child: Center(
+      child: IconTheme.merge(
+        data: IconThemeData(size: size.icon, color: tint.foreground),
+        child: glyph ?? Icon(icon),
+      ),
+    ),
   );
 }
 

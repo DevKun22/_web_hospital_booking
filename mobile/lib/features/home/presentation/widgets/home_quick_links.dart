@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -20,7 +21,7 @@ class HomeServiceCard extends StatelessWidget {
         children: [
           _QuickAction(
             key: const Key('home-link-booking'),
-            icon: Icons.event_available_outlined,
+            glyph: const Icon(Icons.event_available_outlined),
             label: 'Đặt lịch khám',
             tint: colors.zone(AppZone.primary),
             onTap: () => context.go('/booking'),
@@ -28,7 +29,7 @@ class HomeServiceCard extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
             key: const Key('home-link-doctors'),
-            icon: Icons.groups_2_outlined,
+            glyph: const Icon(Icons.groups_2_outlined),
             label: 'Bác sĩ',
             tint: colors.zone(AppZone.care),
             onTap: () => unawaited(context.push<void>('/doctors')),
@@ -36,7 +37,7 @@ class HomeServiceCard extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
             key: const Key('home-link-packages'),
-            icon: Icons.inventory_2_outlined,
+            glyph: const Icon(Icons.inventory_2_outlined),
             label: 'Gói khám',
             tint: colors.zone(AppZone.warning),
             onTap: () => unawaited(context.push<void>('/packages')),
@@ -44,7 +45,7 @@ class HomeServiceCard extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
             key: const Key('home-link-kun'),
-            icon: Icons.auto_awesome_outlined,
+            glyph: const KunMark(twoTone: false),
             label: 'Hỏi Kun',
             tint: colors.zone(AppZone.violet),
             onTap: () => unawaited(context.push<void>('/chatbot')),
@@ -58,13 +59,13 @@ class HomeServiceCard extends StatelessWidget {
 class _QuickAction extends StatelessWidget {
   const _QuickAction({
     super.key,
-    required this.icon,
+    required this.glyph,
     required this.label,
     required this.tint,
     required this.onTap,
   });
 
-  final IconData icon;
+  final Widget glyph;
   final ({Color background, Color foreground}) tint;
   final String label;
   final VoidCallback onTap;
@@ -82,7 +83,7 @@ class _QuickAction extends StatelessWidget {
         child: Column(
           mainAxisSize: MainAxisSize.min,
           children: [
-            AppIconTile(icon: icon, tint: tint, size: AppTileSize.md),
+            AppIconTile(glyph: glyph, tint: tint, size: AppTileSize.md),
             const SizedBox(height: AppSpacing.xs),
             Text(
               label,
@@ -122,7 +123,7 @@ class HomeAskKunBanner extends StatelessWidget {
           child: Row(
             children: [
               AppIconTile(
-                icon: Icons.auto_awesome_outlined,
+                glyph: const KunMark(twoTone: false),
                 tint: (background: colors.surface, foreground: tint.foreground),
                 size: AppTileSize.lg,
                 circle: true,

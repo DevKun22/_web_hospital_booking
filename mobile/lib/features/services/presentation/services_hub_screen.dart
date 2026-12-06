@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -15,7 +16,7 @@ import 'package:url_launcher/url_launcher.dart';
 
 typedef _Service = ({
   String label,
-  IconData icon,
+  Widget icon,
   void Function(BuildContext) open,
 });
 
@@ -30,32 +31,32 @@ void _web(String path) => unawaited(
 final List<_Service> _utilities = <_Service>[
   (
     label: 'Đặt lịch ngay',
-    icon: Icons.event_available_outlined,
+    icon: const Icon(Icons.event_available_outlined),
     open: (c) => c.go('/booking'),
   ),
   (
     label: 'Kiến thức',
-    icon: Icons.menu_book_outlined,
+    icon: const Icon(Icons.menu_book_outlined),
     open: (c) => unawaited(c.push<void>('/articles')),
   ),
   (
     label: 'Hỏi Kun',
-    icon: Icons.auto_awesome_outlined,
+    icon: const KunMark(),
     open: (c) => unawaited(c.push<void>('/chatbot')),
   ),
   (
     label: 'Hỗ trợ',
-    icon: Icons.support_agent_outlined,
+    icon: const Icon(Icons.support_agent_outlined),
     open: (c) => unawaited(c.push<void>('/support')),
   ),
   (
     label: 'Điều khoản',
-    icon: Icons.description_outlined,
+    icon: const Icon(Icons.description_outlined),
     open: (_) => _web('/dieu-khoan'),
   ),
   (
     label: 'Bảo mật',
-    icon: Icons.privacy_tip_outlined,
+    icon: const Icon(Icons.privacy_tip_outlined),
     open: (_) => _web('/chinh-sach-bao-mat'),
   ),
 ];
@@ -291,7 +292,15 @@ class _ServiceTile extends StatelessWidget {
                   color: context.colors.primarySoft,
                   borderRadius: BorderRadius.circular(AppRadius.md),
                 ),
-                child: Icon(item.icon, color: context.colors.primary, size: 24),
+                child: Center(
+                  child: IconTheme.merge(
+                    data: IconThemeData(
+                      color: context.colors.primary,
+                      size: 24,
+                    ),
+                    child: item.icon,
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.xs),
               Text(
