@@ -153,7 +153,7 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
           ) : null}
 
           {packageItem.audience?.length ? (
-            <section id="doi-tuong" aria-labelledby="doi-tuong-title" className="mt-8 scroll-mt-24 border-t border-[var(--public-divider)] pt-6">
+            <section id="doi-tuong" aria-labelledby="doi-tuong-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
               <h2 id="doi-tuong-title" className="text-xl font-bold">Đối tượng nên làm</h2>
               <ul className="mt-3 list-disc space-y-1.5 pl-6 text-base text-[var(--public-text-soft)]">
                 {packageItem.audience.map((entry) => (
@@ -207,7 +207,7 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
           ) : null}
 
           {packageItem.faq?.length ? (
-            <section id="hoi-dap" aria-labelledby="hoi-dap-title" className="mt-8 scroll-mt-24 border-t border-[var(--public-divider)] pt-6">
+            <section id="hoi-dap" aria-labelledby="hoi-dap-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
               <h2 id="hoi-dap-title" className="text-xl font-bold">Hỏi đáp về gói</h2>
               <div className="mt-3 divide-y divide-[var(--public-divider)] overflow-hidden rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)]">
                 {packageItem.faq.map((entry, index) => (

@@ -70,7 +70,7 @@ export function PublicBottomNav() {
                     {content}
                   </button>
                 ) : (
-                  <Link href={href} onClick={(event) => handleSamePageClick(event, pathname, href)} aria-current={active ? "page" : undefined} className="public-bottom-nav__item" data-active={active && !highlight}>
+                  <Link prefetch={false} href={href} onClick={(event) => handleSamePageClick(event, pathname, href)} aria-current={active ? "page" : undefined} className="public-bottom-nav__item" data-active={active && !highlight}>
                     {content}
                   </Link>
                 )}

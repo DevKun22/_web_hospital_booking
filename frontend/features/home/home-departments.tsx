@@ -33,7 +33,7 @@ export function DepartmentsSection({ departments, config, loading }: { departmen
   if (!loading && !departments.length) return null;
   const count = departments.length;
   return (
-    <Band id="departments" labelledBy="departments-title">
+    <Band id="chuyen-khoa" labelledBy="departments-title">
       <SectionTitle id="departments-title" title={config?.title || "Chuyên khoa"} description={config?.description || "Chọn theo dấu hiệu Quý khách đang gặp."} href="/chuyen-khoa" linkLabel="Xem tất cả" />
       <div className="mt-4 sm:mt-6">
         {loading ? (

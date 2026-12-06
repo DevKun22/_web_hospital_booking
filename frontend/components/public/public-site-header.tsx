@@ -14,13 +14,12 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { HeaderSearch } from "@/components/public/header-search";
-import { PatientLoginDialog } from "@/components/patient/patient-login-dialog";
+import dynamic from "next/dynamic";
 import { MobileSheet } from "@/components/public/mobile-sheet";
 import { ServiceNavInline, ServiceNavProgress, useServiceNav } from "@/components/public/public-sub-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { HeaderAccount, MobileAccountRow } from "@/components/public/header-account";
-import { loadOptionalPatientSession, PATIENT_APPOINTMENTS_PATH, patientLookupLink, patientSessionQueryKey } from "@/lib/patient-session-client";
+import { loadOptionalPatientSession, PATIENT_APPOINTMENTS_PATH, patientSessionQueryKey } from "@/lib/patient-session-client";
 import { openPublicChatbot } from "@/lib/public-ui-events";
 import { handleSamePageClick } from "@/lib/scroll-top";
 import { useTheme } from "@/lib/theme";
@@ -58,6 +57,12 @@ function PrimaryNavLink({ item, pathname, suppressHome = false }: { item: { href
     </Link>
   );
 }
+
+// Hai khung ít khi dùng nên chỉ tải mã khi bấm lần đầu; rê chuột hoặc chạm vào nút thì tải trước để mở không bị chờ.
+const loadHeaderSearch = () => import("@/components/public/header-search");
+const loadLoginDialog = () => import("@/components/patient/patient-login-dialog").then((module) => module.PatientLoginDialog);
+const HeaderSearch = dynamic(loadHeaderSearch, { ssr: false });
+const PatientLoginDialog = dynamic(loadLoginDialog, { ssr: false });
 
 /** Kính lúp xoay thành dấu đóng khi khung tìm kiếm mở. */
 function SearchToggleIcon({ open }: { open: boolean }) {
@@ -109,7 +114,6 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
     staleTime: 30_000,
     refetchOnWindowFocus: true,
   });
-  const lookup = patientLookupLink(patientSessionQuery.data);
   // Popup đăng nhập mở từ "Tra cứu lịch hẹn"; đăng nhập xong thì vào danh sách lịch hẹn.
   const router = useRouter();
   const [loginOpen, setLoginOpen] = useState(false);
@@ -178,9 +182,9 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
             ) : null}
           </div>
           <nav aria-label="Liên kết tiện ích" className="flex shrink-0 items-center gap-1 text-white/90">
-            <Link href="/huong-dan/dat-lich" className="rounded px-2 py-1 hover:bg-white/15 hover:text-white">Hướng dẫn đặt lịch</Link>
-            <Link href="/hoi-dap" className="rounded px-2 py-1 hover:bg-white/15 hover:text-white">Hỏi đáp</Link>
-            <Link href="/ho-tro" className="rounded px-2 py-1 hover:bg-white/15 hover:text-white">Liên hệ</Link>
+            <Link prefetch={false} href="/huong-dan/dat-lich" className="rounded px-2 py-1 hover:bg-white/15 hover:text-white">Hướng dẫn đặt lịch</Link>
+            <Link prefetch={false} href="/hoi-dap" className="rounded px-2 py-1 hover:bg-white/15 hover:text-white">Hỏi đáp</Link>
+            <Link prefetch={false} href="/ho-tro" className="rounded px-2 py-1 hover:bg-white/15 hover:text-white">Liên hệ</Link>
             <span aria-hidden="true" className="mx-1 h-4 w-px bg-white/30" />
             <TopBarThemeButton />
           </nav>
@@ -202,6 +206,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
             <button
               type="button"
               onClick={() => (searchOpen ? closeSearch() : openSearch())}
+              onPointerEnter={() => void loadHeaderSearch()}
               aria-label={searchOpen ? "Đóng ô tìm kiếm" : "Tìm bác sĩ, chuyên khoa, gói khám"}
               aria-expanded={searchOpen}
               aria-controls="public-header-search"
@@ -210,7 +215,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
               <SearchToggleIcon open={searchOpen} />
             </button>
             <HeaderAccount user={patientSessionQuery.data} pending={patientSessionQuery.isPending} onLookup={onLookupClick} />
-            <Link
+            <Link prefetch={false}
               href="/dat-lich"
               className="public-button-primary inline-flex min-h-11 items-center justify-center rounded-lg px-5 py-2 text-sm font-semibold"
             >
@@ -222,6 +227,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
             <button
               type="button"
               onClick={() => (searchOpen ? closeSearch() : openSearch())}
+              onPointerEnter={() => void loadHeaderSearch()}
               aria-label={searchOpen ? "Đóng ô tìm kiếm" : "Tìm bác sĩ, chuyên khoa, gói khám"}
               aria-expanded={searchOpen}
               aria-controls="public-header-search"
@@ -266,7 +272,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
               </Link>
             );
           })}
-          <Link href="/tim-kiem" onClick={() => setMobileOpen(false)} className="block min-h-12 rounded-xl px-4 py-3 text-sm font-medium text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]">
+          <Link prefetch={false} href="/tim-kiem" onClick={() => setMobileOpen(false)} className="block min-h-12 rounded-xl px-4 py-3 text-sm font-medium text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]">
             Tìm kiếm dịch vụ
           </Link>
           <MobileAccountRow user={patientSessionQuery.data} onNavigate={() => setMobileOpen(false)} onLookup={onLookupClick} />
@@ -285,21 +291,23 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
                 Gọi hỗ trợ
               </a>
             ) : null}
-            <Link href="/dat-lich" onClick={() => setMobileOpen(false)} className="public-button-primary inline-flex min-h-12 items-center justify-center rounded-xl px-3 text-sm font-semibold">
+            <Link prefetch={false} href="/dat-lich" onClick={() => setMobileOpen(false)} className="public-button-primary inline-flex min-h-12 items-center justify-center rounded-xl px-3 text-sm font-semibold">
               Đặt lịch
             </Link>
           </div>
         </nav>
       </MobileSheet>
-      <HeaderSearch open={searchOpen} top={searchTop} onClose={closeSearch} lookupHref={lookup.href} onLookup={onLookupClick} />
-      <PatientLoginDialog
-        open={loginOpen}
-        onClose={closeLogin}
-        onSuccess={() => {
-          setLoginOpen(false);
-          router.push(PATIENT_APPOINTMENTS_PATH);
-        }}
-      />
+      {searchOpen ? <HeaderSearch top={searchTop} onClose={closeSearch} /> : null}
+      {loginOpen ? (
+        <PatientLoginDialog
+          open
+          onClose={closeLogin}
+          onSuccess={() => {
+            setLoginOpen(false);
+            router.push(PATIENT_APPOINTMENTS_PATH);
+          }}
+        />
+      ) : null}
     </>
   );
 }

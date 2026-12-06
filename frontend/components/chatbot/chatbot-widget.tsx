@@ -18,7 +18,8 @@ import { buildBookingHref } from "@/lib/chatbot-ui";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { usePublicChatbotSettings } from "@/lib/public-chatbot-query";
 import { usePublicSiteSettings } from "@/lib/public-bootstrap-client";
-import { PUBLIC_CHATBOT_CLOSE_EVENT, PUBLIC_CHATBOT_OPEN_EVENT, setPublicFloatingPanelVisibility } from "@/lib/public-ui-events";
+import { PUBLIC_CHATBOT_CLOSE_EVENT, PUBLIC_CHATBOT_OPEN_EVENT, setPublicFloatingPanelVisibility, takePendingChatbotOpen } from "@/lib/public-ui-events";
+import { useModalFreeze } from "@/lib/modal-freeze";
 
 // Trợ lý ảo Kun trên website công khai: nút nổi và khung trò chuyện. Logic ở use-chatbot, từng phần giao diện ở các tệp cùng thư mục.
 export function ChatbotWidget() {
@@ -40,6 +41,7 @@ export function ChatbotWidget() {
   const close = useCallback(() => setOpen(false), []);
 
   useDialogA11y(open, dialogRef, close);
+  useModalFreeze(open);
 
   // Mở khung chat; bấm nút trong tin nổi thì gửi luôn yêu cầu đó, khỏi bắt người dùng gõ.
   const openChat = (start?: ChatbotSuggestedAction) => {
@@ -55,13 +57,23 @@ export function ChatbotWidget() {
 
   useEffect(() => {
     const openChat = (event: Event) => {
+      takePendingChatbotOpen();
       setOpen(true);
       const start = (event as CustomEvent<ChatbotSuggestedAction | undefined>).detail;
       if (start) pickRef.current(start);
     };
+    // Có người bấm mở trong lúc khung còn đang được tải: xử lý ngay bây giờ.
+    const pending = takePendingChatbotOpen();
+    const replay = pending
+      ? window.setTimeout(() => {
+          setOpen(true);
+          if (pending.start) pickRef.current(pending.start);
+        }, 0)
+      : 0;
     window.addEventListener(PUBLIC_CHATBOT_OPEN_EVENT, openChat);
     window.addEventListener(PUBLIC_CHATBOT_CLOSE_EVENT, close);
     return () => {
+      window.clearTimeout(replay);
       window.removeEventListener(PUBLIC_CHATBOT_OPEN_EVENT, openChat);
       window.removeEventListener(PUBLIC_CHATBOT_CLOSE_EVENT, close);
     };

@@ -41,7 +41,7 @@ function TodayCard({ doctors }: { doctors: DoctorProfile[] }) {
               : `/dat-lich?departmentId=${doctor.department.id}&doctorId=${doctor.id}${next ? `&date=${next.date.slice(0, 10)}&timeSlotId=${next.id}` : ""}`;
             return (
               <li key={doctor.id}>
-                <Link href={href} className="flex min-h-14 items-center justify-between gap-3 py-2.5 hover:text-[var(--public-primary)]">
+                <Link prefetch={false} href={href} className="flex min-h-14 items-center justify-between gap-3 py-2.5 hover:text-[var(--public-primary)]">
                   <span className="min-w-0">
                     <span className="block truncate font-medium">{doctorDisplayName(doctor)}</span>
                     <span className="block truncate text-sm text-[var(--public-muted)]">{doctor.department.name}</span>
@@ -63,7 +63,7 @@ function TodayCard({ doctors }: { doctors: DoctorProfile[] }) {
             { href: "/chuyen-khoa", label: "Chọn chuyên khoa theo nhu cầu" },
           ].map((item) => (
             <li key={item.href}>
-              <Link href={item.href} className="flex min-h-12 items-center justify-between gap-3 rounded-lg px-2 text-sm font-medium hover:bg-[var(--public-surface-muted)]">
+              <Link prefetch={false} href={item.href} className="flex min-h-12 items-center justify-between gap-3 rounded-lg px-2 text-sm font-medium hover:bg-[var(--public-surface-muted)]">
                 {item.label}
                 <ArrowRight className="h-4 w-4 shrink-0" aria-hidden="true" />
               </Link>
@@ -71,7 +71,7 @@ function TodayCard({ doctors }: { doctors: DoctorProfile[] }) {
           ))}
         </ul>
       )}
-      <Link href="/dat-lich" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--public-primary)] underline-offset-4 hover:underline">
+      <Link prefetch={false} href="/dat-lich" className="mt-4 inline-flex min-h-11 items-center gap-1.5 text-sm font-semibold text-[var(--public-primary)] underline-offset-4 hover:underline">
         Xem tất cả giờ trống
         <ArrowRight className="h-4 w-4" aria-hidden="true" />
       </Link>
@@ -107,7 +107,7 @@ export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pi
       </div>
 
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
-        <Link href="/dat-lich" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--hero-btn-bg)] px-6 text-base font-semibold text-[var(--hero-btn-fg)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
+        <Link prefetch={false} href="/dat-lich" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--hero-btn-bg)] px-6 text-base font-semibold text-[var(--hero-btn-fg)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           <CalendarCheck className="h-5 w-5" aria-hidden="true" />
           Đặt lịch khám
         </Link>

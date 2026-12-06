@@ -45,7 +45,7 @@ export default function BookingGuidePage() {
       <section className="ui-container grid gap-6 py-6 sm:py-8 lg:grid-cols-[minmax(0,1fr)_20rem] lg:items-start">
         <ol className="divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
           {steps.map((step, index) => (
-            <li id={`step-${index + 1}`} key={step.title} className="flex scroll-mt-24 gap-4 p-4 sm:p-5">
+            <li id={`step-${index + 1}`} key={step.title} className="flex gap-4 p-4 sm:p-5">
               <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--public-primary-soft)] text-sm font-bold text-[var(--public-primary-dark)]" aria-hidden="true">{index + 1}</span>
               <div className="min-w-0">
                 <h2 className="flex flex-wrap items-center gap-2 text-base font-bold">

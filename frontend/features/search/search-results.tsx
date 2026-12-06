@@ -3,7 +3,6 @@
 import { Building2, ChevronRight, CircleHelp, Loader2, MessageCircle, PackageCheck, Stethoscope, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { HighlightText } from "@/components/public/search-highlight";
-import { rememberSearch } from "@/features/search/recent-searches";
 import { formatOptionalCurrency } from "@/lib/format";
 import { usePublicSearch, type PublicSearchItem } from "@/lib/public-search-query";
 import { openPublicChatbot } from "@/lib/public-ui-events";
@@ -34,10 +33,7 @@ export function SearchResults({ keyword, onDone }: { keyword: string; onDone: ()
   const waiting = term !== debounced || query.isFetching;
   const items = query.isPlaceholderData ? [] : query.data?.items ?? [];
   const highlight = debounced || term;
-  const open = () => {
-    rememberSearch(term);
-    onDone();
-  };
+  const open = onDone;
 
   if (query.isError) {
     return (

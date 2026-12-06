@@ -1,6 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState, type ReactNode } from "react";
+import { isModalOpen } from "@/lib/modal-freeze";
 
 const INTERVAL_MS = 5000;
 const IDLE_PAUSE_MS = 8000;
@@ -25,7 +26,7 @@ export function AutoScrollRow({ children, className = "" }: { children: ReactNod
     let idleUntil = 0;
 
     const tick = () => {
-      if (hovering || focused || !visible || document.hidden || !desktop.matches || reduced.matches || Date.now() < idleUntil) return;
+      if (hovering || focused || !visible || document.hidden || isModalOpen() || !desktop.matches || reduced.matches || Date.now() < idleUntil) return;
       if (row.scrollWidth <= row.clientWidth + 4) return;
       const first = row.children[0] as HTMLElement | undefined;
       if (!first) return;

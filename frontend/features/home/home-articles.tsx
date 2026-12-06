@@ -44,14 +44,14 @@ export function HomeArticles({ articles }: { articles: PublicArticleList | null 
   const categories = (articles?.categories ?? []).slice(0, MAX_CATEGORIES);
 
   return (
-    <section id="kien-thuc" aria-labelledby="articles-title" className="scroll-mt-24 bg-[var(--public-surface)]">
+    <section id="kien-thuc" aria-labelledby="articles-title" className="bg-[var(--public-surface)]">
       <div className="ui-container py-6 sm:py-14">
         <SectionTitle id="articles-title" title="Kiến thức sức khỏe" description="Bài viết được bác sĩ duyệt trước khi đăng." href="/kien-thuc" linkLabel="Xem tất cả" />
 
         {categories.length ? (
           <nav aria-label="Danh mục bài viết" className="mt-5 flex gap-2 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 max-sm:pr-10 max-sm:[mask-image:linear-gradient(to_right,#000_88%,transparent)] max-sm:[scrollbar-width:none] sm:flex-wrap">
             {categories.map((item) => (
-              <Link
+              <Link prefetch={false}
                 key={item.name}
                 href={`/kien-thuc?category=${encodeURIComponent(item.name)}`}
                 className="inline-flex min-h-10 shrink-0 items-center rounded-full border border-[var(--public-border)] px-3.5 text-sm text-[var(--public-text-soft)] transition hover:border-[var(--public-primary)] hover:text-[var(--public-primary)]"

@@ -34,7 +34,7 @@ export function PackagesSection({ packages, config, loading }: { packages: Medic
   const featured = packages.find((item) => item.isPopular) ?? packages[0];
   const shown = featured ? [featured, ...packages.filter((item) => item.id !== featured.id)].slice(0, 3) : [];
   return (
-    <section id="packages" aria-labelledby="packages-title" className="scroll-mt-24 bg-[linear-gradient(180deg,var(--public-canvas)_0%,var(--public-primary-soft)_100%)]">
+    <section id="goi-kham" aria-labelledby="packages-title" className="bg-[linear-gradient(180deg,var(--public-canvas)_0%,var(--public-primary-soft)_100%)]">
       <div className="ui-container py-6 sm:py-14">
         <SectionTitle id="packages-title" title={config?.title || "Gói khám"} description={config?.description || "Chi phí và hạng mục hiển thị trước khi đặt."} href="/goi-kham" linkLabel="Xem tất cả" />
         <div className="mt-6 sm:mt-8">

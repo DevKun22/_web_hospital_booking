@@ -7,7 +7,7 @@ import { usePatientLookupLink } from "@/lib/patient-session-client";
 export function FooterLookupLink({ className }: { className: string }) {
   const lookup = usePatientLookupLink();
   return (
-    <Link href={lookup.href} className={className}>
+    <Link prefetch={false} href={lookup.href} className={className}>
       {lookup.label}
     </Link>
   );

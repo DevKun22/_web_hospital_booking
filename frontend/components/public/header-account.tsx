@@ -46,7 +46,7 @@ function MenuLink({ item, label, unread, onClick }: { item: PortalNavItem; label
   const Icon = item.icon;
   return (
     <li>
-      <Link href={item.href} onClick={onClick} className={ROW}>
+      <Link prefetch={false} href={item.href} onClick={onClick} className={ROW}>
         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{label ?? item.label}</span>
         {item.showUnread && unread > 0 ? (
@@ -148,7 +148,7 @@ export function HeaderAccount({ user, pending, onLookup }: { user: PatientUser |
   if (pending) return <span className="skeleton-shimmer inline-block h-11 w-40 rounded-lg" aria-hidden="true" />;
   if (user) return <AccountMenu user={user} />;
   return (
-    <Link href={PATIENT_LOGIN_LOOKUP_HREF} onClick={onLookup} aria-haspopup="dialog" className="public-button-secondary inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold">
+    <Link prefetch={false} href={PATIENT_LOGIN_LOOKUP_HREF} onClick={onLookup} aria-haspopup="dialog" className="public-button-secondary inline-flex min-h-11 items-center gap-2 whitespace-nowrap rounded-lg px-4 py-2 text-sm font-semibold">
       <CalendarCheck className="h-4 w-4" aria-hidden="true" />
       Tra cứu lịch hẹn
     </Link>
