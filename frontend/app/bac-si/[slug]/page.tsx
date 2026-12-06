@@ -60,6 +60,12 @@ export default async function PublicDoctorDetailPage({ params }: PageProps) {
 
   const canonicalSlug = doctor.slug || slug;
   if (slug !== canonicalSlug) permanentRedirect(`/bac-si/${canonicalSlug}`);
+  // Bản lưu tạm của máy chủ web có thể còn trả bác sĩ theo địa chỉ cũ ít phút sau khi đổi: nếu địa chỉ có dạng cũ và địa chỉ mới là cùng một bác sĩ thì chuyển hướng.
+  const modern = legacyDoctorSlug(slug);
+  if (modern) {
+    const moved = await getDoctor(modern).catch(() => null);
+    if (moved && moved.id === doctor.id) permanentRedirect(`/bac-si/${moved.slug || modern}`);
+  }
 
   const slots = await serverApiRequest<PublicSlot[]>(`/doctors/${doctor.id}/available-slots`, {
     query: { date: today },
