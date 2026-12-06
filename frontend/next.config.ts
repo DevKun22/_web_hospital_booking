@@ -1,5 +1,7 @@
 import type { NextConfig } from "next";
 
+import { LEGACY_DOCTOR_SLUGS, legacyDoctorSlug } from "./lib/legacy-doctor-slug";
+
 const nextConfig: NextConfig = {
   images: {
     formats: ["image/avif", "image/webp"],
@@ -28,6 +30,7 @@ const nextConfig: NextConfig = {
   },
   async redirects() {
     return [
+      ...LEGACY_DOCTOR_SLUGS.map((slug) => ({ source: `/bac-si/${slug}`, destination: `/bac-si/${legacyDoctorSlug(slug)}`, permanent: true })),
       {
         source: "/departments",
         destination: "/chuyen-khoa",
