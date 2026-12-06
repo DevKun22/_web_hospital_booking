@@ -61,7 +61,7 @@ test("vòng đời: khách trò chuyện → đặt lịch + OTP cấp phiên �
   const asked = await ask("hủy lịch hẹn giúp tôi", { sessionId: lookup.body.data.sessionId }, authorization);
   assert.equal(asked.body.data.state, "AWAITING_CONFIRMATION");
   const done = await ask("Xác nhận hủy lịch", { sessionId: asked.body.data.sessionId, action: confirmOf(asked) }, authorization);
-  assert.match(done.body.data.reply, /Mình đã hủy/);
+  assert.match(done.body.data.reply, /Kun đã hủy/);
   assert.equal((await prisma.appointment.findUniqueOrThrow({ where: { id: card.id } })).status, "CANCELLED_BY_PATIENT");
 });
 
@@ -91,7 +91,7 @@ test("hủy lịch: mã hết hạn, dịch vụ hủy báo lỗi, trạng thái
   try {
     const failed = await ask("Xác nhận hủy lịch", { sessionId, action: confirmOf(second) }, authorization);
     assert.equal(failed.status, 200);
-    assert.doesNotMatch(failed.body.data.reply, /Mình đã hủy/);
+    assert.doesNotMatch(failed.body.data.reply, /Kun đã hủy/);
     assert.equal(failed.body.data.pendingAction, null);
   } finally {
     PatientPortalService.cancelAppointment = original;
@@ -102,7 +102,7 @@ test("hủy lịch: mã hết hạn, dịch vụ hủy báo lỗi, trạng thái
   const third = await ask("hủy lịch hẹn giúp tôi", { sessionId }, authorization);
   await prisma.appointment.update({ where: { id: appointment.id }, data: { status: "CHECKED_IN" } });
   const changed = await ask("Xác nhận hủy lịch", { sessionId, action: confirmOf(third) }, authorization);
-  assert.doesNotMatch(changed.body.data.reply, /Mình đã hủy/);
+  assert.doesNotMatch(changed.body.data.reply, /Kun đã hủy/);
   assert.equal(await statusOf(), "CHECKED_IN");
 });
 

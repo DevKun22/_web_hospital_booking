@@ -97,7 +97,7 @@ export const buildDepartmentResults = (
       type: "departments",
       title: department ? "Chuyên khoa phù hợp" : "Danh sách chuyên khoa",
       description: department
-        ? "Bạn có thể mở chuyên khoa để xem bác sĩ, gói khám và lịch phù hợp."
+        ? "Quý khách có thể mở chuyên khoa để xem bác sĩ, gói khám và lịch phù hợp."
         : "Chọn một chuyên khoa để tiếp tục xem gói khám, bác sĩ và lịch trống.",
       items: departments.map((item) => ({
         type: "department" as const,
@@ -126,7 +126,7 @@ export const buildPackageResults = (
     {
       type: "packages",
       title: "Gói khám phù hợp",
-      description: "Bạn có thể xem nhanh gói khám trước khi chọn bác sĩ và khung giờ.",
+      description: "Quý khách có thể xem nhanh gói khám trước khi chọn bác sĩ và khung giờ.",
       items: packages.map((item) => ({
         type: "package" as const,
         id: item.id,
@@ -262,8 +262,8 @@ export const buildSlotResults = (
       type: "slots",
       title: "Lịch trống phù hợp",
       description: slots.length > limit
-        ? `Đang hiển thị ${limit}/${slots.length} khung giờ. Bạn có thể xem thêm ở phần đặt lịch.`
-        : "Bạn có thể chọn nhanh một khung giờ bên dưới hoặc mở phần đặt lịch.",
+        ? `Đang hiển thị ${limit}/${slots.length} khung giờ. Quý khách có thể xem thêm ở phần đặt lịch.`
+        : "Quý khách có thể chọn nhanh một khung giờ bên dưới hoặc mở phần đặt lịch.",
       items,
       total: slots.length,
       limit,
@@ -334,9 +334,9 @@ export const preferredTimeReply = (context: ChatbotContext, draft: ChatBookingDr
   if (!slots.length) return null;
   const exact = slots.find((slot) => slot.startTime === draft.preferredTime && (!draft.date || slot.date === draft.date));
   if (exact) {
-    return `Khung ${exact.startTime} ngày ${formatDateLabel(exact.date)} còn trống. Bạn chọn khung này rồi bấm đặt lịch để nhập thông tin và xác thực OTP; lịch chỉ được giữ sau bước đó.`;
+    return `Khung ${exact.startTime} ngày ${formatDateLabel(exact.date)} còn trống. Quý khách chọn khung này rồi bấm đặt lịch để nhập thông tin và xác thực OTP; lịch chỉ được giữ sau bước đó.`;
   }
   const dateLabel = draft.date ? ` ngày ${formatDateLabel(draft.date)}` : "";
   const shownDate = slots[0].date !== draft.date ? ` Các giờ bên dưới thuộc ngày ${formatDateLabel(slots[0].date)}.` : "";
-  return `Không còn khung đúng ${draft.preferredTime}${dateLabel}. Đây là các giờ còn trống gần nhất với giờ bạn muốn.${shownDate}`;
+  return `Không còn khung đúng ${draft.preferredTime}${dateLabel}. Đây là các giờ còn trống gần nhất với giờ Quý khách muốn.${shownDate}`;
 };

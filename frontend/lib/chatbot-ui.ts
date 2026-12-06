@@ -32,16 +32,16 @@ export type ChatWidgetMessage = {
 // ---- Chờ phản hồi: lời nhắn thân thiện theo việc Kun đang làm ----
 
 const actionLoadingText: Record<string, string> = {
-  VIEW_DEPARTMENT: "Kun đang xem chuyên khoa này giúp bạn…",
-  SELECT_DEPARTMENT: "Kun đang xem chuyên khoa này giúp bạn…",
-  VIEW_PACKAGE: "Kun đang mở gói khám cho bạn…",
-  SELECT_PACKAGE: "Kun đang mở gói khám cho bạn…",
+  VIEW_DEPARTMENT: "Kun đang xem chuyên khoa này giúp Quý khách…",
+  SELECT_DEPARTMENT: "Kun đang xem chuyên khoa này giúp Quý khách…",
+  VIEW_PACKAGE: "Kun đang mở gói khám cho Quý khách…",
+  SELECT_PACKAGE: "Kun đang mở gói khám cho Quý khách…",
   VIEW_DOCTOR: "Kun đang tìm lịch trống của bác sĩ…",
   SELECT_DOCTOR: "Kun đang tìm lịch trống của bác sĩ…",
-  VIEW_AVAILABLE_SLOTS: "Kun đang giữ khung giờ này cho bạn…",
-  SELECT_SLOT: "Kun đang chuẩn bị lịch cho bạn…",
+  VIEW_AVAILABLE_SLOTS: "Kun đang giữ khung giờ này cho Quý khách…",
+  SELECT_SLOT: "Kun đang chuẩn bị lịch cho Quý khách…",
   CHANGE_DOCTOR: "Kun đang tìm bác sĩ khác…",
-  CLEAR_SELECTION: "Kun đang cập nhật lựa chọn của bạn…",
+  CLEAR_SELECTION: "Kun đang cập nhật lựa chọn của Quý khách…",
   SUMMARIZE_ARTICLE: "Kun đang đọc và tóm tắt bài viết…",
 };
 
@@ -53,10 +53,10 @@ export const buildSummarizeArticleAction = (slug: string): ChatbotSuggestedActio
 });
 
 export const getLoadingText = (action?: ChatbotSuggestedAction) =>
-  action ? actionLoadingText[action.type] || "Kun đang xử lý lựa chọn của bạn…" : "Kun đang suy nghĩ…";
+  action ? actionLoadingText[action.type] || "Kun đang xử lý lựa chọn của Quý khách…" : "Kun đang suy nghĩ…";
 
 /** Sau vài giây vẫn chưa có phản hồi thì nói thật là đang lâu, để người dùng không tưởng bị treo. */
-export const SLOW_LOADING_TEXT = "Kun vẫn đang tìm, bạn chờ thêm chút nhé…";
+export const SLOW_LOADING_TEXT = "Kun vẫn đang tìm, Quý khách chờ thêm chút nhé…";
 
 export const getInputPlaceholder = (action?: ChatbotSuggestedAction) => {
   if (action?.type === "CHANGE_DATE") return "Nhập ngày khám";
@@ -184,12 +184,12 @@ const viewPackagesChip: ChatbotSuggestedAction = { type: "VIEW_PACKAGES", label:
  */
 export const getKunTeaser = (pathname: string): KunTeaser | null => {
   if (/^\/(dat-lich|thanh-toan|login|tai-khoan)(\/|$)/.test(pathname)) return null;
-  if (pathname.startsWith("/kien-thuc/")) return { message: "Cần hỏi thêm về bài viết này? Cứ hỏi mình, mình trả lời kèm nguồn nhé.", chips: [findDepartmentChip] };
-  if (pathname.startsWith("/kien-thuc")) return { message: "Bạn đang thắc mắc về sức khỏe? Hỏi Kun, mình tìm trong các bài đã được bác sĩ duyệt.", chips: [findDepartmentChip] };
-  if (pathname.startsWith("/bac-si")) return { message: "Chưa biết nên chọn bác sĩ nào? Kể mình nghe triệu chứng, mình gợi ý giúp.", chips: [findDepartmentChip] };
-  if (pathname.startsWith("/chuyen-khoa")) return { message: "Không rõ nên khám chuyên khoa nào? Mô tả triệu chứng, Kun gợi ý cho bạn.", chips: [findDepartmentChip, viewPackagesChip] };
+  if (pathname.startsWith("/kien-thuc/")) return { message: "Cần hỏi thêm về bài viết này? Cứ hỏi Kun, câu trả lời có kèm nguồn.", chips: [findDepartmentChip] };
+  if (pathname.startsWith("/kien-thuc")) return { message: "Quý khách đang thắc mắc về sức khỏe? Hỏi Kun để tìm trong các bài đã được bác sĩ duyệt.", chips: [findDepartmentChip] };
+  if (pathname.startsWith("/bac-si")) return { message: "Chưa biết nên chọn bác sĩ nào? Kể triệu chứng đang gặp, Kun gợi ý giúp.", chips: [findDepartmentChip] };
+  if (pathname.startsWith("/chuyen-khoa")) return { message: "Không rõ nên khám chuyên khoa nào? Mô tả triệu chứng, Kun gợi ý cho Quý khách.", chips: [findDepartmentChip, viewPackagesChip] };
   if (pathname.startsWith("/goi-kham")) return { message: "Cần chọn gói khám phù hợp? Hỏi Kun về giá và nội dung gói nhé.", chips: [viewPackagesChip, findDepartmentChip] };
-  return { message: "Chào bạn, mình là Kun. Cần tìm bác sĩ hay đặt lịch khám, cứ hỏi mình nhé.", chips: [findDepartmentChip, viewPackagesChip] };
+  return { message: "Chào Quý khách, Kun đây. Cần tìm bác sĩ hay đặt lịch khám, cứ hỏi Kun nhé.", chips: [findDepartmentChip, viewPackagesChip] };
 };
 
 // ---- Lỗi gửi tin và trạng thái trả lời đặc biệt ----
@@ -199,20 +199,20 @@ export const describeChatError = (error: unknown, online = true): { content: str
   const status = typeof error === "object" && error !== null && "status" in error ? Number((error as { status: unknown }).status) : 0;
   if (status === 429) {
     const wait = Number((error as { retryAfterSeconds?: unknown }).retryAfterSeconds);
-    const suffix = Number.isFinite(wait) && wait > 0 ? ` Bạn thử lại sau khoảng ${Math.ceil(wait)} giây.` : " Bạn đợi một lát rồi hỏi tiếp nhé.";
-    return { content: `Bạn nhắn hơi nhanh nên Kun cần nghỉ một chút.${suffix}`, kind: "rate-limited", retryable: false };
+    const suffix = Number.isFinite(wait) && wait > 0 ? ` Quý khách thử lại sau khoảng ${Math.ceil(wait)} giây.` : " Quý khách đợi một lát rồi hỏi tiếp nhé.";
+    return { content: `Quý khách nhắn hơi nhanh nên Kun cần nghỉ một chút.${suffix}`, kind: "rate-limited", retryable: false };
   }
   // Hai tin cùng lúc trong một cuộc trò chuyện (vd. mở hai thẻ): máy chủ chỉ lưu một, tin còn lại cần gửi lại.
   if (status === 409) {
-    return { content: "Kun đang trả lời tin trước của bạn nên chưa nhận tin này. Bạn bấm thử lại sau một chút nhé.", kind: "error", retryable: true };
+    return { content: "Kun đang trả lời tin trước nên chưa nhận tin này. Quý khách bấm thử lại sau một chút nhé.", kind: "error", retryable: true };
   }
   if (status === 503) {
-    return { content: "Kun đang tạm nghỉ. Bạn xem chuyên khoa, gói khám hoặc nhờ nhân viên hỗ trợ nhé.", kind: "offline", retryable: false };
+    return { content: "Kun đang tạm nghỉ. Quý khách xem chuyên khoa, gói khám hoặc nhờ nhân viên hỗ trợ nhé.", kind: "offline", retryable: false };
   }
   if (!online || status === 0) {
-    return { content: "Kết nối của bạn có vẻ đang gián đoạn nên mình chưa gửi được tin này. Kiểm tra mạng rồi thử lại nhé.", kind: "network", retryable: true };
+    return { content: "Kết nối có vẻ đang gián đoạn nên Kun chưa gửi được tin này. Kiểm tra mạng rồi thử lại nhé.", kind: "network", retryable: true };
   }
-  return { content: "Ôi, mình chưa gửi được tin này. Bạn thử lại giúp mình nhé.", kind: "error", retryable: true };
+  return { content: "Kun chưa gửi được tin này. Quý khách thử lại giúp nhé.", kind: "error", retryable: true };
 };
 
 /** Câu trả lời "chưa có thông tin": hệ thống trả (không phải AI, không có nguồn, độ tin cậy thấp) cho câu hỏi thông tin. */

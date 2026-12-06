@@ -10,7 +10,7 @@ export function BookingCard({ summary, onContinue }: { summary?: ChatbotDraftSum
   const { doctor, slot } = summary;
 
   return (
-    <section className="kun-rise mx-3 mb-2 rounded-xl border border-[var(--public-primary)] bg-white p-2.5" aria-label="Lịch của bạn">
+    <section className="kun-rise mx-3 mb-2 rounded-xl border border-[var(--public-primary)] bg-white p-2.5" aria-label="Lịch của Quý khách">
       <p className="truncate text-sm font-semibold text-[var(--public-ink)]">
         {doctor.name} · {slot.startTime}, {formatChatbotDate(slot.date)}
       </p>

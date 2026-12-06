@@ -59,7 +59,7 @@ class ChatbotFollowUps extends StatelessWidget {
     required this.actions,
     required this.disabled,
     required this.onAction,
-    this.title = 'Bạn có thể hỏi tiếp',
+    this.title = 'Quý khách có thể hỏi tiếp',
   });
 
   final List<ChatbotAction> actions;
@@ -194,7 +194,7 @@ class ChatbotSourceChips extends StatelessWidget {
                                 if (!opened && context.mounted) {
                                   showAppToast(
                                     context,
-                                    'Chưa mở được trang nguồn. Bạn thử lại sau nhé.',
+                                    'Chưa mở được trang nguồn. Quý khách thử lại sau nhé.',
                                     tone: AppStatusTone.danger,
                                   );
                                 }

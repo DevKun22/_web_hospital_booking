@@ -175,7 +175,7 @@ void main() {
       expect(find.text('Hồ sơ BS An'), findsOneWidget);
 
       await tester.pumpWidget(host(latest: true));
-      expect(find.text('Bạn có thể hỏi tiếp'), findsOneWidget);
+      expect(find.text('Quý khách có thể hỏi tiếp'), findsOneWidget);
       expect(find.text('Bị lọc'), findsNothing);
       await tester.tap(find.text('Đặt lịch ngay'));
       expect(picked?.type, 'START_BOOKING');

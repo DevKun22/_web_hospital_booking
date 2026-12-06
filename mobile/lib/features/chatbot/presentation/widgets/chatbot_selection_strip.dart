@@ -35,7 +35,7 @@ class ChatbotSelectionStrip extends StatelessWidget {
           if (chips.isNotEmpty) ...[
             const SizedBox(height: AppSpacing.xxs),
             Semantics(
-              label: 'Bạn đã chọn: ${chips.join(', ')}',
+              label: 'Quý khách đã chọn: ${chips.join(', ')}',
               excludeSemantics: true,
               child: Wrap(
                 spacing: AppSpacing.xxs,

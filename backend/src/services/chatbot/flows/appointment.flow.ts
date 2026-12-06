@@ -103,8 +103,8 @@ const loginRequired = (operation: ChatOperation, draft: ChatBookingDraft): Appoi
   output: output({
     reply:
       operation === "RESCHEDULE_APPOINTMENT"
-        ? "Bạn đổi giờ khám được ngay trong cổng người khám: đăng nhập, mở chi tiết lịch hẹn rồi chọn Đổi lịch. Cần đổi bác sĩ hoặc đã quá hạn thì liên hệ nhân viên kèm mã đặt lịch nhé."
-        : "Để xem hoặc hủy lịch hẹn của bạn, bạn cần đăng nhập tài khoản người khám bằng email đã đặt lịch. Đăng nhập xong, bạn quay lại hỏi Kun là được.",
+        ? "Quý khách đổi giờ khám được ngay trong cổng người khám: đăng nhập, mở chi tiết lịch hẹn rồi chọn Đổi lịch. Cần đổi bác sĩ hoặc đã quá hạn thì liên hệ nhân viên kèm mã đặt lịch nhé."
+        : "Để xem hoặc hủy lịch hẹn, Quý khách cần đăng nhập tài khoản người khám bằng email đã đặt lịch. Đăng nhập xong, Quý khách quay lại hỏi Kun là được.",
     intent: operation === "CANCEL_APPOINTMENT" ? "APPOINTMENT_CANCEL" : operation === "RESCHEDULE_APPOINTMENT" ? "APPOINTMENT_RESCHEDULE" : "APPOINTMENT_LOOKUP",
     state: "LOGIN_REQUIRED",
     nextStep: "LOGIN",
@@ -150,7 +150,7 @@ const askConfirmation = (item: PortalAppointment, input: FlowInput, now: Date): 
     personal: true,
     pendingAction: pending,
     output: output({
-      reply: `Bạn muốn hủy ${describe(item)}? Thao tác này không hoàn tác được. Bấm "Xác nhận hủy lịch" trong 5 phút tới để hủy, hoặc "Không hủy nữa" để giữ lịch.`,
+      reply: `Quý khách muốn hủy ${describe(item)}? Thao tác này không hoàn tác được. Bấm "Xác nhận hủy lịch" trong 5 phút tới để hủy, hoặc "Không hủy nữa" để giữ lịch.`,
       intent: "APPOINTMENT_CANCEL",
       state: "AWAITING_CONFIRMATION",
       nextStep: "CONFIRM_ACTION",
@@ -173,7 +173,7 @@ class AppointmentFlow {
       return {
         personal: false,
         pendingAction: null,
-        output: output({ reply: "Mình giữ nguyên lịch hẹn của bạn, không hủy gì cả.", intent: "APPOINTMENT_CANCEL", state: "BOOKING_GUIDE", draft: input.draft, suggestedActions: [LOOKUP_PORTAL_ACTION] }),
+        output: output({ reply: "Kun giữ nguyên lịch hẹn của Quý khách, không hủy gì cả.", intent: "APPOINTMENT_CANCEL", state: "BOOKING_GUIDE", draft: input.draft, suggestedActions: [LOOKUP_PORTAL_ACTION] }),
       };
     }
     if (input.action?.type === "CONFIRM_CANCEL_APPOINTMENT") return this.confirmCancel(input, now);
@@ -194,12 +194,12 @@ class AppointmentFlow {
       output: output({
         reply: shown.length
           ? narrowed.length
-            ? `Mình tìm thấy ${Math.min(shown.length, MAX_CARDS)} lịch hẹn trong tài khoản của bạn. Bạn mở "Lịch hẹn của tôi" để xem đầy đủ chi tiết và hóa đơn.`
-            : "Mình không thấy lịch khớp đúng điều bạn nhắc, đây là các lịch gần nhất trong tài khoản của bạn."
-          : "Tài khoản của bạn chưa có lịch hẹn nào. Bạn muốn đặt lịch khám không?",
+            ? `Kun tìm thấy ${Math.min(shown.length, MAX_CARDS)} lịch hẹn trong tài khoản của Quý khách. Quý khách mở "Lịch hẹn của tôi" để xem đầy đủ chi tiết và hóa đơn.`
+            : "Kun không thấy lịch khớp đúng điều Quý khách nhắc, đây là các lịch gần nhất trong tài khoản."
+          : "Tài khoản của Quý khách chưa có lịch hẹn nào. Quý khách muốn đặt lịch khám không?",
         intent: "APPOINTMENT_LOOKUP",
         draft: input.draft,
-        results: appointmentCards(shown, now, "Lịch hẹn của bạn"),
+        results: appointmentCards(shown, now, "Lịch hẹn của Quý khách"),
         suggestedActions: shown.length ? [LOOKUP_PORTAL_ACTION] : [{ type: "VIEW_DEPARTMENTS", label: "Đặt lịch khám", payload: {} }],
       }),
     };
@@ -212,7 +212,7 @@ class AppointmentFlow {
       return {
         personal: false,
         output: output({
-          reply: "Hiện bạn không có lịch nào còn tự hủy được (lịch đã quá mốc khóa hủy hoặc đang được khám thì cần nhân viên hỗ trợ).",
+          reply: "Hiện Quý khách không có lịch nào còn tự hủy được (lịch đã quá mốc khóa hủy hoặc đang được khám thì cần nhân viên hỗ trợ).",
           intent: "APPOINTMENT_CANCEL",
           draft: input.draft,
           suggestedActions: [LOOKUP_PORTAL_ACTION, CONTACT_STAFF_ACTION],
@@ -229,8 +229,8 @@ class AppointmentFlow {
       output: output({
         reply:
           narrowed.length || candidates.length > 1
-            ? "Bạn muốn hủy lịch nào? Chọn một lịch bên dưới, mình sẽ hỏi xác nhận trước khi hủy."
-            : "Mình không thấy lịch khớp điều bạn nhắc. Đây là các lịch còn tự hủy được, bạn chọn lịch cần hủy nhé.",
+            ? "Quý khách muốn hủy lịch nào? Chọn một lịch bên dưới, Kun sẽ hỏi xác nhận trước khi hủy."
+            : "Kun không thấy lịch khớp điều Quý khách nhắc. Đây là các lịch còn tự hủy được, Quý khách chọn lịch cần hủy nhé.",
         intent: "APPOINTMENT_CANCEL",
         draft: input.draft,
         results: appointmentCards(options, now, "Lịch có thể hủy"),
@@ -269,8 +269,8 @@ class AppointmentFlow {
         pendingAction: expired ? null : undefined,
         output: output({
           reply: expired
-            ? "Yêu cầu xác nhận đã hết hạn nên mình chưa hủy gì. Nếu vẫn muốn hủy, bạn nói lại với mình nhé."
-            : "Yêu cầu hủy này không còn hiệu lực (đã xử lý hoặc đã được thay bằng yêu cầu khác), nên mình không hủy thêm gì.",
+            ? "Yêu cầu xác nhận đã hết hạn nên Kun chưa hủy gì. Nếu vẫn muốn hủy, Quý khách nói lại với Kun nhé."
+            : "Yêu cầu hủy này không còn hiệu lực (đã xử lý hoặc đã được thay bằng yêu cầu khác), nên Kun không hủy thêm gì.",
           intent: "APPOINTMENT_CANCEL",
           draft: input.draft,
           suggestedActions: [LOOKUP_PORTAL_ACTION],
@@ -298,7 +298,7 @@ class AppointmentFlow {
         pendingAction: null,
         mutated: true,
         output: output({
-          reply: `Mình đã hủy ${describe(cancelled)}. Bạn sẽ nhận thông báo xác nhận trong tài khoản. Nếu cần, bạn có thể đặt lịch mới bất cứ lúc nào.`,
+          reply: `Kun đã hủy ${describe(cancelled)}. Quý khách sẽ nhận thông báo xác nhận trong tài khoản. Nếu cần, Quý khách có thể đặt lịch mới bất cứ lúc nào.`,
           intent: "APPOINTMENT_CANCEL",
           draft: input.draft,
           results: appointmentCards([cancelled], now, "Lịch đã hủy"),
@@ -323,10 +323,10 @@ class AppointmentFlow {
       personal: candidates.length > 0,
       output: output({
         reply:
-          "Bạn tự đổi giờ khám với cùng bác sĩ trong cổng người khám: mở chi tiết lịch hẹn rồi chọn Đổi lịch (còn trong hạn và còn lượt). Cần đổi bác sĩ hoặc không thấy nút này thì liên hệ nhân viên kèm mã đặt lịch.",
+          "Quý khách tự đổi giờ khám với cùng bác sĩ trong cổng người khám: mở chi tiết lịch hẹn rồi chọn Đổi lịch (còn trong hạn và còn lượt). Cần đổi bác sĩ hoặc không thấy nút này thì liên hệ nhân viên kèm mã đặt lịch.",
         intent: "APPOINTMENT_RESCHEDULE",
         draft: input.draft,
-        results: appointmentCards(candidates, now, "Lịch sắp tới của bạn"),
+        results: appointmentCards(candidates, now, "Lịch sắp tới của Quý khách"),
         suggestedActions: [CONTACT_STAFF_ACTION, LOOKUP_PORTAL_ACTION],
       }),
     };
@@ -345,7 +345,7 @@ class AppointmentFlow {
   private notFound(input: FlowInput): AppointmentFlowResult {
     return {
       personal: false,
-      output: output({ reply: "Mình không tìm thấy lịch này trong tài khoản của bạn.", intent: "APPOINTMENT_CANCEL", draft: input.draft, suggestedActions: [LOOKUP_PORTAL_ACTION] }),
+      output: output({ reply: "Kun không tìm thấy lịch này trong tài khoản của Quý khách.", intent: "APPOINTMENT_CANCEL", draft: input.draft, suggestedActions: [LOOKUP_PORTAL_ACTION] }),
     };
   }
 
@@ -356,7 +356,7 @@ class AppointmentFlow {
     return {
       personal: true,
       output: output({
-        reply: `Lịch ${item.bookingCode} ${reason}. Bạn liên hệ nhân viên để được hỗ trợ nhé.`,
+        reply: `Lịch ${item.bookingCode} ${reason}. Quý khách liên hệ nhân viên để được hỗ trợ nhé.`,
         intent: "APPOINTMENT_CANCEL",
         draft: input.draft,
         results: appointmentCards([item], now, "Lịch hẹn"),

@@ -119,7 +119,7 @@ class ChatbotMessageBubble extends StatelessWidget {
                     onAction: onAction,
                     title: message.id == 'welcome'
                         ? null
-                        : 'Bạn có thể hỏi tiếp',
+                        : 'Quý khách có thể hỏi tiếp',
                   ),
               ],
             ),
@@ -177,7 +177,7 @@ class _ChatbotTypingIndicatorState extends State<ChatbotTypingIndicator> {
           Flexible(
             child: Text(
               _slow
-                  ? 'Câu này cần thêm chút thời gian, bạn đợi Kun một lát nhé…'
+                  ? 'Câu này cần thêm chút thời gian, Quý khách đợi Kun một lát nhé…'
                   : 'Kun đang trả lời…',
             ),
           ),

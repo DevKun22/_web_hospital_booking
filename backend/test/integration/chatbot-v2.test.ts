@@ -94,13 +94,13 @@ test("hủy lịch: hỏi xác nhận, chỉ đúng mã một lần mới hủy;
   // Lượt thua có thể nhận 200 "đã xử lý" hoặc 409 (phiên vừa được lượt thắng cập nhật); không bao giờ có hai lần hủy.
   const [first, second] = await Promise.all([ask("Xác nhận hủy lịch", confirmBody, authorization), ask("Xác nhận hủy lịch", confirmBody, authorization)]);
   for (const item of [first, second]) assert.ok([200, 409].includes(item.status), String(item.status));
-  const cancelledReplies = [first, second].filter((item) => item.status === 200 && /Mình đã hủy/.test(item.body.data.reply));
+  const cancelledReplies = [first, second].filter((item) => item.status === 200 && /Kun đã hủy/.test(item.body.data.reply));
   assert.equal(cancelledReplies.length, 1);
   assert.equal((await prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } })).status, "CANCELLED_BY_PATIENT");
 
   const again = await ask("Xác nhận hủy lịch", confirmBody, authorization);
   assert.equal(again.status, 200);
-  assert.doesNotMatch(again.body.data.reply, /Mình đã hủy/);
+  assert.doesNotMatch(again.body.data.reply, /Kun đã hủy/);
 });
 
 test("không chọn hay hủy được lịch của tài khoản khác, kể cả khi biết mã lịch và mã phiên", async () => {

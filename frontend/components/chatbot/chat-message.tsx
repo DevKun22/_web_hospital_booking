@@ -136,7 +136,7 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
         {message.messageId && !message.kind && onRate ? (
           <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[var(--public-muted)]">
             {message.feedback ? (
-              <p role="status">Cảm ơn bạn đã phản hồi.</p>
+              <p role="status">Cảm ơn Quý khách đã phản hồi.</p>
             ) : (
               <>
                 <span id={`fb-${message.id}`}>Câu trả lời này thế nào?</span>
