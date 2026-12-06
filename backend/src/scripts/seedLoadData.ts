@@ -185,12 +185,20 @@ async function main() {
     const gender = chance(0.5) ? "MALE" : "FEMALE";
     return { id: randomUUID(), fullName: personName(gender), email: `doctor${String(index + 1).padStart(3, "0")}@${DOMAIN}`, phone: phone(500_000 + index), role: "DOCTOR" as const, password, isActive: true, isEmailVerified: true, avatar: IMAGE_URL };
   });
+  // Địa chỉ trang bác sĩ là tên không dấu; chỉ thêm số thứ tự khi trùng với bác sĩ đã có.
+  const takenSlugs = new Set((await prisma.doctorProfile.findMany({ select: { slug: true } })).map((doctor) => doctor.slug));
+  const doctorSlug = (fullName: string, index: number) => {
+    const base = slugify(fullName);
+    const slug = takenSlugs.has(base) ? `${base}-${index + 1}` : base;
+    takenSlugs.add(slug);
+    return slug;
+  };
   const newDoctors = doctorUsers.map((user, index) => {
     const department = departments[index % departments.length];
     const title = pick(TITLES);
     const experience = int(4, 28);
     return {
-      id: randomUUID(), userId: user.id, slug: `${slugify(user.fullName)}-${index + 1}`, departmentId: department.id, title,
+      id: randomUUID(), userId: user.id, slug: doctorSlug(user.fullName, index), departmentId: department.id, title,
       specialization: department.name.replace(/^Khoa /, ""), experience, consultationFee: int(15, 45) * 10_000,
       bio: `${title} ${user.fullName} có ${experience} năm kinh nghiệm tại ${department.name.toLowerCase()}.`, isAvailable: true,
       facilityId: facilities[index % facilities.length].id,
