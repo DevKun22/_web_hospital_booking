@@ -343,3 +343,18 @@ test("thanh điều hướng trang chủ: neo tiếng Việt, cuộn một lần
   expect(positions.every((value, index) => index === 0 || value >= positions[index - 1])).toBe(true);
   expect(new URL(page.url()).hash).toBe("");
 });
+
+test("trang chủ: tiêu đề và mô tả bên trái đổi cùng banner, tiêu đề chính cho tìm kiếm vẫn còn", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto("/");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Đặt lịch khám trực tuyến, biết trước giờ trống và chi phí");
+  const first = page.getByText("Banner thử một", { exact: true });
+  const second = page.getByText("Banner thử hai", { exact: true });
+  await expect(first).toBeVisible();
+  await expect(second).toBeHidden();
+  await expect(page.getByRole("link", { name: "Xem chi tiết" })).toHaveAttribute("href", "/goi-kham");
+  await page.getByRole("button", { name: "Slide 2" }).click();
+  await expect(second).toBeVisible();
+  await expect(first).toBeHidden();
+  await expect(page.locator(".hero-ambient__layer[data-active='true']")).toHaveCount(1);
+});

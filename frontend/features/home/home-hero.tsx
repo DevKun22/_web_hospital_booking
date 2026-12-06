@@ -13,6 +13,7 @@ const formatTime = (value: string) => value.slice(0, 5);
 const MAX_CHIPS = 4;
 const MAX_FALLBACK_DOCTORS = 3;
 
+const HEADLINE = "Đặt lịch khám trực tuyến, biết trước giờ trống và chi phí";
 const GRID = "ui-container relative z-10 grid grid-cols-[minmax(0,1fr)] items-center gap-8 pb-16 pt-10 sm:pb-20 sm:pt-14 lg:grid-cols-[minmax(0,1.05fr)_minmax(0,1fr)] lg:gap-12 lg:pb-24 lg:pt-16";
 const WAVE_A = wavePath(300, 34, 22);
 const WAVE_B = wavePath(200, 30, 16);
@@ -83,22 +84,25 @@ function TodayCard({ doctors }: { doctors: DoctorProfile[] }) {
 // Hero trang chủ: nền gradient màu thương hiệu, có banner thì thêm nền chìm theo ảnh đang chiếu; bên trái tiêu ngữ, ô tìm kiếm, gợi ý chuyên khoa và hai nút; bên phải trình chiếu banner (hoặc thẻ giờ trống).
 export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pick<PublicHomeData, "departments" | "doctors" | "heroBanners">; waveFill?: string }) {
   const chips = data.departments.filter((item) => item.slug).slice(0, MAX_CHIPS);
-  const copy = (
-    <div>
+  const intro = (
+    <>
       <h1 id="home-title" className="text-[1.75rem] font-semibold leading-tight text-white sm:text-4xl lg:text-[2.6rem] lg:leading-[1.15]">
-        Đặt lịch khám trực tuyến, biết trước giờ trống và chi phí
+        {HEADLINE}
       </h1>
       <p className="mt-3 max-w-xl text-base leading-7 text-white/90 max-sm:line-clamp-2 sm:text-lg">
         Chọn bác sĩ và giờ phù hợp, xác nhận bằng mã gửi về email. Quý khách không cần tạo tài khoản.
       </p>
-
+    </>
+  );
+  const actions = (
+    <>
       <div className="relative z-20 mt-6 max-w-xl">
         <PublicGlobalSearch />
         {chips.length ? (
           <p className="mt-3 hidden flex-wrap items-center gap-2 text-sm text-white/90 sm:flex">
             <span>Gợi ý:</span>
             {chips.map((item) => (
-              <Link key={item.id} href={`/chuyen-khoa/${item.slug}`} className="rounded-full border border-white/40 px-3 py-1 transition hover:bg-white/15">
+              <Link prefetch={false} key={item.id} href={`/chuyen-khoa/${item.slug}`} className="rounded-full border border-white/40 px-3 py-1 transition hover:bg-white/15">
                 {item.name}
               </Link>
             ))}
@@ -113,7 +117,7 @@ export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pi
         </Link>
         <HomeHeroAskKun />
       </div>
-    </div>
+    </>
   );
   return (
     <section
@@ -129,10 +133,16 @@ export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pi
         <svg aria-hidden="true" className="hero-wave hero-wave--a" viewBox="0 0 2400 56" preserveAspectRatio="none"><path d={WAVE_A} style={{ fill: waveFill }} /></svg>
       </div>
       {data.heroBanners.length ? (
-        <HomeHeroShowcase banners={data.heroBanners} className={GRID}>{copy}</HomeHeroShowcase>
+        <HomeHeroShowcase banners={data.heroBanners} headline={HEADLINE} className={GRID}>
+          {actions}
+          <p className="mt-4 text-sm text-white/85">Xác nhận bằng mã gửi về email, Quý khách không cần tạo tài khoản.</p>
+        </HomeHeroShowcase>
       ) : (
         <div className={GRID}>
-          {copy}
+          <div>
+            {intro}
+            {actions}
+          </div>
           <div className="hidden lg:block"><TodayCard doctors={data.doctors} /></div>
         </div>
       )}
