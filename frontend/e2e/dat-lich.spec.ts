@@ -221,8 +221,12 @@ test("trang bác sĩ: chọn ngày trên bảng lịch tháng, chọn giờ rồ
   const problems = watchConsole(page);
   await page.goto(`/bac-si/${(doctorA as { slug?: string }).slug || doctorA.id}`);
   const card = page.getByRole("complementary", { name: "Đặt lịch với bác sĩ" });
+  await expect(card.getByRole("button", { name: /^Ngày khám/ })).toHaveAttribute("aria-expanded", "false");
+  await expect(card.getByText(/^Tháng \d+, \d{4}$/)).toHaveCount(0);
+  await card.getByRole("button", { name: /^Ngày khám/ }).click();
   await expect(card.getByText(/^Tháng \d+, \d{4}$/)).toBeVisible();
   await card.getByRole("button", { name: /còn \d+ giờ trống/ }).nth(1).click();
+  await expect(card.getByText(/^Tháng \d+, \d{4}$/)).toHaveCount(0);
   await card.getByRole("radio", { name: "08:30" }).click();
   const book = card.getByRole("link", { name: /^Đặt lịch 08:30, \d{2}\/\d{2}$/ });
   await expect(book).toHaveAttribute("href", /timeSlotId=slot-0830/);
@@ -357,4 +361,19 @@ test("trang chủ: tiêu đề và mô tả bên trái đổi cùng banner, tiê
   await expect(second).toBeVisible();
   await expect(first).toBeHidden();
   await expect(page.locator(".hero-ambient__layer[data-active='true']")).toHaveCount(1);
+});
+
+test("trang bác sĩ: các mục thành tab, chọn tab đổi nội dung và dùng được bàn phím", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.goto(`/bac-si/${(doctorA as { slug?: string }).slug || doctorA.id}`);
+  const tabs = page.getByRole("tablist", { name: "Thông tin bác sĩ" });
+  await expect(tabs.getByRole("tab")).toHaveText(["Giới thiệu", "Cơ sở và lịch tuần"]);
+  await expect(page.getByRole("heading", { name: "Giới thiệu" })).toBeVisible();
+  await expect(page.getByText("Lịch khám theo tuần")).toBeHidden();
+  await tabs.getByRole("tab", { name: "Cơ sở và lịch tuần" }).click();
+  await expect(page.getByText("Lịch khám theo tuần")).toBeVisible();
+  await expect(page.getByRole("heading", { name: "Giới thiệu" })).toBeHidden();
+  await page.keyboard.press("ArrowLeft");
+  await expect(tabs.getByRole("tab", { name: "Giới thiệu" })).toHaveAttribute("aria-selected", "true");
+  await expect(page.getByRole("heading", { name: "Giới thiệu" })).toBeVisible();
 });

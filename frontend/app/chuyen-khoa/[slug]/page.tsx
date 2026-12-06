@@ -4,8 +4,8 @@ import { cache } from "react";
 import { ArrowRight } from "lucide-react";
 import Link from "next/link";
 import { AskKunButton } from "@/components/public/ask-kun-button";
-import { AnchorNav, IntroSections, TrustLine } from "@/components/public/catalog-content";
-import { sectionAnchors } from "@/lib/section-anchors";
+import { IntroSections, TrustLine } from "@/components/public/catalog-content";
+import { DetailTabs } from "@/components/public/detail-tabs";
 import { CatalogHeader } from "@/components/public/catalog-parts";
 import type {
   PublicDepartment,
@@ -87,7 +87,6 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
     department.description,
     "Chuyên khoa đang tiếp nhận lịch khám, tư vấn điều trị và điều phối bác sĩ phù hợp với nhu cầu của người khám.",
   );
-  const anchors = sectionAnchors(department.sections);
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "MedicalWebPage",
@@ -134,10 +133,16 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
               <SmartImage src={department.image} alt={department.name} decoding="async" fetchPriority="high" className={`mt-4 ${MEDIA_RATIO.wide} w-full rounded-2xl object-cover`} />
             ) : null}
 
-        <AnchorNav items={[...anchors.map((item) => ({ id: item.id, label: item.title })), { id: "goi-kham", label: "Gói khám" }, { id: "bac-si", label: "Bác sĩ" }]} />
-        <IntroSections sections={department.sections} />
-
-        {department.symptomKeywords?.length || department.triageDescription ? (
+        <DetailTabs
+          label="Thông tin chuyên khoa"
+          tabs={[
+            {
+              id: "gioi-thieu",
+              label: "Giới thiệu",
+              content: (
+                <>
+                  <IntroSections sections={department.sections} />
+                  {department.symptomKeywords?.length || department.triageDescription ? (
           <section aria-labelledby="nhu-cau-kham" className="mt-8 border-t border-[var(--public-divider)] pt-6">
             <h2 id="nhu-cau-kham" className="text-xl font-bold">Nên đến khám khi</h2>
             {department.symptomKeywords?.length ? (
@@ -149,8 +154,15 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
             ) : null}
             {department.triageDescription ? <p className="mt-3 max-w-2xl text-base leading-7 text-[var(--public-text-soft)]">{department.triageDescription}</p> : null}
           </section>
-        ) : null}
-
+                  ) : null}
+                </>
+              ),
+            },
+            {
+              id: "bac-si",
+              label: "Bác sĩ",
+              count: doctors.length,
+              content: (
         <section id="bac-si" aria-labelledby="bac-si-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
           <div className="flex items-baseline justify-between gap-3">
             <h2 id="bac-si-title" className="text-xl font-bold">Bác sĩ thuộc chuyên khoa</h2>
@@ -179,7 +191,13 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
             <EmptyState label="Chưa có bác sĩ hiển thị cho chuyên khoa này." />
           )}
         </section>
-
+              ),
+            },
+            {
+              id: "goi-kham",
+              label: "Gói khám",
+              count: packages.length,
+              content: (
         <section id="goi-kham" aria-labelledby="goi-kham-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
           <h2 id="goi-kham-title" className="text-xl font-bold">Gói khám liên quan</h2>
           {packages.length ? (
@@ -202,6 +220,10 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
             <EmptyState label="Chưa có gói khám riêng cho chuyên khoa này." />
           )}
         </section>
+              ),
+            },
+          ]}
+        />
           </div>
 
           <aside aria-labelledby="dat-lich-title" className="hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5 lg:sticky lg:top-24 lg:block">

@@ -98,7 +98,7 @@ const server = http.createServer(async (req, res) => {
     if (route === "/facilities") return reply(200, facilities);
     const doctorDetail = route.match(/^\/doctors\/([^/]+)$/);
     const found = doctorDetail && bootstrap.data.doctors.find((doctor) => doctor.id === doctorDetail[1] || doctor.slug === doctorDetail[1]);
-    if (found) return reply(200, { success: true, data: { ...found, schedules: [] } });
+    if (found) return reply(200, { success: true, data: { ...found, schedules: [{ dayOfWeek: 1, startTime: "07:00", endTime: "11:30", facility: { id: "f1", name: "Cơ sở thử", address: "1 Đường Thử" } }] } });
     if (route === "/legal") return reply(200, legal);
     if (route === "/booking-window") return reply(200, { success: true, data: { openDays: 14, minLeadMinutes: 0, lastDate: dayFromNow(13) } });
     if (route === "/chatbot/settings") return reply(200, { success: true, data: { isActive: false, value: { aiEnabled: false, faqEnabled: false, fallbackEnabled: false } } });

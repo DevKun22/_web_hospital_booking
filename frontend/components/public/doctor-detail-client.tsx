@@ -2,6 +2,7 @@
 
 import { MapPin, Star } from "lucide-react";
 import { TrustLine } from "@/components/public/catalog-content";
+import { DetailTabs, type DetailTab } from "@/components/public/detail-tabs";
 import { DoctorSlotCard } from "@/components/public/doctor-slot-card";
 import type { PublicSlot } from "@/lib/public-slots-query";
 import type { DoctorProfile } from "@/lib/types";
@@ -34,129 +35,145 @@ export function DoctorDetailClient({ doctor, initialDate, initialSlots }: Doctor
   const facilities = Array.from(new Map((doctor.schedules ?? []).flatMap((item) => (item.facility ? [[item.facility.id, item.facility] as const] : []))).values());
   const showFacilities = new Set((doctor.schedules ?? []).map((item) => item.facility?.id ?? "")).size > 1;
 
+  const intro = (
+    <>
+      {doctor.motto ? (
+        <blockquote className="border-l-4 border-[var(--public-primary)] bg-[var(--public-primary-soft)] px-4 py-3 text-base text-[var(--public-ink)]">
+          <p className="text-sm font-semibold text-[var(--public-muted)]">Tâm niệm nghề nghiệp</p>
+          <p className="mt-1">{doctor.motto}</p>
+        </blockquote>
+      ) : null}
+      <section className={`${doctor.motto ? "mt-6 border-t border-[var(--public-divider)] pt-5" : ""}`}>
+        <h2 className="text-xl font-bold">Giới thiệu</h2>
+        <p className="mt-2 text-base leading-7 text-[var(--public-text-soft)]">
+          {doctor.bio || "Bác sĩ đang tiếp nhận lịch khám và tư vấn theo chuyên khoa. Chọn ngày để xem khung giờ còn trống."}
+        </p>
+      </section>
+      {doctor.expertise?.length ? (
+        <section className="mt-6 border-t border-[var(--public-divider)] pt-5">
+          <h2 className="text-xl font-bold">Lĩnh vực chuyên sâu</h2>
+          <ul className="mt-3 flex flex-wrap gap-2">
+            {doctor.expertise.map((item) => (
+              <li key={item} className="rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)] px-3 py-1.5 text-sm">{item}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  );
+
+  const places = weeklySchedule.length || facilities.length ? (
+    <>
+      {weeklySchedule.length ? (
+        <section>
+          <h2 className="text-xl font-bold">Lịch khám theo tuần</h2>
+          <p className="mt-1 text-sm text-[var(--public-muted)]">Giờ làm việc thường lệ; khung giờ còn trống từng ngày xem ở thẻ đặt lịch.</p>
+          <dl className="mt-3 divide-y divide-[var(--public-divider)] rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)]">
+            {weeklySchedule.map((day) => (
+              <div key={day.dayOfWeek} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 px-3 py-2.5 text-sm">
+                <dt className="font-semibold">{day.label}</dt>
+                <dd className="tabular-nums text-[var(--public-text-soft)]">
+                  {day.shifts.map((shift) => (
+                    <span key={`${shift.startTime}-${shift.endTime}`} className="block">
+                      {formatTime(shift.startTime)} - {formatTime(shift.endTime)}
+                      {showFacilities && shift.facility ? <span className="text-[var(--public-muted)]"> · {shift.facility.name}</span> : null}
+                    </span>
+                  ))}
+                </dd>
+              </div>
+            ))}
+          </dl>
+        </section>
+      ) : null}
+      {facilities.length ? (
+        <section className={weeklySchedule.length ? "mt-6 border-t border-[var(--public-divider)] pt-5" : ""}>
+          <h2 className="text-xl font-bold">Cơ sở khám</h2>
+          <ul className="mt-3 space-y-2">
+            {facilities.map((facility) => (
+              <li key={facility.id} className="flex items-start gap-3 text-base">
+                <MapPin className="mt-1 h-4 w-4 shrink-0 text-[var(--public-primary)]" aria-hidden="true" />
+                <span><span className="block font-semibold">{facility.name}</span><span className="block text-sm text-[var(--public-muted)]">{facility.address}</span></span>
+              </li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  ) : null;
+
+  const experience = doctor.careerTimeline?.length || doctor.memberships?.length ? (
+    <>
+      {doctor.careerTimeline?.length ? (
+        <section>
+          <h2 className="text-xl font-bold">Quá trình công tác</h2>
+          <ol className="mt-3 space-y-3">
+            {doctor.careerTimeline.map((entry, index) => (
+              <li key={`${entry.period}-${index}`} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-base">
+                <span className="text-sm font-semibold tabular-nums text-[var(--public-muted)]">{entry.period}</span>
+                <span>
+                  <span className="block font-semibold">{entry.place}</span>
+                  {entry.role ? <span className="block text-sm text-[var(--public-muted)]">{entry.role}</span> : null}
+                </span>
+              </li>
+            ))}
+          </ol>
+        </section>
+      ) : null}
+      {doctor.memberships?.length ? (
+        <section className={doctor.careerTimeline?.length ? "mt-6 border-t border-[var(--public-divider)] pt-5" : ""}>
+          <h2 className="text-xl font-bold">Hiệp hội chuyên môn</h2>
+          <ul className="mt-3 list-disc space-y-1 pl-6 text-base text-[var(--public-text-soft)]">
+            {doctor.memberships.map((item) => (
+              <li key={item}>{item}</li>
+            ))}
+          </ul>
+        </section>
+      ) : null}
+    </>
+  ) : null;
+
+  const reviews = summary?.count ? (
+    <section>
+      <div className="flex flex-wrap items-baseline justify-between gap-2">
+        <h2 className="text-xl font-bold">Đánh giá từ người khám</h2>
+        <p className="inline-flex items-center gap-1.5 text-base font-semibold">
+          <Star className="h-4 w-4 fill-[var(--public-warning)] text-[var(--public-warning)]" aria-hidden="true" />
+          {summary.averageRating.toFixed(1)} <span className="font-normal text-[var(--public-muted)]">({summary.count} đánh giá)</span>
+        </p>
+      </div>
+      <dl className="mt-3 grid grid-cols-3 divide-x divide-[var(--public-divider)] rounded-lg border border-[var(--public-border)] text-center">
+        {([["Bác sĩ", summary.averageDoctorRating], ["Dịch vụ", summary.averageServiceRating], ["Cơ sở vật chất", summary.averageFacilityRating]] as const).map(([label, value]) => (
+          <div key={label} className="px-2 py-2.5">
+            <dt className="text-xs text-[var(--public-muted)]">{label}</dt>
+            <dd className="text-lg font-bold tabular-nums">{value.toFixed(1)}</dd>
+          </div>
+        ))}
+      </dl>
+      {doctor.publicReviews?.length ? (
+        <ul className="mt-3 divide-y divide-[var(--public-divider)]">
+          {doctor.publicReviews.map((review) => (
+            <li key={review.id} className="py-3">
+              <p className="text-sm text-[var(--public-muted)]"><strong className="font-semibold tabular-nums text-[var(--public-ink)]">{review.rating.toFixed(1)}</strong> sao · {formatMonthYear(review.createdAt)}</p>
+              {review.comment ? <p className="mt-1 text-base leading-7 text-[var(--public-text-soft)]">{review.comment}</p> : null}
+            </li>
+          ))}
+        </ul>
+      ) : null}
+    </section>
+  ) : null;
+
+  const tabs: DetailTab[] = [
+    { id: "gioi-thieu", label: "Giới thiệu", content: intro },
+    ...(places ? [{ id: "co-so-lich-tuan", label: "Cơ sở và lịch tuần", content: places }] : []),
+    ...(experience ? [{ id: "kinh-nghiem", label: "Kinh nghiệm", content: experience }] : []),
+    ...(reviews ? [{ id: "danh-gia", label: "Đánh giá", count: summary?.count, content: reviews }] : []),
+  ];
+
   return (
     <div className="public-float-gutter grid grid-cols-[minmax(0,1fr)] gap-6 lg:grid-cols-[minmax(0,1fr)_22rem] lg:gap-8">
       <article className="min-w-0">
         <TrustLine updatedAt={doctor.profileUpdatedAt} reviewerName={doctor.profileReviewerName} subject="Hồ sơ" />
-
-        {doctor.motto ? (
-          <blockquote className="mt-6 border-l-4 border-[var(--public-primary)] bg-[var(--public-primary-soft)] px-4 py-3 text-base text-[var(--public-ink)]">
-            <p className="text-sm font-semibold text-[var(--public-muted)]">Tâm niệm nghề nghiệp</p>
-            <p className="mt-1">{doctor.motto}</p>
-          </blockquote>
-        ) : null}
-
-        <section className="mt-6 border-t border-[var(--public-divider)] pt-5">
-          <h2 className="text-xl font-bold">Giới thiệu</h2>
-          <p className="mt-2 text-base leading-7 text-[var(--public-text-soft)]">
-            {doctor.bio || "Bác sĩ đang tiếp nhận lịch khám và tư vấn theo chuyên khoa. Chọn ngày để xem khung giờ còn trống."}
-          </p>
-        </section>
-
-        {weeklySchedule.length ? (
-          <section className="mt-6 border-t border-[var(--public-divider)] pt-5">
-            <h2 className="text-xl font-bold">Lịch khám theo tuần</h2>
-            <p className="mt-1 text-sm text-[var(--public-muted)]">Giờ làm việc thường lệ; khung giờ còn trống từng ngày xem ở mục Lịch trống.</p>
-            <dl className="mt-3 divide-y divide-[var(--public-divider)] rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)]">
-              {weeklySchedule.map((day) => (
-                <div key={day.dayOfWeek} className="grid grid-cols-[6.5rem_minmax(0,1fr)] gap-3 px-3 py-2.5 text-sm">
-                  <dt className="font-semibold">{day.label}</dt>
-                  <dd className="tabular-nums text-[var(--public-text-soft)]">
-                    {day.shifts.map((shift) => (
-                      <span key={`${shift.startTime}-${shift.endTime}`} className="block">
-                        {formatTime(shift.startTime)} - {formatTime(shift.endTime)}
-                        {showFacilities && shift.facility ? <span className="text-[var(--public-muted)]"> · {shift.facility.name}</span> : null}
-                      </span>
-                    ))}
-                  </dd>
-                </div>
-              ))}
-            </dl>
-          </section>
-        ) : null}
-
-        {facilities.length ? (
-          <section className="mt-6 border-t border-[var(--public-divider)] pt-5">
-            <h2 className="text-xl font-bold">Cơ sở khám</h2>
-            <ul className="mt-3 space-y-2">
-              {facilities.map((facility) => (
-                <li key={facility.id} className="flex items-start gap-3 text-base">
-                  <MapPin className="mt-1 h-4 w-4 shrink-0 text-[var(--public-primary)]" aria-hidden="true" />
-                  <span><span className="block font-semibold">{facility.name}</span><span className="block text-sm text-[var(--public-muted)]">{facility.address}</span></span>
-                </li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {doctor.expertise?.length ? (
-          <section className="mt-6 border-t border-[var(--public-divider)] pt-5">
-            <h2 className="text-xl font-bold">Lĩnh vực chuyên sâu</h2>
-            <ul className="mt-3 flex flex-wrap gap-2">
-              {doctor.expertise.map((item) => (
-                <li key={item} className="rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)] px-3 py-1.5 text-sm">{item}</li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {doctor.careerTimeline?.length ? (
-          <section className="mt-6 border-t border-[var(--public-divider)] pt-5">
-            <h2 className="text-xl font-bold">Quá trình công tác</h2>
-            <ol className="mt-3 space-y-3">
-              {doctor.careerTimeline.map((entry, index) => (
-                <li key={`${entry.period}-${index}`} className="grid grid-cols-[7.5rem_minmax(0,1fr)] gap-3 text-base">
-                  <span className="text-sm font-semibold tabular-nums text-[var(--public-muted)]">{entry.period}</span>
-                  <span>
-                    <span className="block font-semibold">{entry.place}</span>
-                    {entry.role ? <span className="block text-sm text-[var(--public-muted)]">{entry.role}</span> : null}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </section>
-        ) : null}
-
-        {doctor.memberships?.length ? (
-          <section className="mt-6 border-t border-[var(--public-divider)] pt-5">
-            <h2 className="text-xl font-bold">Hiệp hội chuyên môn</h2>
-            <ul className="mt-3 list-disc space-y-1 pl-6 text-base text-[var(--public-text-soft)]">
-              {doctor.memberships.map((item) => (
-                <li key={item}>{item}</li>
-              ))}
-            </ul>
-          </section>
-        ) : null}
-
-        {summary?.count ? (
-          <section className="mt-6 border-t border-[var(--public-divider)] pt-5">
-            <div className="flex flex-wrap items-baseline justify-between gap-2">
-              <h2 className="text-xl font-bold">Đánh giá từ người khám</h2>
-              <p className="inline-flex items-center gap-1.5 text-base font-semibold">
-                <Star className="h-4 w-4 fill-[var(--public-warning)] text-[var(--public-warning)]" aria-hidden="true" />
-                {summary.averageRating.toFixed(1)} <span className="font-normal text-[var(--public-muted)]">({summary.count} đánh giá)</span>
-              </p>
-            </div>
-            <dl className="mt-3 grid grid-cols-3 divide-x divide-[var(--public-divider)] rounded-lg border border-[var(--public-border)] text-center">
-              {([["Bác sĩ", summary.averageDoctorRating], ["Dịch vụ", summary.averageServiceRating], ["Cơ sở vật chất", summary.averageFacilityRating]] as const).map(([label, value]) => (
-                <div key={label} className="px-2 py-2.5">
-                  <dt className="text-xs text-[var(--public-muted)]">{label}</dt>
-                  <dd className="text-lg font-bold tabular-nums">{value.toFixed(1)}</dd>
-                </div>
-              ))}
-            </dl>
-            {doctor.publicReviews?.length ? (
-              <ul className="mt-3 divide-y divide-[var(--public-divider)]">
-                {doctor.publicReviews.map((review) => (
-                  <li key={review.id} className="py-3">
-                    <p className="text-sm text-[var(--public-muted)]"><strong className="font-semibold tabular-nums text-[var(--public-ink)]">{review.rating.toFixed(1)}</strong> sao · {formatMonthYear(review.createdAt)}</p>
-                    {review.comment ? <p className="mt-1 text-base leading-7 text-[var(--public-text-soft)]">{review.comment}</p> : null}
-                  </li>
-                ))}
-              </ul>
-            ) : null}
-          </section>
-        ) : null}
+        <DetailTabs tabs={tabs} label="Thông tin bác sĩ" />
       </article>
 
       <DoctorSlotCard doctor={doctor} today={initialDate} initialSlots={initialSlots} />
