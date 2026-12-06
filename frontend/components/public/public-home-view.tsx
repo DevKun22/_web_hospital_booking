@@ -1,6 +1,6 @@
 "use client";
 
-import dynamic from "next/dynamic";
+import { DeferredChatbot } from "@/components/chatbot/deferred-chatbot";
 import { Fragment, type ReactNode } from "react";
 import { BackToTopButton } from "@/components/public/back-to-top-button";
 import { HomeMotion } from "@/components/public/home-motion";
@@ -24,11 +24,6 @@ type PublicHomeViewProps = {
   /** Bài viết mới nhất, tải trên máy chủ cùng trang; null khi chưa tải được. */
   articles?: PublicArticleList | null;
 };
-
-const ChatbotWidget = dynamic(
-  () => import("@/components/chatbot/chatbot-widget").then((module) => module.ChatbotWidget),
-  { ssr: false },
-);
 
 const SURFACE = "var(--public-surface)";
 const CANVAS = "var(--public-canvas)";
@@ -87,7 +82,7 @@ export function PublicHomeView({ data, loading, error, articles }: PublicHomeVie
 
       <PublicSiteFooter settings={data.settings} />
       <BackToTopButton />
-      <ChatbotWidget />
+      <DeferredChatbot />
       <PublicBottomNav />
     </main>
   );

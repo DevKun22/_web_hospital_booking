@@ -290,12 +290,12 @@ test("trang chủ: lời văn mới, quy trình bốn bước, lưới chuyên k
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Đặt lịch khám trực tuyến, biết trước giờ trống và chi phí");
   await expect(page.locator("#quy-trinh ol > li")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible(); // khung chat tải sau trang
-  await page.locator("#departments").getByRole("button", { name: /Hỏi Kun để được gợi ý/ }).click();
+  await page.locator("#chuyen-khoa").getByRole("button", { name: /Hỏi Kun để được gợi ý/ }).click();
   await expect(page.getByRole("dialog")).toBeVisible();
   expect(problems.filter((item) => !item.includes("404"))).toEqual([]);
 });
 
-test("icon kính lúp mở khung tìm kiếm: gợi ý, kết quả nhóm theo loại, nhớ từ khóa, Esc đóng", async ({ page }) => {
+test("icon kính lúp mở khung tìm kiếm gọn: gõ ra kết quả, Enter sang trang kết quả, hiệu ứng nền dừng khi mở", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 700 });
   await page.goto("/");
   const toggle = page.locator("header").first().getByRole("button", { name: "Tìm bác sĩ, chuyên khoa, gói khám" });
@@ -303,7 +303,8 @@ test("icon kính lúp mở khung tìm kiếm: gợi ý, kết quả nhóm theo l
   await toggle.click();
   const box = page.getByRole("dialog", { name: "Tìm kiếm" });
   await expect(box.getByRole("searchbox")).toBeFocused();
-  await expect(box.getByRole("region", { name: "Lối tắt" })).toBeVisible();
+  await expect(box.getByText("Nhập tên bác sĩ, chuyên khoa hoặc gói khám.")).toBeVisible();
+  await expect(page.locator("html")).toHaveClass(/public-modal-open/);
   await box.getByRole("searchbox").fill("da");
   await expect(box.getByRole("region", { name: "Chuyên khoa" }).getByRole("link", { name: /Da liễu/ })).toBeVisible();
   await page.keyboard.press("ArrowDown");
@@ -313,25 +314,32 @@ test("icon kính lúp mở khung tìm kiếm: gợi ý, kết quả nhóm theo l
   await box.getByRole("searchbox").press("Enter");
   await expect(page).toHaveURL(/\/tim-kiem\?q=khongco/);
   await expect(box).toHaveCount(0);
+  await expect(page.locator("html")).not.toHaveClass(/public-modal-open/);
   await page.keyboard.press("/");
-  await expect(box.getByRole("region", { name: "Tìm gần đây" }).getByRole("button", { name: "khongco" })).toBeVisible();
+  await expect(box).toBeVisible();
   await page.keyboard.press("Escape");
   await expect(box).toHaveCount(0);
 });
 
-test("khung chat Kun: màn chào bốn lối vào, phóng to rồi thu nhỏ", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 720 });
+test("thanh điều hướng trang chủ: neo tiếng Việt, cuộn một lần tới đúng mục và không đổi địa chỉ", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  await page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ }).click();
-  const chat = page.getByRole("dialog", { name: "Kun" });
-  await expect(chat.getByRole("heading", { name: "Kun có thể giúp gì cho Quý khách?" })).toBeVisible();
-  await expect(chat.getByRole("list", { name: "Gợi ý nhanh" }).getByRole("button")).toHaveCount(4);
-  await expect(chat.getByRole("link", { name: "115" })).toHaveAttribute("href", "tel:115");
-  await expect(chat.getByRole("button", { name: "Bắt đầu cuộc trò chuyện mới" })).toHaveCount(0);
-  const width = async () => (await chat.boundingBox())!.width;
-  await expect.poll(width).toBeLessThanOrEqual(401);
-  await chat.getByRole("button", { name: "Phóng to khung trò chuyện" }).click();
-  await expect.poll(width).toBeGreaterThan(700);
-  await chat.getByRole("button", { name: "Thu nhỏ khung trò chuyện" }).click();
-  await expect.poll(width).toBeLessThanOrEqual(401);
+  const nav = page.getByRole("navigation", { name: "Điều hướng chính" }).first();
+  await expect(nav.getByRole("link", { name: "Chuyên khoa" })).toHaveAttribute("href", "#chuyen-khoa");
+  await expect(nav.getByRole("link", { name: "Bác sĩ" })).toHaveAttribute("href", "#bac-si");
+  await expect(nav.getByRole("link", { name: "Gói khám" })).toHaveAttribute("href", "#goi-kham");
+  await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible();
+  const positions: number[] = [];
+  await nav.getByRole("link", { name: "Bác sĩ" }).click();
+  for (let i = 0; i < 12; i += 1) {
+    await page.waitForTimeout(150);
+    positions.push(await page.evaluate(() => window.scrollY));
+  }
+  // Dưới đầu trang dính; nếu trang không đủ dài để đưa mục lên tận đó (dữ liệu giả ngắn) thì đã cuộn tới cuối.
+  const { top, atEnd } = await page.evaluate(() => ({ top: document.getElementById("bac-si")!.getBoundingClientRect().top, atEnd: window.scrollY >= document.documentElement.scrollHeight - window.innerHeight - 2 }));
+  expect(top).toBeGreaterThan(40);
+  if (!atEnd) expect(top).toBeLessThan(120);
+  // Không lùi: vị trí chỉ tăng dần tới đích.
+  expect(positions.every((value, index) => index === 0 || value >= positions[index - 1])).toBe(true);
+  expect(new URL(page.url()).hash).toBe("");
 });

@@ -88,7 +88,7 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
         </div>
       </header>
 
-    <section id="booking" className="ui-container relative z-10 -mt-8 scroll-mt-24 pb-8 sm:pb-12 lg:-mt-10">
+    <section id="booking" className="ui-container relative z-10 -mt-8 pb-8 sm:pb-12 lg:-mt-10">
       <div className="grid grid-cols-[minmax(0,1fr)] items-start gap-6 lg:grid-cols-[minmax(0,1fr)_21rem] lg:gap-8">
         <div className="space-y-4">
           <div className="sticky top-14 z-[var(--z-sticky)] h-0 xl:top-[4.25rem]">

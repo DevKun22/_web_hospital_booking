@@ -5,7 +5,7 @@ import type { ReactNode } from "react";
 export function Band({ id, tone = "plain", labelledBy, children }: { id?: string; tone?: "plain" | "tint" | "blue"; labelledBy?: string; children: ReactNode }) {
   const toneClass = tone === "tint" ? "bg-[var(--public-canvas)]" : tone === "blue" ? "bg-[var(--public-solid)] text-white" : "bg-[var(--public-surface)]";
   return (
-    <section id={id} aria-labelledby={labelledBy} className={`scroll-mt-24 ${toneClass}`}>
+    <section id={id} aria-labelledby={labelledBy} className={`${toneClass}`}>
       <div className="ui-container py-6 sm:py-12">{children}</div>
     </section>
   );
@@ -20,7 +20,7 @@ export function SectionTitle({ id, title, description, href, linkLabel, onBlue =
         <span aria-hidden="true" className={`mt-2 block h-[3px] w-10 rounded max-sm:hidden ${onBlue ? "bg-white/80" : "bg-[var(--public-care-mint)]"}`} />
         {description ? <p className={`mt-2 hidden text-base sm:block ${onBlue ? "text-white/90" : "text-[var(--public-muted)]"}`}>{description}</p> : null}
       </div>
-      {href && linkLabel ? <Link href={href} className={`shrink-0 whitespace-nowrap py-1 text-sm font-semibold underline underline-offset-4 ${onBlue ? "text-white" : "text-[var(--public-primary)]"}`}>{linkLabel}</Link> : null}
+      {href && linkLabel ? <Link prefetch={false} href={href} className={`shrink-0 whitespace-nowrap py-1 text-sm font-semibold underline underline-offset-4 ${onBlue ? "text-white" : "text-[var(--public-primary)]"}`}>{linkLabel}</Link> : null}
     </div>
   );
 }

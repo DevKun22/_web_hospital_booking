@@ -56,7 +56,7 @@ export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title
   }, []);
 
   return (
-    <section id="quy-trinh" ref={sectionRef} data-proc={phase} aria-labelledby="process-title" className="scroll-mt-24 bg-[var(--public-canvas)] max-sm:hidden">
+    <section id="quy-trinh" ref={sectionRef} data-proc={phase} aria-labelledby="process-title" className="bg-[var(--public-canvas)] max-sm:hidden">
       <div className="ui-container py-10 sm:py-14">
         <div className="text-center">
           <h2 id="process-title" className="text-xl font-semibold sm:text-2xl">{title}</h2>
@@ -98,15 +98,15 @@ export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title
                     {step.title}
                   </h3>
                   <p className="mt-1 text-sm leading-6 text-[var(--public-muted)]">{step.text}</p>
-                  <Link href={step.href} className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-[var(--public-primary)] underline-offset-4 hover:underline">{step.link}</Link>
+                  <Link prefetch={false} href={step.href} className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-[var(--public-primary)] underline-offset-4 hover:underline">{step.link}</Link>
                 </div>
               </li>
             );
           })}
         </ol>
         <p className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm font-semibold text-[var(--public-primary)]">
-          <Link href="/tai-khoan/dang-nhap" className="inline-flex min-h-10 items-center underline-offset-4 hover:underline">Sau khi đặt: theo dõi lịch trong cổng thông tin</Link>
-          <Link href="/huong-dan/dat-lich" className="inline-flex min-h-10 items-center underline underline-offset-4">Xem hướng dẫn chi tiết</Link>
+          <Link prefetch={false} href="/tai-khoan/dang-nhap" className="inline-flex min-h-10 items-center underline-offset-4 hover:underline">Sau khi đặt: theo dõi lịch trong cổng thông tin</Link>
+          <Link prefetch={false} href="/huong-dan/dat-lich" className="inline-flex min-h-10 items-center underline underline-offset-4">Xem hướng dẫn chi tiết</Link>
         </p>
       </div>
     </section>

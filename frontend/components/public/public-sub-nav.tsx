@@ -6,13 +6,13 @@ import { scrollProgress } from "@/lib/scroll-progress";
 import { scrollToSection } from "@/lib/scroll-top";
 
 // Quy trình và bốn mục dịch vụ nằm ngay trong hàng điều hướng chính (không gọi API). Ở trang chủ là liên kết cuộn tới đúng mục (mục đang xem tô đậm, vạch dưới header
-// chạy theo tiến độ cuộn); ở các trang khác dẫn tới trang tương ứng. Dưới 1280px các mục này nằm ở nhóm Dịch vụ của thanh dưới và trong menu.
+// chạy theo tiến độ cuộn; địa chỉ trang không đổi); ở các trang khác dẫn tới trang tương ứng. Dưới 1280px các mục này nằm ở nhóm Dịch vụ của thanh dưới và trong menu.
 
 const ITEMS = [
   { key: "process", label: "Quy trình", href: "/huong-dan/dat-lich", anchor: "quy-trinh" },
-  { key: "departments", label: "Chuyên khoa", href: "/chuyen-khoa", anchor: "departments" },
-  { key: "doctors", label: "Bác sĩ", href: "/bac-si", anchor: "doctors" },
-  { key: "packages", label: "Gói khám", href: "/goi-kham", anchor: "packages" },
+  { key: "departments", label: "Chuyên khoa", href: "/chuyen-khoa", anchor: "chuyen-khoa" },
+  { key: "doctors", label: "Bác sĩ", href: "/bac-si", anchor: "bac-si" },
+  { key: "packages", label: "Gói khám", href: "/goi-kham", anchor: "goi-kham" },
   { key: "articles", label: "Kiến thức", href: "/kien-thuc", anchor: "kien-thuc" },
 ] as const;
 
@@ -60,23 +60,11 @@ export function useServiceNav(pathname: string): ServiceNavState {
       if (!frame) frame = window.requestAnimationFrame(compute);
     };
     compute();
-    const hash = window.location.hash.slice(1);
-    const realign = hash && found.some((item) => item.anchor === hash)
-      ? window.setTimeout(() => scrollToSection(hash, "auto"), 600)
-      : 0;
-    // Đổi địa chỉ sang #mục (gõ địa chỉ, nút Quay lại): trình duyệt cuộn theo lề riêng của nó, nên căn lại theo chiều cao đầu trang thật.
-    const onHash = () => {
-      const id = window.location.hash.slice(1);
-      if (found.some((item) => item.anchor === id)) scrollToSection(id, "auto");
-    };
-    window.addEventListener("hashchange", onHash);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
 
     return () => {
       window.clearTimeout(timer);
-      if (realign) window.clearTimeout(realign);
-      window.removeEventListener("hashchange", onHash);
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
       if (frame) window.cancelAnimationFrame(frame);

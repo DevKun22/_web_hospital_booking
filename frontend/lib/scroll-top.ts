@@ -16,27 +16,12 @@ export function handleSamePageClick(event: MouseEvent, pathname: string, href: s
   return true;
 }
 
-// Cuộn tới một mục theo mã neo, trừ đúng chiều cao đầu trang đang dính (đo thật, không đoán), rồi cập nhật phần neo trên địa chỉ.
-// Bố cục phía trên có thể còn đổi chiều cao khi ảnh và hiệu ứng vừa dựng xong nên sau khi cuộn mượt xong sẽ kiểm tra lại và chỉnh nếu lệch.
+// Cuộn mượt tới một mục theo mã neo. Phần chừa chỗ cho đầu trang dính nằm ở `scroll-padding-top` của trang (trình duyệt tự tính),
+// nên không cần đo, không hẹn giờ cuộn lại và không đổi địa chỉ trang: một lần cuộn, dừng đúng chỗ.
 export function scrollToSection(id: string, behavior: ScrollBehavior = "smooth") {
   const target = document.getElementById(id);
   if (!target) return false;
   const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  const offset = () => (document.querySelector<HTMLElement>("header.sticky")?.getBoundingClientRect().height ?? 0) + 8;
-  const top = () => Math.max(0, target.getBoundingClientRect().top + window.scrollY - offset());
-  window.scrollTo({ top: top(), behavior: reduce ? "auto" : behavior });
-  window.history.replaceState(null, "", `#${id}`);
-  // Chỉnh lại sau khi cuộn xong, tối đa hai lần; dừng nếu người dùng tự cuộn.
-  let interrupted = false;
-  const stop = () => { interrupted = true; };
-  window.addEventListener("wheel", stop, { once: true, passive: true });
-  window.addEventListener("touchstart", stop, { once: true, passive: true });
-  for (const delay of [700, 1500]) {
-    window.setTimeout(() => {
-      if (interrupted) return;
-      const drift = top() - window.scrollY;
-      if (Math.abs(drift) > 6) window.scrollTo({ top: top(), behavior: "auto" });
-    }, delay);
-  }
+  target.scrollIntoView({ behavior: reduce ? "auto" : behavior, block: "start" });
   return true;
 }

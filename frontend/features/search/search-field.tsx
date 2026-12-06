@@ -3,7 +3,6 @@
 import { Search, X } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { forwardRef, useId } from "react";
-import { rememberSearch } from "@/features/search/recent-searches";
 
 type SearchFieldProps = {
   value: string;
@@ -30,7 +29,6 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
         onKeyDown={(event) => {
           if (event.key !== "Enter" || value.trim().length < 2) return;
           event.preventDefault();
-          rememberSearch(value);
           onDone();
           router.push(`/tim-kiem?q=${encodeURIComponent(value.trim())}`);
         }}

@@ -2,8 +2,10 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SearchField } from "@/features/search/search-field";
-import { SearchResults } from "@/features/search/search-results";
+import dynamic from "next/dynamic";
 import { moveSearchFocus } from "@/features/search/use-option-keys";
+
+const SearchResults = dynamic(() => import("@/features/search/search-results").then((module) => module.SearchResults), { ssr: false });
 
 // Ô tìm lớn ở đầu trang chủ: nền trắng nổi trên nền hero, kết quả thả xuống ngay dưới ô.
 export function PublicGlobalSearch() {

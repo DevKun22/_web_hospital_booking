@@ -37,7 +37,7 @@ export function ArticleContent({ blocks }: { blocks: Block[] }) {
             <Tag
               key={index}
               id={block.id}
-              className={`scroll-mt-24 font-[family-name:var(--app-font-sans)] font-semibold text-[var(--public-ink)] ${block.level === 2 ? "mt-8 border-t border-[var(--public-divider)] pt-6 text-xl" : "mt-5 text-lg"}`}
+              className={` font-[family-name:var(--app-font-sans)] font-semibold text-[var(--public-ink)] ${block.level === 2 ? "mt-8 border-t border-[var(--public-divider)] pt-6 text-xl" : "mt-5 text-lg"}`}
             >
               <Inline nodes={block.children} />
             </Tag>

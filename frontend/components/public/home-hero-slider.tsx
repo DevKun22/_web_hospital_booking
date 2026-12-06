@@ -7,6 +7,7 @@ import type { PointerEvent as ReactPointerEvent } from "react";
 import { safeHref } from "@/lib/safe-href";
 import type { Banner } from "@/lib/types";
 import { SmartImage } from "@/components/ui/smart-image";
+import { isModalOpen } from "@/lib/modal-freeze";
 import { MEDIA_RATIO } from "@/lib/media-ratio";
 
 // Trình chiếu ở bên phải hero: các banner "Hero" do quản trị cấu hình (ảnh, tiêu đề, mô tả, đường dẫn, ảnh riêng cho điện thoại).
@@ -49,7 +50,7 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
 
   useEffect(() => {
     if (paused) return;
-    const timer = window.setTimeout(() => go(index + 1), AUTOPLAY_MS);
+    const timer = window.setTimeout(() => (isModalOpen() ? go(index) : go(index + 1)), AUTOPLAY_MS);
     return () => window.clearTimeout(timer);
   }, [go, index, paused]);
 

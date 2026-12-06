@@ -41,7 +41,7 @@ export function IntroSections({ sections }: { sections: ContentSection[] | undef
   return (
     <>
       {anchors.map((section) => (
-        <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`} className="mt-8 scroll-mt-24 border-t border-[var(--public-divider)] pt-6">
+        <section key={section.id} id={section.id} aria-labelledby={`${section.id}-title`} className="mt-8 border-t border-[var(--public-divider)] pt-6">
           <h2 id={`${section.id}-title`} className="text-lg font-bold">{section.title}</h2>
           <div className="mt-3 max-w-3xl">
             <ArticleContent blocks={parseMarkdown(section.body)} />

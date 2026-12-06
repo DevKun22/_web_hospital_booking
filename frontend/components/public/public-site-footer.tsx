@@ -111,7 +111,7 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
             <ul className="mt-3 text-sm">
               {group.links.map((link) => (
                 <li key={link.href}>
-                  {"lookup" in link ? <FooterLookupLink className={linkClass} /> : <Link href={link.href} className={linkClass}>{link.label}</Link>}
+                  {"lookup" in link ? <FooterLookupLink className={linkClass} /> : <Link prefetch={false} href={link.href} className={linkClass}>{link.label}</Link>}
                 </li>
               ))}
             </ul>
@@ -126,7 +126,7 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
           <p>
             © {new Date().getFullYear()} {hospitalName}
             {LEGAL_LINKS.map((link) => (
-              <span key={link.href}> · <Link href={link.href} className="underline-offset-4 hover:text-white hover:underline">{link.label}</Link></span>
+              <span key={link.href}> · <Link prefetch={false} href={link.href} className="underline-offset-4 hover:text-white hover:underline">{link.label}</Link></span>
             ))}
           </p>
           <p>

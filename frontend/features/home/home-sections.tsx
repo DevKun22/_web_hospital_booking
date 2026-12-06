@@ -24,7 +24,7 @@ export function Notice({ announcement }: { announcement?: HomePageConfigValue["a
         {announcement.label ? <strong className="font-semibold">{announcement.label}</strong> : null}
         <span>{announcement.message}</span>
         {announcement.ctaLabel ? (
-          <Link href={safeHref(announcement.ctaHref)} className="font-semibold underline underline-offset-4">{announcement.ctaLabel}</Link>
+          <Link prefetch={false} href={safeHref(announcement.ctaHref)} className="font-semibold underline underline-offset-4">{announcement.ctaLabel}</Link>
         ) : null}
       </p>
     </div>
@@ -35,7 +35,7 @@ export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorPr
   if (!loading && !doctors.length) return null;
   const today = getVietnamDateInput();
   return (
-    <Band id="doctors" tone="tint" labelledBy="doctors-title">
+    <Band id="bac-si" tone="tint" labelledBy="doctors-title">
       <SectionTitle id="doctors-title" title={config?.title || "Bác sĩ đang nhận lịch"} description={config?.description || "Chọn một giờ để đặt ngay."} href="/bac-si" linkLabel="Xem tất cả" />
       <div className="mt-4 sm:mt-6">
         {loading ? <Skeleton /> : <AutoScrollRow>{doctors.map((doctor) => <li key={doctor.id}><DoctorEntityCard doctor={doctor} today={today} /></li>)}</AutoScrollRow>}
@@ -55,7 +55,7 @@ export function SupportSection({ faqs }: { faqs: PublicFAQ[] }) {
         <div>
           <SectionTitle id="faq-title" title="Câu hỏi thường gặp" href="/hoi-dap" linkLabel="Xem tất cả" />
           <p className="mt-3 hidden text-base text-[var(--public-muted)] sm:block">Chưa thấy câu trả lời Quý khách cần?</p>
-          <Link href="/ho-tro" className="public-button-secondary mt-3 hidden min-h-11 items-center rounded-lg px-4 text-sm font-semibold sm:inline-flex">Liên hệ hỗ trợ</Link>
+          <Link prefetch={false} href="/ho-tro" className="public-button-secondary mt-3 hidden min-h-11 items-center rounded-lg px-4 text-sm font-semibold sm:inline-flex">Liên hệ hỗ trợ</Link>
         </div>
         <div className="divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
           {items.map((item, index) => (
