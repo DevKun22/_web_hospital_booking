@@ -39,7 +39,7 @@ export function DepartmentsSection({ departments, config, loading }: { departmen
         {loading ? (
           <Skeleton count={4} />
         ) : (
-          <ul className="grid grid-cols-2 gap-3 sm:grid-cols-4">
+          <ul data-reveal-group="rise" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
             {departments.map((item) => <li key={item.id}><DepartmentTile department={item} /></li>)}
             <li className={`${SPAN_NARROW[count % 2]} ${SPAN_WIDE[count % 4]}`}><AskKunTile /></li>
           </ul>

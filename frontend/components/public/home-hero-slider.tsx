@@ -172,19 +172,9 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
         ) : null}
       </div>
 
-      <div className="px-4 pb-3 pt-4 sm:px-5">
-        <div aria-live={paused ? "polite" : "off"} className="min-h-[4.25rem]">
-          <p className="text-base font-semibold leading-snug">{current.title}</p>
-          {current.subtitle ? <p className="mt-1 line-clamp-2 text-sm leading-6 text-[var(--public-muted)]">{current.subtitle}</p> : null}
-        </div>
-        {href ? (
-          <Link href={href} className="mt-1 inline-flex min-h-10 items-center gap-1 text-sm font-semibold text-[var(--public-primary)] underline-offset-4 hover:underline">
-            Xem chi tiết
-            <ChevronRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-        ) : null}
+      <div className="px-4 pb-2 pt-1 sm:px-5">
         {count > 1 ? (
-          <ul className="mt-1 flex items-center justify-center gap-1.5" aria-label="Chọn slide">
+          <ul className="flex items-center justify-center gap-1.5" aria-label="Chọn slide">
             {slides.map((banner, dotIndex) => (
               <li key={banner.id}>
                 <button

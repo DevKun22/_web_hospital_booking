@@ -5,7 +5,7 @@ import { useEffect } from "react";
 // Hiệu ứng hiện dần khi cuộn ở trang chủ. Máy chủ vẫn dựng đủ nội dung; chỉ sau khi trang chạy trên trình duyệt mới "gài" trạng thái ẩn ban đầu
 // (thuộc tính data-motion trên vùng nội dung), nên không có JavaScript, robot hoặc bật giảm chuyển động thì mọi thứ hiện sẵn.
 // Phần tử có data-reveal tự hiện khi vào màn hình; vùng có data-reveal-group giao thuộc tính này cho từng phần tử con, kèm độ trễ nối tiếp.
-// "up": trượt lên; "sides": phần tử đầu trượt từ trái, các phần tử sau từ phải.
+// "up": hiện dần; "rise": hiện dần và nâng lên; "sides": phần tử đầu trượt từ trái, các phần tử sau từ phải.
 
 export function HomeMotion() {
   useEffect(() => {
@@ -17,7 +17,7 @@ export function HomeMotion() {
       const mode = group.dataset.revealGroup;
       Array.from(group.children).forEach((child, index) => {
         const element = child as HTMLElement;
-        element.dataset.reveal = mode === "sides" ? (index === 0 ? "left" : "right") : "up";
+        element.dataset.reveal = mode === "sides" ? (index === 0 ? "left" : "right") : mode === "rise" ? "rise" : "up";
         element.style.setProperty("--i", String(index));
       });
     });
