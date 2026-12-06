@@ -136,6 +136,13 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
     return () => document.documentElement.classList.remove("public-menu-open");
   }, [mobileOpen]);
 
+  // Khung tìm kiếm được tải trước khi trang rảnh để bấm vào là mở ngay, không chờ tải mã.
+  useEffect(() => {
+    const hasIdle = "requestIdleCallback" in window;
+    const handle = hasIdle ? window.requestIdleCallback(() => void loadHeaderSearch(), { timeout: 6000 }) : window.setTimeout(() => void loadHeaderSearch(), 4000);
+    return () => (hasIdle ? window.cancelIdleCallback(handle) : window.clearTimeout(handle));
+  }, []);
+
   // Phím "/" mở nhanh khung tìm kiếm khi đang không gõ vào ô nào.
   useEffect(() => {
     const onKeyDown = (event: KeyboardEvent) => {
