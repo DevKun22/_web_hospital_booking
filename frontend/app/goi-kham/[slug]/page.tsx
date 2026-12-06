@@ -5,7 +5,7 @@ import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
 import { CatalogHeader } from "@/components/public/catalog-parts";
 import { BookingSteps } from "@/components/public/booking-steps";
-import { StickyAnchorNav } from "@/components/public/sticky-anchor-nav";
+import { DetailTabs } from "@/components/public/detail-tabs";
 import { AskKunButton } from "@/components/public/ask-kun-button";
 import { PackageEntityCard } from "@/components/public/entity-cards";
 import type { PublicPackageCatalogResponse } from "@/components/public/public-home-types";
@@ -147,22 +147,19 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
 
       <div className="ui-container relative z-10 grid grid-cols-[minmax(0,1fr)] min-w-0 gap-6 pb-8 pt-5 sm:pb-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8 lg:pt-0">
         <div className="min-w-0 lg:-mt-20">
-          <StickyAnchorNav items={[...(packageItem.audience?.length ? [{ id: "doi-tuong", label: "Đối tượng nên làm" }] : []), { id: "hang-muc", label: "Hạng mục" }, ...(packageItem.faq?.length ? [{ id: "hoi-dap", label: "Hỏi đáp" }] : []), { id: "quy-trinh", label: "Cách đặt lịch" }]} />
           {packageItem.image ? (
             <SmartImage src={packageItem.image} alt={packageItem.name} width={960} height={540} fetchPriority="high" decoding="async" className={`mt-5 ${MEDIA_RATIO.wide} w-full rounded-xl border border-[var(--public-border)] object-cover`} />
           ) : null}
 
-          {packageItem.audience?.length ? (
-            <section id="doi-tuong" aria-labelledby="doi-tuong-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
-              <h2 id="doi-tuong-title" className="text-xl font-bold">Đối tượng nên làm</h2>
-              <ul className="mt-3 list-disc space-y-1.5 pl-6 text-base text-[var(--public-text-soft)]">
-                {packageItem.audience.map((entry) => (
-                  <li key={entry}>{entry}</li>
-                ))}
-              </ul>
-            </section>
-          ) : null}
-
+          <DetailTabs
+            label="Thông tin gói khám"
+            tabs={[
+              {
+                id: "hang-muc",
+                label: "Hạng mục",
+                count: includedItems.length,
+                content: (
+                  <>
           <section id="hang-muc" aria-labelledby="hang-muc-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
             <h2 id="hang-muc-title" className="text-xl font-bold">Hạng mục trong gói</h2>
             {includedItems.length ? (
@@ -198,15 +195,37 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
               </div>
             ) : null}
           </section>
-
-          {packageItem.note ? (
+                    {packageItem.note ? (
             <section className="mt-8 border-t border-[var(--public-divider)] pt-6">
               <h2 className="text-xl font-bold">Lưu ý từ gói khám</h2>
               <p className="mt-2 max-w-2xl text-base leading-7 text-[var(--public-text-soft)]">{packageItem.note}</p>
             </section>
-          ) : null}
-
-          {packageItem.faq?.length ? (
+                    ) : null}
+                  </>
+                ),
+              },
+              ...(packageItem.audience?.length
+                ? [{
+                    id: "doi-tuong",
+                    label: "Đối tượng nên làm",
+                    content: (
+            <section id="doi-tuong" aria-labelledby="doi-tuong-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
+              <h2 id="doi-tuong-title" className="text-xl font-bold">Đối tượng nên làm</h2>
+              <ul className="mt-3 list-disc space-y-1.5 pl-6 text-base text-[var(--public-text-soft)]">
+                {packageItem.audience.map((entry) => (
+                  <li key={entry}>{entry}</li>
+                ))}
+              </ul>
+            </section>
+                    ),
+                  }]
+                : []),
+              ...(packageItem.faq?.length
+                ? [{
+                    id: "hoi-dap",
+                    label: "Hỏi đáp",
+                    count: packageItem.faq.length,
+                    content: (
             <section id="hoi-dap" aria-labelledby="hoi-dap-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
               <h2 id="hoi-dap-title" className="text-xl font-bold">Hỏi đáp về gói</h2>
               <div className="mt-3 divide-y divide-[var(--public-divider)] overflow-hidden rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)]">
@@ -218,12 +237,21 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
                 ))}
               </div>
             </section>
-          ) : null}
-
+                    ),
+                  }]
+                : []),
+              {
+                id: "quy-trinh",
+                label: "Quy trình đặt lịch",
+                content: (
           <section id="quy-trinh" aria-labelledby="quy-trinh-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
             <h2 id="quy-trinh-title" className="text-xl font-bold">Đặt lịch trong 4 bước</h2>
             <BookingSteps />
           </section>
+                ),
+              },
+            ]}
+          />
 
           {relatedPackages.length ? (
             <section className="mt-8 border-t border-[var(--public-divider)] pt-6">

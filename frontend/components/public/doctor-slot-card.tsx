@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { CalendarDays, ChevronDown, Loader2 } from "lucide-react";
 import { MonthCalendar } from "@/features/booking/components/month-calendar";
 import { SlotPicker } from "@/features/booking/components/slot-picker";
 import { addDays } from "@/features/booking/dates";
@@ -19,6 +19,7 @@ const formatTime = (value: string) => value.slice(0, 5);
 export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: DoctorProfile; today: string; initialSlots: PublicSlot[] }) {
   const [picked, setPicked] = useState("");
   const [slotId, setSlotId] = useState("");
+  const [calendarOpen, setCalendarOpen] = useState(false);
   const lastDate = useBookingWindow().data?.lastDate ?? addDays(today, 13);
   const openDates = usePublicAvailableDates({ doctorId: doctor.id, from: today, to: lastDate });
   // Chưa chọn ngày: hôm nay còn giờ thì giữ hôm nay, không thì nhảy tới ngày còn giờ gần nhất.
@@ -35,15 +36,28 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
   return (
     <aside id="lich-trong" aria-label="Đặt lịch với bác sĩ" className="h-fit rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-4 lg:sticky lg:top-28 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:flex-col lg:overflow-y-auto">
       <h2 className="text-lg font-semibold">Lịch trống</h2>
-      <div className="mt-3">
-        <MonthCalendar doctorId={doctor.id} today={today} value={date} onChange={(next) => { setPicked(next); setSlotId(""); }} />
-      </div>
+      <button
+        type="button"
+        onClick={() => setCalendarOpen((open) => !open)}
+        aria-expanded={calendarOpen}
+        aria-controls="doctor-calendar"
+        className="mt-3 flex min-h-12 w-full items-center gap-3 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] px-3 text-left transition hover:border-[var(--public-primary)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)]"
+      >
+        <CalendarDays className="h-5 w-5 shrink-0 text-[var(--public-primary)]" aria-hidden="true" />
+        <span className="min-w-0 flex-1">
+          <span className="block text-xs text-[var(--public-muted)]">Ngày khám</span>
+          <span className="block truncate text-sm font-semibold">{formatWeekdayDate(date)}</span>
+        </span>
+        <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--public-muted)] transition-transform motion-reduce:transition-none ${calendarOpen ? "rotate-180" : ""}`} aria-hidden="true" />
+      </button>
+      {calendarOpen ? (
+        <div id="doctor-calendar" className="header-menu-in mt-2 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-2">
+          <MonthCalendar doctorId={doctor.id} today={today} value={date} onChange={(next) => { setPicked(next); setSlotId(""); setCalendarOpen(false); }} />
+        </div>
+      ) : null}
 
       <div className="mt-3 border-t border-[var(--public-divider)] pt-3 lg:min-h-32 lg:flex-1 lg:overflow-y-auto" aria-live="polite">
-        <p className="text-sm font-semibold">
-          {formatWeekdayDate(date)}
-          {slots.length ? <span className="font-normal text-[var(--public-muted)]"> · {slots.length} giờ trống</span> : null}
-        </p>
+        {slots.length ? <p className="text-sm font-semibold">{slots.length} giờ trống</p> : null}
         <div className="mt-2">
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-[var(--public-muted)]" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Đang tải khung giờ</p>

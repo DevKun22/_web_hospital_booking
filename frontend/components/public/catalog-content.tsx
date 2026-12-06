@@ -23,19 +23,6 @@ export function TrustLine({ updatedAt, reviewerName, subject = "Nội dung" }: {
   );
 }
 
-export function AnchorNav({ items }: { items: { id: string; label: string }[] }) {
-  if (items.length < 2) return null;
-  return (
-    <nav aria-label="Nội dung trang" className="mt-6 flex flex-wrap gap-2">
-      {items.map((item) => (
-        <a key={item.id} href={`#${item.id}`} className="rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)] px-3 py-1.5 text-sm font-semibold hover:border-[var(--public-primary)] hover:text-[var(--public-primary)]">
-          {item.label}
-        </a>
-      ))}
-    </nav>
-  );
-}
-
 export function IntroSections({ sections }: { sections: ContentSection[] | undefined }) {
   const anchors = sectionAnchors(sections);
   return (
