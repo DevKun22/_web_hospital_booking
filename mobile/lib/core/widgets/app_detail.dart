@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 import 'package:go_router/go_router.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
@@ -133,11 +134,7 @@ class AppDetailHero extends StatelessWidget {
                   child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Icon(
-                        Icons.auto_awesome_outlined,
-                        size: AppIconSize.md,
-                        color: colors.primary,
-                      ),
+                      KunMark(size: AppIconSize.md, color: colors.primary),
                       const SizedBox(width: AppSpacing.xxs),
                       Text(
                         'Hỏi Kun',

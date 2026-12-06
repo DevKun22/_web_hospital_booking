@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
@@ -159,7 +160,7 @@ class SupportOptions extends StatelessWidget {
         children: [
           SupportOptionTile(
             key: const Key('support-hotline-option'),
-            icon: Icons.phone_in_talk_outlined,
+            icon: const Icon(Icons.phone_in_talk_outlined),
             title: 'Tổng đài hỗ trợ',
             subtitle: hotline ?? 'Chưa có số tổng đài',
             onTap: hotline == null ? null : () => onCall(hotline!),
@@ -168,7 +169,7 @@ class SupportOptions extends StatelessWidget {
             const Divider(height: 1, indent: 68),
             SupportOptionTile(
               key: const Key('support-location-option'),
-              icon: Icons.map_outlined,
+              icon: const Icon(Icons.map_outlined),
               title: 'Đường đến cơ sở khám',
               subtitle: locationDetails.isEmpty
                   ? 'Mở vị trí cơ sở khám'
@@ -179,7 +180,7 @@ class SupportOptions extends StatelessWidget {
           const Divider(height: 1, indent: 68),
           SupportOptionTile(
             key: const Key('support-chatbot-option'),
-            icon: Icons.auto_awesome_outlined,
+            icon: const KunMark(),
             title: 'Trợ lý đặt lịch 24/7',
             subtitle: 'Tìm chuyên khoa, bác sĩ và lịch trống',
             onTap: () => context.push('/chatbot'),
@@ -187,7 +188,7 @@ class SupportOptions extends StatelessWidget {
           const Divider(height: 1, indent: 68),
           SupportOptionTile(
             key: const Key('support-booking-option'),
-            icon: Icons.calendar_month_outlined,
+            icon: const Icon(Icons.calendar_month_outlined),
             title: 'Đặt lịch khám',
             subtitle: 'Chọn lịch khám phù hợp với nhu cầu',
             onTap: () => openBookingFromCurrentRoute(context, '/booking'),
@@ -207,7 +208,7 @@ class SupportOptionTile extends StatelessWidget {
     super.key,
   });
 
-  final IconData icon;
+  final Widget icon;
   final String title;
   final String subtitle;
   final VoidCallback? onTap;
@@ -226,7 +227,12 @@ class SupportOptionTile extends StatelessWidget {
         color: Theme.of(context).colorScheme.primaryContainer,
         borderRadius: BorderRadius.circular(AppRadius.md),
       ),
-      child: Icon(icon, color: context.colors.primary),
+      child: Center(
+        child: IconTheme.merge(
+          data: IconThemeData(color: context.colors.primary),
+          child: icon,
+        ),
+      ),
     ),
     title: Text(
       title,

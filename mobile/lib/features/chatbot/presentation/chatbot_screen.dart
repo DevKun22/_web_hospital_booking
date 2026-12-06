@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
@@ -60,13 +61,22 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     return Scaffold(
       appBar: AppBar(
         automaticallyImplyLeading: false,
-        title: const Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        title: const Row(
           children: [
-            Text('Trợ lý đặt lịch'),
-            Text(
-              'Hỗ trợ thông tin, không thay thế chẩn đoán',
-              style: TextStyle(fontWeight: AppFontWeight.regular),
+            KunMark(size: 28),
+            SizedBox(width: AppSpacing.xs),
+            Expanded(
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text('Trợ lý đặt lịch'),
+                  Text(
+                    'Hỗ trợ thông tin, không thay thế chẩn đoán',
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(fontWeight: AppFontWeight.regular),
+                  ),
+                ],
+              ),
             ),
           ],
         ),
