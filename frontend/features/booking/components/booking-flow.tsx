@@ -14,6 +14,7 @@ import { ServiceStep } from "@/features/booking/components/service-step";
 import { StepProgress } from "@/features/booking/components/step-progress";
 import type { BookingCatalog } from "@/features/booking/model";
 import { useBookingFlow } from "@/features/booking/use-booking-flow";
+import { preferredScrollBehavior } from "@/lib/scroll-top";
 
 type BookingFlowProps = {
   catalog: BookingCatalog;
@@ -45,7 +46,7 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
       return;
     }
     const heading = stepRef.current?.querySelector<HTMLElement>("h2");
-    heading?.scrollIntoView({ behavior: "smooth", block: "start" });
+    heading?.scrollIntoView({ behavior: preferredScrollBehavior(), block: "start" });
     heading?.focus({ preventScroll: true });
   }, [state.step]);
 

@@ -1,9 +1,16 @@
 import type { MouseEvent } from "react";
 
+export function prefersReducedMotion() {
+  return typeof window !== "undefined" && window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+export function preferredScrollBehavior(behavior: ScrollBehavior = "smooth"): ScrollBehavior {
+  return prefersReducedMotion() ? "auto" : behavior;
+}
+
 // Cuộn mượt lên đầu trang (tức thì khi người dùng chọn giảm chuyển động) và bỏ phần neo (#mục) khỏi địa chỉ.
 export function scrollToTop() {
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  window.scrollTo({ top: 0, behavior: reduce ? "auto" : "smooth" });
+  window.scrollTo({ top: 0, behavior: preferredScrollBehavior() });
   if (window.location.hash) window.history.replaceState(null, "", window.location.pathname + window.location.search);
 }
 
@@ -21,7 +28,6 @@ export function handleSamePageClick(event: MouseEvent, pathname: string, href: s
 export function scrollToSection(id: string, behavior: ScrollBehavior = "smooth") {
   const target = document.getElementById(id);
   if (!target) return false;
-  const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
-  target.scrollIntoView({ behavior: reduce ? "auto" : behavior, block: "start" });
+  target.scrollIntoView({ behavior: preferredScrollBehavior(behavior), block: "start" });
   return true;
 }

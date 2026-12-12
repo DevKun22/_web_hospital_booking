@@ -1687,11 +1687,18 @@ button:disabled {
 @keyframes blob-float { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(4%, 7%, 0) scale(1.12); } }
 @keyframes wave-drift { to { transform: translate3d(-50%, 0, 0); } }
 .hero-blob { position: absolute; border-radius: 9999px; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), transparent); animation: blob-float 18s ease-in-out infinite; }
-/* Khung phủ đang mở: dừng mọi hiệu ứng nền và bỏ làm mờ phía sau để gõ phím không bị trễ (xem lib/modal-freeze). */
+/* Khung phủ đang mở: dừng mọi hiệu ứng nền phía sau (trừ chính khung chat Kun và hộp tìm kiếm đang mở) để gõ phím không bị trễ (xem lib/modal-freeze). */
 html.public-modal-open .public-site *,
 html.public-modal-open .public-site *::before,
 html.public-modal-open .public-site *::after { animation-play-state: paused !important; transition: none !important; }
-html.public-modal-open .public-site header { backdrop-filter: none; -webkit-backdrop-filter: none; }
+html.public-modal-open .public-site .kun-panel,
+html.public-modal-open .public-site .kun-panel *,
+html.public-modal-open .public-site .kun-panel *::before,
+html.public-modal-open .public-site .kun-panel *::after,
+html.public-modal-open .public-site .search-fade,
+html.public-modal-open .public-site .search-drop,
+html.public-modal-open .public-site .search-drop * { animation-play-state: running !important; }
+html.public-modal-open .public-site > header { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* Nền chìm theo banner: mỗi ảnh một lớp, lớp đang chiếu hiện dần và phóng rất chậm; lớp phủ màu thương hiệu giữ chữ trắng đủ tương phản. */
 .hero-copy__slide { opacity: 0; transform: translate3d(0, 12px, 0); visibility: hidden; transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.55s; }

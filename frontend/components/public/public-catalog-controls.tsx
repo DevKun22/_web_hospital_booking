@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight, RotateCcw, Search } from "lucide-react";
+import { ChevronLeft, ChevronRight, RotateCcw, Search, X } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { FLAT_SEARCH_BUTTON_CLASS, FLAT_SEARCH_INPUT_CLASS } from "@/components/public/chip-styles";
 
@@ -44,8 +44,21 @@ export function PublicCatalogSearch({
             placeholder={placeholder}
             autoComplete="off"
             enterKeyHint="search"
-            className={FLAT_SEARCH_INPUT_CLASS}
+            className={`${FLAT_SEARCH_INPUT_CLASS} ${value ? "pr-20" : ""}`}
           />
+          {value ? (
+            <button
+              type="button"
+              onClick={(event) => {
+                onChange("");
+                event.currentTarget.parentElement?.querySelector("input")?.focus();
+              }}
+              aria-label="Xóa từ khóa"
+              className="absolute right-10 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[var(--public-muted)] hover:bg-[var(--public-primary-soft)] focus-visible:outline-2 focus-visible:outline-[var(--public-primary)]"
+            >
+              <X className="h-4 w-4" aria-hidden="true" />
+            </button>
+          ) : null}
           <button type="submit" aria-label="Tìm kiếm" className={FLAT_SEARCH_BUTTON_CLASS}>
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>

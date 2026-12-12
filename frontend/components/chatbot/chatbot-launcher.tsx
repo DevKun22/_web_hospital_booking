@@ -99,7 +99,7 @@ export function ChatbotLauncher({
           </ul>
           <button
             type="button"
-            onClick={() => setTeaser(false)}
+            onClick={() => { setTeaser(false); setUnread(false); }}
             className="absolute right-1 top-1 flex h-8 w-8 items-center justify-center rounded-lg text-[var(--public-muted)] hover:bg-[var(--public-surface-muted)]"
             aria-label="Ẩn lời chào"
           >

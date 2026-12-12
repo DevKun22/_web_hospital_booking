@@ -294,8 +294,16 @@ test("trang chủ: lời văn mới, quy trình bốn bước, lưới chuyên k
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Đặt lịch khám trực tuyến, biết trước giờ trống và chi phí");
   await expect(page.locator("#quy-trinh ol > li")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible(); // khung chat tải sau trang
+  await page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ }).click();
+  const kunDialog = page.getByRole("dialog");
+  await expect(kunDialog).toBeVisible();
+  await expect.poll(() => kunDialog.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
+  await expect.poll(() => kunDialog.boundingBox().then((box) => box?.height ?? 0)).toBeGreaterThan(200);
+  await kunDialog.getByRole("button", { name: "Đóng" }).click();
+  await expect(kunDialog).toHaveCount(0);
   await page.locator("#chuyen-khoa").getByRole("button", { name: /Hỏi Kun để được gợi ý/ }).click();
-  await expect(page.getByRole("dialog")).toBeVisible();
+  await expect(kunDialog).toBeVisible();
+  await expect.poll(() => kunDialog.evaluate((el) => getComputedStyle(el).opacity)).toBe("1");
   expect(problems.filter((item) => !item.includes("404"))).toEqual([]);
 });
 

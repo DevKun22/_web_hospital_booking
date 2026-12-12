@@ -7,12 +7,17 @@ import { MonthCalendar } from "@/features/booking/components/month-calendar";
 import { SlotPicker } from "@/features/booking/components/slot-picker";
 import { addDays } from "@/features/booking/dates";
 import { useBookingWindow } from "@/lib/booking-window";
+import { formatVietnamDate } from "@/lib/date";
 import { formatWeekdayDate } from "@/lib/format";
 import { type PublicSlot, usePublicAvailableDates, usePublicAvailableSlots } from "@/lib/public-slots-query";
 import type { DoctorProfile } from "@/lib/types";
 
-const dateOnly = (value: string) => value.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || value;
 const formatTime = (value: string) => value.slice(0, 5);
+const formatQuickDate = (value: string, today: string, tomorrow: string) => {
+  if (value === today) return "Hôm nay";
+  if (value === tomorrow) return "Ngày mai";
+  return formatVietnamDate(value).slice(0, 5);
+};
 
 // Thẻ "Lịch trống" ở trang bác sĩ: bảng lịch tháng chọn ngày, khung giờ theo buổi và nút đặt lịch mang theo giờ đã chọn.
 // Máy tính: thẻ dính theo trang; màn hình thấp thì phần giờ cuộn bên trong để nút đặt lịch luôn thấy được.
@@ -20,18 +25,27 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
   const [picked, setPicked] = useState("");
   const [slotId, setSlotId] = useState("");
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const tomorrow = addDays(today, 1);
   const lastDate = useBookingWindow().data?.lastDate ?? addDays(today, 13);
   const openDates = usePublicAvailableDates({ doctorId: doctor.id, from: today, to: lastDate });
+  const quickDates = (openDates.data ?? []).slice(0, 3);
   // Chưa chọn ngày: hôm nay còn giờ thì giữ hôm nay, không thì nhảy tới ngày còn giờ gần nhất.
   const date = picked || (initialSlots.length ? today : openDates.data?.[0]?.date ?? today);
   const query = usePublicAvailableSlots({ doctorId: doctor.id, date });
   // Hôm nay dùng khung giờ máy chủ đã tải sẵn để không phải chờ.
   const slots = query.data ?? (date === today ? initialSlots : []);
-  const loading = query.isLoading && !slots.length;
+  const findingNearest = !picked && !initialSlots.length && openDates.isLoading;
+  const loading = findingNearest || (query.isLoading && !slots.length);
   const selected = slots.find((slot) => slot.id === slotId);
   const bookingUrl = `/dat-lich?departmentId=${doctor.department.id}&doctorId=${doctor.id}`;
   // Chọn giờ rồi mới bấm Đặt lịch: giờ đã chọn được mang sang bước đặt, người khám vẫn đổi được sang giờ hoặc ngày khác.
-  const bookingHref = selected ? `${bookingUrl}&date=${dateOnly(selected.date)}&timeSlotId=${selected.id}` : bookingUrl;
+  const bookingHref = selected ? `${bookingUrl}&date=${selected.date.slice(0, 10)}&timeSlotId=${selected.id}` : bookingUrl;
+
+  const pickDate = (next: string) => {
+    setPicked(next);
+    setSlotId("");
+    setCalendarOpen(false);
+  };
 
   return (
     <aside id="lich-trong" aria-label="Đặt lịch với bác sĩ" className="h-fit rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-4 lg:sticky lg:top-28 lg:flex lg:max-h-[calc(100dvh-8rem)] lg:flex-col lg:overflow-y-auto">
@@ -50,9 +64,27 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
         </span>
         <ChevronDown className={`h-4 w-4 shrink-0 text-[var(--public-muted)] transition-transform motion-reduce:transition-none ${calendarOpen ? "rotate-180" : ""}`} aria-hidden="true" />
       </button>
+      {quickDates.length > 1 ? (
+        <div className="mt-2 flex flex-wrap gap-1.5" role="group" aria-label="Chọn nhanh ngày còn lịch">
+          {quickDates.map((item) => {
+            const active = item.date === date;
+            return (
+              <button
+                key={item.date}
+                type="button"
+                onClick={() => pickDate(item.date)}
+                aria-pressed={active}
+                className={`min-h-8 rounded-lg border px-2.5 text-xs font-medium transition ${active ? "border-[var(--public-primary)] bg-[var(--public-primary-soft)] font-semibold text-[var(--public-primary-dark)]" : "border-[var(--public-border)] bg-[var(--public-surface)] text-[var(--public-text-soft)] hover:border-[var(--public-primary)]"}`}
+              >
+                {formatQuickDate(item.date, today, tomorrow)}
+              </button>
+            );
+          })}
+        </div>
+      ) : null}
       {calendarOpen ? (
         <div id="doctor-calendar" className="header-menu-in mt-2 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-2">
-          <MonthCalendar doctorId={doctor.id} today={today} value={date} onChange={(next) => { setPicked(next); setSlotId(""); setCalendarOpen(false); }} />
+          <MonthCalendar doctorId={doctor.id} today={today} value={date} onChange={pickDate} />
         </div>
       ) : null}
 
@@ -60,7 +92,7 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
         {slots.length ? <p className="text-sm font-semibold">{slots.length} giờ trống</p> : null}
         <div className="mt-2">
           {loading ? (
-            <p className="flex items-center gap-2 text-sm text-[var(--public-muted)]" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />Đang tải khung giờ</p>
+            <p className="flex items-center gap-2 text-sm text-[var(--public-muted)]" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{findingNearest ? "Đang tìm ngày có lịch trống" : "Đang tải khung giờ"}</p>
           ) : query.isError && !slots.length ? (
             <p role="alert" className="text-sm text-[var(--public-danger)]">Không tải được khung giờ. Thử lại sau.</p>
           ) : slots.length ? (
@@ -72,7 +104,7 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
       </div>
 
       <Link href={bookingHref} className="public-button-primary mt-3 inline-flex min-h-12 w-full shrink-0 items-center justify-center rounded-lg px-4 text-base font-semibold">
-        {selected ? `Đặt lịch ${formatTime(selected.startTime)}, ${dateOnly(selected.date).slice(8, 10)}/${dateOnly(selected.date).slice(5, 7)}` : "Đặt lịch với bác sĩ này"}
+        {selected ? `Đặt lịch ${formatTime(selected.startTime)}, ${formatVietnamDate(selected.date).slice(0, 5)}` : "Đặt lịch với bác sĩ này"}
       </Link>
     </aside>
   );

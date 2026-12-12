@@ -16,13 +16,17 @@ export function DetailTabs({ tabs, label }: { tabs: DetailTab[]; label: string }
   const openForHash = useCallback(() => {
     const id = decodeURIComponent(window.location.hash.slice(1));
     if (!id) return;
+    if (tabs.some((tab) => tab.id === id)) {
+      setActive(id);
+      return;
+    }
     const target = document.getElementById(id);
     const panel = target?.closest<HTMLElement>("[data-detail-panel]");
     const tab = panel?.dataset.detailPanel;
     if (!target || !tab) return;
     setActive(tab);
     window.setTimeout(() => target.scrollIntoView({ block: "start" }), 0);
-  }, []);
+  }, [tabs]);
 
   useEffect(() => {
     const timer = window.setTimeout(openForHash, 0);
@@ -35,7 +39,16 @@ export function DetailTabs({ tabs, label }: { tabs: DetailTab[]; label: string }
 
   const select = (id: string, focus = false) => {
     setActive(id);
-    if (focus) window.requestAnimationFrame(() => listRef.current?.querySelector<HTMLElement>(`[data-tab="${id}"]`)?.focus());
+    try {
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${encodeURIComponent(id)}`);
+    } catch {
+      // Bỏ qua nếu trình duyệt hạn chế replaceState.
+    }
+    window.requestAnimationFrame(() => {
+      const btn = listRef.current?.querySelector<HTMLElement>(`[data-tab="${id}"]`);
+      btn?.scrollIntoView({ inline: "nearest", block: "nearest" });
+      if (focus) btn?.focus();
+    });
     // Tab mới ngắn hơn: kéo thanh tab về đúng vị trí dưới đầu trang nếu đang cuộn xa.
     const bar = listRef.current;
     if (bar && bar.getBoundingClientRect().top < 0) window.requestAnimationFrame(() => bar.scrollIntoView({ block: "start" }));

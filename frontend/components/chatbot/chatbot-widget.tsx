@@ -1,7 +1,7 @@
 "use client";
 
-import { Maximize2, Minimize2, RotateCcw, X } from "lucide-react";
-import { useRouter } from "next/navigation";
+import { ArrowDown, Maximize2, Minimize2, RotateCcw, X } from "lucide-react";
+import { usePathname, useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { ChatbotSuggestedAction } from "@/lib/types";
 import { BookingCard } from "@/components/chatbot/booking-card";
@@ -15,6 +15,7 @@ import { KunAvatar } from "@/components/chatbot/kun-avatar";
 import { useChatbot } from "@/components/chatbot/use-chatbot";
 import { WaveEdge } from "@/components/public/wave-edge";
 import { buildBookingHref } from "@/lib/chatbot-ui";
+import { preferredScrollBehavior } from "@/lib/scroll-top";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { usePublicChatbotSettings } from "@/lib/public-chatbot-query";
 import { usePublicSiteSettings } from "@/lib/public-bootstrap-client";
@@ -24,6 +25,7 @@ import { useModalFreeze } from "@/lib/modal-freeze";
 // Trợ lý ảo Kun trên website công khai: nút nổi và khung trò chuyện. Logic ở use-chatbot, từng phần giao diện ở các tệp cùng thư mục.
 export function ChatbotWidget() {
   const router = useRouter();
+  const pathname = usePathname();
   const settingsQuery = usePublicChatbotSettings();
   const runtime = settingsQuery.data?.value;
   const online = Boolean(settingsQuery.data?.isActive && (runtime?.aiEnabled || runtime?.faqEnabled || runtime?.fallbackEnabled));
@@ -35,10 +37,18 @@ export function ChatbotWidget() {
   const [open, setOpen] = useState(false);
   // Máy tính: phóng to khung khi cần đọc nhiều; điện thoại vốn đã toàn màn hình.
   const [expanded, setExpanded] = useState(false);
+  const [confirmReset, setConfirmReset] = useState(false);
+  const [showScrollDown, setShowScrollDown] = useState(false);
   const dialogRef = useRef<HTMLElement | null>(null);
-  const inputRef = useRef<HTMLInputElement | null>(null);
+  const listRef = useRef<HTMLDivElement | null>(null);
+  const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
-  const close = useCallback(() => setOpen(false), []);
+  const atBottomRef = useRef(true);
+  const prevPathRef = useRef(pathname);
+  const close = useCallback(() => {
+    setConfirmReset(false);
+    setOpen(false);
+  }, []);
 
   useDialogA11y(open, dialogRef, close);
   useModalFreeze(open);
@@ -84,16 +94,41 @@ export function ChatbotWidget() {
     return () => setPublicFloatingPanelVisibility(false);
   }, [open]);
 
+  // Chuyển sang trang khác (bấm link nguồn, nút tiếp tục đặt lịch...) thì tự đóng khung chat để không che trang mới trên điện thoại.
+  useEffect(() => {
+    if (prevPathRef.current !== pathname) {
+      prevPathRef.current = pathname;
+      setConfirmReset(false);
+      setOpen(false);
+    }
+  }, [pathname]);
+
   useEffect(() => {
     if (!open) return;
     const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
     return () => window.clearTimeout(timer);
   }, [open]);
 
-  // Luôn cuộn tới tin mới nhất khi có tin mới hoặc Kun đang trả lời.
+  const scrollToBottom = useCallback(() => {
+    endRef.current?.scrollIntoView({ behavior: preferredScrollBehavior(), block: "end" });
+    atBottomRef.current = true;
+    setShowScrollDown(false);
+  }, []);
+
+  // Chỉ tự cuộn tới tin mới nhất khi người dùng đang ở gần đáy hoặc vừa tự gửi tin, tránh giật trang khi đang đọc tin cũ.
   useEffect(() => {
-    if (open) endRef.current?.scrollIntoView({ behavior: "smooth", block: "end" });
-  }, [chat.messages, chat.sending, open]);
+    if (!open) return;
+    const last = chat.messages[chat.messages.length - 1];
+    if (atBottomRef.current || last?.role === "user") scrollToBottom();
+  }, [chat.messages, chat.sending, open, scrollToBottom]);
+
+  const handleListScroll = () => {
+    const el = listRef.current;
+    if (!el) return;
+    const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
+    atBottomRef.current = nearBottom;
+    setShowScrollDown(!nearBottom);
+  };
 
   const latest = [...chat.messages].reverse().find((item) => item.role === "assistant" || item.role === "alert");
   const fresh = chat.messages.length === 1 && chat.messages[0].id === "welcome" && !chat.sending;
@@ -126,7 +161,11 @@ export function ChatbotWidget() {
               {fresh ? null : (
               <button
                 type="button"
-                onClick={chat.reset}
+                onClick={() => {
+                  if (chat.draftSummary || chat.messages.length > 2) setConfirmReset((current) => !current);
+                  else chat.reset();
+                }}
+                aria-expanded={confirmReset}
                 className="flex h-11 w-11 items-center justify-center rounded-xl text-white hover:bg-white/15 focus-visible:outline-2 focus-visible:outline-white"
                 aria-label="Bắt đầu cuộc trò chuyện mới"
                 title="Bắt đầu lại"
@@ -158,24 +197,62 @@ export function ChatbotWidget() {
 
           <ChatProgress summary={chat.draftSummary} disabled={chat.sending} onClear={chat.clearSelection} />
 
-          <div className="flex-1 space-y-3 overflow-x-hidden overflow-y-auto bg-[var(--public-canvas)] px-3 py-4" aria-live="polite">
-            {fresh ? (
-              <ChatWelcome actions={chat.messages[0].actions ?? []} disabled={!online} onPick={chat.pick} />
-            ) : chat.messages.map((item) => (
-              <ChatMessage
-                key={item.id}
-                message={item}
-                selectedSlotId={chat.draftSummary?.slot?.id}
-                disabled={chat.sending || !online}
-                isLatest={item.id === chat.messages[chat.messages.length - 1]?.id && !chat.sending}
-                onAction={chat.pick}
-                onRetry={chat.retry}
-                onRate={chat.rate}
-                contact={contact}
-              />
-            ))}
-            {chat.sending ? <ChatTyping text={chat.loadingText} /> : null}
-            <div ref={endRef} />
+          {confirmReset ? (
+            <div className="flex items-center justify-between gap-2 border-b border-[var(--public-border)] bg-[var(--public-primary-soft)] px-3 py-2 text-xs text-[var(--public-ink)]" role="status">
+              <span className="font-medium">Xóa cuộc trò chuyện và bản nháp hiện tại?</span>
+              <div className="flex shrink-0 items-center gap-1.5">
+                <button
+                  type="button"
+                  onClick={() => setConfirmReset(false)}
+                  className="min-h-8 rounded-lg border border-[var(--public-border)] bg-white px-2.5 font-medium text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]"
+                >
+                  Giữ lại
+                </button>
+                <button
+                  type="button"
+                  onClick={() => {
+                    setConfirmReset(false);
+                    chat.reset();
+                  }}
+                  className="min-h-8 rounded-lg bg-[var(--public-solid)] px-2.5 font-semibold text-white hover:opacity-95"
+                >
+                  Bắt đầu lại
+                </button>
+              </div>
+            </div>
+          ) : null}
+
+          <div className="relative flex min-h-0 flex-1 flex-col">
+            <div ref={listRef} onScroll={handleListScroll} className="flex-1 space-y-3 overflow-x-hidden overflow-y-auto bg-[var(--public-canvas)] px-3 py-4" aria-live="polite">
+              {fresh ? (
+                <ChatWelcome actions={chat.messages[0].actions ?? []} disabled={!online} onPick={chat.pick} />
+              ) : chat.messages.map((item) => (
+                <ChatMessage
+                  key={item.id}
+                  message={item}
+                  selectedSlotId={chat.draftSummary?.slot?.id}
+                  disabled={chat.sending || !online}
+                  isLatest={item.id === chat.messages[chat.messages.length - 1]?.id && !chat.sending}
+                  onAction={chat.pick}
+                  onRetry={chat.retry}
+                  onRate={chat.rate}
+                  contact={contact}
+                />
+              ))}
+              {chat.sending ? <ChatTyping text={chat.loadingText} /> : null}
+              <div ref={endRef} />
+            </div>
+            {showScrollDown && !fresh ? (
+              <button
+                type="button"
+                onClick={scrollToBottom}
+                className="absolute bottom-3 left-1/2 flex min-h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--public-border)] bg-white px-3 text-xs font-semibold text-[var(--public-primary)] shadow-md hover:bg-[var(--public-primary-soft)]"
+                aria-label="Cuộn xuống tin mới nhất"
+              >
+                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
+                Xuống mới nhất
+              </button>
+            ) : null}
           </div>
 
           <div className="border-t border-[var(--public-divider)] bg-white pt-2">
