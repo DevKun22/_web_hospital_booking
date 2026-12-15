@@ -1,4 +1,4 @@
-import type { Prisma } from "../../generated/prisma/client.js";
+import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
 import { allocateFefo, sellableQuantity, unbatchedQuantity } from "../utils/stockBatch.js";
@@ -127,24 +127,25 @@ class PharmacyDispenseService {
       );
     }
 
-    // Dược sĩ chỉ cấp đúng những dòng bác sĩ đã kê và đã thu tiền: hóa đơn đã thanh toán và mọi dòng sắp cấp đều có
-    // dòng tiền (trên hóa đơn chính hoặc hóa đơn bổ sung đã thu). Không có đường cấp trước khi thu tiền. Thuốc miễn
-    // phí hoặc ngoài danh mục thì không cần hóa đơn.
-    const coverage = await InvoiceMedicineService.medicineCoverage(prescriptionId);
-    if (!coverage.covered) {
-      throw new AppError(
-        coverage.invoiceStatus === null
-          ? "Chưa có hóa đơn cho lịch khám này. Cần lập hóa đơn và thu tiền thuốc trước khi cấp."
-          : coverage.invoiceStatus === "PAID"
-            ? "Tiền thuốc phát sinh sau khi thanh toán chưa được thu (hóa đơn bổ sung). Cần thu tiền trước khi cấp."
-            : "Hóa đơn chưa thanh toán. Cần thu tiền trước khi cấp thuốc.",
-        409,
-        "PAYMENT_REQUIRED",
-      );
-    }
-
     await prisma.$transaction(async (tx) => {
       await this.claimForDispense(tx, prescriptionId, input.note, actor);
+
+      // Dược sĩ chỉ cấp đúng những dòng bác sĩ đã kê và đã thu tiền: hóa đơn đã thanh toán và mọi dòng sắp cấp đều có
+      // dòng tiền (trên hóa đơn chính hoặc hóa đơn bổ sung đã thu). Không có đường cấp trước khi thu tiền. Thuốc miễn
+      // phí hoặc ngoài danh mục thì không cần hóa đơn.
+      const coverage = await InvoiceMedicineService.medicineCoverage(prescriptionId, [], tx);
+      if (!coverage.covered) {
+        throw new AppError(
+          coverage.invoiceStatus === null
+            ? "Chưa có hóa đơn cho lịch khám này. Cần lập hóa đơn và thu tiền thuốc trước khi cấp."
+            : coverage.invoiceStatus === "PAID"
+              ? "Tiền thuốc phát sinh sau khi thanh toán chưa được thu (hóa đơn bổ sung). Cần thu tiền trước khi cấp."
+              : "Hóa đơn chưa thanh toán. Cần thu tiền trước khi cấp thuốc.",
+          409,
+          "PAYMENT_REQUIRED",
+        );
+      }
+
 
       const prescription = await tx.prescription.findUniqueOrThrow({
         where: { id: prescriptionId },
@@ -288,6 +289,8 @@ class PharmacyDispenseService {
     actor: Actor,
   ): Promise<{ shortage: string | null; dispensedLines: number }> {
     let dispensedLines = 0;
+    // Cùng khóa với nhập và điều chỉnh kho trước khi đọc tồn tổng và các lô.
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Medicine" WHERE "id" = ${medicineId} FOR UPDATE`);
     const medicine = await tx.medicine.findUnique({
       where: { id: medicineId },
       select: { name: true, isActive: true },
