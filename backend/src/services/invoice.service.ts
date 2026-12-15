@@ -2,6 +2,7 @@ import { Prisma } from "../../generated/prisma/client.js";
 import { writeAppointmentLog } from "./appointmentLog.service.js";
 import type { InvoiceStatus, PaymentMethod } from "../../generated/prisma/enums.js";
 import { prisma } from "../config/prisma.js";
+import OutboxEventService from "./outboxEvent.service.js";
 import { getReminderDispatchConcurrency } from "../config/environment.js";
 import { AppError } from "../utils/appError.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
@@ -13,7 +14,7 @@ import PatientEventNotificationService from "./patientEventNotification.service.
 import { normalizeOptionalString } from "../utils/text.js";
 import { generateUniqueCode } from "../utils/uniqueCode.js";
 import { logger } from "../observability/logger.js";
-import InvoiceMedicineService from "./invoiceMedicine.service.js";
+
 import { buildInvoiceItems, calculateInsurance, type InsuranceInput } from "../utils/invoiceBilling.js";
 import { billableItemSelect, invoiceSelect, type InvoiceActor, type PayInvoiceInput } from "./invoice.shared.js";
 
@@ -502,10 +503,15 @@ class InvoiceService {
           tx,
         );
 
-      return { paidInvoice, notificationId: notification.id };
+      const medicineSync = await OutboxEventService.enqueueMedicineSync({
+        target: "APPOINTMENT", targetId: invoice.appointmentId,
+        ...(actorId ? { actor: { userId: actorId, role: "STAFF" } } : {}),
+        dedupeKey: `invoice:${id}:paid:medicine-sync`,
+      }, tx);
+      return { paidInvoice, notificationId: notification.id, medicineSyncId: medicineSync.id };
     });
 
-    await this.afterPaid(transition.paidInvoice.appointment.id, actorId ? { userId: actorId, role: "STAFF" } : undefined);
+    await this.afterPaid(transition.paidInvoice.appointment.id, transition.medicineSyncId);
     return transition.paidInvoice;
   }
 
@@ -513,8 +519,8 @@ class InvoiceService {
    * Việc tự động sau khi hóa đơn được thu (tiền mặt hoặc VNPay), mỗi việc độc lập và không làm hỏng việc thu tiền:
    * đơn phát hành lúc hóa đơn còn chờ thì nay tính thành hóa đơn bổ sung; hồ sơ đủ điều kiện thì tự công bố.
    */
-  async afterPaid(appointmentId: string, actor?: InvoiceActor) {
-    await InvoiceMedicineService.syncAppointmentMedicine(appointmentId, actor).catch((error) => {
+  async afterPaid(appointmentId: string, medicineSyncId: string) {
+    await OutboxEventService.dispatchById(medicineSyncId).catch((error) => {
       logger.error("[INVOICE_MEDICINE] cannot sync medicines after payment:", error);
     });
     await MedicalRecordService.publishWhenReady(appointmentId).catch((error) => {

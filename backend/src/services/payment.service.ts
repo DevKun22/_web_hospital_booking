@@ -5,6 +5,7 @@ import type {
   PaymentProvider,
 } from "../../generated/prisma/enums.js";
 import { prisma } from "../config/prisma.js";
+import OutboxEventService from "./outboxEvent.service.js";
 import { getReconciliationConcurrency } from "../config/environment.js";
 import { AppError } from "../utils/appError.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
@@ -408,7 +409,7 @@ class PaymentService {
     }
 
     const paidAt = new Date();
-    await prisma.$transaction(async (tx) => {
+    const medicineSync = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(
         Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${transaction.invoice.id} FOR UPDATE`,
       );
@@ -426,7 +427,7 @@ class PaymentService {
           rawResponse: safeResponse,
         },
       });
-      if (claimed.count !== 1) return { notificationId: null };
+      if (claimed.count !== 1) return null;
 
       const invoiceUpdated = await tx.invoice.updateMany({
         where: {
@@ -456,7 +457,7 @@ class PaymentService {
             "INVOICE_STATE_CONFLICT",
           );
         }
-        return { notificationId: null };
+        return null;
       }
 
       await writeAppointmentLog(tx, {
@@ -465,8 +466,7 @@ class PaymentService {
         note: `${input.providerLabel} xác nhận thanh toán · ${input.providerReference}`,
       });
 
-      const notification =
-        await PatientEventNotificationService.createPaymentSucceeded(
+      await PatientEventNotificationService.createPaymentSucceeded(
           {
             userId: transaction.invoice.patientId,
             invoiceId: transaction.invoice.id,
@@ -476,10 +476,13 @@ class PaymentService {
           },
           tx,
         );
-      return { notificationId: notification.id };
+      return OutboxEventService.enqueueMedicineSync({
+        target: "APPOINTMENT", targetId: transaction.invoice.appointment.id,
+        dedupeKey: `invoice:${transaction.invoice.id}:paid:medicine-sync`,
+      }, tx);
     });
 
-    await InvoiceService.afterPaid(transaction.invoice.appointment.id);
+    if (medicineSync) await InvoiceService.afterPaid(transaction.invoice.appointment.id, medicineSync.id);
     return this.getById(transaction.id, transaction.invoice.patientId);
   }
 
