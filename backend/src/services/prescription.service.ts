@@ -331,18 +331,18 @@ class PrescriptionService {
     }
 
     const transition = await prisma.$transaction(async (tx) => {
-      if (shortItems.length > 0) {
-        await tx.prescriptionItem.updateMany({
-          where: { id: { in: shortItems.map((item) => item.id) } },
-          data: { fulfillmentStatus: "OUT_OF_STOCK", fulfillmentNote: "Kho không đủ lúc kê đơn" },
-        });
-      }
       const claimed = await tx.prescription.updateMany({
         where: { id, status: "DRAFT" },
         data: { status: "ISSUED", issuedAt: new Date(), cancelledAt: null },
       });
       if (claimed.count !== 1) {
         throw new AppError("Đơn thuốc đã được xử lý, vui lòng tải lại.", 409, "PRESCRIPTION_STATE_CONFLICT");
+      }
+      if (shortItems.length > 0) {
+        await tx.prescriptionItem.updateMany({
+          where: { id: { in: shortItems.map((item) => item.id) } },
+          data: { fulfillmentStatus: "OUT_OF_STOCK", fulfillmentNote: "Kho không đủ lúc kê đơn" },
+        });
       }
       const updatedPrescription = await tx.prescription.findUniqueOrThrow({ where: { id }, select: prescriptionSelect });
       await logClinicalAction(tx, {
