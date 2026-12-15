@@ -6,6 +6,7 @@ import AuthSessionService from "../services/authSession.service.js";
 import { STAFF_ROLES, type PermissionCode } from "../config/permissions.js";
 import { roleHasAnyPermission } from "../services/rbac.service.js";
 import { logger } from "../observability/logger.js";
+import { AppError } from "../utils/appError.js";
 
 const DASHBOARD_ROLES: Role[] = [...STAFF_ROLES];
 const SLOW_AUTH_LOOKUP_MS = 100;
@@ -37,7 +38,15 @@ const createAuthDashboard =
       });
     }
 
-    const payload = verifyDashboardAccessToken(token);
+    let payload;
+    try {
+      payload = verifyDashboardAccessToken(token);
+    } catch {
+      return res.status(401).json({
+        success: false,
+        message: "Token không hợp lệ",
+      });
+    }
 
     const authLookupStartedAt = performance.now();
     const user = await AuthSessionService.getActiveDashboardIdentity({
@@ -71,11 +80,14 @@ const createAuthDashboard =
     };
 
     next();
-  } catch {
-    return res.status(401).json({
-      success: false,
-      message: "Token không hợp lệ",
-    });
+  } catch (error) {
+    if (error instanceof AppError && error.statusCode === 401) {
+      return res.status(401).json({
+        success: false,
+        message: "Token không hợp lệ",
+      });
+    }
+    next(error);
   }
 };
 
