@@ -36,8 +36,14 @@ class MedicalRecordsScreen extends ConsumerWidget {
         ],
       ),
       body: SafeArea(
-        child: state.isInitialLoading && !state.hasItems
+        child: (state.isInitialLoading || state.isRefreshing) && !state.hasItems
             ? const _MedicalRecordsLoading()
+            : !state.hasItems && state.error != null
+            ? AppListErrorState(
+                title: 'Chưa tải được kết quả khám',
+                message: state.error!.message,
+                onRetry: controller.refresh,
+              )
             : RefreshIndicator(
                 onRefresh: controller.refresh,
                 child: CustomScrollView(
@@ -64,6 +70,9 @@ class MedicalRecordsScreen extends ConsumerWidget {
                             AppErrorBanner(
                               error: state.error!,
                               onDismiss: controller.dismissError,
+                              onRetry: state.isRefreshing
+                                  ? null
+                                  : controller.refresh,
                             ),
                           ],
                           if (state.isRefreshing) ...[

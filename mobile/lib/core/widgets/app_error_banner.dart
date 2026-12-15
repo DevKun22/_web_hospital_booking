@@ -53,7 +53,7 @@ class AppErrorBanner extends ConsumerWidget {
                   ),
                 ),
               ),
-              if (connection && onRetry != null)
+              if (onRetry != null)
                 TextButton(
                   onPressed: onRetry,
                   style: TextButton.styleFrom(
