@@ -1,3 +1,4 @@
+import { z } from "zod";
 import { Prisma } from "../../generated/prisma/client.js";
 import {
   getOutboxDispatchBatchSize,
@@ -12,6 +13,16 @@ import AccountChangeNoticeService from "./accountChangeNotice.service.js";
 import AppointmentEmailService, { parseAppointmentEmailPayload, type AppointmentEmailPayload } from "./appointmentEmail.service.js";
 import type { AccountChangeKind } from "./emailTemplates/accountChange.template.js";
 import { logger } from "../observability/logger.js";
+import InvoiceMedicineService from "./invoiceMedicine.service.js";
+import type { InvoiceActor } from "./invoice.shared.js";
+import { signalWork } from "../utils/workSignal.js";
+
+const MEDICINE_SYNC = "MEDICINE_SYNC";
+const medicineSyncPayload = z.object({
+  target: z.enum(["PRESCRIPTION", "APPOINTMENT"]),
+  targetId: z.uuid(),
+  actor: z.object({ userId: z.uuid(), role: z.string().min(1) }).optional(),
+});
 
 type DatabaseClient = Prisma.TransactionClient | typeof prisma;
 
@@ -93,7 +104,27 @@ class OutboxEventService {
     });
   }
 
-  private async claimDue(limit: number, now: Date) {
+  enqueueMedicineSync(
+    input: { target: "PRESCRIPTION" | "APPOINTMENT"; targetId: string; actor?: InvoiceActor; dedupeKey: string },
+    client: DatabaseClient,
+  ) {
+    return client.outboxEvent.upsert({
+      where: { dedupeKey: input.dedupeKey },
+      update: {},
+      create: {
+        type: MEDICINE_SYNC,
+        dedupeKey: input.dedupeKey,
+        payload: {
+          target: input.target,
+          targetId: input.targetId,
+          ...(input.actor ? { actor: { userId: input.actor.userId, role: input.actor.role } } : {}),
+        },
+      },
+      select: { id: true },
+    });
+  }
+
+  private async claimDue(limit: number, now: Date, eventId?: string) {
     const leaseExpiredBefore = new Date(now.getTime() - getOutboxLeaseMs());
     return prisma.$transaction(async (tx) => {
       const events = await tx.$queryRaw<ClaimedOutboxEvent[]>(Prisma.sql`
@@ -103,6 +134,7 @@ class OutboxEventService {
           ("status" = 'PENDING' AND "availableAt" <= ${now})
           OR ("status" = 'PROCESSING' AND "lockedAt" <= ${leaseExpiredBefore})
         )
+        ${eventId ? Prisma.sql`AND "id" = ${eventId}` : Prisma.empty}
         ORDER BY "availableAt" ASC, "createdAt" ASC
         LIMIT ${limit}
         FOR UPDATE SKIP LOCKED
@@ -132,11 +164,28 @@ class OutboxEventService {
       await AppointmentEmailService.send(parseAppointmentEmailPayload(event.payload));
       return;
     }
+    if (event.type === MEDICINE_SYNC) {
+      const payload = medicineSyncPayload.parse(event.payload);
+      if (payload.target === "PRESCRIPTION") {
+        await InvoiceMedicineService.syncMedicineLines(payload.targetId, payload.actor);
+      } else {
+        await InvoiceMedicineService.syncAppointmentMedicine(payload.targetId, payload.actor);
+      }
+      return;
+    }
     throw new Error(`Unsupported outbox event type: ${event.type}`);
   }
 
   async dispatchDue(limit = getOutboxDispatchBatchSize(), now = new Date()) {
-    const events = await this.claimDue(Math.max(1, Math.min(limit, 200)), now);
+    return this.dispatchClaimed(await this.claimDue(Math.max(1, Math.min(limit, 200)), now), now);
+  }
+
+  async dispatchById(eventId: string, now = new Date()) {
+    signalWork("notifications");
+    return this.dispatchClaimed(await this.claimDue(1, now, eventId), now);
+  }
+
+  private async dispatchClaimed(events: ClaimedOutboxEvent[], now: Date) {
     const maxAttempts = getOutboxMaxAttempts();
     const results = await mapWithConcurrency(
       events,
