@@ -1,9 +1,9 @@
 import "server-only";
 
-import { cookies, headers } from "next/headers";
-import { buildWebDeviceName } from "@/lib/device-label";
+import { cookies } from "next/headers";
 import { NextResponse } from "next/server";
 import type { ApiEnvelope } from "@/lib/api-envelope";
+import { PATIENT_REFRESH_HEADER, PATIENT_REFRESH_REQUIRED } from "@/lib/patient-session-protocol";
 
 const API_BASE_URL = (
   process.env.INTERNAL_API_URL ||
@@ -15,7 +15,7 @@ const ACCESS_COOKIE = "hb_patient_access";
 const REFRESH_COOKIE = "hb_patient_refresh";
 const ACCESS_MAX_AGE = 15 * 60;
 
-type PatientSessionTokens = {
+export type PatientSessionTokens = {
   accessToken: string;
   refreshToken: string;
   refreshExpiresAt: string;
@@ -36,8 +36,8 @@ export function backendUrl(path: string) {
   return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 
-export async function backendRequest<T>(path: string, init: RequestInit = {}) {
-  const response = await fetch(backendUrl(path), {
+function fetchBackend(path: string, init: RequestInit = {}) {
+  return fetch(backendUrl(path), {
     ...init,
     cache: "no-store",
     headers: {
@@ -46,6 +46,10 @@ export async function backendRequest<T>(path: string, init: RequestInit = {}) {
       ...(init.headers || {}),
     },
   });
+}
+
+export async function backendRequest<T>(path: string, init: RequestInit = {}) {
+  const response = await fetchBackend(path, init);
   return { response, payload: await readJson<T>(response) };
 }
 
@@ -55,77 +59,30 @@ export async function hasPatientSessionCookie() {
   return Boolean(cookieStore.get(ACCESS_COOKIE)?.value || cookieStore.get(REFRESH_COOKIE)?.value);
 }
 
-export async function getAuthorizedPatientRequest<T>(
-  path: string,
-  init: RequestInit = {},
-) {
+const refreshRequired = () => NextResponse.json(
+  { success: false, code: PATIENT_REFRESH_REQUIRED, message: "Cần làm mới phiên đăng nhập." },
+  { status: 401, headers: { [PATIENT_REFRESH_HEADER]: "1", "Cache-Control": "no-store" } },
+);
+
+// Các yêu cầu đọc và ghi chỉ báo cần làm mới. Cookie chỉ được xoay ở tuyến làm mới riêng.
+export async function getAuthorizedPatientResponse(path: string, init: RequestInit = {}) {
   const cookieStore = await cookies();
-  let accessToken = cookieStore.get(ACCESS_COOKIE)?.value;
-  const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value;
-  let rotated: PatientSessionTokens | null = null;
-
-  const request = (token?: string) =>
-    backendRequest<T>(path, {
-      ...init,
-      headers: {
-        ...(init.headers || {}),
-        ...(token ? { Authorization: `Bearer ${token}` } : {}),
-      },
-    });
-
-  // Cookie access (15 phút) đã hết mà refresh còn: làm mới TRƯỚC khi gọi. Không vậy thì yêu cầu đi không có token; với API
-  // cho phép khách (chatbot) máy chủ trả 200 như khách nên không bao giờ có 401 để làm mới, người đang đăng nhập bị coi là khách.
-  const shouldRefreshFirst = !accessToken && Boolean(refreshToken);
-  let result = shouldRefreshFirst ? null : await request(accessToken);
-  if ((!result || result.response.status === 401) && refreshToken) {
-    const refresh = await backendRequest<PatientSessionTokens>("/auth/refresh", {
-      method: "POST",
-      body: JSON.stringify({
-        refreshToken,
-        platform: "web",
-        deviceName: buildWebDeviceName(await headers()),
-      }),
-    });
-
-    if (refresh.response.ok && refresh.payload?.data) {
-      rotated = refresh.payload.data;
-      accessToken = rotated.accessToken;
-      result = await request(accessToken);
-    } else if (!result) {
-      // Chưa gọi lần nào và làm mới thất bại: trả kết quả làm mới (401 khi phiên đã hết hẳn, 5xx khi lỗi tạm thời).
-      result = { response: refresh.response, payload: refresh.payload as ApiEnvelope<T> | null };
-    }
-  }
-
-  return { ...(result as NonNullable<typeof result>), rotated };
-}
-
-export async function getAuthorizedPatientRawRequest(path: string) {
-  const cookieStore = await cookies();
-  let accessToken = cookieStore.get(ACCESS_COOKIE)?.value;
-  const refreshToken = cookieStore.get(REFRESH_COOKIE)?.value;
-  let rotated: PatientSessionTokens | null = null;
-  const request = (token?: string) => fetch(backendUrl(path), {
-    cache: "no-store",
+  const accessToken = cookieStore.get(ACCESS_COOKIE)?.value;
+  const canRefresh = Boolean(cookieStore.get(REFRESH_COOKIE)?.value);
+  if (!accessToken && canRefresh) return refreshRequired();
+  const response = await fetchBackend(path, {
+    ...init,
     headers: {
-      Accept: "application/pdf,image/*,application/octet-stream",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      ...init.headers,
+      ...(accessToken ? { Authorization: `Bearer ${accessToken}` } : {}),
     },
   });
+  return response.status === 401 && canRefresh ? refreshRequired() : response;
+}
 
-  let response = await request(accessToken);
-  if (response.status === 401 && refreshToken) {
-    const refresh = await backendRequest<PatientSessionTokens>("/auth/refresh", {
-      method: "POST",
-      body: JSON.stringify({ refreshToken, platform: "web", deviceName: buildWebDeviceName(await headers()) }),
-    });
-    if (refresh.response.ok && refresh.payload?.data) {
-      rotated = refresh.payload.data;
-      accessToken = rotated.accessToken;
-      response = await request(accessToken);
-    }
-  }
-  return { response, rotated };
+export async function getAuthorizedPatientRequest<T>(path: string, init?: RequestInit) {
+  const response = await getAuthorizedPatientResponse(path, init);
+  return { response, payload: await readJson<T>(response) };
 }
 
 export function setPatientSessionCookies(

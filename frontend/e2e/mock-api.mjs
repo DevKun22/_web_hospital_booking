@@ -32,7 +32,8 @@ const dayFromNow = (offset) => {
   return base.toISOString().slice(0, 10);
 };
 
-const state = { createMode: "ok-self", calls: { create: 0, slots: 0, dates: 0 } };
+const emptyCalls = () => ({ create: 0, slots: 0, dates: 0, refresh: 0 });
+const state = { createMode: "ok-self", refreshMode: "ok", calls: emptyCalls() };
 
 const slot = (id, date, start, end) => ({ id, date: `${date}T00:00:00.000Z`, startTime: start, endTime: end });
 
@@ -78,7 +79,8 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/__control" && req.method === "POST") {
     const body = JSON.parse((await readBody(req)) || "{}");
     if (body.createMode) state.createMode = body.createMode;
-    if (body.reset) state.calls = { create: 0, slots: 0, dates: 0 };
+    if (body.refreshMode) state.refreshMode = body.refreshMode;
+    if (body.reset) state.calls = emptyCalls();
     return reply(200, { success: true, state });
   }
   if (url.pathname === "/__state") return reply(200, { success: true, state });
@@ -114,14 +116,34 @@ const server = http.createServer(async (req, res) => {
       return reply(200, { success: true, data: [slot("slot-0800", date, "08:00", "08:30"), slot("slot-0830", date, "08:30", "09:00")] });
     }
     if (route === "/me") {
-      if (!(req.headers.authorization || "").startsWith("Bearer ")) return reply(401, { success: false, message: "Vui lòng đăng nhập" });
+      if (!req.headers.authorization || req.headers.authorization === "Bearer e2e-expired-access") return reply(401, { success: false, message: "Vui lòng đăng nhập" });
       return reply(200, { success: true, data: user });
+    }
+    if (/^\/me\/medical-records\/[^/]+\/file$/.test(route)) {
+      if (req.headers.authorization !== "Bearer e2e-renewed-access") return reply(401, { success: false, message: "Vui lòng đăng nhập" });
+      res.writeHead(200, { "Content-Type": "text/plain", "Content-Disposition": 'inline; filename="ket-qua-thu.txt"' });
+      return res.end("Tep ket qua thu nghiem");
+    }
+    if (["/me/appointments", "/me/invoices", "/me/medical-records"].includes(route)) {
+      if (!req.headers.authorization || req.headers.authorization === "Bearer e2e-expired-access") return reply(401, { success: false, message: "Vui lòng đăng nhập" });
+      return reply(200, { success: true, data: [], meta: { page: 1, limit: 50, totalPages: 0, total: 0, hasNextPage: false } });
     }
     if (route === "/me/dependents") return reply(200, { success: true, data: [] });
     const detail = route.match(/^\/me\/appointments\/([0-9a-f-]{36})$/);
     if (detail) return reply(200, { success: true, data: portalAppointment(detail[1]) });
     if (route === "/me/notifications/unread-count") return reply(200, { success: true, data: { unreadCount: 0 } });
     return reply(404, { success: false, message: `Mock API chưa có ${route}` });
+  }
+
+  if (req.method === "POST" && route === "/auth/refresh") {
+    const { refreshToken } = JSON.parse((await readBody(req)) || "{}");
+    state.calls.refresh += 1;
+    if (state.refreshMode === "unavailable") return reply(503, { success: false, message: "Chưa thể làm mới phiên" });
+    if (state.refreshMode === "expired" || refreshToken !== "e2e-refresh-token") return reply(401, { success: false, message: "Phiên đã hết hạn" });
+    return reply(200, { success: true, data: {
+      accessToken: "e2e-renewed-access", refreshToken: "e2e-renewed-refresh",
+      refreshExpiresAt: new Date(Date.now() + 3_600_000).toISOString(), user,
+    } });
   }
 
   if (req.method === "POST" && /^\/appointments\/[^/]+\/verify-otp$/.test(route)) {
