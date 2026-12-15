@@ -1,20 +1,20 @@
 # DevKunCare Mobile
 
-Ứng dụng Flutter dành cho bệnh nhân, dùng chung API `/api/v1` với hệ thống web.
+Ứng dụng Flutter dành cho người khám và khách vãng lai, dùng chung API `/api/v1` với hệ thống web.
 
 ## Phạm vi Phase 2
 
 - Khung ứng dụng Android theo feature, Riverpod và GoRouter.
-- Đăng nhập bệnh nhân bằng OTP theo contract của backend Phase 1.
+- Người khám đăng nhập bằng OTP theo API của backend Phase 1.
 - Access token chỉ giữ trong RAM; refresh token và mã thiết bị lưu bằng secure storage.
 - Tự refresh khi API trả `401`, chỉ cho phép một refresh chạy tại cùng thời điểm và thử lại request đúng một lần.
 - Phân biệt lỗi xác thực, validation, rate limit, mạng và timeout; giữ `requestId` để hỗ trợ tra log.
 - Design system Calm Care với màu teal, trạng thái dùng chung và các component nền.
-- Màn Welcome chỉ xuất hiện ở lần mở đầu tiên; người dùng có thể đặt lịch hoặc khám phá dịch vụ mà chưa cần tài khoản.
-- Router tách route công khai và route bệnh nhân; sau OTP quay lại đúng tính năng đã yêu cầu.
+- Màn Welcome chỉ xuất hiện ở lần mở đầu tiên. Khách vãng lai có thể đặt lịch hoặc khám phá dịch vụ.
+- Router tách các route công khai và các route yêu cầu đăng nhập. Sau khi xác thực OTP, người khám quay lại tính năng đã chọn.
 - Có profile chạy development/production và quality gate trong CI.
 
-Home đã đồng bộ banner, danh mục công khai và cho phép từng phần tiếp tục hoạt động khi một API tạm lỗi. Luồng đặt lịch, lịch hẹn, hồ sơ bệnh nhân, kết quả khám, đơn thuốc, hóa đơn và chatbot đã dùng chung API v1 với web.
+Home đã đồng bộ banner, danh mục công khai và cho phép từng phần tiếp tục hoạt động khi một API tạm lỗi. Luồng đặt lịch, lịch hẹn, hồ sơ người khám, kết quả khám, đơn thuốc, hóa đơn và chatbot đã dùng chung API v1 với web.
 
 Thông báo trong ứng dụng theo dõi đầy đủ vòng đời lịch khám: xác nhận, đổi lịch,
 nhắc lịch, check-in, đang khám, hoàn thành, hủy và không đến; ngoài ra còn có
@@ -39,7 +39,7 @@ thiết bị/backend.
 - Tạo hồ sơ mới bắt buộc xác nhận quyền quản lý/đặt lịch. Hồ sơ đã lưu trữ không dùng cho lịch mới nhưng các lịch và kết quả cũ vẫn được giữ; tạo lại cùng CCCD sẽ khôi phục đúng hồ sơ cũ.
 - Khi đặt lịch, người dùng chọn **Bản thân** hoặc một hồ sơ người thân. Backend luôn lấy thông tin người được khám từ hồ sơ thuộc chính tài khoản, không tin dữ liệu định danh do client tự gửi.
 - `patientId` tiếp tục là chủ tài khoản để quản lý quyền xem, OTP, thông báo và liên hệ; `dependentProfileId` tách người thực sự đến khám. Danh sách lịch, hồ sơ khám, đơn thuốc và hóa đơn đều hiển thị rõ người được khám.
-- Khách chưa đăng nhập vẫn đặt được cho bản thân; đặt cho người thân yêu cầu đăng nhập để kiểm tra ownership.
+- Khách vãng lai có thể đặt lịch cho bản thân. Đặt lịch cho người thân yêu cầu đăng nhập để xác nhận quyền quản lý hồ sơ.
 
 ## Chatbot mobile
 
@@ -51,7 +51,7 @@ thiết bị/backend.
 
 ## Quy tắc hiển thị thông báo xác thực
 
-- Không có refresh token là trạng thái khách bình thường, không hiển thị lỗi.
+- Không có refresh token là trạng thái bình thường khi chưa đăng nhập, không hiển thị lỗi.
 - Lỗi gửi OTP chỉ hiển thị ở màn đăng nhập; lỗi xác minh OTP chỉ hiển thị ở màn nhập OTP.
 - Lỗi mạng khi khôi phục phiên là lỗi chặn luồng và hiển thị tại Splash kèm hành động thử lại.
 - Lỗi gửi/xác minh OTP không xuất hiện trên Trang chủ. Phiên hết hạn hoặc bị thu hồi vẫn được thông báo tại Trang chủ hoặc màn đăng nhập và cho phép người dùng đóng.

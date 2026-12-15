@@ -7,7 +7,7 @@ const doctor = async () => dashboardHeaders(await authCookie(fixture.doctorOneUs
 
 const draft = {
   bio: "Tiểu sử do bác sĩ soạn",
-  motto: "Tận tâm với người bệnh",
+  motto: "Tận tâm trong từng buổi khám",
   careerTimeline: [{ period: "2010-2015", place: "Bệnh viện A", role: "Bác sĩ điều trị" }],
   memberships: ["Hội Tim mạch"],
   expertise: ["Siêu âm tim", "Tăng huyết áp"],

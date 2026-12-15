@@ -4,14 +4,14 @@ enum AppointmentStatus {
   PENDING_OTP // Đã tạo lịch nhưng chưa xác thực OTP
   PENDING_CONFIRM // Đã xác thực OTP, chờ nhân viên/bác sĩ xác nhận
   CONFIRMED // Đã xác nhận lịch khám
-  CHECKED_IN // Bệnh nhân đã đến/check-in
+  CHECKED_IN // Đã tiếp đón
   IN_PROGRESS // Đang khám
   COMPLETED // Đã khám xong
   RESCHEDULED // Đã được dời lịch
-  CANCELLED_BY_PATIENT // Bệnh nhân hủy
+  CANCELLED_BY_PATIENT // Người đặt lịch hủy
   CANCELLED_BY_DOCTOR // Bác sĩ hủy
   CANCELLED_BY_ADMIN // Admin/Staff hủy
-  NO_SHOW // Bệnh nhân không đến
+  NO_SHOW // Vắng mặt
 }
 
 model Appointment {

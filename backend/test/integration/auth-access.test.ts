@@ -1108,7 +1108,7 @@ test("doctors upload private result files; content, size and role are enforced e
     assert.deepEqual(destroyed, []);
     assert.ok(await prisma.mediaAsset.findUnique({ where: { id: orphan.id } }));
 
-    // Bệnh nhân chỉ xem được sau khi công bố, qua cổng của mình: backend tự ký đường dẫn riêng tư,
+    // Người khám chỉ xem được sau khi công bố, qua cổng của mình: backend tự ký đường dẫn riêng tư,
     // trả đúng loại tệp và đuôi .pdf dù nơi lưu trả octet-stream.
     await prisma.medicalRecord.update({
       where: { id: record.id },
