@@ -10,7 +10,8 @@ import {
   useState,
 } from "react";
 import { usePathname, useRouter } from "next/navigation";
-import { apiRequest, AUTH_EXPIRED_EVENT } from "@/lib/api";
+import { useQueryClient } from "@tanstack/react-query";
+import { ApiError, apiRequest, AUTH_EXPIRED_EVENT, cancelDashboardRequests } from "@/lib/api";
 import type { DashboardUser } from "@/lib/types";
 
 type LoginResult = {
@@ -33,6 +34,7 @@ type VerifyResult = {
 type AuthContextValue = {
   user: DashboardUser | null;
   loading: boolean;
+  sessionUnavailable: boolean;
   refreshUser: () => Promise<DashboardUser | null>;
   login: (email: string, password: string) => Promise<LoginResult>;
   verifyOtp: (challengeId: string, otp: string) => Promise<VerifyResult>;
@@ -44,10 +46,37 @@ const AuthContext = createContext<AuthContextValue | null>(null);
 export function AuthProvider({ children }: { children: React.ReactNode }) {
   const router = useRouter();
   const pathname = usePathname();
+  const queryClient = useQueryClient();
   const [user, setUser] = useState<DashboardUser | null>(null);
   const [loading, setLoading] = useState(true);
+  const [sessionUnavailable, setSessionUnavailable] = useState(false);
+  const userRef = useRef<DashboardUser | null>(null);
+  const sessionCheck = useRef(0);
 
-  const refreshUser = useCallback(async () => {
+  const clearDashboardData = useCallback(() => {
+    cancelDashboardRequests();
+    const dashboard = { queryKey: ["dashboard"] };
+    void queryClient.cancelQueries(dashboard, { revert: false });
+    queryClient.removeQueries(dashboard);
+  }, [queryClient]);
+
+  const updateUser = useCallback((next: DashboardUser | null) => {
+    if (userRef.current?.id !== next?.id) clearDashboardData();
+    userRef.current = next;
+    setUser(next);
+  }, [clearDashboardData]);
+
+  const endSession = useCallback(() => {
+    sessionCheck.current += 1;
+    if (!userRef.current) clearDashboardData();
+    updateUser(null);
+    setSessionUnavailable(false);
+    setLoading(false);
+  }, [clearDashboardData, updateUser]);
+
+  const checkSession = useCallback(async (verifiedUser?: DashboardUser) => {
+    const check = ++sessionCheck.current;
+    setLoading(true);
     try {
       const currentUser = await apiRequest<DashboardUser>(
         "/auth/dashboard/me",
@@ -55,20 +84,28 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
           suppressAuthExpired: true,
         },
       );
-      setUser(currentUser);
+      if (check !== sessionCheck.current) return null;
+      if (!currentUser?.id) throw new Error("Thiếu thông tin tài khoản.");
+      updateUser(currentUser);
+      setSessionUnavailable(false);
       return currentUser;
-    } catch {
-      setUser(null);
-      return null;
+    } catch (error) {
+      if (check !== sessionCheck.current) return null;
+      if (error instanceof ApiError && [401, 403].includes(error.status)) {
+        const hadSession = Boolean(userRef.current);
+        endSession();
+        if (hadSession) router.replace("/login?expired=1");
+        return null;
+      }
+      if (verifiedUser) updateUser(verifiedUser);
+      setSessionUnavailable(true);
+      return userRef.current;
     } finally {
-      setLoading(false);
+      if (check === sessionCheck.current) setLoading(false);
     }
-  }, []);
+  }, [endSession, router, updateUser]);
 
-  const userRef = useRef<DashboardUser | null>(null);
-  useEffect(() => {
-    userRef.current = user;
-  }, [user]);
+  const refreshUser = useCallback(() => checkSession(), [checkSession]);
 
   // Phiên chỉ cần kiểm tra khi bước vào khu đăng nhập/quản trị, không phải ở mỗi lần đổi mục.
   // Gọi lại theo từng đường dẫn làm khung quản trị bị thay bằng màn hình tải sau mỗi lần bấm.
@@ -82,8 +119,6 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
         return;
       }
 
-      // Đã có người dùng thì làm mới ngầm, giữ nguyên giao diện đang hiển thị.
-      if (!userRef.current) setLoading(true);
       void refreshUser();
     }, 0);
 
@@ -92,8 +127,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
   useEffect(() => {
     const handleAuthExpired = () => {
-      setUser(null);
-      setLoading(false);
+      endSession();
       router.replace("/login?expired=1");
     };
 
@@ -101,7 +135,7 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
 
     return () =>
       window.removeEventListener(AUTH_EXPIRED_EVENT, handleAuthExpired);
-  }, [router]);
+  }, [endSession, router]);
 
   const login = useCallback((email: string, password: string) => {
     return apiRequest<LoginResult>("/auth/dashboard/login", {
@@ -120,22 +154,23 @@ export function AuthProvider({ children }: { children: React.ReactNode }) {
     );
     // Phản hồi xác thực chưa có danh sách quyền (chỉ /auth/dashboard/me có): nạp lại người dùng đầy đủ
     // ngay để sidebar hiện đúng các mục thay vì chỉ "Tổng quan" cho tới khi tải lại trang.
-    const fullUser = await refreshUser();
-    if (!fullUser) setUser(result.user);
+    clearDashboardData();
+    const fullUser = await checkSession(result.user);
+    if (!fullUser) throw new ApiError("Phiên đăng nhập đã hết hạn. Vui lòng thử lại.", 401);
     return result;
-  }, [refreshUser]);
+  }, [checkSession, clearDashboardData]);
 
   const logout = useCallback(async () => {
+    endSession();
     await apiRequest<void>("/auth/dashboard/logout", { method: "POST" }).catch(
       () => undefined,
     );
-    setUser(null);
     router.replace("/login");
-  }, [router]);
+  }, [endSession, router]);
 
   const value = useMemo(
-    () => ({ user, loading, refreshUser, login, verifyOtp, logout }),
-    [user, loading, refreshUser, login, verifyOtp, logout],
+    () => ({ user, loading, sessionUnavailable, refreshUser, login, verifyOtp, logout }),
+    [user, loading, sessionUnavailable, refreshUser, login, verifyOtp, logout],
   );
 
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;
