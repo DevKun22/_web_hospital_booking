@@ -1,5 +1,6 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
+import OutboxEventService from "./outboxEvent.service.js";
 import { AppError } from "../utils/appError.js";
 import { allocateFefo, sellableQuantity, unbatchedQuantity } from "../utils/stockBatch.js";
 import { logger } from "../observability/logger.js";
@@ -127,7 +128,7 @@ class PharmacyDispenseService {
       );
     }
 
-    await prisma.$transaction(async (tx) => {
+    const medicineSync = await prisma.$transaction(async (tx) => {
       await this.claimForDispense(tx, prescriptionId, input.note, actor);
 
       // Dược sĩ chỉ cấp đúng những dòng bác sĩ đã kê và đã thu tiền: hóa đơn đã thanh toán và mọi dòng sắp cấp đều có
@@ -208,10 +209,13 @@ class PharmacyDispenseService {
           tx,
         );
       }
+      return OutboxEventService.enqueueMedicineSync({
+        target: "PRESCRIPTION", targetId: prescriptionId, actor,
+        dedupeKey: `prescription:${prescriptionId}:dispensed:medicine-sync`,
+      }, tx);
     });
 
-    // Tiền thuốc vào hóa đơn chưa thanh toán (nếu có). Lỗi ở đây không được làm hỏng việc cấp thuốc đã hoàn tất.
-    await InvoiceMedicineService.syncMedicineLines(prescriptionId, actor).catch((error) => {
+    await OutboxEventService.dispatchById(medicineSync.id).catch((error) => {
       logger.error("[INVOICE_MEDICINE] cannot add dispensed medicines to invoice:", error);
     });
     await PharmacyService.notifyStockAlerts();
