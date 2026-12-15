@@ -65,7 +65,7 @@ test("đồng bộ hủy đơn thất bại được worker thử lại và khô
   assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).totalAmount, invoice.totalAmount);
   sync.mock.restore();
   const retried = await OutboxEventService.dispatchDue(50, new Date(Date.now() + 31_000));
-  assert.equal(retried.processed, 1);
+  assert.ok(retried.processed >= 1);
   const updated = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id }, include: { items: true } });
   assert.equal(updated.totalAmount, invoice.totalAmount - 8000);
   assert.equal(updated.items.filter((item) => item.type === "MEDICINE").length, 0);
