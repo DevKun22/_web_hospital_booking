@@ -119,9 +119,9 @@ test("dựng đoạn tri thức: đủ thông tin nghiệp vụ và băm ổn đ
   assert.match(dept.content, /sốt, ho/);
   assert.equal(dept.url, "/chuyen-khoa/khoa-nhi");
 
-  const doctor = doctorDoc({ id: "x", slug: "nguyen-minh-hung", title: "BS.CKII", specialization: "Nội tim mạch", bio: null, motto: "Tận tâm với người bệnh", careerTimeline: [{ period: "2010-2015", place: "Bệnh viện A", role: "Bác sĩ điều trị" }], memberships: ["Hội Tim mạch"], expertise: ["Siêu âm tim"], experience: 18, consultationFee: 200000, user: { fullName: "Nguyễn Minh Hùng" }, department: { name: "Khoa tổng quát" } });
+  const doctor = doctorDoc({ id: "x", slug: "nguyen-minh-hung", title: "BS.CKII", specialization: "Nội tim mạch", bio: null, motto: "Tận tâm trong từng buổi khám", careerTimeline: [{ period: "2010-2015", place: "Bệnh viện A", role: "Bác sĩ điều trị" }], memberships: ["Hội Tim mạch"], expertise: ["Siêu âm tim"], experience: 18, consultationFee: 200000, user: { fullName: "Nguyễn Minh Hùng" }, department: { name: "Khoa tổng quát" } });
   assert.equal(doctor.title, "BS.CKII Nguyễn Minh Hùng");
-  assert.match(doctor.content, /Tận tâm với người bệnh/);
+  assert.match(doctor.content, /Tận tâm trong từng buổi khám/);
   assert.match(doctor.content, /2010-2015 Bệnh viện A \(Bác sĩ điều trị\)/);
   assert.match(doctor.content, /Hội Tim mạch/);
   assert.match(doctor.content, /Siêu âm tim/);

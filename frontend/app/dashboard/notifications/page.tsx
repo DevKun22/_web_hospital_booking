@@ -68,8 +68,8 @@ type CreateResult = { recipientCount: number; publishedAt: string | null };
 
 const audienceLabels: Record<AnnouncementAudience, string> = {
   ALL_PATIENTS: "Tất cả người khám đang hoạt động",
-  UPCOMING_APPOINTMENTS: "Người bệnh có lịch khám sắp tới",
-  DEPARTMENT_APPOINTMENTS: "Người bệnh có lịch sắp tới theo chuyên khoa",
+  UPCOMING_APPOINTMENTS: "Người khám có lịch khám sắp tới",
+  DEPARTMENT_APPOINTMENTS: "Người khám có lịch sắp tới theo chuyên khoa",
   ALL_STAFF: "Tất cả nhân sự cơ sở khám",
   ROLE_DOCTOR: "Chỉ bác sĩ",
   ROLE_PHARMACIST: "Chỉ dược sĩ",
