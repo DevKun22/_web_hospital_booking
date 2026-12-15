@@ -106,6 +106,39 @@ after(async () => {
   await http.close();
 });
 
+test("dashboard keeps session cookies on temporary auth failures", async (t) => {
+  const { default: authSessions } = await import("../../src/services/authSession.service.js");
+  const { default: dashboardAuth } = await import("../../src/services/dashboardAuth.service.js");
+  const { generateDashboardAccessToken } = await import("../../src/utils/jwt.js");
+  const { AppError } = await import("../../src/utils/appError.js");
+  const unavailable = () => { throw new Error("Database unavailable"); };
+  t.mock.method(authSessions, "getActiveDashboardIdentity", unavailable);
+  const refresh = t.mock.method(dashboardAuth, "refreshSession", unavailable);
+  const token = generateDashboardAccessToken(
+    { userId: "test-staff", role: "STAFF", sessionId: "test-session" },
+    "5m",
+  );
+  const me = await http.request("/api/v1/auth/dashboard/me", {
+    headers: { Cookie: `dashboard_token=${token}` },
+  });
+  assert.equal(me.status, 500);
+
+  const refreshRequest = () => http.request("/api/v1/auth/dashboard/refresh", {
+    method: "POST",
+    headers: { Cookie: "dashboard_refresh_token=test", "X-Hospital-Dashboard-Request": "1" },
+  });
+  const temporary = await refreshRequest();
+  assert.equal(temporary.status, 500);
+  assert.deepEqual(temporary.headers.getSetCookie(), []);
+
+  refresh.mock.mockImplementation(() => { throw new AppError("Phiên đã hết hạn", 401); });
+  const expired = await refreshRequest();
+  assert.equal(expired.status, 401);
+  const cookies = expired.headers.getSetCookie();
+  assert.ok(cookies.some((cookie) => cookie.startsWith("dashboard_token=;")));
+  assert.ok(cookies.some((cookie) => cookie.startsWith("dashboard_refresh_token=;")));
+});
+
 test("health routes can be imported without opening the production port", async () => {
   const root = await http.request("/");
   const health = await http.request("/health");
