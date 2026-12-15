@@ -388,7 +388,7 @@ class AppListErrorState extends StatelessWidget {
   Widget build(BuildContext context) => Semantics(
     liveRegion: true,
     child: AppEmptyState(
-      icon: Icons.error_outline,
+      icon: Icons.report_problem_outlined,
       title: title,
       message: message,
       action: FilledButton.icon(
