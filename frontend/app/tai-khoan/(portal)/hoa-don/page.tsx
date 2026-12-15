@@ -1,10 +1,11 @@
 "use client";
 
 import Link from "next/link";
+import { shouldRetryQuery } from "@/lib/query-retry";
 import { useMemo, useState } from "react";
 import { PersonFilter, usePersonFilter } from "@/components/patient/person-filter";
 import { PersonName } from "@/components/patient/person-tag";
-import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading } from "@/components/patient/patient-page-ui";
+import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading, PatientRefreshButton } from "@/components/patient/patient-page-ui";
 import { usePatientInvoices } from "@/features/portal/hooks";
 import { formatMoney, formatShortDate } from "@/lib/format";
 import type { PatientInvoice } from "@/lib/patient-portal-types";
@@ -26,6 +27,7 @@ const personName = (invoice: PatientInvoice) => invoice.appointment.patientName 
 export default function PatientInvoicesPage() {
   const [tab, setTab] = useState<Tab>("pending");
   const query = usePatientInvoices();
+  const refreshFailed = query.isError && query.data !== undefined && shouldRetryQuery(0, query.error);
   const invoices = useMemo(() => query.data ?? [], [query.data]);
 
   const pending = invoices.filter((invoice) => tabOf(invoice) === "pending");
@@ -36,12 +38,16 @@ export default function PatientInvoicesPage() {
 
   return (
     <div className="space-y-5">
-      <PatientPageHeader title="Hóa đơn" description="Chi phí và thanh toán của từng lần khám." />
+      <PatientPageHeader title="Hóa đơn" description="Chi phí và thanh toán của từng lần khám." action={<PatientRefreshButton refreshing={query.isFetching} onRefresh={() => query.refetch()} />} />
+
+      {refreshFailed ? (
+        <PatientPageError hasData message={query.error instanceof Error ? query.error.message : "Vui lòng thử lại."} onRetry={() => query.refetch()} retrying={query.isFetching} />
+      ) : null}
 
       {query.isLoading ? (
         <PatientPageLoading />
-      ) : query.isError || !query.data ? (
-        <PatientPageError message={query.error instanceof Error ? query.error.message : "Không tải được hóa đơn."} onRetry={() => query.refetch()} />
+      ) : (query.isError && !refreshFailed) || !query.data ? (
+        <PatientPageError message={query.error instanceof Error ? query.error.message : "Không tải được hóa đơn."} onRetry={() => query.refetch()} retrying={query.isFetching} />
       ) : invoices.length === 0 ? (
         <PatientEmptyState title="Chưa có hóa đơn" description="Hóa đơn xuất hiện sau khi cơ sở khám lập chi phí cho lần khám." />
       ) : (
