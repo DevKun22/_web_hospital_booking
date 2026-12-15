@@ -31,7 +31,10 @@ test("hủy đơn với trạng thái cũ không thể hủy đơn vừa đượ
   const read = deferred();
   const resume = deferred();
   let intercepted = false;
-  t.mock.method(prisma.prescription, "findUnique", async (args: Parameters<typeof original>[0]) => {
+  const delegate = prisma.prescription;
+  const previous = delegate.findUnique;
+  t.after(() => { delegate.findUnique = previous; });
+  delegate.findUnique = (async (args: Parameters<typeof original>[0]) => {
     const result = await original(args);
     if (!intercepted && args.where.id === prescription.id && args.select?.dispenseStatus) {
       intercepted = true;
@@ -39,7 +42,7 @@ test("hủy đơn với trạng thái cũ không thể hủy đơn vừa đượ
       await resume.promise;
     }
     return result;
-  });
+  }) as unknown as typeof delegate.findUnique;
   const cancellation = assert.rejects(
     PrescriptionService.cancel(prescription.id, { userId: fixture.doctorOneUser.id, role: "DOCTOR" }),
     (error: { statusCode?: number }) => error.statusCode === 409,
@@ -70,7 +73,10 @@ test("đồng bộ đang chờ phải đọc lại đơn đã hủy để không
   const read = deferred();
   const resume = deferred();
   let intercepted = false;
-  t.mock.method(prisma.invoice, "findUnique", async (args: Parameters<typeof original>[0]) => {
+  const delegate = prisma.invoice;
+  const previous = delegate.findUnique;
+  t.after(() => { delegate.findUnique = previous; });
+  delegate.findUnique = (async (args: Parameters<typeof original>[0]) => {
     const result = await original(args);
     if (!intercepted && args.where.appointmentId === appointment.id) {
       intercepted = true;
@@ -78,7 +84,7 @@ test("đồng bộ đang chờ phải đọc lại đơn đã hủy để không
       await resume.promise;
     }
     return result;
-  });
+  }) as unknown as typeof delegate.findUnique;
   const syncing = InvoiceMedicineService.syncMedicineLines(prescription.id);
   await read.promise;
   try {
@@ -118,12 +124,15 @@ test("xử lý dòng thuốc với trạng thái cũ bị từ chối sau khi đ
   const original = prisma.prescriptionItem.findFirst.bind(prisma.prescriptionItem);
   const read = deferred();
   const resume = deferred();
-  t.mock.method(prisma.prescriptionItem, "findFirst", async (args: Parameters<typeof original>[0]) => {
+  const delegate = prisma.prescriptionItem;
+  const previous = delegate.findFirst;
+  t.after(() => { delegate.findFirst = previous; });
+  delegate.findFirst = (async (args: Parameters<typeof original>[0]) => {
     const result = await original(args);
     read.resolve();
     await resume.promise;
     return result;
-  });
+  }) as unknown as typeof delegate.findFirst;
   const actor = { userId: fixture.doctorOneUser.id, role: "DOCTOR" as const };
   const resolving = assert.rejects(
     PrescriptionService.resolveItem(prescription.id, prescription.items[0].id, { status: "OUTSIDE" }, actor),
