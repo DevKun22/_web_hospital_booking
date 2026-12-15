@@ -4,7 +4,7 @@ import { ChevronLeft, ChevronRight, RotateCcw, Search, X } from "lucide-react";
 import type { FormEvent, ReactNode } from "react";
 import { FLAT_SEARCH_BUTTON_CLASS, FLAT_SEARCH_INPUT_CLASS } from "@/components/public/chip-styles";
 
-// Thanh lọc phẳng: không hộp viền. Một hàng gồm ô tìm (Enter hoặc nút kính lúp để tìm) và các ô chọn, bên dưới là hàng chip;
+// Tìm kiếm nguyên hàng ở mobile/tablet; desktop đủ rộng mới đặt cạnh nhóm bộ lọc. Các ô chọn tự xuống hàng, không ép ô tìm co lại;
 // "Xóa lọc" chỉ hiện khi đang có lọc hoặc đang gõ từ khóa.
 export function PublicCatalogSearch({
   value,
@@ -35,8 +35,8 @@ export function PublicCatalogSearch({
 
   return (
     <div className="space-y-3">
-      <form onSubmit={submit} role="search" className="flex flex-col gap-2 sm:flex-row sm:items-center">
-        <label className="relative min-w-0 flex-1">
+      <form onSubmit={submit} role="search" className="grid gap-2 xl:grid-cols-[minmax(20rem,1fr)_auto] xl:items-center">
+        <label className="relative block min-w-0">
           <span className="sr-only">Từ khóa tìm kiếm</span>
           <input
             value={value}
@@ -63,7 +63,11 @@ export function PublicCatalogSearch({
             <Search className="h-4 w-4" aria-hidden="true" />
           </button>
         </label>
-        {controls}
+        {controls ? (
+          <div className="grid min-w-0 gap-2 sm:grid-cols-[repeat(auto-fit,minmax(11rem,1fr))] xl:auto-cols-[minmax(11rem,14rem)] xl:grid-flow-col xl:grid-cols-none">
+            {controls}
+          </div>
+        ) : null}
       </form>
       {children || canReset ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">

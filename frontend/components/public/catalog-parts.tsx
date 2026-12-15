@@ -135,7 +135,7 @@ export function FlatSelect({ label, value, onChange, children }: { label: string
       aria-label={label}
       value={value}
       onChange={(event) => onChange(event.target.value)}
-      className="ui-field min-h-11 w-full rounded-full px-4 text-base sm:w-auto sm:min-w-[11rem] sm:text-sm"
+      className="ui-field min-h-11 w-full min-w-0 rounded-full px-4 text-base sm:text-sm"
     >
       {children}
     </select>
