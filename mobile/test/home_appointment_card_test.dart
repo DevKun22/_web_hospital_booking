@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_appointment_action_card.dart';
@@ -17,12 +18,10 @@ PatientAppointment _appointment(PatientAppointmentStatus status, String date) =>
       finalAmount: 350000,
     );
 
-String _isoDate(DateTime d) =>
-    '${d.year.toString().padLeft(4, '0')}-${d.month.toString().padLeft(2, '0')}-${d.day.toString().padLeft(2, '0')}';
-
 void main() {
-  final today = _isoDate(DateTime.now());
-  final later = _isoDate(DateTime.now().add(const Duration(days: 5)));
+  final referenceDay = vietnamToday();
+  final today = formatApiDate(referenceDay);
+  final later = formatApiDate(referenceDay.add(const Duration(days: 5)));
   final cases = <String, PatientAppointment>{
     'chờ xác nhận': _appointment(
       PatientAppointmentStatus.pendingConfirm,
