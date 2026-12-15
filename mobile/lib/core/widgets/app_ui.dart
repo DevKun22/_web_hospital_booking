@@ -372,6 +372,34 @@ class AppEmptyState extends StatelessWidget {
   );
 }
 
+class AppListErrorState extends StatelessWidget {
+  const AppListErrorState({
+    required this.title,
+    required this.message,
+    required this.onRetry,
+    super.key,
+  });
+
+  final String title;
+  final String message;
+  final VoidCallback onRetry;
+
+  @override
+  Widget build(BuildContext context) => Semantics(
+    liveRegion: true,
+    child: AppEmptyState(
+      icon: Icons.report_problem_outlined,
+      title: title,
+      message: message,
+      action: FilledButton.icon(
+        onPressed: onRetry,
+        icon: const Icon(Icons.refresh_outlined),
+        label: const Text('Thử lại'),
+      ),
+    ),
+  );
+}
+
 class AppLoadingSkeleton extends StatelessWidget {
   const AppLoadingSkeleton({super.key, this.height = 96});
 

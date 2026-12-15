@@ -103,6 +103,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                     AppErrorBanner(
                       error: state.error!,
                       onDismiss: controller.dismissError,
+                      onRetry: state.isRefreshing ? null : controller.refresh,
                     ),
                   ],
                   if (state.isRefreshing) ...[
@@ -220,8 +221,14 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
         ],
       ),
       body: SafeArea(
-        child: state.isInitialLoading && !state.hasItems
+        child: (state.isInitialLoading || state.isRefreshing) && !state.hasItems
             ? const AppointmentsLoading()
+            : !state.hasItems && state.error != null
+            ? AppListErrorState(
+                title: 'Chưa tải được lịch hẹn',
+                message: state.error!.message,
+                onRetry: controller.refresh,
+              )
             : Column(
                 children: [
                   Padding(

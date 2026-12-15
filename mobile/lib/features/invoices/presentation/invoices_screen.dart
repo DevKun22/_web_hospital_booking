@@ -86,6 +86,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
                     AppErrorBanner(
                       error: state.error!,
                       onDismiss: controller.dismissError,
+                      onRetry: state.isRefreshing ? null : controller.refresh,
                     ),
                   ],
                   if (state.isRefreshing) ...[
@@ -190,8 +191,14 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
         ],
       ),
       body: SafeArea(
-        child: state.isInitialLoading && !state.hasItems
+        child: (state.isInitialLoading || state.isRefreshing) && !state.hasItems
             ? const _InvoicesLoading()
+            : !state.hasItems && state.error != null
+            ? AppListErrorState(
+                title: 'Chưa tải được hóa đơn',
+                message: state.error!.message,
+                onRetry: controller.refresh,
+              )
             : state.hasItems
             ? Column(
                 children: [
