@@ -584,7 +584,7 @@ export const createVnpayPaidInvoice = async (bookingCode: string) => {
   return { ...created, payment };
 };
 
-export const callVnpayRefund = (invoiceId: string, cookie: string, refundReason = "Benh nhan huy dich vu") =>
+export const callVnpayRefund = (invoiceId: string, cookie: string, refundReason = "Người khám hủy dịch vụ") =>
   http.request(`/api/v1/dashboard/invoices/${invoiceId}/refund/vnpay`, {
     method: "POST",
     headers: dashboardHeaders(cookie),

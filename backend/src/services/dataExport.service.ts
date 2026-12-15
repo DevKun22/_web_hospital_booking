@@ -11,7 +11,7 @@ import { getVietnamNowParts, toDateOnly } from "../utils/time.js";
 import DashboardStatisticsService from "./dashboardStatistics.service.js";
 
 // Xuất báo cáo CSV cho dashboard. Nguyên tắc: chỉ các cột vận hành cần cho đối soát, không đưa họ tên,
-// số điện thoại hay nội dung y tế của bệnh nhân vào tệp xuất.
+// số điện thoại hay nội dung y tế của người được khám vào tệp xuất.
 
 type Range = { from: Date; to: Date };
 export type CsvExport = { csv: string; rows: number };

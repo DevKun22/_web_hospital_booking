@@ -311,7 +311,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
         appointmentId: id,
         action: "CHECKED_IN",
         actor,
-        note: "Benh nhan da check-in",
+        note: "Đã tiếp đón tại cơ sở khám",
       });
       const notification = await this.createAppointmentProgressNotification(
         tx,

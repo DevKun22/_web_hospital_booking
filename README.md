@@ -1,6 +1,6 @@
 # Hospital Booking
 
-Hệ thống đặt lịch khám trực tuyến gồm **website cho bệnh nhân, ứng dụng mobile Flutter, dashboard vận hành cho nhân sự bệnh viện** và một backend dùng chung. Bệnh nhân đặt lịch, theo dõi lịch khám, xem kết quả, đơn thuốc, hóa đơn và thanh toán trực tuyến; nhân sự bệnh viện tiếp đón, khám, kê đơn, cấp thuốc và quản lý theo đúng vai trò của mình.
+DevKunCare gồm **website đặt lịch khám, ứng dụng mobile Flutter và dashboard cho nhân sự bệnh viện**, dùng chung một backend. Khách vãng lai có thể xem dịch vụ và đặt lịch qua OTP. Người khám có tài khoản để theo dõi lịch, xem kết quả, đơn thuốc, hóa đơn và thanh toán trực tuyến. Nhân sự bệnh viện tiếp đón, khám, kê đơn, cấp thuốc và quản lý theo vai trò.
 
 Đồ án tốt nghiệp: *Xây dựng website hệ thống đặt lịch khám trực tuyến tích hợp chatbot và app mobile Flutter*.
 
@@ -12,11 +12,12 @@ Hệ thống đặt lịch khám trực tuyến gồm **website cho bệnh nhân
 
 > API chạy trên gói miễn phí của Render nên có thể mất khoảng 50 giây ở lần gọi đầu sau thời gian không có truy cập.
 
-## Chức năng theo vai trò
+## Chức năng theo đối tượng
 
-| Vai trò | Làm được gì |
+| Đối tượng | Làm được gì |
 | --- | --- |
-| Bệnh nhân (web và mobile) | Xem chuyên khoa, bác sĩ, gói khám; đặt lịch có xác thực OTP qua email; xem và hủy lịch; đánh giá sau khám; xem kết quả khám, đơn thuốc, hóa đơn; thanh toán VNPay; quản lý hồ sơ người thân và đặt lịch cho người thân; nhận thông báo đẩy; hỏi chatbot |
+| Khách vãng lai (web và mobile) | Xem chuyên khoa, bác sĩ, gói khám, hỏi chatbot và đặt lịch có xác thực OTP qua email |
+| Người khám (web và mobile) | Đặt, xem và hủy lịch khám. Xem kết quả, đơn thuốc và hóa đơn, thanh toán VNPay, đánh giá sau khám và nhận thông báo. Quản lý hồ sơ người thân và đặt lịch cho người thân. Dùng các tính năng công khai. |
 | Nhân viên | Tiếp đón (xác nhận, check-in, đổi lịch, ghi vắng mặt), lập và thu hóa đơn, quản lý danh mục, lịch làm việc (sinh khung giờ, đóng lịch khi bác sĩ nghỉ, duyệt yêu cầu đổi lịch) và nội dung, gửi thông báo nội bộ |
 | Bác sĩ | Xem lịch của mình, bắt đầu và kết thúc buổi khám, ghi bệnh án và kết quả xét nghiệm, kê đơn, gửi yêu cầu đổi lịch làm việc, đóng lịch khi nghỉ |
 | Dược sĩ | Cấp thuốc theo đơn đã phát hành, nhập kho (theo lô và hạn dùng), điều chỉnh tồn, quản lý danh mục và giá bán thuốc, nhận cảnh báo thuốc sắp hết hoặc hết hạn |
@@ -29,7 +30,7 @@ Luồng chính: **đặt lịch** (chọn dịch vụ, ngày, khung giờ, OTP) 
 ```text
 Web công khai / Dashboard (Next.js) ─┐
                                      ├── REST API (Express + TypeScript) ── PostgreSQL (Prisma)
-Ứng dụng bệnh nhân (Flutter) ────────┘                │
+Ứng dụng đặt lịch (Flutter)  ────────┘                │
                                                       ├── Redis + BullMQ (OTP, nhắc lịch, thông báo)
                                                       ├── Firebase Cloud Messaging (push)
                                                       ├── Resend (email OTP)
@@ -63,8 +64,8 @@ Web công khai / Dashboard (Next.js) ─┐
 
 ```text
 backend/    API Express, schema và migration Prisma, worker, kiểm thử
-frontend/   Website công khai, cổng bệnh nhân và dashboard (Next.js)
-mobile/     Ứng dụng Flutter cho bệnh nhân
+frontend/   Website công khai, cổng người khám và dashboard (Next.js)
+mobile/     Ứng dụng Flutter cho người khám và khách vãng lai
 .github/    Quy trình kiểm tra chất lượng (CI)
 ```
 
@@ -106,7 +107,7 @@ Hướng dẫn chi tiết (thiết bị thật, emulator, đóng gói): [mobile/
 
 ### Dữ liệu mẫu
 
-`npm run seed:clinic` nạp dữ liệu danh mục cho phòng khám: tài khoản quản trị, nhân viên, dược sĩ, 11 bác sĩ thuộc 9 chuyên khoa (kèm lịch làm việc và khung giờ 14 ngày), 10 gói khám, 15 loại thuốc nhập kho theo lô và nội dung website. Script **không tạo dữ liệu người bệnh** (hồ sơ, lịch hẹn, bệnh án, hóa đơn).
+`npm run seed:clinic` nạp dữ liệu danh mục cho phòng khám: tài khoản quản trị, nhân viên, dược sĩ, 11 bác sĩ thuộc 9 chuyên khoa (kèm lịch làm việc và khung giờ 14 ngày), 10 gói khám, 15 loại thuốc nhập kho theo lô và nội dung website. Script **không tạo dữ liệu khám** (hồ sơ, lịch hẹn, bệnh án, hóa đơn).
 
 - Bắt buộc đặt `SEED_PASSWORD` (tối thiểu 12 ký tự, dùng chung cho mọi tài khoản nhân sự, không ghi trong mã nguồn). Email quản trị lấy từ `SEED_ADMIN_EMAIL`.
 - Muốn xóa sạch dữ liệu cũ trước khi nạp, đặt thêm `RESET_DATABASE=true` và `ALLOW_DATABASE_RESET=true`; thao tác này xóa **toàn bộ** bảng (trừ `_prisma_migrations`), nên chỉ chạy khi chắc chắn. Sau khi xóa sạch, chạy tiếp `npm run seed:chatbot-faq` để nạp lại câu hỏi thường gặp.
@@ -164,7 +165,7 @@ Cấu hình (chỉ ở backend, biến mẫu trong `backend/.env.example`): `PAY
 ## Phân quyền và bảo vệ dữ liệu y tế
 
 - **Ma trận quyền động:** 43 mã quyền, 4 vai trò nhân sự. Mỗi quyền khai báo vai trò đủ điều kiện, vai trò cố định và mặc định; quản trị chỉ bật tắt trong tập đủ điều kiện. Quản trị không mặc định có mọi quyền và không đọc nội dung bệnh án, đơn thuốc.
-- **Phạm vi dữ liệu:** bác sĩ chỉ thấy lịch, bệnh án, đơn thuốc của mình; dược sĩ chỉ thấy dữ liệu tối thiểu để cấp thuốc; bệnh nhân chỉ thấy dữ liệu của mình và người thân do mình quản lý.
+- **Phạm vi dữ liệu:** bác sĩ chỉ thấy lịch, bệnh án, đơn thuốc của mình; dược sĩ chỉ thấy dữ liệu tối thiểu để cấp thuốc; người khám chỉ thấy dữ liệu của mình và người thân do mình quản lý.
 - **Tách người làm và người xác nhận:** bác sĩ kết thúc buổi khám, nhân viên thu tiền, quản trị hoàn tiền, dược sĩ cấp thuốc.
 - **Nhật ký truy cập** chỉ thêm dòng (cơ sở dữ liệu chặn sửa, xóa); quản trị đặt lại mật khẩu thì người dùng phải tự đổi; cần ghi nhận đồng ý khi lưu thông tin sức khỏe.
 - **Bảo vệ khác:** giới hạn tần suất endpoint công khai, OTP chỉ lưu dạng băm, token phiên xoay vòng và phát hiện dùng lại, access token mobile chỉ giữ trong bộ nhớ.

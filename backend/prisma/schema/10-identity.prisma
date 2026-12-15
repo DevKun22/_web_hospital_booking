@@ -1,4 +1,4 @@
-// Danh tính: tài khoản người dùng, hồ sơ bệnh nhân và hồ sơ người thân.
+// Danh tính: tài khoản người dùng, hồ sơ người khám và hồ sơ người thân.
 
 enum Role {
   ADMIN
@@ -111,7 +111,7 @@ model PatientProfile {
   updatedAt DateTime @updatedAt
 }
 
-// Hồ sơ người thân do một tài khoản bệnh nhân quản lý. Người thân không phải
+// Hồ sơ người thân do một tài khoản người khám quản lý. Người thân không phải
 // là tài khoản đăng nhập riêng; owner vẫn là chủ sở hữu lịch, hồ sơ và thông báo.
 model DependentProfile {
   id      String @id @default(uuid())

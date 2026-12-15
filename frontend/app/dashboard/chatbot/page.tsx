@@ -79,7 +79,7 @@ const summarizeJson = (value: unknown) => {
   }
 };
 
-const displayParticipant = (item: ChatbotSession | ChatbotSessionDetail | ChatbotLog) => item.user?.phone || item.user?.fullName || "Khách";
+const displayParticipant = (item: ChatbotSession | ChatbotSessionDetail | ChatbotLog) => item.user?.phone || item.user?.fullName || (item.user ? "Người khám" : "Khách vãng lai");
 
 function Bar({ label, count, max, color }: { label: string; count: number; max: number; color: string }) {
   return (
@@ -222,7 +222,7 @@ export default function ChatbotPage() {
       cell: (row) => (
         <div>
           <strong>{row.user?.phone || "-"}</strong>
-          <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>{row.user?.fullName || "Khách"}</div>
+          <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>{row.user?.fullName || (row.user ? "Người khám" : "Khách vãng lai")}</div>
         </div>
       ),
     },
@@ -328,7 +328,7 @@ export default function ChatbotPage() {
             {sessions.map((item) => (
               <button key={item.id} type="button" role="option" className="ds-listrow" aria-selected={item.id === selectedSessionId} onClick={() => openSession(item)}>
                 <span className="ds-listrow__main">
-                  <strong>{item.user?.phone || "Khách"}</strong>
+                  <strong>{displayParticipant(item)}</strong>
                   <small>{item.lastMessage || "-"}</small>
                 </span>
                 <DsStatusPill tone={item.isActive ? "good" : "neutral"}>{item._count.logs} tin</DsStatusPill>
@@ -355,7 +355,7 @@ export default function ChatbotPage() {
         <div style={{ display: "grid", gap: 12 }}>
           <DsKeyValue
             items={[
-              { label: "Khách", value: displayParticipant(selectedSession) },
+              { label: "Người trò chuyện", value: displayParticipant(selectedSession) },
               { label: "Nhu cầu", value: selectedSession.currentIntent || "-" },
               { label: "Trạng thái", value: selectedSession.currentState || "-" },
               { label: "Cập nhật", value: formatDateTime(selectedSession.updatedAt) },

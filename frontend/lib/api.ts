@@ -10,7 +10,6 @@ type RequestOptions = Omit<RequestInit, "body"> & {
   body?: unknown;
   query?: Record<string, string | number | boolean | undefined | null>;
   suppressAuthExpired?: boolean;
-  skipAuthRefresh?: boolean;
 };
 
 const buildUrl = (path: string, query?: RequestOptions["query"]) => {
@@ -53,36 +52,76 @@ const notifyAuthExpired = () => {
   }
 };
 
-const isDashboardRoute = () =>
-  typeof window !== "undefined" &&
-  window.location.pathname.startsWith("/dashboard");
+let dashboardRequests = new AbortController();
+let refreshPromise: Promise<void> | undefined;
+let refreshVersion = 0;
 
-let refreshPromise: Promise<boolean> | null = null;
+export function cancelDashboardRequests() {
+  dashboardRequests.abort();
+  dashboardRequests = new AbortController();
+  refreshPromise = undefined;
+}
 
-const refreshDashboardSession = async () => {
+const readApiJson = async <T,>(response: Response) =>
+  (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
+
+const refreshDashboardSession = (signal: AbortSignal) => {
   if (refreshPromise) return refreshPromise;
 
-  refreshPromise = fetch(buildUrl("/auth/dashboard/refresh"), {
+  const request = fetch(buildUrl("/auth/dashboard/refresh"), {
     method: "POST",
     credentials: "include",
+    signal,
     headers: {
       Accept: "application/json",
       [DASHBOARD_REQUEST_HEADER]: "1",
     },
   })
     .then(async (response) => {
-      const payload = (await response
-        .json()
-        .catch(() => null)) as ApiEnvelope<unknown> | null;
-      return response.ok && payload?.success !== false;
+      const payload = await readApiJson(response);
+      signal.throwIfAborted();
+      if (!response.ok || payload?.success !== true) {
+        throw new ApiError(
+          payload?.message || "Chưa thể làm mới phiên đăng nhập. Vui lòng thử lại.",
+          response.status,
+          { code: payload?.code, retryAfterSeconds: payload?.retryAfterSeconds },
+        );
+      }
+      refreshVersion += 1;
     })
-    .catch(() => false)
     .finally(() => {
-      refreshPromise = null;
+      if (refreshPromise === request) refreshPromise = undefined;
     });
 
-  return refreshPromise;
+  refreshPromise = request;
+  return request;
 };
+
+async function dashboardFetch(url: string, init: RequestInit, suppressAuthExpired = false) {
+  const sessionSignal = dashboardRequests.signal;
+  const signal = init.signal ? AbortSignal.any([sessionSignal, init.signal]) : sessionSignal;
+  const version = refreshVersion;
+  const request = () => fetch(url, { ...init, cache: "no-store", signal });
+  let response = await request();
+  signal.throwIfAborted();
+  if (response.status !== 401) return response;
+
+  try {
+    if (version === refreshVersion) await refreshDashboardSession(sessionSignal);
+  } catch (error) {
+    signal.throwIfAborted();
+    if (!suppressAuthExpired && error instanceof ApiError && [401, 403].includes(error.status)) {
+      notifyAuthExpired();
+    }
+    throw error;
+  }
+
+  signal.throwIfAborted();
+  response = await request();
+  signal.throwIfAborted();
+  if (response.status === 401 && !suppressAuthExpired) notifyAuthExpired();
+  return response;
+}
 
 export async function apiRequest<T>(
   path: string,
@@ -93,11 +132,11 @@ export async function apiRequest<T>(
     query,
     headers,
     suppressAuthExpired,
-    skipAuthRefresh,
     ...init
   } = options;
 
-  const response = await fetch(buildUrl(path, query), {
+  const url = buildUrl(path, query);
+  const requestInit: RequestInit = {
     ...init,
     credentials: "include",
     headers: {
@@ -109,33 +148,22 @@ export async function apiRequest<T>(
       ...headers,
     },
     body: body !== undefined ? JSON.stringify(body) : undefined,
-  });
+  };
+  const isDashboardRequest = typeof window !== "undefined" && (
+    path.startsWith("/dashboard/") ||
+    path === "/auth/dashboard/me" ||
+    path === "/auth/dashboard/change-password"
+  );
+  const sessionSignal = isDashboardRequest ? dashboardRequests.signal : undefined;
+  const response = isDashboardRequest
+    ? await dashboardFetch(url, requestInit, suppressAuthExpired)
+    : await fetch(url, requestInit);
 
-  const payload = (await response
-    .json()
-    .catch(() => null)) as ApiEnvelope<T> | null;
+  const payload = await readApiJson<T>(response);
+  // Giữ lỗi 401 gốc của yêu cầu vừa xác nhận hết phiên.
+  if (response.status !== 401) sessionSignal?.throwIfAborted();
 
   if (!response.ok || payload?.success === false) {
-    if (
-      response.status === 401 &&
-      isDashboardRoute() &&
-      !skipAuthRefresh &&
-      path !== "/auth/dashboard/refresh"
-    ) {
-      const refreshed = await refreshDashboardSession();
-
-      if (refreshed) {
-        return apiRequest<T>(path, {
-          ...options,
-          skipAuthRefresh: true,
-        });
-      }
-    }
-
-    if (response.status === 401 && !suppressAuthExpired && isDashboardRoute()) {
-      notifyAuthExpired();
-    }
-
     throw new ApiError(
       payload?.message || "Không thể kết nối tới máy chủ",
       response.status,
@@ -155,7 +183,8 @@ export async function uploadImages(files: File[], folder: string, path = "/uploa
   });
   formData.append("folder", folder);
 
-  const response = await fetch(buildUrl(path), {
+  const sessionSignal = dashboardRequests.signal;
+  const response = await dashboardFetch(buildUrl(path), {
     method: "POST",
     credentials: "include",
     headers: {
@@ -165,15 +194,12 @@ export async function uploadImages(files: File[], folder: string, path = "/uploa
     body: formData,
   });
 
-  const payload = (await response.json().catch(() => null)) as ApiEnvelope<{
+  const payload = await readApiJson<{
     items: import("@/lib/types").MediaAsset[];
-  }> | null;
+  }>(response);
+  if (response.status !== 401) sessionSignal.throwIfAborted();
 
   if (!response.ok || payload?.success === false) {
-    if (response.status === 401 && isDashboardRoute()) {
-      notifyAuthExpired();
-    }
-
     throw new ApiError(
       payload?.message || "Không upload được ảnh",
       response.status,
@@ -189,7 +215,8 @@ export async function uploadMedicalFile(file: File) {
   const formData = new FormData();
   formData.append("file", file);
 
-  const response = await fetch(buildUrl("/uploads/medical-files"), {
+  const sessionSignal = dashboardRequests.signal;
+  const response = await dashboardFetch(buildUrl("/uploads/medical-files"), {
     method: "POST",
     credentials: "include",
     headers: {
@@ -199,15 +226,12 @@ export async function uploadMedicalFile(file: File) {
     body: formData,
   });
 
-  const payload = (await response.json().catch(() => null)) as ApiEnvelope<{
+  const payload = await readApiJson<{
     item: import("@/lib/types").MediaAsset;
-  }> | null;
+  }>(response);
+  if (response.status !== 401) sessionSignal.throwIfAborted();
 
   if (!response.ok || payload?.success === false) {
-    if (response.status === 401 && isDashboardRoute()) {
-      notifyAuthExpired();
-    }
-
     throw new ApiError(
       payload?.message || "Không tải được tệp kết quả",
       response.status,
@@ -226,22 +250,23 @@ export async function downloadCsv(
   query: Record<string, string | undefined>,
   fallbackName: string,
 ) {
-  const response = await fetch(buildUrl(path, query), {
+  const sessionSignal = dashboardRequests.signal;
+  const response = await dashboardFetch(buildUrl(path, query), {
     credentials: "include",
     headers: { Accept: "text/csv", [DASHBOARD_REQUEST_HEADER]: "1" },
   });
 
   if (!response.ok) {
-    const payload = (await response.json().catch(() => null)) as { message?: string } | null;
-    if (response.status === 401 && isDashboardRoute()) {
-      notifyAuthExpired();
-    }
+    const payload = await readApiJson(response);
+    if (response.status !== 401) sessionSignal.throwIfAborted();
     throw new ApiError(payload?.message || "Không xuất được báo cáo", response.status);
   }
 
   const disposition = response.headers.get("content-disposition") || "";
   const fileName = disposition.match(/filename="?([^";]+)/i)?.[1] || fallbackName;
-  const url = URL.createObjectURL(await response.blob());
+  const blob = await response.blob();
+  sessionSignal.throwIfAborted();
+  const url = URL.createObjectURL(blob);
   const link = document.createElement("a");
   link.href = url;
   link.download = fileName;

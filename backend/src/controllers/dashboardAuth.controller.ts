@@ -132,7 +132,9 @@ export const refreshHandler = async (
       },
     });
   } catch (error) {
-    clearDashboardAuthCookies(res);
+    if (error instanceof AppError && [401, 403].includes(error.statusCode)) {
+      clearDashboardAuthCookies(res);
+    }
     next(error);
   }
 };

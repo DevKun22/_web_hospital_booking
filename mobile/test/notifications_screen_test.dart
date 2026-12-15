@@ -80,7 +80,7 @@ class _AnnouncementNotificationsController extends NotificationsController {
         id: 'hospital-announcement',
         type: PatientNotificationType.systemAnnouncement,
         title: 'Thay đổi giờ làm việc',
-        body: 'Cơ sở khám tiếp nhận người bệnh từ 7 giờ sáng.',
+        body: 'Cơ sở khám bắt đầu tiếp đón từ 7 giờ sáng.',
         publishedAt: DateTime.now(),
         isRead: false,
       ),
@@ -273,7 +273,7 @@ void main() {
     expect(
       find.descendant(
         of: find.byType(BottomSheet),
-        matching: find.text('Cơ sở khám tiếp nhận người bệnh từ 7 giờ sáng.'),
+        matching: find.text('Cơ sở khám bắt đầu tiếp đón từ 7 giờ sáng.'),
       ),
       findsOneWidget,
     );

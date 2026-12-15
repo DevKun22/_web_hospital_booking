@@ -204,7 +204,7 @@ void main() {
   test('đọc tâm niệm, quá trình công tác, hiệp hội và người duyệt', () {
     final doctor = CatalogDoctor.fromJson({
       ..._json,
-      'motto': 'Lắng nghe người bệnh.',
+      'motto': 'Lắng nghe trong từng buổi khám.',
       'careerTimeline': [
         {'period': '2009 - nay', 'place': 'Bệnh viện A', 'role': 'Trưởng khoa'},
         {'period': '', 'place': 'bỏ qua'},
@@ -213,7 +213,7 @@ void main() {
       'profileReviewerName': 'Quản trị',
       'profileUpdatedAt': '2026-11-20T03:00:00.000Z',
     });
-    expect(doctor.motto, 'Lắng nghe người bệnh.');
+    expect(doctor.motto, 'Lắng nghe trong từng buổi khám.');
     expect(doctor.career, hasLength(1));
     expect(doctor.career.single.role, 'Trưởng khoa');
     expect(doctor.memberships, ['Hội Tim mạch']);
@@ -227,7 +227,7 @@ void main() {
       _host(
         Column(
           children: [
-            const DoctorMottoCard(motto: 'Lắng nghe người bệnh.'),
+            const DoctorMottoCard(motto: 'Lắng nghe trong từng buổi khám.'),
             const DoctorCareerSection(
               entries: [
                 DoctorCareerEntry(
