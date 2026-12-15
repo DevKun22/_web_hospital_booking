@@ -331,21 +331,20 @@ class PrescriptionService {
     }
 
     const transition = await prisma.$transaction(async (tx) => {
+      const claimed = await tx.prescription.updateMany({
+        where: { id, status: "DRAFT" },
+        data: { status: "ISSUED", issuedAt: new Date(), cancelledAt: null },
+      });
+      if (claimed.count !== 1) {
+        throw new AppError("Đơn thuốc đã được xử lý, vui lòng tải lại.", 409, "PRESCRIPTION_STATE_CONFLICT");
+      }
       if (shortItems.length > 0) {
         await tx.prescriptionItem.updateMany({
           where: { id: { in: shortItems.map((item) => item.id) } },
           data: { fulfillmentStatus: "OUT_OF_STOCK", fulfillmentNote: "Kho không đủ lúc kê đơn" },
         });
       }
-      const updatedPrescription = await tx.prescription.update({
-        where: { id },
-        data: {
-          status: "ISSUED",
-          issuedAt: new Date(),
-          cancelledAt: null,
-        },
-        select: prescriptionSelect,
-      });
+      const updatedPrescription = await tx.prescription.findUniqueOrThrow({ where: { id }, select: prescriptionSelect });
       await logClinicalAction(tx, {
         action: "PRESCRIPTION_ISSUED",
         actorId: actor.userId,
@@ -399,14 +398,14 @@ class PrescriptionService {
     }
 
     const cancelled = await prisma.$transaction(async (tx) => {
-      const cancelled = await tx.prescription.update({
-        where: { id },
-        data: {
-          status: "CANCELLED",
-          cancelledAt: new Date(),
-        },
-        select: prescriptionSelect,
+      const claimed = await tx.prescription.updateMany({
+        where: { id, status: { not: "CANCELLED" }, dispenseStatus: "NOT_DISPENSED" },
+        data: { status: "CANCELLED", cancelledAt: new Date() },
       });
+      if (claimed.count !== 1) {
+        throw new AppError("Đơn thuốc đã được xử lý, vui lòng tải lại.", 409, "PRESCRIPTION_STATE_CONFLICT");
+      }
+      const cancelled = await tx.prescription.findUniqueOrThrow({ where: { id }, select: prescriptionSelect });
       await logClinicalAction(tx, {
         action: "PRESCRIPTION_CANCELLED",
         actorId: actor.userId,
@@ -449,6 +448,15 @@ class PrescriptionService {
       normalizeOptionalString(input.note) ??
       (input.status === "OUTSIDE" ? "Bác sĩ chuyển sang người khám tự mua" : "Kho hết thuốc sau khi kê đơn");
     await prisma.$transaction(async (tx) => {
+      // Khóa đơn trước dòng thuốc, cùng thứ tự với thao tác cấp thuốc.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Prescription" WHERE "id" = ${prescriptionId} FOR UPDATE`);
+      const current = await tx.prescription.findUniqueOrThrow({
+        where: { id: prescriptionId },
+        select: { status: true, dispenseStatus: true },
+      });
+      if (current.status !== "ISSUED" || current.dispenseStatus === "DISPENSED") {
+        throw new AppError("Đơn thuốc đã được xử lý, vui lòng tải lại.", 409, "PRESCRIPTION_STATE_CONFLICT");
+      }
       const claimed = await tx.prescriptionItem.updateMany({
         where: { id: itemId, prescriptionId, fulfillmentStatus: "PENDING" },
         data: { fulfillmentStatus: input.status, fulfillmentNote: note },

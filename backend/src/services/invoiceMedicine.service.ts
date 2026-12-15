@@ -44,10 +44,14 @@ class InvoiceMedicineService {
       select: { id: true, invoiceCode: true, patientId: true },
     });
     if (!invoiceRef) return { outcome: "NO_INVOICE" as const, amount: 0 };
-    // Đơn đã hủy thì không còn dòng nào cần tính tiền.
-    const items: BillableItem[] = prescription.status === "ISSUED" ? prescription.items : [];
-
     const result = await prisma.$transaction(async (tx) => {
+      // Đọc lại sau khi khóa để đồng bộ từ trạng thái mới nhất của đơn.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Prescription" WHERE "id" = ${prescriptionId} FOR UPDATE`);
+      const prescription = await tx.prescription.findUniqueOrThrow({
+        where: { id: prescriptionId },
+        select: { appointmentId: true, status: true, items: { orderBy: { sortOrder: "asc" }, select: billableItemSelect } },
+      });
+      const items: BillableItem[] = prescription.status === "ISSUED" ? prescription.items : [];
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${invoiceRef.id} FOR UPDATE`);
       const invoice = await tx.invoice.findUniqueOrThrow({
         where: { id: invoiceRef.id },
@@ -466,8 +470,13 @@ class InvoiceMedicineService {
    * tiền trên hóa đơn đó hoặc trên hóa đơn bổ sung đã thu. Dùng để chặn cấp thuốc khi chưa thu tiền. billableAmount = 0 (thuốc miễn phí hoặc
    * ngoài danh mục) thì không cần hóa đơn. `excludeItemIds` là các dòng sẽ không cấp (hết hàng, tự mua).
    */
-  async medicineCoverage(prescriptionId: string, excludeItemIds: string[] = []) {
-    const prescription = await prisma.prescription.findUnique({
+  async medicineCoverage(
+    prescriptionId: string,
+    excludeItemIds: string[] = [],
+    tx?: Prisma.TransactionClient,
+  ) {
+    const client = tx ?? prisma;
+    const prescription = await client.prescription.findUnique({
       where: { id: prescriptionId },
       select: { appointmentId: true, items: { orderBy: { sortOrder: "asc" }, select: billableItemSelect } },
     });
@@ -480,11 +489,15 @@ class InvoiceMedicineService {
     const billableAmount = wanted.reduce((sum, line) => sum + line.amount, 0);
     if (billableAmount <= 0) return { billableAmount: 0, invoiceStatus: null, covered: true };
 
-    const invoice = await prisma.invoice.findUnique({
+    if (tx) {
+      // Giữ hóa đơn ổn định cho tới khi cấp thuốc và ghi sổ kho hoàn tất.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "appointmentId" = ${prescription.appointmentId} FOR UPDATE`);
+    }
+    const invoice = await client.invoice.findUnique({
       where: { appointmentId: prescription.appointmentId },
       select: {
         status: true,
-        items: { select: { prescriptionItemId: true } },
+        items: { where: { refundedAt: null }, select: { prescriptionItemId: true } },
         supplements: { where: { status: "PAID" }, select: { items: { select: { prescriptionItemId: true } } } },
       },
     });
