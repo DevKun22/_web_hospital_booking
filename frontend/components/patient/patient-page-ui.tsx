@@ -29,17 +29,29 @@ export function PatientPageLoading({ label = "Đang tải dữ liệu..." }: { l
   );
 }
 
-export function PatientPageError({ message, onRetry }: { message: string; onRetry: () => void }) {
+export function PatientRefreshButton({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () => void }) {
+  return (
+    <button type="button" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing} className="public-button-secondary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-60">
+      <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
+      {refreshing ? "Đang làm mới…" : "Làm mới"}
+    </button>
+  );
+}
+
+export function PatientPageError({ message, onRetry, retrying = false, hasData = false }: {
+  message: string; onRetry: () => void; retrying?: boolean; hasData?: boolean;
+}) {
   return (
     <div role="alert" className="rounded-xl border border-[var(--public-danger)] bg-[var(--public-surface)] p-5">
       <p className="flex items-start gap-2 text-sm font-semibold text-[var(--public-danger)]">
         <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-        Chưa tải được dữ liệu
+        {hasData ? "Chưa làm mới được dữ liệu" : "Chưa tải được dữ liệu"}
       </p>
       <p className="mt-1.5 text-sm text-[var(--public-text-soft)]">{message}</p>
-      <button type="button" onClick={onRetry} className="public-button-secondary mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold">
-        <RefreshCw className="h-4 w-4" aria-hidden="true" />
-        Thử lại
+      {hasData ? <p className="mt-1 text-sm text-[var(--public-muted)]">Đang hiển thị dữ liệu đã tải trước đó.</p> : null}
+      <button type="button" onClick={onRetry} disabled={retrying} aria-busy={retrying} className="public-button-secondary disabled:opacity-60 mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold">
+        <RefreshCw className={`h-4 w-4 ${retrying ? "animate-spin" : ""}`} aria-hidden="true" />
+        {retrying ? "Đang thử lại…" : "Thử lại"}
       </button>
     </div>
   );
