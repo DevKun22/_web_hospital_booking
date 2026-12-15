@@ -3,7 +3,7 @@
  * lịch làm việc, gói khám, danh mục thuốc kèm tồn kho và nội dung website.
  * Cũng nạp nội dung công khai (giới thiệu chuyên khoa, hồ sơ bác sĩ, thông tin gói khám, cơ sở khám, bài viết kiến thức); văn bản nằm ở seedClinicContent.ts.
  * Hỏi đáp và kho tri thức chatbot nạp riêng bằng `npm run seed:chatbot-faq`.
- * Không tạo dữ liệu người bệnh (hồ sơ, lịch hẹn, bệnh án, hóa đơn).
+ * Không tạo dữ liệu khám (hồ sơ, lịch hẹn, bệnh án, hóa đơn).
  *
  * Bắt buộc: SEED_PASSWORD (>= 12 ký tự, dùng chung cho mọi tài khoản nhân sự).
  * Tùy chọn: SEED_ADMIN_EMAIL (mặc định devkun22@gmail.com).

@@ -1708,7 +1708,7 @@ test("patient profile resend of unchanged legacy health data does not need conse
   assert.equal(consented.body.data.patientProfile.healthConsentVersion, "2026-11");
 });
 
-// ---- Rà phân quyền cổng bệnh nhân: không chạm được dữ liệu của người khác ----------
+// ---- Rà phân quyền cổng người khám: không chạm được dữ liệu của người khác ----------
 test("a patient cannot read or change another patient's data, nor unpublished clinical data", async () => {
   const createPatient = (phone: string, fullName: string) =>
     prisma.user.create({
@@ -1786,7 +1786,7 @@ test("a patient cannot read or change another patient's data, nor unpublished cl
     },
   });
 
-  // Bệnh nhân A có lịch và bệnh án nháp (chưa công bố) của chính mình.
+  // Người khám A có lịch và bệnh án nháp (chưa công bố) của chính mình.
   const appointmentA = await createAppointment(patientA, "XPAT-A", "16:00");
   const draftRecordA = await prisma.medicalRecord.create({
     data: {
@@ -1866,7 +1866,7 @@ test("a patient cannot read or change another patient's data, nor unpublished cl
   assert.equal(prescriptions.status, 200);
   assert.deepEqual(prescriptions.body.data, []);
 
-  // Token bệnh nhân không dùng được cho dashboard và ngược lại.
+  // Token người khám không dùng được cho dashboard và ngược lại.
   assert.equal(
     (
       await http.request("/api/v1/dashboard/invoices", {
@@ -1913,7 +1913,7 @@ test("CSV exports are permission-gated, audited, free of patient identity and sa
   assert.ok(invoices.text.includes(invoice.invoiceCode));
   assert.ok(invoices.text.includes("EXPORT-INV"));
   assert.ok(invoices.text.includes("Tiền mặt"));
-  // Không đưa danh tính bệnh nhân vào tệp xuất.
+  // Không đưa danh tính người khám vào tệp xuất.
   assert.ok(!invoices.text.includes(appointment.patientPhone));
   assert.ok(!invoices.text.includes(appointment.patientName));
   assert.equal((await get("/api/v1/dashboard/invoices/export", staffCookie)).status, 200);

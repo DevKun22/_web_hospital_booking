@@ -238,7 +238,7 @@ const refundInput = {
   transactionNo: "14000001",
   transactionDate: "20261108115900",
   createBy: "admin-1",
-  reason: "Bệnh nhân yêu cầu hoàn",
+  reason: "Người khám yêu cầu hoàn",
   ipAddress: "203.0.113.10",
 };
 
@@ -253,7 +253,7 @@ test("refund sends a correctly signed full-refund request and accepts a signed r
   assert.equal(body.vnp_Command, "refund");
   assert.equal(body.vnp_TransactionType, "02");
   assert.equal(body.vnp_Amount, 25000000);
-  assert.equal(body.vnp_OrderInfo, "Benh nhan yeu cau hoan");
+  assert.equal(body.vnp_OrderInfo, "Nguoi kham yeu cau hoan");
   assert.equal(
     body.vnp_SecureHash,
     hmac([

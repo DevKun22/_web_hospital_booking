@@ -18,7 +18,7 @@ import {
 } from "../validations/appointment.validation.js";
 
 // Đặt lịch public. Tra cứu, hủy, xem kết quả, hóa đơn và đánh giá đều đi qua
-// cổng bệnh nhân /api/v1/me sau khi đăng nhập bằng OTP.
+// cổng người khám /api/v1/me sau khi đăng nhập bằng OTP.
 const router = Router();
 
 router.post(

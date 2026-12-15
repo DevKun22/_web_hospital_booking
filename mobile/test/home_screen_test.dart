@@ -390,6 +390,5 @@ void main() {
     );
     expect(find.text('Kết nối lại'), findsOneWidget);
     expect(find.textContaining('nội dung công khai đã lưu'), findsOneWidget);
-    expect(find.text('Đã có tài khoản bệnh nhân?'), findsNothing);
   });
 }

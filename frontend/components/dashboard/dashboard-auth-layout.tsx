@@ -7,7 +7,7 @@ import { DashboardShell } from "@/components/dashboard/dashboard-shell";
 import { DashboardContentSkeleton } from "@/components/dashboard/dashboard-content-skeleton";
 import { ForcePasswordChange } from "@/components/dashboard/force-password-change";
 import { useAuth } from "@/lib/auth";
-import { DsEmptyState, DsPageHeader, DsPanel } from "@/components/ds";
+import { DsButton, DsEmptyState, DsNotice, DsPageHeader, DsPanel } from "@/components/ds";
 import { canAccessDashboardPath, getDashboardNavItem } from "@/lib/dashboard-navigation";
 
 export function DashboardAuthLayout({
@@ -17,7 +17,7 @@ export function DashboardAuthLayout({
 }) {
   const router = useRouter();
   const pathname = usePathname();
-  const { user, loading } = useAuth();
+  const { user, loading, sessionUnavailable, refreshUser } = useAuth();
 
   // Đã từng có người dùng trong khung này: mất người dùng nghĩa là đăng xuất chủ động (logout tự chuyển
   // hướng) hoặc hết phiên (AuthProvider tự chuyển hướng kèm ?expired=1). Chuyển hướng ở đây nữa sẽ đè
@@ -28,10 +28,28 @@ export function DashboardAuthLayout({
   }, [user]);
 
   useEffect(() => {
-    if (!loading && !user && !hadUserRef.current) {
+    if (!loading && !user && !sessionUnavailable && !hadUserRef.current) {
       router.replace("/login");
     }
-  }, [loading, router, user]);
+  }, [loading, router, sessionUnavailable, user]);
+
+  const retry = (
+    <DsButton type="button" disabled={loading} onClick={() => void refreshUser()}>
+      {loading ? "Đang thử lại…" : "Thử lại"}
+    </DsButton>
+  );
+
+  if (!user && sessionUnavailable) {
+    return (
+      <main className="flex min-h-screen items-center justify-center px-4">
+        <DsEmptyState
+          title="Chưa kiểm tra được phiên đăng nhập"
+          description="Kiểm tra kết nối rồi thử lại."
+          action={retry}
+        />
+      </main>
+    );
+  }
 
   // Màn hình toàn trang chỉ dành cho lần vào đầu tiên (chưa biết người dùng). Sau đó khung luôn giữ nguyên.
   if (!user) {
@@ -58,7 +76,12 @@ export function DashboardAuthLayout({
   const allowed = canAccessDashboardPath(user, pathname);
 
   return (
-    <DashboardShell>
+    <DashboardShell key={user.id}>
+      {sessionUnavailable ? (
+        <DsNotice tone="warn">
+          Chưa kiểm tra được phiên đăng nhập. {retry}
+        </DsNotice>
+      ) : null}
       {allowed ? children : loading ? <DashboardContentSkeleton /> : <NoAccess pathname={pathname} />}
     </DashboardShell>
   );

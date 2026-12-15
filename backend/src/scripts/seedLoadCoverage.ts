@@ -30,7 +30,7 @@ const sqlPick = (key: string, items: readonly string[]) =>
 
 // ---- Nội dung giới thiệu bác sĩ (đủ mọi trường: tâm niệm, quá trình công tác, hiệp hội, thế mạnh, người duyệt, bản nháp chờ duyệt)
 const HOSPITALS = ["Bệnh viện Chợ Rẫy", "Bệnh viện Nhân dân 115", "Bệnh viện Đại học Y Dược TP. Hồ Chí Minh", "Bệnh viện Bình Dân", "Bệnh viện Nhi Đồng 1", "Bệnh viện Từ Dũ", "Bệnh viện Thống Nhất", "Bệnh viện Quận Bình Thạnh"];
-const MOTTOS = ["Mang đến niềm thương yêu, nâng niu từng hạnh phúc.", "Lắng nghe người bệnh là bước đầu của điều trị.", "Chẩn đoán đúng, điều trị đủ, đồng hành lâu dài.", "Y đức đặt lên trước, chuyên môn đi cùng.", "Mỗi lần khám là một lần được tin tưởng."];
+const MOTTOS = ["Mang đến niềm thương yêu, nâng niu từng hạnh phúc.", "Lắng nghe là bước đầu của điều trị.", "Chẩn đoán đúng, điều trị đủ, đồng hành lâu dài.", "Y đức đặt lên trước, chuyên môn đi cùng.", "Mỗi lần khám là một lần được tin tưởng."];
 const MEMBERSHIPS = ["Hội Y học TP. Hồ Chí Minh", "Hội Tim mạch học Việt Nam", "Hội Nội tiết và Đái tháo đường Việt Nam", "Hội Nhi khoa Việt Nam", "Hội Sản Phụ khoa Việt Nam", "Hội Da liễu Việt Nam", "Liên chi hội Lão khoa TP. Hồ Chí Minh", "Hội Tai Mũi Họng Việt Nam", "Hội Thần kinh Việt Nam"];
 const ROLES = ["Bác sĩ điều trị", "Bác sĩ nội trú", "Trưởng đơn nguyên", "Phó khoa", "Bác sĩ chuyên khoa"];
 const EXPERTISE_BY_KEYWORD: [RegExp, string[]][] = [
@@ -69,7 +69,7 @@ async function enrichDoctors(h: Helpers) {
       return entry;
     });
     const title = doctor.title ?? "BS";
-    const bio = `${title} ${doctor.user.fullName} có ${experience} năm kinh nghiệm khám và điều trị tại ${doctor.department.name.toLowerCase()}, quan tâm đặc biệt đến ${expertise.slice(0, 2).join(" và ").toLowerCase()}. Bác sĩ luôn dành thời gian giải thích rõ tình trạng sức khỏe và hướng điều trị để người bệnh yên tâm tái khám.`;
+    const bio = `${title} ${doctor.user.fullName} có ${experience} năm kinh nghiệm khám và điều trị tại ${doctor.department.name.toLowerCase()}, quan tâm đặc biệt đến ${expertise.slice(0, 2).join(" và ").toLowerCase()}. Bác sĩ luôn dành thời gian giải thích rõ tình trạng sức khỏe và hướng điều trị để mỗi lần tái khám được an tâm hơn.`;
     const data: Record<string, unknown> = {
       bio,
       motto: doctor.motto ?? MOTTOS[index % MOTTOS.length],

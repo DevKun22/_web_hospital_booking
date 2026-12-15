@@ -888,7 +888,7 @@ test("only a doctor finishes an exam by default, and invoice adjustments are aud
     "PATCH",
     `/api/v1/dashboard/invoices/${paid.invoice.id}/refund`,
     adminCookie,
-    { refundReason: "Benh nhan huy dich vu" },
+    { refundReason: "Người khám hủy dịch vụ" },
   );
   assert.equal(refunded.status, 200);
   const refundAudit = await prisma.auditLog.findFirstOrThrow({

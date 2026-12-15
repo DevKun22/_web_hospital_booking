@@ -25,7 +25,7 @@ export const isAllowedMedicalFileUrl = (urlInput: string) => {
 };
 
 // Tệp lưu riêng tư không mở được bằng đường dẫn thường: tạo đường dẫn có chữ ký ngay lúc tải,
-// chỉ backend (đã xác thực chủ hồ sơ) làm việc này, bệnh nhân không bao giờ nhận đường dẫn gốc.
+// chỉ backend (đã xác thực chủ hồ sơ) làm việc này, người khám không nhận đường dẫn gốc.
 export const signAuthenticatedMedicalUrl = (url: URL) => {
   const match = url.pathname.match(AUTHENTICATED_RAW_PATH);
   if (!match) return url;

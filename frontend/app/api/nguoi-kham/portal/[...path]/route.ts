@@ -1,9 +1,7 @@
 import { NextResponse } from "next/server";
 import {
-  clearPatientSessionCookies,
   getAuthorizedPatientRequest,
   patientErrorResponse,
-  setPatientSessionCookies,
 } from "@/lib/patient-session-server";
 
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
@@ -55,18 +53,14 @@ async function handle(request: Request, context: { params: Promise<{ path: strin
   });
 
   if (!result.response.ok) {
-    const response = patientErrorResponse(result.payload, result.response.status);
-    if (result.response.status === 401) clearPatientSessionCookies(response);
-    return response;
+    return patientErrorResponse(result.payload, result.response.status);
   }
-  const response = NextResponse.json({
+  return NextResponse.json({
     success: true,
     data: result.payload?.data ?? null,
     meta: result.payload?.meta,
     message: result.payload?.message,
   }, { status: result.response.status });
-  if (result.rotated) setPatientSessionCookies(response, result.rotated);
-  return response;
 }
 
 export const GET = handle;
