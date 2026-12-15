@@ -4,6 +4,7 @@ import type { Role } from "../../generated/prisma/enums.js";
 import { prisma } from "../config/prisma.js";
 import { hashPassword } from "../utils/password.js";
 import { AppError } from "../utils/appError.js";
+import { runWithConflictRetry } from "../utils/serializableRetry.js";
 import MediaAssetService from "./mediaAsset.service.js";
 import AuditLogService from "./auditLog.service.js";
 import type { AccountChangeKind } from "./emailTemplates/accountChange.template.js";
@@ -59,21 +60,6 @@ const ensureDashboardRole = (role: Role) => {
   if (!DASHBOARD_ROLES.includes(role)) {
     throw new AppError("Vai trò không hợp lệ cho dashboard", 400);
   }
-};
-
-const SERIALIZABLE_TRANSACTION_RETRIES = 3;
-
-const isTransactionConflict = (error: unknown) => {
-  if (typeof error !== "object" || error === null) return false;
-  if ("code" in error && error.code === "P2034") return true;
-
-  const cause = "cause" in error ? error.cause : undefined;
-  return (
-    typeof cause === "object" &&
-    cause !== null &&
-    "kind" in cause &&
-    cause.kind === "TransactionWriteConflict"
-  );
 };
 
 class DashboardUserService {
@@ -461,18 +447,11 @@ class DashboardUserService {
   private async runSerializable<T>(
     operation: (tx: Prisma.TransactionClient) => Promise<T>,
   ): Promise<T> {
-    for (let attempt = 1; attempt <= SERIALIZABLE_TRANSACTION_RETRIES; attempt += 1) {
-      try {
-        return await prisma.$transaction(operation, {
-          isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
-        });
-      } catch (error) {
-        if (!isTransactionConflict(error) || attempt === SERIALIZABLE_TRANSACTION_RETRIES) {
-          throw error;
-        }
-      }
-    }
-    throw new Error("Serializable transaction retry limit reached");
+    return runWithConflictRetry(() =>
+      prisma.$transaction(operation, {
+        isolationLevel: Prisma.TransactionIsolationLevel.Serializable,
+      }),
+    );
   }
 }
 

@@ -785,50 +785,73 @@ test("role changes revoke active sessions and write the audit atomically", async
   assert.deepEqual(audit.meta, { roleFrom: "STAFF", roleTo: "PHARMACIST" });
 });
 
-test("concurrent role changes cannot remove every active admin", async () => {
-  const [adminA, adminB] = await Promise.all([
-    prisma.user.create({
-      data: {
-        fullName: "Concurrent Admin A",
-        phone: "0900000106",
-        email: emailOf("0900000106"),
-        role: "ADMIN",
-        isEmailVerified: true,
-      },
-    }),
-    prisma.user.create({
-      data: {
-        fullName: "Concurrent Admin B",
-        phone: "0900000107",
-        email: emailOf("0900000107"),
-        role: "ADMIN",
-        isEmailVerified: true,
-      },
-    }),
-  ]);
-  const [cookieA, cookieB] = await Promise.all([
-    authCookie(adminA.id, "ADMIN"),
-    authCookie(adminB.id, "ADMIN"),
-  ]);
-  await prisma.user.update({
-    where: { id: fixture.adminUser.id },
-    data: { isActive: false },
+for (const change of ["role", "status", "mixed"] as const) {
+  test(`concurrent admin changes preserve one active admin (${change})`, async () => {
+    const [adminA, adminB] = await Promise.all([
+      prisma.user.create({
+        data: {
+          fullName: "Concurrent Admin A",
+          phone: "0900000106",
+          email: emailOf("0900000106"),
+          role: "ADMIN",
+          isEmailVerified: true,
+        },
+      }),
+      prisma.user.create({
+        data: {
+          fullName: "Concurrent Admin B",
+          phone: "0900000107",
+          email: emailOf("0900000107"),
+          role: "ADMIN",
+          isEmailVerified: true,
+        },
+      }),
+    ]);
+    const [cookieA, cookieB] = await Promise.all([
+      authCookie(adminA.id, "ADMIN"),
+      authCookie(adminB.id, "ADMIN"),
+    ]);
+    await prisma.user.update({
+      where: { id: fixture.adminUser.id },
+      data: { isActive: false },
+    });
+
+    const results = await Promise.all([
+      dashboardCall(
+      "PATCH",
+      `/api/v1/dashboard/users/${adminB.id}${change === "status" ? "/status" : ""}`,
+      cookieA,
+      change === "status" ? { isActive: false } : { role: "STAFF" },
+    ),
+      dashboardCall(
+      "PATCH",
+      `/api/v1/dashboard/users/${adminA.id}${change === "role" ? "" : "/status"}`,
+      cookieB,
+      change === "role" ? { role: "STAFF" } : { isActive: false },
+    ),
+    ]);
+
+    assert.deepEqual(
+      results.map((result) => result.status).sort(),
+      [200, 409],
+      JSON.stringify(results),
+    );
+    assert.equal(
+      await prisma.user.count({ where: { role: "ADMIN", isActive: true } }),
+      1,
+    );
+    assert.equal(
+      await prisma.auditLog.count({
+        where: {
+          action: { in: ["USER_UPDATED", "USER_STATUS_CHANGED"] },
+          targetId: { in: [adminA.id, adminB.id] },
+        },
+      }),
+      1,
+    );
   });
 
-  const results = await Promise.all([
-    dashboardCall("PATCH", `/api/v1/dashboard/users/${adminB.id}`, cookieA, { role: "STAFF" }),
-    dashboardCall("PATCH", `/api/v1/dashboard/users/${adminA.id}`, cookieB, { role: "STAFF" }),
-  ]);
-
-  assert.deepEqual(
-    results.map((result) => result.status).sort(),
-    [200, 409],
-  );
-  assert.equal(
-    await prisma.user.count({ where: { role: "ADMIN", isActive: true } }),
-    1,
-  );
-});
+}
 
 test("the audit log is append-only and only readable by users with audit.view", async () => {
   const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
