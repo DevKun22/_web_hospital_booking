@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { shouldRetryQuery } from "@/lib/query-retry";
 import { useMemo, useState } from "react";
 import { Paperclip } from "lucide-react";
 import { PersonFilter, usePersonFilter } from "@/components/patient/person-filter";
 import { PersonName } from "@/components/patient/person-tag";
-import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading } from "@/components/patient/patient-page-ui";
+import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading, PatientRefreshButton } from "@/components/patient/patient-page-ui";
 import { useHealthRecords } from "@/features/portal/hooks";
 import { formatShortDate } from "@/lib/format";
 
@@ -28,6 +29,7 @@ const personName = (appointment?: PersonRef) => appointment?.patientName || "";
 export default function HealthRecordsPage() {
   const [tab, setTab] = useState<Tab>("records");
   const query = useHealthRecords();
+  const refreshFailed = query.isError && query.data !== undefined && shouldRetryQuery(0, query.error);
   const records = useMemo(() => query.data?.records ?? [], [query.data]);
   const prescriptions = useMemo(() => query.data?.prescriptions ?? [], [query.data]);
 
@@ -38,12 +40,16 @@ export default function HealthRecordsPage() {
 
   return (
     <div className="space-y-5">
-      <PatientPageHeader title="Hồ sơ sức khỏe" description="Kết quả khám và đơn thuốc đã được cơ sở khám công bố." />
+      <PatientPageHeader title="Hồ sơ sức khỏe" description="Kết quả khám và đơn thuốc đã được cơ sở khám công bố." action={<PatientRefreshButton refreshing={query.isFetching} onRefresh={() => query.refetch()} />} />
+
+      {refreshFailed ? (
+        <PatientPageError hasData message={query.error instanceof Error ? query.error.message : "Vui lòng thử lại."} onRetry={() => query.refetch()} retrying={query.isFetching} />
+      ) : null}
 
       {query.isLoading ? (
         <PatientPageLoading />
-      ) : query.isError || !query.data ? (
-        <PatientPageError message={query.error instanceof Error ? query.error.message : "Không tải được hồ sơ sức khỏe."} onRetry={() => query.refetch()} />
+      ) : (query.isError && !refreshFailed) || !query.data ? (
+        <PatientPageError message={query.error instanceof Error ? query.error.message : "Không tải được hồ sơ sức khỏe."} onRetry={() => query.refetch()} retrying={query.isFetching} />
       ) : (
         <>
           <PersonFilter people={people} active={active} onChange={setPerson} />
