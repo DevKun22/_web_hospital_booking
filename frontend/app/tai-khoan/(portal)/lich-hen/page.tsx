@@ -1,11 +1,12 @@
 "use client";
 
 import Link from "next/link";
+import { shouldRetryQuery } from "@/lib/query-retry";
 import { useMemo, useState } from "react";
 import { CalendarPlus } from "lucide-react";
 import { PersonFilter, usePersonFilter } from "@/components/patient/person-filter";
 import { DateBlock, doctorLine, StatusChip, timeRange } from "@/components/patient/appointment-parts";
-import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading } from "@/components/patient/patient-page-ui";
+import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading, PatientRefreshButton } from "@/components/patient/patient-page-ui";
 import { usePatientAppointments } from "@/features/portal/hooks";
 import { appointmentStart, isUpcomingAppointment } from "@/lib/appointment-time";
 import { formatWeekdayDate } from "@/lib/format";
@@ -40,6 +41,7 @@ function applyFilter(items: PatientAppointment[], filter: Filter) {
 export default function PatientAppointmentsPage() {
   const [filter, setFilter] = useState<Filter>("upcoming");
   const query = usePatientAppointments();
+  const refreshFailed = query.isError && query.data !== undefined && shouldRetryQuery(0, query.error);
   const appointments = query.data ?? NONE;
   const { people, active, setPerson, matches } = usePersonFilter(appointments, personKey, personName);
   const items = useMemo(() => applyFilter(appointments.filter(matches), filter), [appointments, matches, filter]);
@@ -50,10 +52,13 @@ export default function PatientAppointmentsPage() {
       <PatientPageHeader
         title="Lịch hẹn"
         action={
+          <div className="flex flex-wrap gap-2">
+          <PatientRefreshButton refreshing={query.isFetching} onRefresh={() => query.refetch()} />
           <Link href="/dat-lich" className="public-button-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold">
             <CalendarPlus className="h-4 w-4" aria-hidden="true" />
             Đặt lịch mới
           </Link>
+          </div>
         }
       />
 
@@ -76,10 +81,14 @@ export default function PatientAppointmentsPage() {
 
       <PersonFilter people={people} active={active} onChange={setPerson} />
 
+      {refreshFailed ? (
+        <PatientPageError hasData message={query.error instanceof Error ? query.error.message : "Vui lòng thử lại."} onRetry={() => query.refetch()} retrying={query.isFetching} />
+      ) : null}
+
       {query.isLoading ? (
         <PatientPageLoading label="Đang tải lịch hẹn..." />
-      ) : query.isError ? (
-        <PatientPageError message={query.error instanceof Error ? query.error.message : "Không tải được lịch hẹn."} onRetry={() => query.refetch()} />
+      ) : query.isError && !refreshFailed ? (
+        <PatientPageError message={query.error instanceof Error ? query.error.message : "Không tải được lịch hẹn."} onRetry={() => query.refetch()} retrying={query.isFetching} />
       ) : items.length === 0 ? (
         <PatientEmptyState
           title={tab.empty}
