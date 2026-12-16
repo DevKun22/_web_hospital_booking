@@ -1,7 +1,7 @@
 "use client";
 
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useMemo, useState } from "react";
+import { useMemo, useRef, useState } from "react";
 import { PublicCatalogSearch, PublicPagination } from "@/components/public/public-catalog-controls";
 import { CATALOG_COPY } from "@/lib/catalog-copy";
 import { CatalogHeader, CatalogStatusBar, ChatbotHint, ChipRow, FilterChip, FlatSelect } from "@/components/public/catalog-parts";
@@ -14,6 +14,7 @@ import { MEDIA_RATIO } from "@/lib/media-ratio";
 const PAGE_SIZE = 8;
 
 export function DepartmentCatalogClient() {
+  const resultsRef = useRef<HTMLElement>(null);
   const router = useRouter();
   const pathname = usePathname();
   const searchParams = useSearchParams();
@@ -83,7 +84,14 @@ export function DepartmentCatalogClient() {
   const changePage = (next: number) => {
     setPage(next);
     syncUrl({ search, available, sort, page: next });
-    window.scrollTo({ top: 420, behavior: "smooth" });
+    const results = resultsRef.current;
+    if (!results) return;
+    const statusBar = results.previousElementSibling;
+    const offset = statusBar ? statusBar.getBoundingClientRect().height + (parseFloat(getComputedStyle(statusBar).top) || 0) + 12 : 12;
+    window.scrollTo({
+      top: Math.max(0, window.scrollY + results.getBoundingClientRect().top - offset),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth",
+    });
   };
 
   return (
@@ -124,7 +132,7 @@ export function DepartmentCatalogClient() {
         onReset={reset}
       />
 
-      <section className="ui-container py-6 sm:py-8" aria-busy={catalogQuery.isFetching}>
+      <section ref={resultsRef} id="department-results" className="ui-container py-6 sm:py-8" aria-busy={catalogQuery.isFetching}>
         {error ? <p className="mb-4 rounded-lg border border-[var(--public-danger)] bg-[var(--public-danger-soft)] px-3 py-2.5 text-sm text-[var(--public-danger)]" role="alert">{error}</p> : null}
         {loading ? (
           <CardSkeleton />

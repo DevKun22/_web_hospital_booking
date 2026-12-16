@@ -109,6 +109,7 @@ export function DepartmentEntityCard({ department }: { department: DepartmentLik
   const counts = [department.doctorCount ? `${department.doctorCount} bác sĩ` : "", department.packageCount ? `${department.packageCount} gói khám` : ""].filter(Boolean).join(" · ");
   return (
     <EntityCard
+      compact
       href={department.slug ? `/chuyen-khoa/${department.slug}` : `/bac-si?departmentId=${department.id}`}
       title={department.name}
       image={department.image}
