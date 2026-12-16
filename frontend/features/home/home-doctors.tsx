@@ -15,7 +15,7 @@ function HomeDoctorCard({ doctor, today }: { doctor: DoctorProfile; today: strin
   const todaySlots = doctor.todayAvailableSlots ?? [];
   const next = doctor.nextAvailableSlot;
   const date = todaySlots.length ? today : next?.date.slice(0, 10);
-  const slots = todaySlots.length ? todaySlots.slice(0, 2) : next ? [next] : [];
+  const slots = todaySlots.length ? todaySlots.slice(0, 3) : next ? [next] : [];
   return <article className={styles.doctorCard}>
     <Link prefetch={false} href={getPublicDoctorPath(doctor)} className={styles.portrait} aria-label={`Xem hồ sơ ${name}`}>
       {doctor.user.avatar ? <SmartImage src={doctor.user.avatar} widths={[160, 320, 640]}
@@ -33,7 +33,7 @@ function HomeDoctorCard({ doctor, today }: { doctor: DoctorProfile; today: strin
         <div className={styles.times}>
           {slots.map(slot => <Link key={slot.id} prefetch={false} href={action.slotHref(date!, slot.id)}
             aria-label={`Đặt giờ ${slot.startTime.slice(0, 5)} ngày ${formatShortDate(date!)} với ${name}`}>{slot.startTime.slice(0, 5)}</Link>)}
-          <Link prefetch={false} href={getPublicDoctorPath(doctor)} aria-label={`Xem lịch của ${name}`}>Xem lịch</Link>
+          <Link prefetch={false} href={getPublicDoctorPath(doctor)} aria-label={`Xem thêm lịch của ${name}`}>Xem thêm</Link>
         </div>
       </div>
       <Link prefetch={false} href={action.base} className={styles.action} aria-label={`Đặt lịch khám với ${name}`}>Đặt lịch khám<ArrowRight size={15} aria-hidden="true" /></Link>

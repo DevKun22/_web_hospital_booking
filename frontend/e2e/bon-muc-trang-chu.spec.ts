@@ -137,6 +137,9 @@ for (const width of [390, 1440]) {
     const headingBox = (await doctor.getByRole("heading").boundingBox())!;
     expect(imageBox.width).toBeGreaterThan(doctorBox.width * .95);
     expect(imageBox.height).toBeGreaterThan(150);
+    expect(imageBox.height).toBeLessThanOrEqual(201);
+    await doctor.hover();
+    await expect.poll(() => image.evaluate(el => getComputedStyle(el).transform)).toBe("none");
     expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(headingBox.y);
     const profile = doctor.getByRole("heading").getByRole("link");
     await expect(doctor.getByRole("link", { name: /^Xem hồ sơ/ })).toHaveAttribute("href", (await profile.getAttribute("href"))!);
@@ -179,3 +182,35 @@ test("ba section: hover và focus không giấu nội dung, giảm chuyển đ�
     await page.emulateMedia({ reducedMotion: "no-preference" });
   }
 });
+
+for (const width of [320, 768]) {
+  test(`giờ khám đủ hàng, chip cuối xem thêm và giữ đích ở ${width}px`, async ({ page }) => {
+    const updated = structuredClone(fixture);
+    updated.data.doctors[0].todayAvailableSlots = ["08:00", "08:30", "09:00"].map((startTime, index) => ({ id: `slot-${index}`, startTime, endTime: "09:30" }));
+    await page.route("**/api/v1/public/bootstrap?*", route => route.fulfill({ json: updated }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible();
+    await refreshContent(page);
+    const card = page.locator("#bac-si article").first();
+    const last = card.getByRole("link", { name: /^Xem thêm lịch/ });
+    await expect(last).toHaveText("Xem thêm");
+    const row = last.locator("..");
+    await expect(row.getByRole("link")).toHaveCount(4);
+    await expect(row.getByRole("link").nth(2)).toHaveText("09:00");
+    const boxes = await row.getByRole("link").evaluateAll(links => links.map(link => {
+      const r = link.getBoundingClientRect(); return { x: r.x, right: r.right, y: r.y, height: r.height, width: r.width, fits: link.scrollWidth <= link.clientWidth };
+    }));
+    const rowBox = (await row.boundingBox())!;
+    for (const box of boxes) {
+      expect(Math.abs(box.y - boxes[0].y)).toBeLessThan(1);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+      expect(box.fits).toBe(true);
+      expect(Math.abs(box.width - boxes[0].width)).toBeLessThan(1);
+    }
+    expect(Math.abs(boxes[0].x - rowBox.x)).toBeLessThan(1);
+    expect(Math.abs(boxes[3].right - rowBox.x - rowBox.width)).toBeLessThan(1);
+    await expect(last).toHaveAttribute("href", (await card.getByRole("heading").getByRole("link").getAttribute("href"))!);
+    expect(new URL((await row.getByRole("link").nth(2).getAttribute("href"))!, "http://localhost").searchParams.get("timeSlotId")).toBe("slot-2");
+  });
+}

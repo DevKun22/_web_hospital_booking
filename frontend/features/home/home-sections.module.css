@@ -44,12 +44,12 @@
 .doctorCard:hover::after, .doctorCard:focus-within::after, .packageCard:hover::after, .packageCard:focus-within::after, .leadArticle:hover::after, .leadArticle:focus-within::after, .sideArticle:hover::after, .sideArticle:focus-within::after { transform: scaleX(1); }
 .doctorCard:hover h3, .doctorCard:focus-within h3, .packageCard:hover h3, .packageCard:focus-within h3, .leadArticle:hover h3, .leadArticle:focus-within h3, .sideArticle:hover h3, .sideArticle:focus-within h3 { color: var(--public-primary); }
 .doctorCard { display: flex; flex-direction: column; }
-.portrait { position: relative; aspect-ratio: 3 / 2; max-height: 240px; flex-shrink: 0; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; background: radial-gradient(ellipse at 50% 70%, var(--public-surface), transparent 70%), var(--public-primary-soft); }
-.portrait > img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; transition: transform .25s ease; }
+.portrait { position: relative; aspect-ratio: 3 / 2; max-height: 200px; flex-shrink: 0; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; background: radial-gradient(ellipse at 50% 70%, var(--public-surface), transparent 70%), var(--public-primary-soft); }
+.portrait > img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; }
 .portrait > svg { height: 85%; width: 65%; color: var(--public-primary); opacity: .6; }
 .doctorGrid > li:nth-child(2n) .portrait { background-color: var(--public-success-soft); }
 .cardBody { min-width: 0; padding: 18px; }
-.doctorCard .cardBody { display: flex; flex-direction: column; flex: 1; }
+.doctorCard .cardBody { display: flex; flex-direction: column; flex: 1; padding: 16px; }
 .cardBody > h3 { margin-bottom: 8px; }
 .cardBody > h3 a:hover, .articleCopy h3 a:hover { color: var(--public-primary); text-decoration: underline; }
 .kicker { margin: 0 0 8px; font-size: .75rem; font-weight: 600; line-height: 1.5; color: var(--public-primary); }
@@ -58,8 +58,8 @@
 .priceRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; padding: 12px 0; border-top: 1px solid var(--public-border); margin: 12px 0 0; color: var(--public-muted); font-size: .8125rem; }
 .priceRow strong { color: var(--public-primary); font-size: 1.0625rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .slotBox > p { margin: 0 0 8px; color: var(--public-muted); font-size: .8125rem; }
-.times { display: flex; flex-wrap: wrap; gap: 8px; }
-.times a { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; border: 1px solid var(--public-border); border-radius: 8px; color: var(--public-primary); font-size: .8125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
+.times { display: grid; grid-auto-flow: column; grid-auto-columns: minmax(0, 1fr); gap: 6px; }
+.times a { min-width: 0; min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 4px; border: 1px solid var(--public-border); border-radius: 8px; color: var(--public-primary); font-size: .75rem; font-weight: 500; font-variant-numeric: tabular-nums; text-align: center; }
 .times a:hover { border-color: var(--public-primary); background: var(--public-primary-soft); }
 .doctorCard .action { margin-top: 14px; }
 .packageCard { display: flex; flex-direction: column; height: 100%; }
@@ -84,8 +84,7 @@
 .editorial { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start; }
 .singleArticle { max-width: 720px; }
 .leadCover { position: relative; aspect-ratio: 16 / 9; display: flex; justify-content: center; align-items: center; overflow: hidden; background: var(--public-success-soft); color: var(--public-success); }
-.leadCover > img, .articleThumb > img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease; }
-.doctorCard:hover .portrait > img, .doctorCard:focus-within .portrait > img, .leadArticle:hover .leadCover > img, .leadArticle:focus-within .leadCover > img, .sideArticle:hover .articleThumb > img, .sideArticle:focus-within .articleThumb > img { transform: scale(1.025); }
+.leadCover > img, .articleThumb > img { width: 100%; height: 100%; object-fit: cover; }
 .leadCover > svg { width: 90px; height: 90px; }
 .leadCover > span { position: absolute; top: 20px; left: 24px; right: 24px; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .leadArticle h3 { font-size: 1.375rem; }
@@ -128,7 +127,6 @@
   .doctorCard h3 { font-size: 1rem; }
   .priceRow strong { font-size: 1rem; }
   .times { gap: 6px; }
-  .times a { padding-inline: 10px; }
   .cardBody { padding: 16px; }
   .packageGrid { gap: 26px; }
   .packagePrice { font-size: 1.875rem; }

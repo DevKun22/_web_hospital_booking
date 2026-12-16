@@ -43,6 +43,40 @@ async function expectUsableFilters(page: Page, width: number) {
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 }
 
+test("chuyên khoa: thẻ gọn giữ lưới và phân trang cuộn đúng kết quả khi giảm chuyển động", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 750 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.route("**/api/v1/departments/catalog?*", route => {
+    const currentPage = Number(new URL(route.request().url()).searchParams.get("page") || 1);
+    return route.fulfill({ json: { success: true, data: {
+      items: Array.from({ length: 8 }, (_, index) => ({ ...departments[index % departments.length], id: `department-${index}`, name: `Chuyên khoa ${currentPage}-${index + 1}` })),
+      pagination: { page: currentPage, totalPages: 2, total: 16, limit: 8 },
+    } } });
+  });
+  await page.goto("/chuyen-khoa");
+  const results = page.locator("#department-results");
+  await expect(results.getByRole("heading").first()).toHaveText("Chuyên khoa 1-1");
+  const first = results.locator("ul > li").first();
+  expect((await first.boundingBox())!.height).toBeLessThan(330);
+  expect(await results.locator("ul").first().evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length)).toBe(1);
+  await page.evaluate(() => {
+    const original = window.scrollTo.bind(window);
+    window.scrollTo = ((options: ScrollToOptions) => {
+      document.documentElement.dataset.testScrollBehavior = options.behavior;
+      original(options);
+    }) as typeof window.scrollTo;
+  });
+  await page.getByRole("button", { name: "Trang sau", exact: true }).click();
+  await expect(results.getByRole("heading").first()).toHaveText("Chuyên khoa 2-1");
+  await expect.poll(() => new URL(page.url()).searchParams.get("page")).toBe("2");
+  expect(await page.locator("html").getAttribute("data-test-scroll-behavior")).toBe("instant");
+  await expect.poll(() => results.evaluate(el => {
+    const bar = el.previousElementSibling!;
+    const offset = bar.getBoundingClientRect().height + parseFloat(getComputedStyle(bar).top) + 12;
+    return Math.abs(el.getBoundingClientRect().top - offset);
+  })).toBeLessThan(2);
+});
+
 for (const width of [390, 640, 768, 1024, 1280, 1440]) {
   for (const catalog of catalogs) {
     test(`${catalog.path}: bộ lọc đủ rộng, không chồng và vẫn hoạt động ở ${width}px`, async ({ page }, testInfo) => {
