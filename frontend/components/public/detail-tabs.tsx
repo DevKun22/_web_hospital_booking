@@ -12,21 +12,36 @@ export function DetailTabs({ tabs, label }: { tabs: DetailTab[]; label: string }
   const [active, setActive] = useState(tabs[0]?.id ?? "");
   const listRef = useRef<HTMLDivElement | null>(null);
   const panelRef = useRef<HTMLDivElement | null>(null);
+  const [scrollRequest, setScrollRequest] = useState<{ tab: string; anchor: string } | null>(null);
+
+  const scrollToContent = useCallback((target: HTMLElement) => {
+    const bar = listRef.current;
+    const header = bar ? parseFloat(getComputedStyle(bar).top) || 0 : 0;
+    const offset = header + (bar?.getBoundingClientRect().height || 0) + 12;
+    window.scrollTo({ top: Math.max(0, window.scrollY + target.getBoundingClientRect().top - offset),
+      behavior: window.matchMedia("(prefers-reduced-motion: reduce)").matches ? "instant" : "smooth" });
+  }, []);
 
   const openForHash = useCallback(() => {
-    const id = decodeURIComponent(window.location.hash.slice(1));
+    let id: string;
+    try { id = decodeURIComponent(window.location.hash.slice(1)); } catch { return; }
     if (!id) return;
-    if (tabs.some((tab) => tab.id === id)) {
-      setActive(id);
-      return;
-    }
     const target = document.getElementById(id);
     const panel = target?.closest<HTMLElement>("[data-detail-panel]");
-    const tab = panel?.dataset.detailPanel;
-    if (!target || !tab) return;
+    const tab = panel?.dataset.detailPanel || tabs.find(item => item.id === id || `tab:${item.id}` === id)?.id;
+    if (!tab) return;
+    setScrollRequest({ tab, anchor: target && panel ? id : "" });
     setActive(tab);
-    window.setTimeout(() => target.scrollIntoView({ block: "start" }), 0);
   }, [tabs]);
+
+  useEffect(() => {
+    if (!scrollRequest || scrollRequest.tab !== active) return;
+    const frame = window.requestAnimationFrame(() => {
+      const target = scrollRequest.anchor ? document.getElementById(scrollRequest.anchor) : panelRef.current;
+      if (target) scrollToContent(target);
+    });
+    return () => window.cancelAnimationFrame(frame);
+  }, [active, scrollRequest, scrollToContent]);
 
   useEffect(() => {
     const timer = window.setTimeout(openForHash, 0);
@@ -38,20 +53,19 @@ export function DetailTabs({ tabs, label }: { tabs: DetailTab[]; label: string }
   }, [openForHash]);
 
   const select = (id: string, focus = false) => {
+    setScrollRequest({ tab: id, anchor: "" });
     setActive(id);
     try {
-      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${encodeURIComponent(id)}`);
+      const contentTab = document.getElementById(id)?.closest<HTMLElement>("[data-detail-panel]")?.dataset.detailPanel;
+      const hash = contentTab && contentTab !== id ? `tab:${id}` : id;
+      window.history.replaceState(null, "", `${window.location.pathname}${window.location.search}#${encodeURIComponent(hash)}`);
     } catch {
       // Bỏ qua nếu trình duyệt hạn chế replaceState.
     }
     window.requestAnimationFrame(() => {
       const btn = listRef.current?.querySelector<HTMLElement>(`[data-tab="${id}"]`);
-      btn?.scrollIntoView({ inline: "nearest", block: "nearest" });
-      if (focus) btn?.focus();
+      if (focus) btn?.focus({ preventScroll: true });
     });
-    // Tab mới ngắn hơn: kéo thanh tab về đúng vị trí dưới đầu trang nếu đang cuộn xa.
-    const bar = listRef.current;
-    if (bar && bar.getBoundingClientRect().top < 0) window.requestAnimationFrame(() => bar.scrollIntoView({ block: "start" }));
   };
 
   const onKeyDown = (event: KeyboardEvent<HTMLDivElement>) => {

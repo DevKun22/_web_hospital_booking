@@ -12,7 +12,8 @@ import type {
   PublicDepartmentOverview,
 } from "@/components/public/public-home-types";
 import { getPublicDoctorPath } from "@/lib/public-routes";
-import { serverApiRequest } from "@/lib/server-api";
+import { ServerApiError, serverApiRequest } from "@/lib/server-api";
+import { sectionAnchors } from "@/lib/section-anchors";
 import { buildBreadcrumbJsonLd, buildNoIndexMetadata, buildOpenGraph, cleanText, jsonLdString, truncateText, absoluteUrl } from "@/lib/seo";
 import type { DoctorProfile, MedicalPackage } from "@/lib/types";
 
@@ -27,15 +28,15 @@ type PageProps = {
 
 const firstLetter = (value: string) => value.trim().slice(0, 1).toUpperCase() || "B";
 
-const getDepartment = cache(async (slug: string) => {
-  return serverApiRequest<PublicDepartment>(`/departments/${slug}`);
+const getOverview = cache(async (slug: string) => {
+  return serverApiRequest<PublicDepartmentOverview>(`/departments/${slug}/overview`);
 });
 
 export async function generateMetadata({ params }: PageProps): Promise<Metadata> {
   const { slug } = await params;
 
   try {
-    const department = await getDepartment(slug);
+    const { department } = await getOverview(slug);
     const description = truncateText(
       cleanText(
         department.description,
@@ -70,19 +71,23 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
   };
 
   try {
-    const overview = await serverApiRequest<PublicDepartmentOverview>(
-      `/departments/${slug}/overview`,
-    );
+    const overview = await getOverview(slug);
     department = overview.department;
     doctors = overview.doctors;
     packages = overview.packages;
     summary = overview.summary;
-  } catch {
-    notFound();
+  } catch (error) {
+    if (error instanceof ServerApiError && error.status === 404) notFound();
+    throw error;
   }
 
   const bookingUrl = `/dat-lich?departmentId=${department.id}`;
   const doctorsUrl = `/bac-si?departmentId=${department.id}`;
+  const packagesUrl = `/goi-kham?chuyen-khoa=${department.id}`;
+  const needsIntroFallback = !sectionAnchors(department.sections).length && !department.symptomKeywords?.length && !department.triageDescription?.trim();
+  const doctorTitleId = `department:${department.id}:doctors-title`;
+  const packageTitleId = `department:${department.id}:packages-title`;
+  const needsTitleId = `department:${department.id}:needs-title`;
   const description = cleanText(
     department.description,
     "Chuyên khoa đang tiếp nhận lịch khám, tư vấn điều trị và điều phối bác sĩ phù hợp với nhu cầu của người khám.",
@@ -130,7 +135,7 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
           <div className="min-w-0">
             <TrustLine updatedAt={department.contentUpdatedAt} reviewerName={department.contentReviewerName} />
             {department.image ? (
-              <SmartImage src={department.image} alt={department.name} decoding="async" fetchPriority="high" className={`mt-4 ${MEDIA_RATIO.wide} w-full rounded-2xl object-cover`} />
+              <SmartImage src={department.image} widths={[480, 800, 1200]} sizes="(max-width: 1023px) 92vw, 65vw" width={800} height={450} alt={department.name} decoding="async" fetchPriority="high" className={`mt-4 ${MEDIA_RATIO.wide} max-h-80 w-full rounded-2xl object-cover`} />
             ) : null}
 
         <DetailTabs
@@ -142,9 +147,10 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
               content: (
                 <>
                   <IntroSections sections={department.sections} />
+                  {needsIntroFallback ? <p className="text-base leading-7 text-[var(--public-text-soft)]">{description}</p> : null}
                   {department.symptomKeywords?.length || department.triageDescription ? (
-          <section aria-labelledby="nhu-cau-kham" className="mt-8 border-t border-[var(--public-divider)] pt-6">
-            <h2 id="nhu-cau-kham" className="text-xl font-bold">Nên đến khám khi</h2>
+          <section aria-labelledby={needsTitleId} className="mt-8 border-t border-[var(--public-divider)] pt-6">
+            <h2 id={needsTitleId} className="text-xl font-bold">Nên đến khám khi</h2>
             {department.symptomKeywords?.length ? (
               <ul className="mt-3 flex flex-wrap gap-2">
                 {department.symptomKeywords.map((keyword) => (
@@ -161,26 +167,26 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
             {
               id: "bac-si",
               label: "Bác sĩ",
-              count: doctors.length,
               content: (
-        <section id="bac-si" aria-labelledby="bac-si-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
+        <section aria-labelledby={doctorTitleId} className="mt-8 border-t border-[var(--public-divider)] pt-6">
           <div className="flex items-baseline justify-between gap-3">
-            <h2 id="bac-si-title" className="text-xl font-bold">Bác sĩ thuộc chuyên khoa</h2>
+            <h2 id={doctorTitleId} className="text-xl font-bold">Bác sĩ thuộc chuyên khoa</h2>
             <Link href={doctorsUrl} className="text-sm font-semibold text-[var(--public-primary)] underline underline-offset-4">Xem tất cả</Link>
           </div>
+          {doctors.length ? <p className="mt-2 text-sm text-[var(--public-muted)]">Giới thiệu {doctors.length} bác sĩ · {summary.doctorCount} bác sĩ có lịch trống</p> : null}
           {doctors.length ? (
             <ul className="mt-3 divide-y divide-[var(--public-divider)] overflow-hidden rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)]">
               {doctors.slice(0, 6).map((doctor) => (
                 <li key={doctor.id}>
                   <Link href={getPublicDoctorPath(doctor)} className="flex items-center gap-3 p-3 hover:bg-[var(--public-surface-muted)] sm:p-4">
                     {doctor.user.avatar ? (
-                      <SmartImage src={doctor.user.avatar} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-full object-cover" />
+                      <SmartImage src={doctor.user.avatar} widths={[48, 96]} sizes="48px" width={48} height={48} alt="" loading="lazy" decoding="async" className="h-12 w-12 shrink-0 rounded-full object-cover" />
                     ) : (
                       <span className="flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--public-surface-muted)] text-lg font-semibold text-[var(--public-primary-dark)]" aria-hidden="true">{firstLetter(doctor.user.fullName)}</span>
                     )}
                     <span className="min-w-0 flex-1">
-                      <span className="block truncate text-base font-semibold">{doctorDisplayName(doctor)}</span>
-                      <span className="block truncate text-sm text-[var(--public-muted)]">{doctor.specialization || "Khám chuyên khoa"} · {doctor.experience || 0} năm kinh nghiệm</span>
+                      <span className="block break-words text-base font-semibold">{doctorDisplayName(doctor)}</span>
+                      <span className="mt-0.5 block line-clamp-2 text-sm text-[var(--public-muted)]">{[doctor.specialization || "Khám chuyên khoa", doctor.experience ? `${doctor.experience} năm kinh nghiệm` : ""].filter(Boolean).join(" · ")}</span>
                     </span>
                     <span className="shrink-0 text-sm font-semibold tabular-nums text-[var(--public-primary-dark)]">{formatCurrency(doctor.consultationFee)}</span>
                   </Link>
@@ -196,18 +202,21 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
             {
               id: "goi-kham",
               label: "Gói khám",
-              count: packages.length,
+              count: summary.packageCount,
               content: (
-        <section id="goi-kham" aria-labelledby="goi-kham-title" className="mt-8 border-t border-[var(--public-divider)] pt-6">
-          <h2 id="goi-kham-title" className="text-xl font-bold">Gói khám liên quan</h2>
+        <section aria-labelledby={packageTitleId} className="mt-8 border-t border-[var(--public-divider)] pt-6">
+          <div className="flex items-baseline justify-between gap-3">
+            <h2 id={packageTitleId} className="text-xl font-bold">Gói khám liên quan</h2>
+            {summary.packageCount ? <Link href={packagesUrl} className="shrink-0 text-sm font-semibold text-[var(--public-primary)] underline underline-offset-4">Xem tất cả</Link> : null}
+          </div>
           {packages.length ? (
             <ul className="mt-3 divide-y divide-[var(--public-divider)] overflow-hidden rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)]">
               {packages.slice(0, 4).map((item) => (
                 <li key={item.id} className="flex flex-col gap-3 p-4 sm:flex-row sm:items-center sm:justify-between">
                   <div className="min-w-0">
-                    <h3 className="text-base font-semibold">{item.slug ? <Link href={`/goi-kham/${item.slug}`} className="hover:text-[var(--public-primary)]">{item.name}</Link> : item.name}</h3>
+                    <h3 className="text-base font-semibold"><Link href={`/goi-kham/${item.slug || item.id}`} className="hover:text-[var(--public-primary)]">{item.name}</Link></h3>
                     <p className="mt-0.5 line-clamp-2 text-sm text-[var(--public-muted)]">{item.summary || item.description || "Gói khám được thiết kế theo nhu cầu chuyên khoa."}</p>
-                    <p className="mt-1 text-sm text-[var(--public-muted)]">{item.items.length} hạng mục{item.isBHYTSupport ? " · Hỗ trợ BHYT" : ""}{item.isPopular ? " · Nổi bật" : ""}</p>
+                    <p className="mt-1 text-sm text-[var(--public-muted)]">{item.items.filter(entry => entry.included).length} hạng mục trong gói{item.isBHYTSupport ? " · Hỗ trợ BHYT" : ""}{item.isPopular ? " · Nổi bật" : ""}</p>
                   </div>
                   <div className="flex shrink-0 items-center justify-between gap-4 sm:justify-end">
                     <p className="text-lg font-bold tabular-nums text-[var(--public-primary-dark)]">{formatCurrency(item.finalPrice)}</p>
@@ -235,7 +244,7 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
                 <ArrowRight className="h-4 w-4" aria-hidden="true" />
               </Link>
               <Link href={doctorsUrl} className="public-button-secondary inline-flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-sm font-semibold">Xem bác sĩ</Link>
-              <AskKunButton label="Hỏi Kun về chuyên khoa này" />
+              <AskKunButton label="Hỏi Kun về chuyên khoa này" start={{ type: "VIEW_DEPARTMENT", label: `Hỏi về chuyên khoa ${department.name}`, payload: { departmentId: department.id, departmentName: department.name, departmentSlug: department.slug } }} />
             </div>
           </aside>
         </div>
