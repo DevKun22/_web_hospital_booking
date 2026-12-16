@@ -17,12 +17,11 @@ function HomeDoctorCard({ doctor, today }: { doctor: DoctorProfile; today: strin
   const date = todaySlots.length ? today : next?.date.slice(0, 10);
   const slots = todaySlots.length ? todaySlots.slice(0, 2) : next ? [next] : [];
   return <article className={styles.doctorCard}>
-    <div className={styles.portrait}>
+    <Link prefetch={false} href={getPublicDoctorPath(doctor)} className={styles.portrait} aria-label={`Xem hồ sơ ${name}`}>
       {doctor.user.avatar ? <SmartImage src={doctor.user.avatar} widths={[160, 320, 640]}
-        sizes="(max-width: 639px) 82px, (max-width: 1023px) 45vw, 30vw" alt="" width={320} height={210} />
+        sizes="(max-width: 639px) 90vw, (max-width: 1023px) 45vw, 30vw" alt="" width={480} height={320} />
         : <UserRound aria-hidden="true" strokeWidth={1} />}
-      <span>{doctor.department.name}</span>
-    </div>
+    </Link>
     <div className={styles.cardBody}>
       <p className={styles.kicker}>{doctor.department.name}</p>
       <h3><Link href={getPublicDoctorPath(doctor)}>{name}</Link></h3>
@@ -37,7 +36,7 @@ function HomeDoctorCard({ doctor, today }: { doctor: DoctorProfile; today: strin
           <Link prefetch={false} href={getPublicDoctorPath(doctor)} aria-label={`Xem lịch của ${name}`}>Xem lịch</Link>
         </div>
       </div>
-      <Link href={getPublicDoctorPath(doctor)} className={styles.profileLink}>Xem hồ sơ bác sĩ<ArrowRight size={15} aria-hidden="true" /></Link>
+      <Link prefetch={false} href={action.base} className={styles.action} aria-label={`Đặt lịch khám với ${name}`}>Đặt lịch khám<ArrowRight size={15} aria-hidden="true" /></Link>
     </div>
   </article>;
 }
@@ -47,8 +46,8 @@ export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorPr
   const today = getVietnamDateInput();
   return <section id="bac-si" aria-labelledby="doctors-title" className={`${styles.section} ${styles.canvas}`}>
     <div className={`ui-container ${styles.sectionInner}`}>
-      <HomeSectionHeading id="doctors-title" eyebrow={config?.eyebrow || "Đội ngũ bác sĩ"}
-        title={config?.title || "Chọn bác sĩ cho buổi khám"} description={config?.description || "Chuyên môn, phí khám và giờ gợi ý trong cùng một thẻ."}
+      <HomeSectionHeading id="doctors-title" eyebrow={config?.eyebrow}
+        title={config?.title || "Bác sĩ đồng hành cùng bạn"} description={config?.description || "Chọn bác sĩ phù hợp, xem hồ sơ và giờ khám."}
         href="/bac-si" linkLabel="Tất cả bác sĩ" />
       {loading ? <Skeleton /> : <ul className={styles.doctorGrid}>{doctors.map(doctor => <li key={doctor.id}><HomeDoctorCard doctor={doctor} today={today} /></li>)}</ul>}
     </div>

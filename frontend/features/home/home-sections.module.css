@@ -5,8 +5,11 @@
 .section h3 { margin: 0; font-size: 1.0625rem; line-height: 1.5; font-weight: 650; overflow-wrap: anywhere; }
 .section a { text-underline-offset: 4px; }
 .section a:focus-visible { outline: 2px solid var(--public-primary); outline-offset: 4px; }
-.heading { display: flex; align-items: flex-end; justify-content: space-between; flex-wrap: wrap; gap: 16px 24px; margin-bottom: 28px; }
+.heading { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: 12px 24px; margin-bottom: 22px; }
 .heading > div { min-width: 0; flex: 1 1 340px; }
+.heading h2 { font-size: 1.5625rem; letter-spacing: -.02em; }
+.heading .description { font-size: .9375rem; margin-top: 9px; }
+.titleLine { display: block; width: 34px; height: 3px; margin-top: 10px; border-radius: 4px; background: var(--dk-teal, var(--public-primary)); }
 .eyebrow { margin: 0 0 12px; font-size: .75rem; line-height: 1.6; text-transform: uppercase; letter-spacing: .13em; font-weight: 650; color: var(--public-care-teal, var(--public-primary)); }
 .description { max-width: 42rem; margin: 12px 0 0; color: var(--public-muted); font-size: 1rem; line-height: 1.8; }
 .textLink { display: inline-flex; min-height: 44px; align-items: center; justify-content: space-between; gap: 12px; color: var(--public-primary); font-size: .875rem; font-weight: 600; }
@@ -30,38 +33,41 @@
 .kunCard > button { min-height: 44px; border: 0; border-radius: 0; background: none; padding: 0; transform: none; }
 .kunCard > button > span:first-child { font-size: .875rem; color: var(--public-ink); }
 .kunCard > button > span:last-child { font-size: .8125rem; min-height: 44px; }
-.doctorGrid, .packageGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 22px; padding: 0; margin: 0; list-style: none; }
+.doctorGrid, .packageGrid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 18px; padding: 0; margin: 0; list-style: none; }
+.doctorGrid { align-items: start; }
+.packageGrid { padding-top: 12px; }
 .doctorGrid > li, .packageGrid > li { min-width: 0; }
-.doctorCard, .packageCard, .leadArticle { height: 100%; background: var(--public-surface); border: 1px solid var(--public-border); border-radius: 16px; overflow: hidden; }
+.doctorCard, .packageCard, .leadArticle, .sideArticle { position: relative; background: var(--public-surface); border: 1px solid var(--public-border); border-radius: 14px; transition: transform .18s ease, border-color .18s ease, box-shadow .18s ease; }
+.doctorCard, .leadArticle { overflow: hidden; }
+.doctorCard::after, .packageCard::after, .leadArticle::after, .sideArticle::after { content: ''; position: absolute; bottom: 0; left: 14px; right: 14px; height: 2px; background: var(--dk-teal, var(--public-primary)); transform: scaleX(0); transform-origin: left; transition: transform .18s ease; pointer-events: none; }
+.doctorCard:hover, .doctorCard:focus-within, .packageCard:hover, .packageCard:focus-within, .leadArticle:hover, .leadArticle:focus-within, .sideArticle:hover, .sideArticle:focus-within { transform: translateY(-3px); border-color: var(--public-primary); box-shadow: 0 8px 20px color-mix(in srgb, var(--public-primary) 8%, transparent); }
+.doctorCard:hover::after, .doctorCard:focus-within::after, .packageCard:hover::after, .packageCard:focus-within::after, .leadArticle:hover::after, .leadArticle:focus-within::after, .sideArticle:hover::after, .sideArticle:focus-within::after { transform: scaleX(1); }
+.doctorCard:hover h3, .doctorCard:focus-within h3, .packageCard:hover h3, .packageCard:focus-within h3, .leadArticle:hover h3, .leadArticle:focus-within h3, .sideArticle:hover h3, .sideArticle:focus-within h3 { color: var(--public-primary); }
 .doctorCard { display: flex; flex-direction: column; }
-.portrait { position: relative; height: 180px; flex-shrink: 0; display: flex; align-items: flex-end; justify-content: center; background: radial-gradient(ellipse at 50% 70%, var(--public-surface), transparent 70%), var(--public-primary-soft); }
-.portrait > img { width: 100%; height: 100%; object-fit: cover; object-position: top; }
-.portrait > svg { height: 150px; width: 130px; color: var(--public-primary); opacity: .6; }
-.portrait > span { position: absolute; bottom: 12px; left: 14px; right: 14px; width: fit-content; max-width: calc(100% - 28px); padding: 4px 9px; border-radius: 5px; background: var(--public-surface); color: var(--public-primary); font-size: .6875rem; font-weight: 650; letter-spacing: .06em; text-transform: uppercase; }
+.portrait { position: relative; aspect-ratio: 3 / 2; max-height: 240px; flex-shrink: 0; display: flex; align-items: flex-end; justify-content: center; overflow: hidden; background: radial-gradient(ellipse at 50% 70%, var(--public-surface), transparent 70%), var(--public-primary-soft); }
+.portrait > img { width: 100%; height: 100%; object-fit: cover; object-position: center 20%; transition: transform .25s ease; }
+.portrait > svg { height: 85%; width: 65%; color: var(--public-primary); opacity: .6; }
 .doctorGrid > li:nth-child(2n) .portrait { background-color: var(--public-success-soft); }
-.cardBody { min-width: 0; padding: 24px; }
+.cardBody { min-width: 0; padding: 18px; }
 .doctorCard .cardBody { display: flex; flex-direction: column; flex: 1; }
 .cardBody > h3 { margin-bottom: 8px; }
 .cardBody > h3 a:hover, .articleCopy h3 a:hover { color: var(--public-primary); text-decoration: underline; }
 .kicker { margin: 0 0 8px; font-size: .75rem; font-weight: 600; line-height: 1.5; color: var(--public-primary); }
 .cardBody > .muted { margin: 0; }
 .doctorReviews { margin: 8px 0 0; font-size: .8125rem; color: var(--public-muted); }
-.priceRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; padding: 16px 0; border-bottom: 1px solid var(--public-border); margin: auto 0 16px; color: var(--public-muted); font-size: .8125rem; }
+.priceRow { display: flex; flex-wrap: wrap; align-items: baseline; justify-content: space-between; gap: 6px 10px; padding: 12px 0; border-top: 1px solid var(--public-border); margin: 12px 0 0; color: var(--public-muted); font-size: .8125rem; }
 .priceRow strong { color: var(--public-primary); font-size: 1.0625rem; font-weight: 650; font-variant-numeric: tabular-nums; }
 .slotBox > p { margin: 0 0 8px; color: var(--public-muted); font-size: .8125rem; }
 .times { display: flex; flex-wrap: wrap; gap: 8px; }
 .times a { min-height: 44px; display: inline-flex; align-items: center; justify-content: center; padding: 8px 12px; border: 1px solid var(--public-border); border-radius: 8px; color: var(--public-primary); font-size: .8125rem; font-weight: 500; font-variant-numeric: tabular-nums; }
 .times a:hover { border-color: var(--public-primary); background: var(--public-primary-soft); }
-.profileLink { display: flex; align-items: center; justify-content: space-between; gap: 10px; min-height: 44px; padding-top: 12px; margin-top: 16px; border-top: 1px solid var(--public-border); color: var(--public-primary); font-size: .8125rem; font-weight: 600; }
-.packageCard { display: flex; flex-direction: column; }
-.packageTop { display: flex; align-items: center; gap: 12px; padding: 24px 24px 0; color: var(--public-primary); }
-.packageTop > svg { width: 30px; height: 30px; flex-shrink: 0; }
-.packageTop > p { margin: 0; font-size: .75rem; text-transform: uppercase; letter-spacing: .08em; font-weight: 600; }
+.doctorCard .action { margin-top: 14px; }
+.packageCard { display: flex; flex-direction: column; height: 100%; }
 .packageCard .cardBody { display: flex; flex: 1; flex-direction: column; }
 .packageCard .muted { display: -webkit-box; -webkit-line-clamp: 3; -webkit-box-orient: vertical; overflow: hidden; }
 .packageFocus { border-color: var(--public-primary); background: var(--public-primary-soft); }
-.popular { align-self: flex-start; margin: 0 0 10px; border-radius: 5px; background: var(--public-surface); color: var(--public-primary); padding: 3px 8px; font-size: .75rem; font-weight: 600; }
-.packagePrice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 24px 0 20px; color: var(--public-primary-dark); font-size: clamp(1.5rem, 2.4vw, 1.875rem); font-weight: 650; font-variant-numeric: tabular-nums; }
+.popular { position: absolute; top: -13px; left: 16px; margin: 0; border-radius: 20px; background: var(--public-solid); color: var(--public-button-primary-fg, white); padding: 3px 12px; font-size: .75rem; font-weight: 600; }
+.packagePrice { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px 10px; margin: 18px 0 16px; padding-bottom: 15px; border-bottom: 1px solid var(--public-border); color: var(--public-primary-dark); font-size: clamp(1.5rem, 2.4vw, 1.875rem); font-weight: 650; font-variant-numeric: tabular-nums; }
 .packagePrice > span { color: var(--public-muted); font-size: .8125rem; font-weight: 400; }
 .includes { margin: 0; text-transform: uppercase; letter-spacing: .06em; color: var(--public-muted); font-size: .75rem; }
 .packageCard ul { list-style: none; margin: 12px 0 20px; padding: 0; }
@@ -70,25 +76,28 @@
 .packageNote { margin: 0 0 12px; color: var(--public-muted); font-size: .8125rem; line-height: 1.7; }
 .action { display: flex; min-height: 48px; align-items: center; justify-content: space-between; gap: 10px; margin-top: auto; padding: 12px 14px; border: 1px solid transparent; border-radius: 10px; color: var(--public-button-primary-fg, white); background: var(--public-solid); font-size: .8125rem; font-weight: 600; }
 .action > svg { flex-shrink: 0; }
+.action > svg, .textLink > svg { transition: transform .18s ease; }
+.doctorCard:hover .action > svg, .doctorCard:focus-within .action > svg, .packageCard:hover .action > svg, .packageCard:focus-within .action > svg, .leadArticle:hover .textLink > svg, .leadArticle:focus-within .textLink > svg, .sideArticle:hover .textLink > svg, .sideArticle:focus-within .textLink > svg { transform: translateX(3px); }
 .action:hover { filter: brightness(.95); }
 .secondary { color: var(--public-primary); background: var(--public-surface); border-color: var(--public-border); }
 .secondary:hover { background: var(--public-primary-soft); }
-.editorial { display: grid; grid-template-columns: 1.05fr 1fr; gap: 32px; align-items: start; }
+.editorial { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start; }
 .singleArticle { max-width: 720px; }
-.leadCover { position: relative; height: 240px; display: flex; justify-content: center; align-items: center; background: var(--public-success-soft); color: var(--public-success); }
-.leadCover > img, .articleThumb > img { width: 100%; height: 100%; object-fit: cover; }
+.leadCover { position: relative; aspect-ratio: 16 / 9; display: flex; justify-content: center; align-items: center; overflow: hidden; background: var(--public-success-soft); color: var(--public-success); }
+.leadCover > img, .articleThumb > img { width: 100%; height: 100%; object-fit: cover; transition: transform .25s ease; }
+.doctorCard:hover .portrait > img, .doctorCard:focus-within .portrait > img, .leadArticle:hover .leadCover > img, .leadArticle:focus-within .leadCover > img, .sideArticle:hover .articleThumb > img, .sideArticle:focus-within .articleThumb > img { transform: scale(1.025); }
 .leadCover > svg { width: 90px; height: 90px; }
 .leadCover > span { position: absolute; top: 20px; left: 24px; right: 24px; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .leadArticle h3 { font-size: 1.375rem; }
 .leadArticle .textLink { margin-top: 12px; }
-.articleList { display: grid; gap: 24px; padding: 0; margin: 0; list-style: none; }
-.articleList > li:not(:last-child) { border-bottom: 1px solid var(--public-border); padding-bottom: 24px; }
-.sideArticle { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 18px; }
-.articleThumb { display: grid; place-items: center; width: 96px; height: 110px; background: var(--public-primary-soft); color: var(--public-primary); border-radius: 10px; overflow: hidden; }
+.articleList { display: grid; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.sideArticle { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px; align-items: start; }
+.articleThumb { display: grid; place-items: center; width: 96px; aspect-ratio: 1; background: var(--public-primary-soft); color: var(--public-primary); border-radius: 8px; overflow: hidden; }
 .articleThumb > svg { width: 40px; height: 40px; }
 .articleCopy { min-width: 0; }
-.articleCopy h3 { font-size: 1.0625rem; }
-.articleMeta { display: flex; flex-wrap: wrap; gap: 6px 16px; margin-top: 14px; color: var(--public-muted); font-size: .75rem; line-height: 1.8; }
+.articleCopy h3 { font-size: .9375rem; }
+.articleCopy .textLink { font-size: .75rem; }
+.articleMeta { display: flex; flex-wrap: wrap; gap: 6px 12px; margin-top: 8px; color: var(--public-muted); font-size: .75rem; line-height: 1.8; }
 .articleMeta > span { display: inline-flex; align-items: flex-start; gap: 5px; }
 .articleMeta svg { flex-shrink: 0; margin-top: 3px; }
 .articleCategories { display: flex; flex-wrap: wrap; gap: 8px; margin: -6px 0 24px; }
@@ -100,10 +109,11 @@
   .departmentIntro > .eyebrow, .departmentIntro > h2, .departmentIntro > .description, .departmentIntro > .textLink { grid-column: 1; }
   .kunCard { grid-column: 2; grid-row: 2 / 5; align-self: start; border-top: 0; border-left: 1px solid var(--public-border); margin: 0; padding: 0 0 0 24px; }
   .doctorGrid, .packageGrid { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 18px; }
-  .editorial { gap: 24px; }
+  .editorial { gap: 16px; }
   .sideArticle { grid-template-columns: 76px minmax(0, 1fr); gap: 14px; }
-  .articleThumb { width: 76px; height: 94px; }
+  .articleThumb { width: 76px; }
 }
+@media (max-width: 767px) { .editorial { grid-template-columns: minmax(0, 1fr); } }
 @media (max-width: 639px) {
   .sectionInner { padding-block: 32px; }
   .section h2 { font-size: 1.5625rem; }
@@ -115,22 +125,16 @@
   .singleDepartment { grid-template-columns: minmax(0, 1fr); }
   .departmentCard { padding: 18px 14px; }
   .doctorGrid, .packageGrid, .editorial { grid-template-columns: minmax(0, 1fr); gap: 18px; }
-  .doctorCard { display: grid; grid-template-columns: 72px minmax(0, 1fr); align-items: start; gap: 14px; padding: 16px; }
-  .portrait { height: 100px; border-radius: 10px; }
-  .portrait > svg { width: 68px; height: 82px; }
-  .portrait > span { display: none; }
-  .doctorCard .cardBody { padding: 0; }
   .doctorCard h3 { font-size: 1rem; }
-  .priceRow { padding: 12px 0; margin-bottom: 12px; }
   .priceRow strong { font-size: 1rem; }
   .times { gap: 6px; }
   .times a { padding-inline: 10px; }
-  .cardBody { padding: 20px; }
-  .packageTop { padding: 20px 20px 0; }
+  .cardBody { padding: 16px; }
+  .packageGrid { gap: 26px; }
   .packagePrice { font-size: 1.875rem; }
-  .leadCover { height: 190px; }
   .leadArticle h3 { font-size: 1.3125rem; }
-  .articleList { gap: 20px; }
-  .articleList > li:not(:last-child) { padding-bottom: 20px; }
 }
-@media (prefers-reduced-motion: reduce) { .departmentCard { transition: none; } }
+@media (prefers-reduced-motion: reduce) {
+  .departmentCard, .doctorCard, .packageCard, .leadArticle, .sideArticle, .doctorCard::after, .packageCard::after, .leadArticle::after, .sideArticle::after, .portrait > img, .leadCover > img, .articleThumb > img, .action > svg, .textLink > svg { transition: none; }
+  .doctorCard:hover, .doctorCard:focus-within, .packageCard:hover, .packageCard:focus-within, .leadArticle:hover, .leadArticle:focus-within, .sideArticle:hover, .sideArticle:focus-within, .portrait > img, .leadCover > img, .articleThumb > img, .action > svg, .textLink > svg { transform: none; }
+}
