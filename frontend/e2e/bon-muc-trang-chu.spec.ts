@@ -108,3 +108,74 @@ test("bài chính, bài phụ và gói khám giữ đích chi tiết", async ({ 
   await Promise.all([page.waitForURL(/\/kien-thuc\/chuan-bi-truoc-kham$/, { timeout: 30_000 }), article.click()]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText("Chuẩn bị trước buổi khám đầu tiên");
 });
+
+for (const width of [390, 1440]) {
+  test(`ba section kế thừa: ảnh phía trên, thẻ gọn và dữ liệu dài ở ${width}px`, async ({ page }, testInfo) => {
+    const updated = structuredClone(fixture);
+    updated.data.doctors[0].user.avatar = "https://images.example.test/doctor.svg";
+    updated.data.doctors[0].user.fullName = "Nguyễn Thị Minh An";
+    updated.data.doctors[0].specialization = "Khám nội tổng quát và tư vấn sức khỏe định kỳ";
+    updated.data.packages = [0, 1, 2].map(index => ({ ...updated.data.packages[0],
+      id: `package-${index}`, slug: `goi-${index}`, isPopular: index === 1,
+      name: index === 1 ? "Gói khám sức khỏe tổng quát và kiểm tra chuyên sâu" : `Gói khám sức khỏe ${index + 1}`,
+      summary: "Khám và tư vấn sức khỏe theo các hạng mục trong gói.",
+    }));
+    await page.route("https://images.example.test/doctor.svg", route => route.fulfill({ contentType: "image/svg+xml",
+      body: '<svg xmlns="http://www.w3.org/2000/svg" width="480" height="320"><rect width="480" height="320" fill="#d9e8f2"/><circle cx="240" cy="100" r="52" fill="#6b91aa"/><path d="M130 320v-65a110 100 0 0 1 220 0v65" fill="#6b91aa"/></svg>',
+    }));
+    await page.route("**/api/v1/public/bootstrap?*", route => route.fulfill({ json: updated }));
+    await page.setViewportSize({ width, height: 900 });
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible();
+    await refreshContent(page);
+    const doctor = page.locator("#bac-si article").first();
+    await expect(doctor.getByRole("heading")).toContainText("Nguyễn Thị Minh An");
+    const image = doctor.locator("img");
+    await expect(image).toBeVisible();
+    const imageBox = (await image.boundingBox())!;
+    const doctorBox = (await doctor.boundingBox())!;
+    const headingBox = (await doctor.getByRole("heading").boundingBox())!;
+    expect(imageBox.width).toBeGreaterThan(doctorBox.width * .95);
+    expect(imageBox.height).toBeGreaterThan(150);
+    expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(headingBox.y);
+    const profile = doctor.getByRole("heading").getByRole("link");
+    await expect(doctor.getByRole("link", { name: /^Xem hồ sơ/ })).toHaveAttribute("href", (await profile.getAttribute("href"))!);
+    const booking = new URL((await doctor.getByRole("link", { name: /^Đặt lịch khám với/ }).getAttribute("href"))!, "http://localhost");
+    expect(Object.fromEntries(booking.searchParams)).toEqual({ doctorId: updated.data.doctors[0].id, departmentId: updated.data.doctors[0].department.id });
+    await expect(page.locator("#goi-kham article")).toHaveCount(3);
+    await expect(page.locator("#goi-kham").getByText("Nổi bật", { exact: true })).toHaveCount(1);
+    const gaps = await doctor.evaluate(el => {
+      const heading = el.querySelector("h3")!;
+      const price = Array.from(el.querySelectorAll("div")).find(item => item.textContent?.startsWith("Phí khám dự kiến"))!;
+      const previous = price.previousElementSibling!;
+      return { priceGap: price.getBoundingClientRect().top - previous.getBoundingClientRect().bottom,
+        titleGap: heading.getBoundingClientRect().top - heading.previousElementSibling!.getBoundingClientRect().bottom };
+    });
+    expect(gaps.priceGap).toBeLessThanOrEqual(16);
+    expect(gaps.titleGap).toBeLessThanOrEqual(12);
+    for (const id of ["bac-si", "goi-kham", "kien-thuc"]) {
+      await page.locator(`#${id}`).screenshot({ path: testInfo.outputPath(`${id}-${width}.png`) });
+    }
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
+
+test("ba section: hover và focus không giấu nội dung, giảm chuyển động được tôn trọng", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  for (const selector of ["#bac-si article", "#goi-kham article", "#kien-thuc article"]) {
+    const card = page.locator(selector).first();
+    const content = await card.innerText();
+    await card.hover();
+    await expect.poll(() => card.evaluate(el => getComputedStyle(el).transform)).not.toBe("none");
+    expect(await card.innerText()).toBe(content);
+    const link = card.getByRole("link").last();
+    await link.focus();
+    await expect(link).toBeFocused();
+    await expect(link).toBeVisible();
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await expect.poll(() => card.evaluate(el => getComputedStyle(el).transform)).toBe("none");
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+  }
+});

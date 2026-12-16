@@ -2,16 +2,16 @@ import Link from "next/link";
 import { ArrowRight, Check } from "lucide-react";
 import { formatCurrency } from "@/lib/format";
 import type { HomePageSectionConfig, MedicalPackage } from "@/lib/types";
-import { HomeSectionHeading, HomeSpecialtyIcon, Skeleton } from "./home-parts";
+import { HomeSectionHeading, Skeleton } from "./home-parts";
 import styles from "./home-sections.module.css";
 
 function PackageTile({ item }: { item: MedicalPackage }) {
   const included = (item.items || []).filter(entry => entry.included);
   return <article className={`${styles.packageCard} ${item.isPopular ? styles.packageFocus : ""}`}>
-    <div className={styles.packageTop}><HomeSpecialtyIcon name={item.department?.name || ""} /><p>{item.department?.name || "Gói khám"}</p></div>
+    {item.isPopular ? <p className={styles.popular}>Nổi bật</p> : null}
     <div className={styles.cardBody}>
+      <p className={styles.kicker}>{item.department?.name || "Gói khám sức khỏe"}</p>
       <h3>{item.name}</h3>
-      {item.isPopular ? <p className={styles.popular}>Nổi bật</p> : null}
       <p className={styles.muted}>{item.summary || item.audience?.join(" · ") || item.description}</p>
       <p className={styles.packagePrice}>{formatCurrency(item.finalPrice)}<span>dự kiến</span></p>
       {included.length ? <>
@@ -24,7 +24,7 @@ function PackageTile({ item }: { item: MedicalPackage }) {
       {item.resultTime ? <p className={styles.packageNote}>Kết quả: {item.resultTime}</p> : null}
       {item.isBHYTSupport ? <p className={styles.packageNote}>Có hỗ trợ BHYT · Xem điều kiện trong gói</p> : null}
       <Link prefetch={false} href={`/goi-kham/${item.slug || item.id}`} aria-label={`Xem hạng mục và chi phí: ${item.name}`}
-        className={`${styles.action} ${item.isPopular ? "" : styles.secondary}`}>Xem hạng mục và chi phí<ArrowRight size={15} aria-hidden="true" /></Link>
+        className={`${styles.action} ${item.isPopular ? "" : styles.secondary}`}>Xem chi tiết gói<ArrowRight size={15} aria-hidden="true" /></Link>
     </div>
   </article>;
 }
@@ -33,8 +33,8 @@ export function PackagesSection({ packages, config, loading }: { packages: Medic
   if (!loading && !packages.length) return null;
   return <section id="goi-kham" aria-labelledby="packages-title" className={styles.section}>
     <div className={`ui-container ${styles.sectionInner}`}>
-      <HomeSectionHeading id="packages-title" eyebrow={config?.eyebrow || "Gói khám"}
-        title={config?.title || "Hiểu rõ gói khám trước khi chọn"} description={config?.description || "Cùng một trật tự thông tin để dễ đối chiếu hạng mục và chi phí."}
+      <HomeSectionHeading id="packages-title" eyebrow={config?.eyebrow}
+        title={config?.title || "Gói khám sức khỏe"} description={config?.description || "Thông tin rõ ràng để chọn gói theo nhu cầu."}
         href="/goi-kham" linkLabel="Tất cả gói khám" />
       {loading ? <Skeleton /> : <ul className={styles.packageGrid}>{packages.map(item => <li key={item.id}><PackageTile item={item} /></li>)}</ul>}
     </div>
