@@ -81,10 +81,12 @@ function buildWebSiteJsonLd(data: PublicHomeData) {
 }
 
 export default async function PublicHomePage() {
-  const snapshot = await loadPublicBootstrap("featured", 60);
+  const [snapshot, articles] = await Promise.all([
+    loadPublicBootstrap("featured", 60),
+    serverApiRequest<PublicArticleList>("/articles", { query: { limit: 8 }, next: { revalidate: 60 } }).catch(() => null),
+  ]);
   const { data } = snapshot;
   // Bài viết mới nhất cho mục kiến thức; lỗi thì bỏ mục này, không làm hỏng trang chủ.
-  const articles = await serverApiRequest<PublicArticleList>("/articles", { query: { limit: 8 }, next: { revalidate: 60 } }).catch(() => null);
   const faqJsonLd = buildFaqJsonLd(data);
 
   return (

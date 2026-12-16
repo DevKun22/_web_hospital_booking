@@ -29,7 +29,7 @@ const Nothing = ({ children }: { children: React.ReactNode }) => (
   <span className="inline-flex items-center gap-1.5 font-normal text-[var(--public-muted)]"><span className="h-2 w-2 shrink-0 rounded-full bg-[var(--public-border)]" aria-hidden="true" />{children}</span>
 );
 
-export function DoctorEntityCard({ doctor, today }: { doctor: DoctorProfile; today: string }) {
+export function DoctorEntityCard({ doctor, today, compact = false }: { doctor: DoctorProfile; today: string; compact?: boolean }) {
   const reviews = doctor.reviewSummary;
   const todaySlots = doctor.todayAvailableSlots ?? [];
   const slots = todaySlots.length;
@@ -43,6 +43,8 @@ export function DoctorEntityCard({ doctor, today }: { doctor: DoctorProfile; tod
       image={doctor.user.avatar}
       fallbackName={doctor.user.fullName}
       portrait
+      compact={compact}
+      subline={compact ? `Phí khám dự kiến ${formatCurrency(doctor.consultationFee)}` : undefined}
       tag={doctor.department.name}
       meta={
         reviews?.count ? <Rating value={reviews.averageRating} count={reviews.count} extra={doctor.experience ? `${doctor.experience} năm` : undefined} />
@@ -61,7 +63,7 @@ export function DoctorEntityCard({ doctor, today }: { doctor: DoctorProfile; tod
         ) : null
       }
       highlight={
-        slots ? <Ready>Còn {slots} giờ hôm nay</Ready>
+        slots ? <Ready>Giờ gợi ý hôm nay</Ready>
         : next ? <span className="inline-flex items-center gap-1.5 text-[var(--public-info)]"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Gần nhất ngày {formatShortDate(next.date)}</span>
         : <Nothing>Chưa có lịch trống</Nothing>
       }
