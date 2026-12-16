@@ -5,6 +5,18 @@ import { assert, authCookie, dashboardHeaders, fixture, http, prisma, test } fro
 const admin = async () => dashboardHeaders(await authCookie(fixture.adminUser.id, "ADMIN"));
 const doctor = async () => dashboardHeaders(await authCookie(fixture.doctorOneUser.id, "DOCTOR"));
 
+test("gói công khai mở bằng slug hoặc UUID và gói ẩn vẫn bị chặn", async () => {
+  const item = await prisma.package.create({ data: { name: "Gói xác minh đường dẫn", slug: "goi-xac-minh-duong-dan", basePrice: 150000, items: { create: [{ name: "Khám", included: true }] } } });
+  for (const identifier of [item.slug, item.id]) {
+    const response = await http.request(`/api/v1/packages/${identifier}`);
+    assert.equal(response.status, 200);
+    assert.equal(response.body.data.id, item.id);
+  }
+  await prisma.package.update({ where: { id: item.id }, data: { isActive: false } });
+  assert.equal((await http.request(`/api/v1/packages/${item.id}`)).status, 404);
+  assert.equal((await http.request("/api/v1/packages/slug-khong-ton-tai")).status, 404);
+});
+
 const draft = {
   bio: "Tiểu sử do bác sĩ soạn",
   motto: "Tận tâm trong từng buổi khám",

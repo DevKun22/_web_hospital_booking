@@ -536,9 +536,10 @@ class PackageService {
   }
 
   async publicGetBySlug(slug: string) {
+    const isId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(slug);
     const packageItem = await prisma.package.findFirst({
       where: {
-        slug,
+        OR: [{ slug }, ...(isId ? [{ id: slug }] : [])],
         isActive: true,
       },
       select: publicPackageSelect,

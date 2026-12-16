@@ -11,8 +11,8 @@ import type { ArticleSummary, DoctorProfile, MedicalPackage } from "@/lib/types"
 
 const timeOf = (value: string) => value.slice(0, 5);
 const dateOf = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "");
-const SLOT_CHIPS = 2;
-const SLOT_CHIP = "inline-flex min-h-8 items-center rounded-full border border-[var(--public-success)] px-2.5 text-sm font-medium tabular-nums text-[var(--public-success)] hover:bg-[var(--public-success-soft)]";
+const SLOT_CHIPS = 3;
+const SLOT_CHIP = "inline-flex min-h-11 min-w-0 items-center justify-center rounded-full border border-[var(--public-success)] px-1 text-xs font-medium tabular-nums text-[var(--public-success)] hover:bg-[var(--public-success-soft)]";
 
 // Màu theo ý nghĩa, dùng chung mọi thẻ: xanh lá là sẵn sàng, vàng cam là sao và nổi bật, xanh dương là thông tin, xám là không có.
 const Rating = ({ value, count, extra }: { value: number; count: number; extra?: string }) => (
@@ -48,22 +48,21 @@ export function DoctorEntityCard({ doctor, today }: { doctor: DoctorProfile; tod
         reviews?.count ? <Rating value={reviews.averageRating} count={reviews.count} extra={doctor.experience ? `${doctor.experience} năm` : undefined} />
         : doctor.experience ? `${doctor.experience} năm kinh nghiệm` : null
       }
-      chips={
+      chips={slots || next ? <span className="grid w-full grid-flow-col auto-cols-fr gap-1.5">{
         slots ? (
           <>
             {todaySlots.slice(0, SLOT_CHIPS).map((slot) => (
-              <Link key={slot.id} href={action.slotHref(today, slot.id)} className={SLOT_CHIP}>{timeOf(slot.startTime)}</Link>
+              <Link key={slot.id} href={action.slotHref(today, slot.id)} aria-label={`Đặt giờ ${timeOf(slot.startTime)} ngày ${formatShortDate(today)} với ${doctorDisplayName(doctor)}`} className={SLOT_CHIP}>{timeOf(slot.startTime)}</Link>
             ))}
-            {slots > SLOT_CHIPS ? <span className="inline-flex min-h-8 items-center px-1 text-sm text-[var(--public-muted)]">+{slots - SLOT_CHIPS}</span> : null}
           </>
         ) : next ? (
-          <Link href={action.slotHref(next.date.slice(0, 10), next.id)} aria-label={`Đặt giờ ${timeOf(next.startTime)} ngày ${formatShortDate(next.date)}`} className={SLOT_CHIP}>{timeOf(next.startTime)}</Link>
+          <Link href={next.id ? action.slotHref(next.date.slice(0, 10), next.id) : action.href} aria-label={`Đặt giờ ${timeOf(next.startTime)} ngày ${formatShortDate(next.date)}`} className={SLOT_CHIP}>{timeOf(next.startTime)}</Link>
         ) : null
-      }
+      }<Link href={profileHref} aria-label={`Xem thêm lịch của ${doctorDisplayName(doctor)}`} className={SLOT_CHIP}>Xem thêm</Link></span> : null}
       highlight={
-        slots ? <Ready>Còn {slots} giờ hôm nay</Ready>
+        slots ? <Ready>Giờ gợi ý hôm nay</Ready>
         : next ? <span className="inline-flex items-center gap-1.5 text-[var(--public-info)]"><Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />Gần nhất ngày {formatShortDate(next.date)}</span>
-        : <Nothing>Chưa có lịch trống</Nothing>
+        : <Nothing>Chưa có giờ gợi ý hôm nay</Nothing>
       }
       cta={slots || next ? { label: action.label, href: action.href } : { label: "Xem hồ sơ" }}
     />
@@ -85,6 +84,7 @@ export function PackageEntityCard({ item }: { item: MedicalPackage }) {
       }
       tag={item.department?.name}
       meta={[included ? `${included} hạng mục` : "", item.resultTime ? `Có kết quả: ${item.resultTime}` : ""].filter(Boolean).join(" · ")}
+      metaLines={2}
       highlight={<span className="text-[var(--public-primary-dark)]">{formatCurrency(item.finalPrice)}</span>}
       cta={{ label: "Xem gói" }}
     />

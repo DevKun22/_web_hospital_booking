@@ -17,6 +17,7 @@ type EntityCardProps = {
   tag?: string | null;
   /** Một dòng phụ dưới tiêu đề, cắt gọn. */
   meta?: ReactNode;
+  metaLines?: 1 | 2;
   /** Dòng phụ thứ hai (đánh giá, kinh nghiệm, người duyệt), cắt gọn. */
   subline?: ReactNode;
   /** Ảnh chân dung: cùng tỉ lệ 16:10 với mọi thẻ nhưng căn theo phần đầu để không cắt mất mặt. */
@@ -33,10 +34,10 @@ type EntityCardProps = {
 
 // Khung thẻ chung của mọi danh sách (trang chủ và các trang danh mục: chuyên khoa, bác sĩ, gói khám, bài viết): ảnh trên, tên 1 đến 2 dòng, một dòng phụ, một dòng nổi bật, một nút.
 // Các thẻ cùng hàng cao bằng nhau (hàng cuộn ngang và lưới đều kéo giãn), nên nút luôn nằm ở đáy thẻ.
-export function EntityCard({ href, title, image, fallbackName, badges, tag, meta, subline, portrait = false, compact = false, chips, highlight, cta }: EntityCardProps) {
+export function EntityCard({ href, title, image, fallbackName, badges, tag, meta, metaLines = 1, subline, portrait = false, compact = false, chips, highlight, cta }: EntityCardProps) {
   return (
     <div className={`group relative flex ${compact ? "" : "h-full"} flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] transition-colors hover:border-[var(--public-primary)] motion-reduce:transition-none`}>
-      <div className={`relative overflow-hidden bg-[var(--public-primary-soft)] ${compact ? "aspect-video max-h-40" : portrait ? MEDIA_RATIO.person : MEDIA_RATIO.wide}`}>
+      <div className={`relative overflow-hidden bg-[var(--public-primary-soft)] ${compact ? "aspect-video max-h-40" : portrait ? `${MEDIA_RATIO.person} max-h-52` : MEDIA_RATIO.wide}`}>
         {image ? (
           <SmartImage src={image} widths={[320, 480, 800]} sizes="(max-width: 639px) 76vw, (max-width: 1023px) 40vw, 25vw" alt="" width={480} height={portrait ? 360 : 270} className={`h-full w-full object-cover ${portrait ? "object-top" : ""}`} />
         ) : (
@@ -45,11 +46,11 @@ export function EntityCard({ href, title, image, fallbackName, badges, tag, meta
         {badges ? <p className="absolute left-2 top-2 flex flex-wrap gap-1.5 text-xs font-medium">{badges}</p> : null}
       </div>
       <div className="flex flex-1 flex-col gap-1 p-3 sm:p-3.5">
-        {tag ? <span className="w-fit max-w-full truncate rounded-full bg-[var(--public-primary-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--public-primary-dark)]">{tag}</span> : null}
-        <h3 className="line-clamp-2 text-base font-semibold leading-tight text-[var(--public-ink)]">
+        {tag ? <span className={`w-fit max-w-full ${portrait ? "break-words" : "truncate"} rounded-full bg-[var(--public-primary-soft)] px-2.5 py-0.5 text-xs font-medium text-[var(--public-primary-dark)]`}>{tag}</span> : null}
+        <h3 className={`${portrait ? "break-words" : "line-clamp-2"} text-base font-semibold leading-tight text-[var(--public-ink)]`}>
           <Link href={href} className="after:absolute after:inset-0 after:content-[''] group-hover:text-[var(--public-primary)]">{title}</Link>
         </h3>
-        {meta ? <p className="line-clamp-1 text-sm text-[var(--public-muted)]">{meta}</p> : null}
+        {meta ? <p className={`${metaLines === 2 ? "line-clamp-2" : "line-clamp-1"} text-sm text-[var(--public-muted)]`}>{meta}</p> : null}
         {subline ? <p className="line-clamp-1 text-sm text-[var(--public-muted)]">{subline}</p> : null}
         {chips ? <p className="relative z-10 mt-1 flex flex-wrap gap-1.5">{chips}</p> : null}
         {highlight ? <div className={`${compact ? "" : "mt-auto"} pt-1 text-sm font-semibold tabular-nums`}>{highlight}</div> : null}
