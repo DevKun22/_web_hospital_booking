@@ -1,50 +1,40 @@
 import Link from "next/link";
+import { ArrowUpRight, Sparkles } from "lucide-react";
 import { AskKunTile } from "@/components/public/ask-kun-tile";
 import type { PublicHomeData } from "@/components/public/public-home-types";
-import { Band, SectionTitle, Skeleton } from "@/features/home/home-parts";
+import { HomeSpecialtyIcon, Skeleton } from "./home-parts";
 import type { HomePageSectionConfig } from "@/lib/types";
+import styles from "./home-sections.module.css";
 
 type Department = PublicHomeData["departments"][number] & { availableSlotCount?: number };
 
-// Chuyên khoa ở trang chủ: lưới ô gọn xem hết trong một lần nhìn; ô cuối mời hỏi Kun và lấp phần trống của hàng cuối.
-const SPAN_NARROW = ["col-span-2", "col-span-1"];
-const SPAN_WIDE = ["sm:col-span-4", "sm:col-span-3", "sm:col-span-2", "sm:col-span-1"];
-
 function DepartmentTile({ department }: { department: Department }) {
   const keywords = (department.symptomKeywords || []).filter(Boolean).slice(0, 3);
-  return (
-    <Link
-      href={department.slug ? `/chuyen-khoa/${department.slug}` : `/bac-si?departmentId=${department.id}`}
-      className="group flex h-full flex-col rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-3 transition hover:-translate-y-0.5 hover:border-[var(--public-primary)] motion-reduce:transform-none motion-reduce:transition-none sm:p-4"
-    >
-      <h3 className="text-base font-semibold text-[var(--public-ink)] group-hover:text-[var(--public-primary)]">{department.name}</h3>
-      <p className="mt-1 line-clamp-2 text-sm text-[var(--public-muted)]">{keywords.length ? keywords.join(", ") : department.description}</p>
-      {department.availableSlotCount ? (
-        <p className="mt-auto flex items-center gap-1.5 pt-2 text-sm font-medium text-[var(--public-success)]">
-          <span className="h-2 w-2 shrink-0 rounded-full bg-[var(--public-success)]" aria-hidden="true" />
-          Còn giờ trống
-        </p>
-      ) : null}
-    </Link>
-  );
+  return <Link prefetch={false}
+    href={department.slug ? `/chuyen-khoa/${department.slug}` : `/bac-si?departmentId=${department.id}`}
+    className={styles.departmentCard}>
+    <HomeSpecialtyIcon name={department.name} />
+    <h3>{department.name}</h3>
+    <p>{keywords.length ? keywords.join(", ") : department.triageDescription || department.description}</p>
+    <ArrowUpRight className={styles.departmentArrow} size={16} aria-hidden="true" />
+    {department.availableSlotCount ? <span className={styles.availability}>Có giờ gợi ý</span> : null}
+  </Link>;
 }
 
 export function DepartmentsSection({ departments, config, loading }: { departments: Department[]; config?: HomePageSectionConfig; loading: boolean }) {
   if (!loading && !departments.length) return null;
-  const count = departments.length;
-  return (
-    <Band id="chuyen-khoa" labelledBy="departments-title">
-      <SectionTitle id="departments-title" title={config?.title || "Chuyên khoa"} description={config?.description || "Chọn theo dấu hiệu Quý khách đang gặp."} href="/chuyen-khoa" linkLabel="Xem tất cả" />
-      <div className="mt-4 sm:mt-6">
-        {loading ? (
-          <Skeleton count={4} />
-        ) : (
-          <ul data-reveal-group="rise" className="grid grid-cols-2 gap-3 sm:grid-cols-4">
-            {departments.map((item) => <li key={item.id}><DepartmentTile department={item} /></li>)}
-            <li className={`${SPAN_NARROW[count % 2]} ${SPAN_WIDE[count % 4]}`}><AskKunTile /></li>
-          </ul>
-        )}
+  return <section id="chuyen-khoa" aria-labelledby="departments-title" className={styles.section}>
+    <div className={`ui-container ${styles.sectionInner} ${styles.departmentLayout}`}>
+      <div className={styles.departmentIntro}>
+        <p className={styles.eyebrow}>{config?.eyebrow || "Chuyên khoa"}</p>
+        <h2 id="departments-title">{config?.title || "Bắt đầu từ nhu cầu của bạn"}</h2>
+        <p className={styles.description}>{config?.description || "Tìm hiểu chuyên khoa phù hợp trước khi chọn bác sĩ và lịch khám."}</p>
+        <Link prefetch={false} href="/chuyen-khoa" className={styles.textLink}>Xem tất cả chuyên khoa<ArrowUpRight size={16} aria-hidden="true" /></Link>
+        <div className={styles.kunCard}><Sparkles aria-hidden="true" /><AskKunTile /></div>
       </div>
-    </Band>
-  );
+      {loading ? <Skeleton count={6} /> : <ul className={`${styles.departmentGrid} ${departments.length === 1 ? styles.singleDepartment : departments.length === 2 ? styles.fewDepartments : ""}`}>
+        {departments.map(item => <li key={item.id}><DepartmentTile department={item} /></li>)}
+      </ul>}
+    </div>
+  </section>;
 }

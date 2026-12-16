@@ -1,21 +1,13 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { safeHref } from "@/lib/safe-href";
-import { AutoScrollRow } from "@/components/public/auto-scroll-row";
-import { DoctorEntityCard } from "@/components/public/entity-cards";
-import { getVietnamDateInput } from "@/lib/date";
 import { SmartImage } from "@/components/ui/smart-image";
-import { Band, SectionTitle, Skeleton } from "@/features/home/home-parts";
-import type { Banner, DoctorProfile, HomePageConfigValue, HomePageSectionConfig, PublicFAQ } from "@/lib/types";
+import { Band, SectionTitle } from "@/features/home/home-parts";
+import type { Banner, HomePageConfigValue, HomePageSectionConfig, PublicFAQ } from "@/lib/types";
+export { DoctorsSection } from "./home-doctors";
+import { isAnnouncementActive } from "@/lib/home-announcement";
 
 // Thông báo chỉ hiện khi đang bật, có nội dung và đang trong khoảng ngày cấu hình (nếu có).
-export function isAnnouncementActive(announcement: HomePageConfigValue["announcement"] | undefined, now = Date.now()) {
-  if (!announcement?.enabled || !announcement.message.trim()) return false;
-  const started = !announcement.startAt || Date.parse(announcement.startAt) <= now;
-  const notEnded = !announcement.endAt || Date.parse(announcement.endAt) >= now;
-  return started && notEnded;
-}
-
 export function Notice({ announcement }: { announcement?: HomePageConfigValue["announcement"] }) {
   if (!announcement || !isAnnouncementActive(announcement)) return null;
   return (
@@ -28,19 +20,6 @@ export function Notice({ announcement }: { announcement?: HomePageConfigValue["a
         ) : null}
       </p>
     </div>
-  );
-}
-
-export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorProfile[]; config?: HomePageSectionConfig; loading: boolean }) {
-  if (!loading && !doctors.length) return null;
-  const today = getVietnamDateInput();
-  return (
-    <Band id="bac-si" tone="tint" labelledBy="doctors-title">
-      <SectionTitle id="doctors-title" title={config?.title || "Bác sĩ đang nhận lịch"} description={config?.description || "Chọn một giờ để đặt ngay."} href="/bac-si" linkLabel="Xem tất cả" />
-      <div className="mt-4 sm:mt-6">
-        {loading ? <Skeleton /> : <AutoScrollRow>{doctors.map((doctor) => <li key={doctor.id}><DoctorEntityCard doctor={doctor} today={today} /></li>)}</AutoScrollRow>}
-      </div>
-    </Band>
   );
 }
 

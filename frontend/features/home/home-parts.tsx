@@ -1,5 +1,25 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { ArrowUpRight, Baby, Bone, Cross, HeartPulse, Leaf, Stethoscope } from "lucide-react";
+import styles from "./home-sections.module.css";
+
+// Chỉ dùng cho bốn section đã duyệt; tiêu đề của FAQ và các phần khác giữ nguyên.
+export function HomeSectionHeading({ id, eyebrow, title, description, href, linkLabel }: {
+  id: string; eyebrow: string; title: string; description?: string; href: string; linkLabel: string;
+}) {
+  return <div className={styles.heading}>
+    <div><p className={styles.eyebrow}>{eyebrow}</p><h2 id={id}>{title}</h2>{description ? <p className={styles.description}>{description}</p> : null}</div>
+    <Link prefetch={false} href={href} className={styles.textLink}>{linkLabel}<ArrowUpRight aria-hidden="true" size={16} /></Link>
+  </div>;
+}
+
+export function HomeSpecialtyIcon({ name }: { name: string }) {
+  const value = name.toLocaleLowerCase("vi");
+  const Icon = value.includes("tim") ? HeartPulse : /xương|khớp/.test(value) ? Bone
+    : /\bnhi\b/.test(value) ? Baby : value.includes("da liễu") ? Leaf
+    : /tổng quát|nội tiết/.test(value) ? Cross : Stethoscope;
+  return <Icon aria-hidden="true" strokeWidth={1.5} />;
+}
 
 // Khối nền, tiêu đề mục và khung chờ dùng chung cho các mục ở trang chủ.
 export function Band({ id, tone = "plain", labelledBy, children }: { id?: string; tone?: "plain" | "tint" | "blue"; labelledBy?: string; children: ReactNode }) {
