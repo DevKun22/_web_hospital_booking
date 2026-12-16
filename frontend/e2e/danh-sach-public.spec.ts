@@ -27,12 +27,12 @@ for (const kind of ["doctors", "packages"] as const) {
     await page.getByRole("search").getByRole("textbox").fill("da");
     await page.getByRole("search").getByRole("button", { name: "Tìm kiếm", exact: true }).click();
     await expect.poll(() => Boolean(release)).toBe(true);
-    await expect.poll(() => results.evaluate(el => el.inert || Boolean(el.querySelector("[inert]")))).toBe(true);
+    await expect.poll(() => results.evaluate(el => el.hasAttribute("inert") || Boolean(el.querySelector("[inert]")))).toBe(true);
     mode = "ok"; release!();
     await expect(results.getByRole("heading").first()).toBeVisible();
     await page.evaluate(({ path, pageParam }) => window.history.pushState(null, "", `${path}?search=tim&${pageParam}=2`), { path, pageParam });
     await expect(page.getByRole("search").getByRole("textbox")).toHaveValue("tim");
-    await expect.poll(() => results.evaluate(el => el.inert || Boolean(el.querySelector("[inert]")))).toBe(false);
+    await expect.poll(() => results.evaluate(el => el.hasAttribute("inert") || Boolean(el.querySelector("[inert]")))).toBe(false);
     await page.goBack();
     await expect(page.getByRole("search").getByRole("textbox")).toHaveValue("da");
     mode = "error";
