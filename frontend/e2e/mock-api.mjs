@@ -102,7 +102,7 @@ const server = http.createServer(async (req, res) => {
       if (slug === "chuyen-khoa-loi" && state.departmentMode === "unavailable") return reply(503, { success: false, message: "API tạm gián đoạn" });
       const empty = slug === "chuyen-khoa-rong";
       const sections = slug === "chuyen-khoa-neo"
-        ? ["Bác sĩ", "Gói khám", "Bác sĩ", "Bác sĩ 2"].map(title => ({ title, body: `Nội dung giới thiệu ${title}.` })) : [];
+        ? ["Bác sĩ", "Gói khám", "Bác sĩ", "Bác sĩ 2", "Bác sĩ title"].map(title => ({ title, body: `Nội dung giới thiệu ${title}.` })) : [];
       return reply(200, { success: true, data: {
         department: { ...base, slug, sections, image: empty ? null : "https://images.example.test/department.svg", symptomKeywords: empty ? [] : base.symptomKeywords, triageDescription: empty ? null : base.triageDescription },
         doctors: empty ? [] : bootstrap.data.doctors.map((doctor, index) => ({ ...doctor,

@@ -85,9 +85,9 @@ export default async function PublicDepartmentDetailPage({ params }: PageProps) 
   const doctorsUrl = `/bac-si?departmentId=${department.id}`;
   const packagesUrl = `/goi-kham?chuyen-khoa=${department.id}`;
   const needsIntroFallback = !sectionAnchors(department.sections).length && !department.symptomKeywords?.length && !department.triageDescription?.trim();
-  const doctorTitleId = `department-${department.id}-doctors-title`;
-  const packageTitleId = `department-${department.id}-packages-title`;
-  const needsTitleId = `department-${department.id}-needs-title`;
+  const doctorTitleId = `department:${department.id}:doctors-title`;
+  const packageTitleId = `department:${department.id}:packages-title`;
+  const needsTitleId = `department:${department.id}:needs-title`;
   const description = cleanText(
     department.description,
     "Chuyên khoa đang tiếp nhận lịch khám, tư vấn điều trị và điều phối bác sĩ phù hợp với nhu cầu của người khám.",
