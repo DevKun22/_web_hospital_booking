@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   defaultDoctorFilters,
@@ -16,30 +16,37 @@ const SEARCH_DEBOUNCE_MS = 250;
 // ô tìm kiếm chờ 250ms sau lần gõ cuối mới áp dụng, nhấn Tìm kiếm thì áp dụng ngay.
 export function useDoctorFilters() {
   const params = useSearchParams();
-  const [initial] = useState(() => parseDoctorFilters(new URLSearchParams(params.toString())));
-  const [filters, setFilters] = useState<DoctorFilters>(initial);
-  const [searchInput, setSearchInput] = useState(initial.search);
+  const query = params.toString();
+  const filters = useMemo(() => parseDoctorFilters(new URLSearchParams(query)), [query]);
+  const [searchInput, setSearchInput] = useState(filters.search);
+  const [lastSearch, setLastSearch] = useState(filters.search);
+  if (lastSearch !== filters.search) {
+    setLastSearch(filters.search);
+    setSearchInput(filters.search);
+  }
+
+  const commit = useCallback((patch: Partial<DoctorFilters>) => {
+    const current = new URLSearchParams(window.location.search);
+    window.history.replaceState(null, "", doctorFiltersToUrl({ ...parseDoctorFilters(current), ...patch }, current));
+  }, []);
 
   useEffect(() => {
-    const id = window.setTimeout(() => setFilters((current) => (current.search === searchInput.trim() ? current : { ...current, search: searchInput.trim(), page: 1 })), SEARCH_DEBOUNCE_MS);
+    if (searchInput.trim() === filters.search) return;
+    const id = window.setTimeout(() => commit({ search: searchInput.trim(), page: 1 }), SEARCH_DEBOUNCE_MS);
     return () => window.clearTimeout(id);
-  }, [searchInput]);
-
-  useEffect(() => {
-    window.history.replaceState(null, "", doctorFiltersToUrl(filters, new URLSearchParams(window.location.search)));
-  }, [filters]);
+  }, [searchInput, filters.search, commit]);
 
   // Đổi bất kỳ điều kiện nào thì quay về trang 1.
   const update = useCallback(
-    (patch: Partial<Omit<DoctorFilters, "page" | "search">>) => setFilters((current) => ({ ...current, ...patch, page: 1 })),
-    [],
+    (patch: Partial<Omit<DoctorFilters, "page" | "search">>) => commit({ ...patch, page: 1 }),
+    [commit],
   );
-  const submitSearch = useCallback(() => setFilters((current) => ({ ...current, search: searchInput.trim(), page: 1 })), [searchInput]);
-  const setPage = useCallback((page: number) => setFilters((current) => ({ ...current, page })), []);
+  const submitSearch = useCallback(() => commit({ search: searchInput.trim(), page: 1 }), [searchInput, commit]);
+  const setPage = useCallback((page: number) => commit({ page }), [commit]);
   const reset = useCallback(() => {
     setSearchInput("");
-    setFilters(defaultDoctorFilters);
-  }, []);
+    commit(defaultDoctorFilters);
+  }, [commit]);
 
   return {
     filters,

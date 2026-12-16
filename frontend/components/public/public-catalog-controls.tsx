@@ -44,7 +44,7 @@ export function PublicCatalogSearch({
             placeholder={placeholder}
             autoComplete="off"
             enterKeyHint="search"
-            className={`${FLAT_SEARCH_INPUT_CLASS} ${value ? "pr-20" : ""}`}
+            className={`${FLAT_SEARCH_INPUT_CLASS} ${value ? "pr-24" : ""}`}
           />
           {value ? (
             <button
@@ -54,7 +54,7 @@ export function PublicCatalogSearch({
                 event.currentTarget.parentElement?.querySelector("input")?.focus();
               }}
               aria-label="Xóa từ khóa"
-              className="absolute right-10 top-1/2 inline-flex h-8 w-8 -translate-y-1/2 items-center justify-center rounded-full text-[var(--public-muted)] hover:bg-[var(--public-primary-soft)] focus-visible:outline-2 focus-visible:outline-[var(--public-primary)]"
+              className="absolute right-12 top-1/2 inline-flex h-11 w-11 -translate-y-1/2 items-center justify-center rounded-full text-[var(--public-muted)] hover:bg-[var(--public-primary-soft)] focus-visible:outline-2 focus-visible:outline-[var(--public-primary)]"
             >
               <X className="h-4 w-4" aria-hidden="true" />
             </button>
@@ -73,7 +73,7 @@ export function PublicCatalogSearch({
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
           {children}
           {canReset ? (
-            <button type="button" onClick={onReset} className={`inline-flex min-h-9 items-center gap-1.5 text-sm font-medium underline underline-offset-4 ${onBrand ? "text-white" : "text-[var(--public-primary)]"}`}>
+            <button type="button" onClick={onReset} className={`inline-flex min-h-11 items-center gap-1.5 text-sm font-medium underline underline-offset-4 ${onBrand ? "text-white" : "text-[var(--public-primary)]"}`}>
               <RotateCcw className="h-3.5 w-3.5" aria-hidden="true" />
               Xóa lọc
             </button>
@@ -113,10 +113,10 @@ export function PublicPagination({
               type="button"
               onClick={() => onPageChange(item)}
               aria-current={item === page ? "page" : undefined}
-              className={`min-h-10 min-w-10 rounded-lg border px-3 text-sm font-semibold transition ${
+              className={`min-h-11 min-w-11 rounded-lg border px-3 text-sm font-semibold transition ${
                 item === page
                   ? "border-[var(--public-primary)] bg-[var(--public-solid)] text-white"
-                  : "border-[var(--public-border)] bg-white text-[var(--public-ink)] hover:border-[var(--public-primary)] hover:text-[var(--public-primary)]"
+                  : "border-[var(--public-border)] bg-[var(--public-surface)] text-[var(--public-ink)] hover:border-[var(--public-primary)] hover:text-[var(--public-primary)]"
               }`}
             >
               {item}
@@ -148,7 +148,7 @@ function PageButton({
       aria-label={label}
       disabled={disabled}
       onClick={onClick}
-      className="inline-flex min-h-10 min-w-10 items-center justify-center rounded-lg border border-[var(--public-border)] bg-white text-[var(--public-ink)] transition hover:border-[var(--public-primary)] hover:text-[var(--public-primary)] disabled:cursor-not-allowed disabled:opacity-40"
+      className="inline-flex min-h-11 min-w-11 items-center justify-center rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)] text-[var(--public-ink)] transition hover:border-[var(--public-primary)] hover:text-[var(--public-primary)] disabled:cursor-not-allowed disabled:opacity-40"
     >
       {children}
     </button>

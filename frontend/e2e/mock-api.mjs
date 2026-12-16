@@ -39,7 +39,7 @@ const dayFromNow = (offset) => {
 };
 
 const emptyCalls = () => ({ create: 0, slots: 0, dates: 0, refresh: 0 });
-const state = { createMode: "ok-self", refreshMode: "ok", departmentMode: "unavailable", calls: emptyCalls() };
+const state = { createMode: "ok-self", refreshMode: "ok", departmentMode: "unavailable", articleMode: "unavailable", calls: emptyCalls() };
 
 const slot = (id, date, start, end) => ({ id, date: `${date}T00:00:00.000Z`, startTime: start, endTime: end });
 
@@ -87,6 +87,7 @@ const server = http.createServer(async (req, res) => {
     if (body.createMode) state.createMode = body.createMode;
     if (body.refreshMode) state.refreshMode = body.refreshMode;
     if (body.departmentMode) state.departmentMode = body.departmentMode;
+    if (body.articleMode) state.articleMode = body.articleMode;
     if (body.reset) state.calls = emptyCalls();
     return reply(200, { success: true, state });
   }
@@ -112,7 +113,19 @@ const server = http.createServer(async (req, res) => {
         summary: { doctorCount: empty ? 0 : 2, packageCount: empty ? 0 : 9, availableSlotCount: empty ? 0 : 6, reviewSummary: { count: 0, averageRating: 0 } },
       } });
     }
-    if (route === "/articles") return reply(200, { success: true, data: { items: articles, categories: [{ name: "Chuẩn bị khám", count: 1 }], pagination: { page: 1, limit: 8, total: articles.length, totalPages: 1 } } });
+    if (route === "/articles") {
+      const q = url.searchParams.get("q") || "";
+      if (q === "kiem-tra-loi" && state.articleMode === "unavailable") return reply(503, { success: false, message: "API tạm gián đoạn" });
+      const page = Math.max(1, Number(url.searchParams.get("page")) || 1);
+      const category = url.searchParams.get("category");
+      const items = articles.filter(item => (!category || item.category === category) && (q === "kiem-tra-loi" || !q || (item.title + item.summary).toLocaleLowerCase("vi").includes(q.toLocaleLowerCase("vi"))));
+      return reply(200, { success: true, data: { items: page === 1 ? items : [], categories: [{ name: "Chuẩn bị khám", count: 1 }], pagination: { page, limit: 12, total: items.length, totalPages: items.length ? 1 : 0 } } });
+    }
+    const packageDetail = route.match(/^\/packages\/([^/]+)$/);
+    if (packageDetail && packageDetail[1] !== "catalog") {
+      const item = bootstrap.data.packages.find(item => item.id === packageDetail[1] || item.slug === packageDetail[1]);
+      return item ? reply(200, { success: true, data: item }) : reply(404, { success: false, message: "Không tìm thấy gói khám" });
+    }
     if (route.startsWith("/articles/")) {
       const article = articles.find(item => item.slug === route.split("/").pop());
       return article ? reply(200, { success: true, data: { ...article, content: "## Chuẩn bị\n\nNội dung kiểm thử bài viết.", departmentId: null, createdAt: article.publishedAt } }) : reply(404, { success: false, message: "Không tìm thấy bài viết" });

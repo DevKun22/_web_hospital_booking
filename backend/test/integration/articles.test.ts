@@ -76,6 +76,11 @@ test("luồng duyệt: bản nháp ẩn, chưa duyệt thì chưa xuất bản, 
   assert.equal(list.body.data.items[0].reviewedById, undefined, "trang công khai không lộ mã tài khoản nhân sự");
   assert.equal(list.body.data.items[0].authorId, undefined);
   assert.deepEqual(list.body.data.categories, [{ name: "Dinh dưỡng", count: 1 }]);
+  for (const query of ["ĂN UỐNG", "ăn uống"]) {
+    const search = await http.request(`/api/v1/articles?q=${encodeURIComponent(query)}`);
+    assert.equal(search.status, 200);
+    assert.equal(search.body.data.items[0]?.id, article.id, "tìm kiếm không phân biệt hoa/thường");
+  }
   const detail = await http.request("/api/v1/articles/an-uong-khi-troi-nang-nong");
   assert.equal(detail.body.data.reviewerName, "Doctor One");
   assert.match(detail.body.data.content, /uống đủ nước/);

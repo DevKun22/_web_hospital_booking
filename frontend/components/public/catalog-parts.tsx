@@ -63,7 +63,7 @@ export function CatalogStatusBar({ status, chips, onReset, extra }: { status: st
             type="button"
             onClick={chip.onRemove}
             aria-label={`Bỏ lọc ${chip.label}`}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[var(--public-primary)] bg-[var(--public-primary-soft)] px-3 text-sm font-medium text-[var(--public-primary-dark)] transition hover:bg-[var(--public-tint-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)]"
+            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--public-primary)] bg-[var(--public-primary-soft)] px-3 text-sm font-medium text-[var(--public-primary-dark)] transition hover:bg-[var(--public-tint-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)]"
           >
             {chip.label}
             <X className="h-3.5 w-3.5" aria-hidden="true" />
@@ -72,7 +72,7 @@ export function CatalogStatusBar({ status, chips, onReset, extra }: { status: st
         <span className="ml-auto flex items-center gap-3">
           {extra}
           {chips.length ? (
-            <button type="button" onClick={onReset} className="inline-flex min-h-8 items-center text-sm font-medium text-[var(--public-primary)] underline underline-offset-4">
+            <button type="button" onClick={onReset} className="inline-flex min-h-11 items-center text-sm font-medium text-[var(--public-primary)] underline underline-offset-4">
               Xóa lọc
             </button>
           ) : null}
@@ -93,13 +93,13 @@ export function CatalogStatusLinks({ status, chips, resetHref }: { status: strin
             key={chip.key}
             href={chip.href}
             aria-label={`Bỏ lọc ${chip.label}`}
-            className="inline-flex min-h-8 items-center gap-1 rounded-full border border-[var(--public-primary)] bg-[var(--public-primary-soft)] px-3 text-sm font-medium text-[var(--public-primary-dark)] transition hover:bg-[var(--public-tint-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)]"
+            className="inline-flex min-h-11 items-center gap-1 rounded-full border border-[var(--public-primary)] bg-[var(--public-primary-soft)] px-3 text-sm font-medium text-[var(--public-primary-dark)] transition hover:bg-[var(--public-tint-strong)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)]"
           >
             {chip.label}
             <X className="h-3.5 w-3.5" aria-hidden="true" />
           </Link>
         ))}
-        {chips.length ? <Link href={resetHref} className="ml-auto inline-flex min-h-8 items-center text-sm font-medium text-[var(--public-primary)] underline underline-offset-4">Xóa lọc</Link> : null}
+        {chips.length ? <Link href={resetHref} className="ml-auto inline-flex min-h-11 items-center text-sm font-medium text-[var(--public-primary)] underline underline-offset-4">Xóa lọc</Link> : null}
       </div>
     </div>
   );
