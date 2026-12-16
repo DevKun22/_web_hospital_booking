@@ -31,6 +31,8 @@ for (const width of [320, 390, 768, 1024, 1440]) {
       }
     }
     const doctorList = page.locator("#bac-si > div > ul");
+    const departmentColumns = await page.locator("#chuyen-khoa ul").evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length);
+    expect(departmentColumns).toBe(width < 768 ? 2 : 4);
     const departmentHeight = await page.locator("#chuyen-khoa ul > li > a").first().evaluate(el => el.getBoundingClientRect().height);
     expect(departmentHeight).toBeLessThan(280);
     const doctorColumns = await doctorList.evaluate(el => getComputedStyle(el).gridTemplateColumns.split(" ").length);
@@ -73,11 +75,28 @@ test("cấu hình và tên dài: giữ hero, ẩn đúng mục, không tự gắ
   await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible();
   await refreshContent(page);
   await expect(page.locator("#bac-si")).toHaveCount(0);
-  await expect(page.locator("#chuyen-khoa ul > li")).toHaveCount(1);
+  await expect(page.locator("#chuyen-khoa ul > li > a")).toHaveCount(1);
   await expect(page.locator("#goi-kham").getByText("Nổi bật", { exact: true })).toHaveCount(0);
   await expect(page.locator("#home-title")).toHaveText("Đặt lịch khám trực tuyến, biết trước giờ trống và chi phí");
   await expect(page.locator("#quy-trinh ol > li")).toHaveCount(4);
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+});
+
+test("chuyên khoa: hover nâng thẻ, nội dung giữ nguyên và tôn trọng giảm chuyển động", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const card = page.locator("#chuyen-khoa ul > li > a").first();
+  const text = await card.innerText();
+  await card.hover();
+  await expect.poll(() => card.evaluate(el => getComputedStyle(el).transform)).not.toBe("none");
+  expect(await card.innerText()).toBe(text);
+  await expect(card.getByText("Xem chuyên khoa", { exact: true })).toBeVisible();
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await expect.poll(() => card.evaluate(el => getComputedStyle(el).transform)).toBe("none");
+  await card.focus();
+  await expect(card).toBeFocused();
+  await expect(page.locator("#chuyen-khoa").getByRole("button", { name: "Hỏi Kun để được gợi ý", exact: true })).toBeVisible();
 });
 
 test("bài chính, bài phụ và gói khám giữ đích chi tiết", async ({ page }) => {
