@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { isAnnouncementActive } from "@/features/home/home-sections";
+import { isAnnouncementActive } from "@/lib/home-announcement";
 import { safeHref } from "@/lib/safe-href";
 import type { HomePageConfigValue } from "@/lib/types";
 

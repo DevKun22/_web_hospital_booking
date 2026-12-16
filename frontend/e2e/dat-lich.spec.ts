@@ -261,9 +261,11 @@ test("thanh điều hướng sáu mục nằm một dòng; khách chỉ có mộ
   await page.setViewportSize({ width: 1280, height: 700 });
   await page.goto("/");
   const nav = page.getByRole("navigation", { name: "Điều hướng chính" }).first();
-  await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Quy trình", "Chuyên khoa", "Bác sĩ", "Gói khám"]); // máy chủ giả không có bài viết nên trang chủ ẩn Kiến thức
+  await expect(nav.getByRole("link")).toHaveText(["Trang chủ", "Quy trình", "Chuyên khoa", "Bác sĩ", "Gói khám", "Kiến thức"]); // Dữ liệu giả có bài viết để kiểm tra đủ bốn section.
   for (const link of await nav.getByRole("link").all()) expect((await link.boundingBox())!.height).toBeLessThan(44);
   const header = page.locator("header").first();
+  // Menu được dựng sẵn từ server; chờ phía client sẵn sàng trước khi kiểm tra thao tác mở dialog.
+  await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible();
   await expect(header.getByRole("link", { name: /Đăng nhập/ })).toHaveCount(0);
   await header.getByRole("link", { name: "Tra cứu lịch hẹn" }).click();
   await expect(page.getByRole("dialog")).toBeVisible();

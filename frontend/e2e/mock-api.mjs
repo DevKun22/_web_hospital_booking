@@ -12,6 +12,12 @@ const PORT = Number(process.env.MOCK_API_PORT || 4100);
 const bootstrap = fixture("bootstrap.json");
 const facilities = fixture("facilities.json");
 const siteSettings = fixture("site-settings.json");
+const articles = [
+  { id: "article-1", slug: "chuan-bi-truoc-kham", title: "Chuẩn bị trước buổi khám đầu tiên", category: "Chuẩn bị khám", reviewerName: "BS Thử Nghiệm" },
+  { id: "article-2", slug: "theo-doi-huyet-ap", title: "Theo dõi huyết áp tại nhà", category: "Tim mạch", reviewerName: null },
+  { id: "article-3", slug: "giac-ngu", title: "Giấc ngủ và sức khỏe", category: "Chăm sóc sức khỏe", reviewerName: null },
+  { id: "article-4", slug: "hieu-goi-kham", title: "Hiểu các hạng mục trong gói khám", category: "Khám định kỳ", reviewerName: null },
+].map(item => ({ ...item, summary: "Thông tin cần xem trước khi đến cơ sở khám.", coverImage: null, authorName: "Ban biên soạn thử nghiệm", status: "PUBLISHED", publishedAt: "2026-12-01T09:00:00.000Z", reviewedAt: null, updatedAt: "2026-12-01T09:00:00.000Z", department: null }));
 
 const legalDoc = (title, body) => ({ title, body, version: "e2e-1", updatedAt: "2026-01-01T00:00:00.000Z" });
 const legal = { success: true, data: { terms: legalDoc("Điều khoản sử dụng", "Điều khoản thử nghiệm."), privacy: legalDoc("Chính sách bảo mật", "Chính sách thử nghiệm.") } };
@@ -86,6 +92,11 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/__state") return reply(200, { success: true, state });
 
   if (req.method === "GET") {
+    if (route === "/articles") return reply(200, { success: true, data: { items: articles, categories: [{ name: "Chuẩn bị khám", count: 1 }], pagination: { page: 1, limit: 8, total: articles.length, totalPages: 1 } } });
+    if (route.startsWith("/articles/")) {
+      const article = articles.find(item => item.slug === route.split("/").pop());
+      return article ? reply(200, { success: true, data: { ...article, content: "## Chuẩn bị\n\nNội dung kiểm thử bài viết.", departmentId: null, createdAt: article.publishedAt } }) : reply(404, { success: false, message: "Không tìm thấy bài viết" });
+    }
     if (route === "/public/bootstrap") return reply(200, bootstrap);
     if (route === "/site-settings") return reply(200, siteSettings);
     if (route === "/departments") return reply(200, { success: true, data: bootstrap.data.departments });
