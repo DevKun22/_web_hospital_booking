@@ -44,7 +44,6 @@ export function usePublicBootstrap(view: PublicBootstrapView, initial: PublicBoo
     // Lỗi lúc dựng trang chỉ có nghĩa khi vẫn chưa có dữ liệu nào.
     error: query.error instanceof Error ? query.error.message : hasData ? "" : initial.error,
     refetch,
-    isFetching: query.isFetching,
   };
 }
 

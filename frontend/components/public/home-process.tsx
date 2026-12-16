@@ -1,22 +1,113 @@
-import { ArrowRight, CalendarSearch, ClipboardList, Stethoscope } from "lucide-react";
+"use client";
+
+import { CalendarSearch, ClipboardList, ShieldCheck, Stethoscope } from "lucide-react";
 import Link from "next/link";
+import { useEffect, useRef, useState } from "react";
+import type { CSSProperties } from "react";
+
+// Mục quy trình ở trang chủ: bốn bước đặt lịch, sáng lên nối tiếp khi mục hiện vào màn hình, sau đó một vệt sáng chạy nối các bước và lặp lại.
+// Chạy tự động; không có JavaScript hoặc bật giảm chuyển động thì hiện sẵn đủ bốn bước, không lặp.
+
+const STEP_GAP_S = 0.85;
+// Vệt sáng bắt đầu sau khi các bước hiện xong; mỗi chặng 1,4 giây gồm 0,9 giây chạy và 0,5 giây nghỉ ở nút (chu kỳ 8 giây, xem globals.css).
+const LOOP_START_S = 3.8;
+const HOP_S = 1.4;
 
 const STEPS = [
-  { title: "Chọn dịch vụ", text: "Tìm chuyên khoa, bác sĩ hoặc gói khám phù hợp.", icon: Stethoscope },
-  { title: "Chọn ngày và giờ", text: "Kiểm tra nơi khám và chi phí dự kiến theo giờ đã chọn.", icon: CalendarSearch },
-  { title: "Nhập thông tin", text: "Xem lại thông tin, xác thực nếu được yêu cầu và nhận lịch hẹn.", icon: ClipboardList },
+  { title: "Chọn dịch vụ", text: "Chuyên khoa, bác sĩ hoặc gói khám phù hợp với nhu cầu.", href: "/chuyen-khoa", link: "Xem chuyên khoa", icon: Stethoscope },
+  { title: "Chọn giờ", text: "Xem ngày và giờ còn tiếp nhận, chi phí dự kiến hiển thị trước.", href: "/dat-lich", link: "Xem giờ trống", icon: CalendarSearch },
+  { title: "Điền thông tin", text: "Họ tên, email và số điện thoại của người đến khám.", href: "/dat-lich", link: "Mở biểu mẫu", icon: ClipboardList },
+  { title: "Xác nhận", text: "Nhập mã gửi về email và nhận mã lịch hẹn.", href: "/huong-dan/dat-lich", link: "Xem hướng dẫn", icon: ShieldCheck },
 ] as const;
 
-export function HomeProcess({ title = "Đặt lịch trong 3 bước" }: { title?: string }) {
+type Phase = "idle" | "armed" | "play";
+
+const delayStyle = (seconds: number) => ({ "--d": `${seconds}s` }) as CSSProperties;
+
+export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title?: string }) {
+  const sectionRef = useRef<HTMLElement | null>(null);
+  const [phase, setPhase] = useState<Phase>("idle");
+
+  useEffect(() => {
+    const element = sectionRef.current;
+    if (!element || window.matchMedia("(prefers-reduced-motion: reduce)").matches) return;
+    // Tải lại giữa trang: mục đã nằm sẵn trong màn hình thì chạy ngay, không ẩn rồi chờ (trước đây bộ quan sát có thể báo trước khi bước "chuẩn bị" chạy,
+    // khiến mục kẹt ở trạng thái ẩn).
+    const rect = element.getBoundingClientRect();
+    if (rect.top < window.innerHeight * 0.6 && rect.bottom > 0) {
+      const playTimer = window.setTimeout(() => setPhase("play"), 0);
+      return () => window.clearTimeout(playTimer);
+    }
+    // Chuẩn bị (ẩn bước) rồi chỉ chạy khi mục thật sự hiện vào màn hình; đã chạy một lần thì thôi. Bước chuẩn bị không được ghi đè trạng thái đã chạy.
+    const armTimer = window.setTimeout(() => setPhase((current) => (current === "idle" ? "armed" : current)), 0);
+    const observer = new IntersectionObserver(
+      ([entry]) => {
+        if (!entry.isIntersecting) return;
+        setPhase("play");
+        observer.disconnect();
+      },
+      { threshold: 0.4 },
+    );
+    observer.observe(element);
+    return () => {
+      window.clearTimeout(armTimer);
+      observer.disconnect();
+    };
+  }, []);
+
   return (
-    <section id="quy-trinh" aria-labelledby="process-title" className="bg-[var(--public-canvas)]">
-      <div className="ui-container py-9 sm:py-14">
-        <div className="grid gap-7 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-12">
-          <div><p className="text-sm font-semibold text-[var(--public-primary)]">Trước buổi khám</p><h2 id="process-title" className="mt-2 text-2xl font-semibold sm:text-3xl">{title}</h2><p className="mt-3 text-base leading-7 text-[var(--public-muted)]">Có thể đặt lịch với tài khoản hoặc bằng email dành cho khách vãng lai.</p><Link prefetch={false} href="/huong-dan/dat-lich" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--public-primary)]">Xem hướng dẫn chi tiết<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link></div>
-          <ol className="grid gap-4 sm:grid-cols-3">
-            {STEPS.map(({ title: stepTitle, text, icon: Icon }, index) => <li key={stepTitle} className="rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5"><div className="flex items-center justify-between"><Icon className="h-6 w-6 text-[var(--public-primary)]" aria-hidden="true" /><span className="text-sm font-semibold tabular-nums text-[var(--public-muted)]">0{index + 1}</span></div><h3 className="mt-5 text-base font-semibold">{stepTitle}</h3><p className="mt-2 text-sm leading-6 text-[var(--public-text-soft)]">{text}</p></li>)}
-          </ol>
+    <section id="quy-trinh" ref={sectionRef} data-proc={phase} aria-labelledby="process-title" className="bg-[var(--public-canvas)] max-sm:hidden">
+      <div className="ui-container py-10 sm:py-14">
+        <div className="text-center">
+          <h2 id="process-title" className="text-xl font-semibold sm:text-2xl">{title}</h2>
+          <span aria-hidden="true" className="mx-auto mt-2 block h-[3px] w-10 rounded bg-[var(--public-care-mint)]" />
+          <p className="mx-auto mt-2 max-w-xl text-base text-[var(--public-muted)]">Quý khách không cần tạo tài khoản.</p>
         </div>
+
+        <ol className="mt-8 grid gap-6 md:grid-cols-4 md:gap-4">
+          {STEPS.map((step, index) => {
+            const Icon = step.icon;
+            const delay = index * STEP_GAP_S;
+            const lineDelay = delay + 0.35;
+            const flowStyle = { "--f": `${LOOP_START_S + 0.5 + HOP_S * index}s` } as CSSProperties;
+            const nodeStyle = { "--d": `${delay}s`, "--r": `${LOOP_START_S + HOP_S * index}s` } as CSSProperties;
+            return (
+              <li key={step.title} className="relative flex gap-4 md:flex-col md:items-center md:gap-0 md:text-center">
+                {index < STEPS.length - 1 ? (
+                  <>
+                    <span aria-hidden="true" className="absolute left-6 top-14 h-[calc(100%-2rem)] w-0.5 overflow-hidden bg-[var(--public-border)] md:hidden">
+                      <span className="proc-fill-y block h-full w-full bg-[var(--public-primary)]" style={delayStyle(lineDelay)} />
+                      <span className="proc-flow-y absolute left-0 top-0 h-2/5 w-full" style={flowStyle} />
+                    </span>
+                    <span aria-hidden="true" className="absolute left-[calc(50%+1.75rem)] top-6 hidden h-0.5 w-[calc(100%-2.5rem)] overflow-hidden bg-[var(--public-border)] md:block">
+                      <span className="proc-fill-x block h-full w-full bg-[var(--public-primary)]" style={delayStyle(lineDelay)} />
+                      <span className="proc-flow-x absolute left-0 top-0 h-full w-2/5" style={flowStyle} />
+                    </span>
+                  </>
+                ) : null}
+                <span
+                  aria-hidden="true"
+                  className="proc-node relative z-10 flex h-12 w-12 shrink-0 items-center justify-center rounded-full bg-[var(--public-solid)] text-white shadow-[0_0_0_4px_var(--public-canvas)]"
+                  style={nodeStyle}
+                >
+                  <Icon className="h-5 w-5" />
+                </span>
+                <div className="proc-text min-w-0 md:mt-4 md:flex md:flex-col md:items-center" style={delayStyle(delay)}>
+                  <h3 className="text-base font-semibold text-[var(--public-ink)]">
+                    <span className="mr-1.5 tabular-nums text-[var(--public-primary)]">{index + 1}.</span>
+                    {step.title}
+                  </h3>
+                  <p className="mt-1 text-sm leading-6 text-[var(--public-muted)]">{step.text}</p>
+                  <Link prefetch={false} href={step.href} className="mt-1 inline-flex min-h-10 items-center text-sm font-medium text-[var(--public-primary)] underline-offset-4 hover:underline">{step.link}</Link>
+                </div>
+              </li>
+            );
+          })}
+        </ol>
+        <p className="mt-6 flex flex-wrap justify-center gap-x-5 gap-y-1 text-sm font-semibold text-[var(--public-primary)]">
+          <Link prefetch={false} href="/tai-khoan/dang-nhap" className="inline-flex min-h-10 items-center underline-offset-4 hover:underline">Sau khi đặt: theo dõi lịch trong cổng thông tin</Link>
+          <Link prefetch={false} href="/huong-dan/dat-lich" className="inline-flex min-h-10 items-center underline underline-offset-4">Xem hướng dẫn chi tiết</Link>
+        </p>
       </div>
     </section>
   );

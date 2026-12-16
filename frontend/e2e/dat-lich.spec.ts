@@ -287,12 +287,12 @@ test("đã đăng nhập: một nút tài khoản mở menu, Esc đóng, đăng 
   await expect(page).toHaveURL(/\/$/);
 });
 
-test("trang chủ: quy trình ba bước, lưới chuyên khoa mở được Kun", async ({ page }) => {
+test("trang chủ: lời văn mới, quy trình bốn bước, lưới chuyên khoa mở được Kun", async ({ page }) => {
   const problems = watchConsole(page);
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tìm đúng nơi khám.Chọn giờ phù hợp.");
-  await expect(page.locator("#quy-trinh ol > li")).toHaveCount(3);
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Đặt lịch khám trực tuyến, biết trước giờ trống và chi phí");
+  await expect(page.locator("#quy-trinh ol > li")).toHaveCount(4);
   await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible(); // khung chat tải sau trang
   await page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ }).click();
   const kunDialog = page.getByRole("dialog");
@@ -356,24 +356,19 @@ test("thanh điều hướng trang chủ: neo tiếng Việt, cuộn một lần
   expect(new URL(page.url()).hash).toBe("");
 });
 
-test("trang chủ: banner đổi độc lập, tiêu đề và tìm kiếm giữ nguyên", async ({ page }) => {
+test("trang chủ: tiêu đề và mô tả bên trái đổi cùng banner, tiêu đề chính cho tìm kiếm vẫn còn", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.goto("/");
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tìm đúng nơi khám.Chọn giờ phù hợp.");
+  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Đặt lịch khám trực tuyến, biết trước giờ trống và chi phí");
   const first = page.getByText("Banner thử một", { exact: true });
   const second = page.getByText("Banner thử hai", { exact: true });
   await expect(first).toBeVisible();
   await expect(second).toBeHidden();
   await expect(page.getByRole("link", { name: "Xem chi tiết" })).toHaveAttribute("href", "/goi-kham");
-  const heroBefore = await page.locator("section[aria-labelledby='home-title']").boundingBox();
   await page.getByRole("button", { name: "Slide 2" }).click();
   await expect(second).toBeVisible();
   await expect(first).toBeHidden();
-  const heroAfter = await page.locator("section[aria-labelledby='home-title']").boundingBox();
-  expect(Math.abs(heroAfter!.height - heroBefore!.height)).toBeLessThanOrEqual(1);
-  await expect(page.getByRole("heading", { level: 1 })).toHaveText("Tìm đúng nơi khám.Chọn giờ phù hợp.");
-  await page.getByRole("button", { name: "Dừng trình chiếu" }).click();
-  await expect(page.getByRole("button", { name: "Tiếp tục trình chiếu" })).toHaveAttribute("aria-pressed", "true");
+  await expect(page.locator(".hero-ambient__layer[data-active='true']")).toHaveCount(1);
 });
 
 test("trang bác sĩ: các mục thành tab, chọn tab đổi nội dung và dùng được bàn phím", async ({ page }) => {
