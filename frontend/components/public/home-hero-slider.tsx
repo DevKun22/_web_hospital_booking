@@ -1,6 +1,6 @@
 "use client";
 
-import { ChevronLeft, ChevronRight } from "lucide-react";
+import { ChevronLeft, ChevronRight, Pause, Play } from "lucide-react";
 import Link from "next/link";
 import { useCallback, useEffect, useRef, useState } from "react";
 import type { PointerEvent as ReactPointerEvent } from "react";
@@ -17,11 +17,14 @@ import { MEDIA_RATIO } from "@/lib/media-ratio";
 const AUTOPLAY_MS = 6500;
 const DRAG_THRESHOLD_PX = 50;
 
-export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlide?: (index: number) => void }) {
+export function HomeHeroSlider({ banners }: { banners: Banner[] }) {
   const slides = banners.slice(0, 5);
   const count = slides.length;
-  const [index, setIndex] = useState(0);
+  const [selectedIndex, setIndex] = useState(0);
+  const index = Math.min(selectedIndex, Math.max(count - 1, 0));
   const [hovering, setHovering] = useState(false);
+  const [stopped, setStopped] = useState(false);
+  const [focused, setFocused] = useState(false);
   const [dragging, setDragging] = useState(false);
   const [reducedMotion, setReducedMotion] = useState(false);
   const [hidden, setHidden] = useState(false);
@@ -43,10 +46,8 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
     return () => document.removeEventListener("visibilitychange", sync);
   }, []);
 
-  useEffect(() => onSlide?.(index), [index, onSlide]);
-
   const go = useCallback((next: number) => setIndex(((next % count) + count) % count), [count]);
-  const paused = hovering || hidden || reducedMotion || count < 2;
+  const paused = stopped || focused || hovering || hidden || reducedMotion || count < 2;
 
   useEffect(() => {
     if (paused) return;
@@ -91,9 +92,9 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
       aria-label="Thông tin nổi bật"
       onMouseEnter={() => setHovering(true)}
       onMouseLeave={() => setHovering(false)}
-      onFocus={() => setHovering(true)}
-      onBlur={() => setHovering(false)}
-      className="group overflow-hidden rounded-2xl bg-[var(--public-surface)] text-[var(--public-ink)] shadow-2xl ring-1 ring-white/30"
+      onFocus={() => setFocused(true)}
+      onBlur={(event) => { if (!event.currentTarget.contains(event.relatedTarget as Node | null)) setFocused(false); }}
+      className="group overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] text-[var(--public-ink)] shadow-sm"
     >
       <div
         className={`relative ${MEDIA_RATIO.wide} touch-pan-y select-none bg-[var(--public-surface-muted)] ${count > 1 ? (dragging ? "cursor-grabbing" : "cursor-grab") : ""}`}
@@ -172,9 +173,18 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
         ) : null}
       </div>
 
-      <div className="px-4 pb-2 pt-1 sm:px-5">
+      <div className="px-4 pb-3 pt-4 sm:px-5">
+        <div className="grid" aria-live={paused ? "polite" : "off"} aria-atomic="true">
+          {slides.map((banner, slideIndex) => <div key={banner.id} style={{ gridArea: "1 / 1" }} aria-hidden={slideIndex !== index} className={slideIndex === index ? "min-w-0" : "invisible min-w-0 pointer-events-none"}>
+            <h2 className="text-lg font-semibold leading-snug">{banner.title}</h2>
+            {banner.subtitle ? <p className="mt-2 text-sm leading-6 text-[var(--public-muted)]">{banner.subtitle}</p> : null}
+            {banner.linkUrl ? <Link prefetch={false} href={safeHref(banner.linkUrl)} tabIndex={slideIndex === index ? undefined : -1} className="mt-2 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--public-primary)]">Xem chi tiết<ChevronRight className="h-4 w-4" aria-hidden="true" /></Link> : null}
+          </div>)}
+        </div>
         {count > 1 ? (
-          <ul className="flex items-center justify-center gap-1.5" aria-label="Chọn slide">
+          <div className="mt-2 flex flex-wrap items-center justify-between gap-2 border-t border-[var(--public-border)] pt-2">
+          <button type="button" onClick={() => setStopped(!stopped)} aria-pressed={stopped} className="inline-flex min-h-11 items-center gap-2 rounded-lg px-2 text-sm font-medium">{stopped ? <Play className="h-4 w-4" aria-hidden="true" /> : <Pause className="h-4 w-4" aria-hidden="true" />}{stopped ? "Tiếp tục trình chiếu" : "Dừng trình chiếu"}</button>
+          <ul className="flex flex-wrap items-center justify-center gap-1" aria-label="Chọn slide">
             {slides.map((banner, dotIndex) => (
               <li key={banner.id}>
                 <button
@@ -182,7 +192,7 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
                   onClick={() => go(dotIndex)}
                   aria-label={`Slide ${dotIndex + 1}`}
                   aria-current={dotIndex === index}
-                  className="inline-flex h-7 w-7 items-center justify-center"
+                  className="inline-flex h-11 w-9 items-center justify-center"
                 >
                   <span className={`relative block h-2 overflow-hidden rounded-full transition-all ${dotIndex === index ? "w-8 bg-[var(--public-primary-soft)]" : "w-2 bg-[var(--public-border)]"}`}>
                     {dotIndex === index ? (
@@ -192,7 +202,7 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
                 </button>
               </li>
             ))}
-          </ul>
+          </ul></div>
         ) : null}
       </div>
     </section>

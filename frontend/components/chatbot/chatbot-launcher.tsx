@@ -25,7 +25,8 @@ export function ChatbotLauncher({
   onOpen: (start?: ChatbotSuggestedAction) => void;
 }) {
   const pathname = usePathname();
-  const teaserContent = getKunTeaser(pathname);
+  // Trang chủ đã có hai lối vào Kun; lời chào nổi sẽ che các lựa chọn dịch vụ trên mobile.
+  const teaserContent = pathname === "/" ? null : getKunTeaser(pathname);
   const [teaser, setTeaser] = useState(false);
   const [unread, setUnread] = useState(false);
   const [paused, setPaused] = useState(false);

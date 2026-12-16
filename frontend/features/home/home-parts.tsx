@@ -6,21 +6,21 @@ export function Band({ id, tone = "plain", labelledBy, children }: { id?: string
   const toneClass = tone === "tint" ? "bg-[var(--public-canvas)]" : tone === "blue" ? "bg-[var(--public-solid)] text-white" : "bg-[var(--public-surface)]";
   return (
     <section id={id} aria-labelledby={labelledBy} className={`${toneClass}`}>
-      <div className="ui-container py-6 sm:py-12">{children}</div>
+      <div className="ui-container py-9 sm:py-14 lg:py-16">{children}</div>
     </section>
   );
 }
 
 // Tiêu đề mục: tên bên trái, liên kết "Xem tất cả" bên phải trên cùng một dòng. Gạch nhấn và mô tả chỉ hiện từ khổ sm (điện thoại cần gọn).
-export function SectionTitle({ id, title, description, href, linkLabel, onBlue = false }: { id: string; title: string; description?: string; href?: string; linkLabel?: string; onBlue?: boolean }) {
+export function SectionTitle({ id, title, description, eyebrow, href, linkLabel, onBlue = false }: { id: string; title: string; description?: string; eyebrow?: string; href?: string; linkLabel?: string; onBlue?: boolean }) {
   return (
-    <div data-reveal="up" className="flex items-start justify-between gap-x-4">
+    <div className="flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0 flex-1">
-        <h2 id={id} className="text-xl font-bold sm:text-2xl">{title}</h2>
-        <span aria-hidden="true" className={`mt-2 block h-[3px] w-10 rounded max-sm:hidden ${onBlue ? "bg-white/80" : "bg-[var(--public-care-mint)]"}`} />
-        {description ? <p className={`mt-2 hidden text-base sm:block ${onBlue ? "text-white/90" : "text-[var(--public-muted)]"}`}>{description}</p> : null}
+        {eyebrow ? <p className={`mb-2 text-sm font-semibold ${onBlue ? "text-white/90" : "text-[var(--public-primary)]"}`}>{eyebrow}</p> : null}
+        <h2 id={id} className="max-w-2xl text-2xl font-semibold leading-snug sm:text-3xl">{title}</h2>
+        {description ? <p className={`mt-3 max-w-2xl text-base leading-7 ${onBlue ? "text-white/90" : "text-[var(--public-muted)]"}`}>{description}</p> : null}
       </div>
-      {href && linkLabel ? <Link prefetch={false} href={href} className={`shrink-0 whitespace-nowrap py-1 text-sm font-semibold underline underline-offset-4 ${onBlue ? "text-white" : "text-[var(--public-primary)]"}`}>{linkLabel}</Link> : null}
+      {href && linkLabel ? <Link prefetch={false} href={href} className={`inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold underline-offset-4 hover:underline ${onBlue ? "text-white" : "text-[var(--public-primary)]"}`}>{linkLabel}<span aria-hidden="true">→</span></Link> : null}
     </div>
   );
 }
