@@ -21,3 +21,10 @@ test("neo của mục đầu khớp cách backend dựng liên kết nguồn cha
 test("thiếu danh sách mục thì trả mảng rỗng", () => {
   assert.deepEqual(sectionAnchors(undefined), []);
 });
+
+test("neo và tiêu đề không trùng khi tên mục đã chứa hậu tố hoặc kết thúc bằng title", () => {
+  const anchors = sectionAnchors(["Bác sĩ", "Bác sĩ", "Bác sĩ 2", "Bác sĩ title"].map(title => ({ title, body: "Nội dung" })));
+  const ids = anchors.flatMap(item => [item.id, `${item.id}-title`]);
+  assert.equal(new Set(ids).size, ids.length);
+  assert.equal(anchors[0].id, "bac-si");
+});

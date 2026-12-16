@@ -4,13 +4,16 @@ import type { ContentSection } from "@/lib/types";
 // Neo của từng mục giới thiệu; trùng tiêu đề thì thêm số thứ tự. Mục đầu tiên khớp với liên kết nguồn mà chatbot trả về
 // (backend dựng cùng kiểu neo từ tiêu đề mục).
 export const sectionAnchors = (sections: ContentSection[] | undefined) => {
-  const seen = new Map<string, number>();
+  const used = new Set<string>();
   return (sections ?? [])
     .filter((section) => section.title.trim() && section.body.trim())
     .map((section) => {
       const base = slugifyHeading(section.title) || "muc";
-      const count = seen.get(base) ?? 0;
-      seen.set(base, count + 1);
-      return { id: count === 0 ? base : `${base}-${count + 1}`, title: section.title, body: section.body };
+      let id = base;
+      let suffix = 2;
+      while (used.has(id) || used.has(`${id}-title`)) id = `${base}-${suffix++}`;
+      used.add(id);
+      used.add(`${id}-title`);
+      return { id, title: section.title, body: section.body };
     });
 };

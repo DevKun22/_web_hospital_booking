@@ -5,6 +5,13 @@ const API_BASE_URL = (
 
 const SERVER_API_TIMEOUT_MS = 12000;
 
+export class ServerApiError extends Error {
+  constructor(message: string, public readonly status: number) {
+    super(message);
+    this.name = "ServerApiError";
+  }
+}
+
 type ServerApiOptions = RequestInit & {
   query?: Record<string, string | number | boolean | null | undefined>;
   next?: NextFetchRequestConfig;
@@ -44,7 +51,7 @@ export async function serverApiRequest<T>(
   const envelope = payload as ApiEnvelope<T> | null;
 
   if (!response.ok || !payload || envelope?.success === false) {
-    throw new Error(envelope?.message || "Không tải được dữ liệu");
+    throw new ServerApiError(envelope?.message || "Không tải được dữ liệu", response.status);
   }
 
   if (envelope && "data" in envelope) {

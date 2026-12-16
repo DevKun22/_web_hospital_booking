@@ -39,7 +39,7 @@ const dayFromNow = (offset) => {
 };
 
 const emptyCalls = () => ({ create: 0, slots: 0, dates: 0, refresh: 0 });
-const state = { createMode: "ok-self", refreshMode: "ok", calls: emptyCalls() };
+const state = { createMode: "ok-self", refreshMode: "ok", departmentMode: "unavailable", calls: emptyCalls() };
 
 const slot = (id, date, start, end) => ({ id, date: `${date}T00:00:00.000Z`, startTime: start, endTime: end });
 
@@ -86,12 +86,32 @@ const server = http.createServer(async (req, res) => {
     const body = JSON.parse((await readBody(req)) || "{}");
     if (body.createMode) state.createMode = body.createMode;
     if (body.refreshMode) state.refreshMode = body.refreshMode;
+    if (body.departmentMode) state.departmentMode = body.departmentMode;
     if (body.reset) state.calls = emptyCalls();
     return reply(200, { success: true, state });
   }
   if (url.pathname === "/__state") return reply(200, { success: true, state });
 
   if (req.method === "GET") {
+    const overviewMatch = route.match(/^\/departments\/([^/]+)\/overview$/);
+    if (overviewMatch) {
+      const slug = overviewMatch[1];
+      const special = ["chuyen-khoa-rong", "chuyen-khoa-neo", "chuyen-khoa-loi"].includes(slug);
+      const base = special ? bootstrap.data.departments[0] : bootstrap.data.departments.find(item => item.slug === slug);
+      if (!base) return reply(404, { success: false, message: "Không tìm thấy chuyên khoa" });
+      if (slug === "chuyen-khoa-loi" && state.departmentMode === "unavailable") return reply(503, { success: false, message: "API tạm gián đoạn" });
+      const empty = slug === "chuyen-khoa-rong";
+      const sections = slug === "chuyen-khoa-neo"
+        ? ["Bác sĩ", "Gói khám", "Bác sĩ", "Bác sĩ 2"].map(title => ({ title, body: `Nội dung giới thiệu ${title}.` })) : [];
+      return reply(200, { success: true, data: {
+        department: { ...base, slug, sections, image: empty ? null : "https://images.example.test/department.svg", symptomKeywords: empty ? [] : base.symptomKeywords, triageDescription: empty ? null : base.triageDescription },
+        doctors: empty ? [] : bootstrap.data.doctors.map((doctor, index) => ({ ...doctor,
+          user: { ...doctor.user, fullName: index === 0 ? "Nguyễn Thị Minh An Chuyên Khoa Da Liễu" : doctor.user.fullName }, experience: index === 0 ? null : doctor.experience,
+        })),
+        packages: empty ? [] : bootstrap.data.packages.map(item => ({ ...item, slug: null, items: [...item.items, { id: "optional-item", name: "Hạng mục tùy chọn", included: false, price: 100000 }] })),
+        summary: { doctorCount: empty ? 0 : 2, packageCount: empty ? 0 : 9, availableSlotCount: empty ? 0 : 6, reviewSummary: { count: 0, averageRating: 0 } },
+      } });
+    }
     if (route === "/articles") return reply(200, { success: true, data: { items: articles, categories: [{ name: "Chuẩn bị khám", count: 1 }], pagination: { page: 1, limit: 8, total: articles.length, totalPages: 1 } } });
     if (route.startsWith("/articles/")) {
       const article = articles.find(item => item.slug === route.split("/").pop());
