@@ -1,6 +1,7 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { safeHref } from "@/lib/safe-href";
+import { AutoScrollRow } from "@/components/public/auto-scroll-row";
 import { DoctorEntityCard } from "@/components/public/entity-cards";
 import { getVietnamDateInput } from "@/lib/date";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -35,9 +36,9 @@ export function DoctorsSection({ doctors, config, loading }: { doctors: DoctorPr
   const today = getVietnamDateInput();
   return (
     <Band id="bac-si" tone="tint" labelledBy="doctors-title">
-      <SectionTitle id="doctors-title" eyebrow={config?.eyebrow || "Đội ngũ bác sĩ"} title={config?.title || "Tìm bác sĩ cho buổi khám"} description={config?.description || "Xem chuyên môn, phí khám dự kiến và giờ gợi ý."} href="/bac-si" linkLabel="Tất cả bác sĩ" />
+      <SectionTitle id="doctors-title" title={config?.title || "Bác sĩ đang nhận lịch"} description={config?.description || "Chọn một giờ để đặt ngay."} href="/bac-si" linkLabel="Xem tất cả" />
       <div className="mt-4 sm:mt-6">
-        {loading ? <Skeleton /> : <ul className="grid gap-4 md:grid-cols-2 xl:grid-cols-3">{doctors.map((doctor) => <li key={doctor.id} className="min-w-0"><DoctorEntityCard doctor={doctor} today={today} compact /></li>)}</ul>}
+        {loading ? <Skeleton /> : <AutoScrollRow>{doctors.map((doctor) => <li key={doctor.id}><DoctorEntityCard doctor={doctor} today={today} /></li>)}</AutoScrollRow>}
       </div>
     </Band>
   );
@@ -53,8 +54,8 @@ export function SupportSection({ faqs }: { faqs: PublicFAQ[] }) {
       <div className="grid gap-4 lg:grid-cols-[minmax(0,1fr)_minmax(0,2fr)] lg:gap-10">
         <div>
           <SectionTitle id="faq-title" title="Câu hỏi thường gặp" href="/hoi-dap" linkLabel="Xem tất cả" />
-          <p className="mt-3 text-base text-[var(--public-muted)]">Chưa thấy câu trả lời cần tìm?</p>
-          <Link prefetch={false} href="/ho-tro" className="public-button-secondary mt-3 inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">Liên hệ hỗ trợ</Link>
+          <p className="mt-3 hidden text-base text-[var(--public-muted)] sm:block">Chưa thấy câu trả lời Quý khách cần?</p>
+          <Link prefetch={false} href="/ho-tro" className="public-button-secondary mt-3 hidden min-h-11 items-center rounded-lg px-4 text-sm font-semibold sm:inline-flex">Liên hệ hỗ trợ</Link>
         </div>
         <div className="divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
           {items.map((item, index) => (
