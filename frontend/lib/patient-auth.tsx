@@ -9,6 +9,7 @@ import {
   applySessionOutcome,
   checkPatientSession,
   initialSessionSnapshot,
+  notifyPatientSessionChanged,
   patientSessionQueryKey,
   type SessionSnapshot,
 } from "@/lib/patient-session-client";
@@ -53,18 +54,23 @@ export const requestPatientOtp = (email: string, terms?: PatientTermsPayload) =>
     body: JSON.stringify({ email: email.trim().toLowerCase(), ...terms }),
   });
 
-export const verifyPatientOtp = async (challengeId: string, otp: string) =>
-  (await patientFetch<{ user: PatientUser }>("/auth/verify-otp", {
+export const verifyPatientOtp = async (challengeId: string, otp: string) => {
+  const { user } = await patientFetch<{ user: PatientUser }>("/auth/verify-otp", {
     method: "POST",
     body: JSON.stringify({ challengeId, otp }),
-  })).user;
+  });
+  notifyPatientSessionChanged();
+  return user;
+};
 
 /** Đăng xuất và dọn mọi dữ liệu của người vừa dùng; dùng cho cổng người khám và menu tài khoản ở đầu trang công khai. */
 export async function endPatientSession(queryClient: QueryClient) {
   // Dù máy chủ không phản hồi, vẫn xóa phiên phía trình duyệt.
   await patientApiRequest("/auth/logout", { method: "POST", allowEmpty: true }).catch(() => undefined);
+  await queryClient.cancelQueries({ queryKey: patientSessionQueryKey });
   clearStoredChatbotConversation();
   queryClient.setQueryData(patientSessionQueryKey, null);
+  notifyPatientSessionChanged();
   // Máy dùng chung: người đăng nhập kế tiếp không được thấy dữ liệu của người trước.
   queryClient.removeQueries({ queryKey: portalKeys.all });
 }
@@ -108,6 +114,7 @@ export function PatientAuthProvider({ children }: { children: React.ReactNode })
 
   const verifyOtp = useCallback(async (challengeId: string, otp: string) => {
     const user = await verifyPatientOtp(challengeId, otp);
+    await queryClient.cancelQueries({ queryKey: patientSessionQueryKey });
     commitSession({ user, unavailable: false });
     setIdleWarning(false);
     lastServerActivityRef.current = Date.now();

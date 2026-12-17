@@ -5,7 +5,7 @@ import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { apiRequest } from "@/lib/api";
 import { PatientApiError, patientApiRequest } from "@/lib/patient-portal-api";
-import { loadOptionalPatientSession, patientSessionQueryKey } from "@/lib/patient-session-client";
+import { loadOptionalPatientSession, PATIENT_SESSION_CHANGE_KEY, patientSessionQueryKey } from "@/lib/patient-session-client";
 import {
   CHATBOT_STORAGE_KEY,
   describeChatError,
@@ -56,24 +56,25 @@ const WELCOME: ChatWidgetMessage = {
 };
 
 type Stored = {
+  version: 2;
   sessionId?: string;
   draft?: ChatBookingDraft;
   draftSummary?: ChatbotDraftSummary;
   messages?: ChatWidgetMessage[];
   savedAt?: number;
   /** Tài khoản sở hữu cuộc trò chuyện (đã đăng nhập khi trò chuyện); khác tài khoản hiện tại thì xóa, không để lộ lịch hẹn của người trước. */
-  ownerId?: string;
+  ownerId: string | null;
 };
 
 const createId = () =>
   typeof crypto !== "undefined" && "randomUUID" in crypto ? crypto.randomUUID() : `${Date.now()}-${Math.random().toString(16).slice(2)}`;
 
-const readStored = (): Stored => {
+const readStored = (): Stored | undefined => {
   try {
-    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "{}") as Stored;
-    return stored.savedAt && Date.now() - stored.savedAt < STORED_TTL_MS ? stored : {};
+    const stored = JSON.parse(window.localStorage.getItem(STORAGE_KEY) || "null") as Stored | null;
+    return stored?.version === 2 && stored.savedAt && Date.now() - stored.savedAt < STORED_TTL_MS ? stored : undefined;
   } catch {
-    return {};
+    return undefined;
   }
 };
 
@@ -84,8 +85,16 @@ export function useChatbot({ online }: { online: boolean }) {
   const router = useRouter();
   const queryClient = useQueryClient();
   // Đã đăng nhập thì gửi qua máy chủ web (gắn phiên người khám) để Kun xem và hủy lịch của chính bạn; khách gọi thẳng API.
-  const sessionQuery = useQuery({ queryKey: patientSessionQueryKey, queryFn: loadOptionalPatientSession, retry: false, staleTime: 30_000 });
-  const signedIn = Boolean(sessionQuery.data);
+  const sessionQuery = useQuery({
+    queryKey: patientSessionQueryKey,
+    queryFn: loadOptionalPatientSession,
+    retry: false,
+    refetchOnMount: "always",
+    refetchOnWindowFocus: "always",
+  });
+  const currentUserId = sessionQuery.isSuccess && sessionQuery.isFetchedAfterMount && !sessionQuery.isFetching
+    ? sessionQuery.data?.id ?? null
+    : undefined;
   const [sessionId, setSessionId] = useState<string>();
   const [draft, setDraft] = useState<ChatBookingDraft>();
   const [draftSummary, setDraftSummary] = useState<ChatbotDraftSummary>();
@@ -94,45 +103,88 @@ export function useChatbot({ online }: { online: boolean }) {
   const [loadingText, setLoadingText] = useState(getLoadingText());
   const [placeholder, setPlaceholder] = useState(getInputPlaceholder());
   const [notice, setNotice] = useState("");
-  const [hydrated, setHydrated] = useState(false);
-  const [ownerId, setOwnerId] = useState<string>();
+  const [ownerId, setOwnerId] = useState<string | null>();
+  const ready = currentUserId !== undefined && currentUserId === ownerId;
   const sendingRef = useRef(false);
   // Tăng mỗi khi bắt đầu lại: câu trả lời của cuộc trò chuyện cũ về muộn thì bỏ.
   const turnRef = useRef(0);
   const lastRequestRef = useRef<{ content: string; action?: ChatbotSuggestedAction } | undefined>(undefined);
 
-  useEffect(() => {
-    const timer = window.setTimeout(() => {
-      const stored = readStored();
-      if (stored.sessionId) setSessionId(stored.sessionId);
-      if (stored.draft) setDraft(stored.draft);
-      if (stored.draftSummary) setDraftSummary(stored.draftSummary);
-      if (stored.messages?.length) setMessages(stored.messages);
-      if (stored.ownerId) setOwnerId(stored.ownerId);
-      setHydrated(true);
-    }, 0);
-    return () => window.clearTimeout(timer);
+  const invalidateTurn = useCallback(() => {
+    turnRef.current += 1;
+    sendingRef.current = false;
+    setSending(false);
+    lastRequestRef.current = undefined;
   }, []);
 
+  const clearConversation = useCallback(() => {
+    invalidateTurn();
+    setSessionId(undefined);
+    setDraft(undefined);
+    setDraftSummary(undefined);
+    setMessages([WELCOME]);
+    setNotice("");
+    setPlaceholder(getInputPlaceholder());
+  }, [invalidateTurn]);
+
   useEffect(() => {
-    if (!hydrated) return;
+    if (currentUserId === undefined || currentUserId === ownerId) return;
+    const timer = window.setTimeout(() => {
+      if (ownerId === null) {
+        // Khách vừa đăng nhập: giữ cuộc trò chuyện đang mở để backend chuyển bản nháp sang phiên mới.
+        invalidateTurn();
+      } else {
+        clearConversation();
+        const stored = ownerId === undefined ? readStored() : undefined;
+        if (stored?.ownerId === currentUserId) {
+          setSessionId(stored.sessionId);
+          setDraft(stored.draft);
+          setDraftSummary(stored.draftSummary);
+          if (Array.isArray(stored.messages) && stored.messages.length) setMessages(stored.messages);
+        }
+      }
+      setOwnerId(currentUserId);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [clearConversation, currentUserId, invalidateTurn, ownerId]);
+
+  useEffect(() => {
+    if (!ready || ownerId === undefined) return;
     try {
       window.localStorage.setItem(
         STORAGE_KEY,
-        JSON.stringify({ sessionId, draft, draftSummary, messages: messages.slice(-MAX_STORED_MESSAGES), savedAt: Date.now(), ownerId } satisfies Stored),
+        JSON.stringify({ version: 2, sessionId, draft, draftSummary, messages: messages.slice(-MAX_STORED_MESSAGES), savedAt: Date.now(), ownerId } satisfies Stored),
       );
     } catch {
       // Trình duyệt chặn hoặc đầy bộ nhớ: cuộc trò chuyện vẫn chạy, chỉ không nhớ lại được.
     }
-  }, [draft, draftSummary, hydrated, messages, ownerId, sessionId]);
+  }, [draft, draftSummary, messages, ownerId, ready, sessionId]);
+
+  // Phiên đổi ở tab khác: ẩn dữ liệu đang mở và hỏi lại phiên theo cookie mới.
+  useEffect(() => {
+    const onStorage = (event: StorageEvent) => {
+      if (event.key !== PATIENT_SESSION_CHANGE_KEY) return;
+      clearConversation();
+      setOwnerId(undefined);
+      void queryClient.cancelQueries({ queryKey: patientSessionQueryKey }).then(() =>
+        queryClient.invalidateQueries({ queryKey: patientSessionQueryKey }));
+    };
+    window.addEventListener("storage", onStorage);
+    return () => window.removeEventListener("storage", onStorage);
+  }, [clearConversation, queryClient]);
+
+  const isCurrentTurn = useCallback((turn: number) => {
+    const session = queryClient.getQueryState<{ id: string } | null>(patientSessionQueryKey);
+    return turn === turnRef.current && session?.status === "success" && (session.data?.id ?? null) === ownerId;
+  }, [ownerId, queryClient]);
 
   const send = useCallback(
     async (content: string, { action, echo = !action, echoText }: SendOptions = {}) => {
       const text = content.trim();
-      if (!text || sendingRef.current) return;
+      if (!text || !ready || sendingRef.current || !isCurrentTurn(turnRef.current)) return;
 
       // Nút chuyển trang (đặt lịch, tra cứu, liên hệ) đi thẳng tới trang đích, khỏi một vòng hỏi máy chủ.
-      const target = action ? getNavigationTarget(action, draft, signedIn) : null;
+      const target = action ? getNavigationTarget(action, draft, ownerId !== null) : null;
       if (target) {
         router.push(target);
         return;
@@ -156,19 +208,19 @@ export function useChatbot({ online }: { online: boolean }) {
         const body = { sessionId, message: text, action: action && { type: action.type, label: action.label, payload: action.payload } };
         const askGuest = () => apiRequest<ChatbotMessageResponse>("/chatbot/message", { method: "POST", body });
         let result: ChatbotMessageResponse;
-        if (signedIn) {
+        if (ownerId !== null) {
           try {
             result = (await patientApiRequest<ChatbotMessageResponse>("/tro-ly", { method: "POST", body: JSON.stringify(body) })).data;
           } catch (error) {
-            // Phiên đăng nhập vừa hết hạn: chuyển về chế độ khách và hỏi lại một lần.
+            // Phiên vừa hết hạn: dừng lượt cũ, không gửi nội dung lịch hẹn qua đường khách.
             if (!(error instanceof PatientApiError) || error.status !== 401) throw error;
-            queryClient.setQueryData(patientSessionQueryKey, null);
-            result = await askGuest();
+            if (isCurrentTurn(turn)) queryClient.setQueryData(patientSessionQueryKey, null);
+            return;
           }
         } else {
           result = await askGuest();
         }
-        if (turn !== turnRef.current) return;
+        if (!isCurrentTurn(turn)) return;
         setSessionId(result.sessionId);
         setDraft(result.draft);
         setDraftSummary(result.draftSummary);
@@ -186,7 +238,7 @@ export function useChatbot({ online }: { online: boolean }) {
           },
         ]);
       } catch (error) {
-        if (turn !== turnRef.current) return;
+        if (!isCurrentTurn(turn)) return;
         const failure = describeChatError(error, typeof navigator === "undefined" ? true : navigator.onLine);
         setMessages((current) => [
           ...current,
@@ -207,36 +259,40 @@ export function useChatbot({ online }: { online: boolean }) {
         }
       }
     },
-    [draft, online, queryClient, router, sessionId, signedIn],
+    [draft, isCurrentTurn, online, ownerId, queryClient, ready, router, sessionId],
   );
 
   /** Bấm một gợi ý: nút hỏi thêm gửi câu hỏi đầy đủ như người dùng gõ; các nút còn lại gửi kèm thao tác để máy chủ dựng bước kế tiếp. */
   const pick = useCallback(
     (action: ChatbotSuggestedAction) => {
+      if (!online || !ready || sendingRef.current || !isCurrentTurn(turnRef.current)) return false;
       const question = getAskQuestion(action);
       if (question) void send(question, { echoText: action.label });
       // Tóm tắt bài viết bắt đầu từ trang bài viết: hiện yêu cầu của người dùng trong khung chat để cuộc trò chuyện đọc liền mạch.
       else if (action.type === "SUMMARIZE_ARTICLE") void send(action.label, { action, echo: true });
       else void send(action.label, { action });
+      return true;
     },
-    [send],
+    [isCurrentTurn, online, ready, send],
   );
 
   /** Gửi phản hồi hữu ích / chưa đúng cho một câu trả lời; hiện ngay, lỗi mạng thì hoàn lại và nhắc thử lại. */
   const rate = useCallback(
     async (messageId: string, value: "HELPFUL" | "NOT_HELPFUL") => {
-      if (!sessionId) return;
+      if (!ready || !sessionId) return;
+      const turn = turnRef.current;
       const set = (feedback?: "HELPFUL" | "NOT_HELPFUL") =>
         setMessages((current) => current.map((item) => (item.messageId === messageId ? { ...item, feedback } : item)));
       set(value);
       try {
         await apiRequest("/chatbot/feedback", { method: "POST", body: { sessionId, messageId, value } });
       } catch {
+        if (!isCurrentTurn(turn)) return;
         set(undefined);
         setNotice("Chưa gửi được phản hồi, Quý khách thử lại sau nhé.");
       }
     },
-    [sessionId],
+    [isCurrentTurn, ready, sessionId],
   );
 
   /** Gửi lại yêu cầu vừa lỗi (không lặp tin của người dùng). */
@@ -257,41 +313,21 @@ export function useChatbot({ online }: { online: boolean }) {
   );
 
   const reset = useCallback(() => {
-    turnRef.current += 1;
-    sendingRef.current = false;
-    setSending(false);
-    setSessionId(undefined);
-    setDraft(undefined);
-    setDraftSummary(undefined);
-    setMessages([WELCOME]);
-    setNotice("");
-    setPlaceholder(getInputPlaceholder());
-    lastRequestRef.current = undefined;
+    clearConversation();
     try {
       window.localStorage.removeItem(STORAGE_KEY);
     } catch {
       // Không xóa được bộ nhớ trình duyệt thì bỏ qua.
     }
-  }, []);
+  }, [clearConversation]);
 
-  // Đăng xuất hoặc đổi tài khoản (kể cả ở thẻ khác rồi tải lại trang): cuộc trò chuyện có thể chứa thẻ lịch hẹn của người trước,
-  // nên xóa. Khách vừa đăng nhập thì giữ (cuộc trò chuyện của chính họ) và ghi nhận chủ mới. Điều chỉnh ngay khi render
-  // (mẫu "đổi state theo giá trị vào" của React), không qua effect.
-  const currentUserId = sessionQuery.isSuccess ? (sessionQuery.data?.id ?? null) : undefined;
-  const [checkedUserId, setCheckedUserId] = useState<string | null>();
-  if (hydrated && currentUserId !== undefined && currentUserId !== checkedUserId) {
-    setCheckedUserId(currentUserId);
-    if (ownerId && ownerId !== currentUserId) {
-      setSessionId(undefined);
-      setDraft(undefined);
-      setDraftSummary(undefined);
-      setMessages([WELCOME]);
-      setNotice("");
-      setOwnerId(currentUserId ?? undefined);
-    } else if (!ownerId && currentUserId) {
-      setOwnerId(currentUserId);
-    }
-  }
-
-  return { messages, draft, draftSummary, sending, loadingText, placeholder, notice, send, pick, rate, retry, clearSelection, reset };
+  return {
+    ready, sessionError: sessionQuery.isError, recheckSession: sessionQuery.refetch,
+    messages: ready ? messages : [WELCOME],
+    draft: ready ? draft : undefined,
+    draftSummary: ready ? draftSummary : undefined,
+    sending: ready && sending,
+    loadingText, placeholder, notice: ready ? notice : "",
+    send, pick, rate, retry, clearSelection, reset,
+  };
 }

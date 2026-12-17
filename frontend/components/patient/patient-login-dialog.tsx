@@ -157,6 +157,7 @@ export function PatientLoginDialog({
     setSubmitting(true);
     try {
       const user = await verify(challengeId, otp);
+      await queryClient.cancelQueries({ queryKey: patientSessionQueryKey });
       queryClient.setQueryData(patientSessionQueryKey, user);
       setStep("email");
       setOtp("");

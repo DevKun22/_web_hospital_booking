@@ -4,10 +4,9 @@ import { CalendarClock, CalendarPlus, Copy } from "lucide-react";
 import { downloadCalendarFile } from "@/features/booking/calendar";
 import { copyBookingCode } from "@/features/booking/components/copy-code";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
-import { clearStoredChatbotConversation } from "@/lib/chatbot-ui";
 import { formatWeekdayDate } from "@/lib/format";
-import { patientApiRequest } from "@/lib/patient-portal-api";
-import { PATIENT_APPOINTMENTS_PATH, patientSessionQueryKey } from "@/lib/patient-session-client";
+import { endPatientSession } from "@/lib/patient-auth";
+import { PATIENT_APPOINTMENTS_PATH } from "@/lib/patient-session-client";
 
 // Chỉ hiển thị sau khi máy chủ đã xác nhận lịch: mã lịch không xuất hiện trước đó để không ai tưởng là đã đặt xong.
 export function ResultPanel({ flow }: { flow: BookingFlow }) {
@@ -24,11 +23,7 @@ export function ResultPanel({ flow }: { flow: BookingFlow }) {
   const doctorName = [verified.doctor?.title, verified.doctor?.user?.fullName].filter(Boolean).join(" ");
   const facility = verified.facility ? `${verified.facility.name}, ${verified.facility.address}` : "";
   const when = verified.appointmentDate && verified.startTime ? `${verified.startTime.slice(0, 5)}, ${formatWeekdayDate(verified.appointmentDate)}` : "";
-  const signOut = async () => {
-    await patientApiRequest("/auth/logout", { method: "POST", allowEmpty: true }).catch(() => null);
-    clearStoredChatbotConversation();
-    queryClient.setQueryData(patientSessionQueryKey, null);
-  };
+  const signOut = () => endPatientSession(queryClient);
 
   return (
     <div className="space-y-4" role="status">
