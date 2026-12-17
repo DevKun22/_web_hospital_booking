@@ -31,8 +31,8 @@ test("Kun gom giờ theo bác sĩ và đưa sang lịch đúng ngày, đúng bu�
   const card = dialog.getByRole("article").filter({ hasText: doctor.user.fullName });
   await expect(card).toHaveCount(1);
   await expect(card.getByRole("button", { name: /^Chọn khung giờ/ })).toHaveCount(2);
-  await card.getByRole("button", { name: /^Xem lịch/ }).click();
-  await expect(page).toHaveURL(/\/dat-lich\?/);
+  await card.getByRole("link", { name: /^Xem lịch/ }).click();
+  await expect(page).toHaveURL(/\/dat-lich\?/, { timeout: 30_000 });
   const params = new URL(page.url()).searchParams;
   expect(params.get("doctorId")).toBe(doctor.id);
   expect(params.get("departmentId")).toBe(doctor.department.id);

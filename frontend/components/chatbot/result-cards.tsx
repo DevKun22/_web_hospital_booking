@@ -5,8 +5,10 @@ import {
   Stethoscope,
   UserRound,
 } from "lucide-react";
-import { formatChatbotDate } from "@/lib/chatbot-ui";
+import Link from "next/link";
+import { buildBrowseBookingHref, formatChatbotDate } from "@/lib/chatbot-ui";
 import type {
+  ChatBookingDraft,
   ChatbotResultGroup,
   ChatbotResultItem,
   ChatbotSuggestedAction,
@@ -317,27 +319,18 @@ function SlotResults({
                 </button>
               );
             })}
-            <button
-              type="button"
-              disabled={disabled}
-              className="min-h-11 whitespace-nowrap px-2 text-xs font-semibold text-[var(--primary)] underline underline-offset-4 disabled:opacity-60"
-              aria-label={`Xem lịch ${group.doctorName || "bác sĩ"} ngày ${formatChatbotDate(group.date)}`}
-              onClick={() => onAction({
-                type: "START_BOOKING",
-                label: "Xem lịch bác sĩ",
-                payload: {
-                  browseSlots: true,
-                  prefill: {
-                    ...(browseAction?.payload?.prefill as Record<string, unknown> | undefined),
-                    ...(group.slots[0].departmentId ? { departmentId: group.slots[0].departmentId } : {}),
-                    doctorId: group.doctorId,
-                    date: group.date,
-                  },
-                },
+            <Link
+              href={buildBrowseBookingHref({
+                ...(browseAction?.payload?.prefill as Partial<ChatBookingDraft> | undefined),
+                ...(group.slots[0].departmentId ? { departmentId: group.slots[0].departmentId } : {}),
+                doctorId: group.doctorId,
+                date: group.date,
               })}
+              className="inline-flex min-h-11 items-center whitespace-nowrap px-2 text-xs font-semibold text-[var(--primary)] underline underline-offset-4"
+              aria-label={`Xem lịch ${group.doctorName || "bác sĩ"} ngày ${formatChatbotDate(group.date)}`}
             >
               Xem lịch bác sĩ
-            </button>
+            </Link>
           </div>
         </article>
       ))}

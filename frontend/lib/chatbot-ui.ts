@@ -158,6 +158,11 @@ export const buildBookingHref = (draft?: ChatBookingDraft, prefill?: Partial<Cha
   return `/dat-lich${query ? `?${query}` : ""}`;
 };
 
+export const buildBrowseBookingHref = (prefill?: Partial<ChatBookingDraft>) => {
+  const href = buildBookingHref(undefined, { ...prefill, timeSlotId: undefined });
+  return `${href}${href.includes("?") ? "&" : "?"}browseSlots=1`;
+};
+
 /** Đường dẫn trang đích của nút gợi ý chuyển trang (không cần hỏi máy chủ); null nếu là nút trao đổi với Kun. */
 export const getNavigationTarget = (action: ChatbotSuggestedAction, draft?: ChatBookingDraft, signedIn = false) => {
   // Đã đăng nhập thì vào thẳng lịch hẹn; chưa thì qua đăng nhập rồi quay lại.
@@ -169,10 +174,7 @@ export const getNavigationTarget = (action: ChatbotSuggestedAction, draft?: Chat
   if (action.type === "CONTACT_STAFF") return "/ho-tro";
   if (action.type === "START_BOOKING") {
     const prefill = action.payload?.prefill as Partial<ChatBookingDraft> | undefined;
-    if (action.payload?.browseSlots === true) {
-      const href = buildBookingHref(undefined, { ...prefill, timeSlotId: undefined });
-      return `${href}${href.includes("?") ? "&" : "?"}browseSlots=1`;
-    }
+    if (action.payload?.browseSlots === true) return buildBrowseBookingHref(prefill);
     return buildBookingHref(draft, prefill);
   }
   return null;
