@@ -10,6 +10,7 @@ import { usePatientAuth } from "@/lib/patient-auth";
 function readSafeNextPath() {
   if (typeof window === "undefined") return "/tai-khoan";
   const next = new URLSearchParams(window.location.search).get("next") || "";
+  if (/^\/tai-khoan\/lich-hen\/[\w-]+#doi-lich$/.test(next)) return next;
   return /^\/tai-khoan(\/[\w\-/]*)?$/.test(next) ? next : "/tai-khoan";
 }
 

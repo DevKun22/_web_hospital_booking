@@ -107,6 +107,8 @@ test("đặt lịch khác sau khi thành công vẫn tự điền hồ sơ tài 
   await reachDetails(page);
   await confirmSelfBooking(page);
   await expect(page.getByRole("heading", { name: "Đặt lịch thành công" })).toBeVisible();
+  await expect(dialog(page).getByRole("link", { name: "Xem chi tiết lịch hẹn" })).toBeVisible();
+  await expect(dialog(page).getByRole("link", { name: "Đổi lịch", exact: true })).toHaveAttribute("href", /\/tai-khoan\/lich-hen\/[^#]+#doi-lich$/);
 
   await page.getByRole("button", { name: "Đặt lịch khác" }).click();
   await page.getByRole("combobox", { name: "Chuyên khoa" }).selectOption(doctorA.department.id);
@@ -197,8 +199,10 @@ test("đang nhập mã: Back và Esc hỏi lại, tải lại trang mở lại �
 
 test("người khám đổi giờ từ chi tiết lịch hẹn rồi mở lịch mới", async ({ page }) => {
   await signIn(page);
-  await page.goto("/tai-khoan/lich-hen/44444444-4444-4444-8444-444444444444");
-  await page.getByRole("button", { name: "Đổi lịch", exact: true }).click();
+  await page.goto("/tai-khoan/lich-hen/44444444-4444-4444-8444-444444444444#doi-lich");
+  const reschedule = page.getByRole("region", { name: "Đổi giờ khám" });
+  await expect(reschedule).toContainText("Còn 2 lượt đổi lịch");
+  await reschedule.getByRole("button", { name: "Đổi lịch", exact: true }).click();
   const box = dialog(page);
   await box.getByRole("button", { name: /còn \d+ giờ trống/ }).first().click();
   await box.getByRole("radio", { name: "08:30" }).click();

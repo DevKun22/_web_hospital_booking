@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { useQueryClient } from "@tanstack/react-query";
-import { CalendarPlus, Copy } from "lucide-react";
+import { CalendarClock, CalendarPlus, Copy } from "lucide-react";
 import { downloadCalendarFile } from "@/features/booking/calendar";
 import { copyBookingCode } from "@/features/booking/components/copy-code";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
@@ -18,7 +18,9 @@ export function ResultPanel({ flow }: { flow: BookingFlow }) {
   const email = flow.state.draft.patientEmail.trim().toLowerCase();
   const detailPath = `${PATIENT_APPOINTMENTS_PATH}/${verified.id}`;
   // Có phiên: vào thẳng chi tiết lịch vừa đặt. Không có phiên: đăng nhập (email điền sẵn) rồi vào đúng lịch đó.
-  const primaryHref = signedInEmail ? detailPath : `/tai-khoan/dang-nhap?next=${encodeURIComponent(detailPath)}${email ? `&email=${encodeURIComponent(email)}` : ""}`;
+  const appointmentHref = (path: string) => signedInEmail
+    ? path
+    : `/tai-khoan/dang-nhap?next=${encodeURIComponent(path)}${email ? `&email=${encodeURIComponent(email)}` : ""}`;
   const doctorName = [verified.doctor?.title, verified.doctor?.user?.fullName].filter(Boolean).join(" ");
   const facility = verified.facility ? `${verified.facility.name}, ${verified.facility.address}` : "";
   const when = verified.appointmentDate && verified.startTime ? `${verified.startTime.slice(0, 5)}, ${formatWeekdayDate(verified.appointmentDate)}` : "";
@@ -44,13 +46,20 @@ export function ResultPanel({ flow }: { flow: BookingFlow }) {
       <div className="text-sm leading-6">
         {when ? <p className="font-semibold">{when}</p> : null}
         {doctorName || facility ? <p>{[doctorName, facility].filter(Boolean).join(" · ")}</p> : null}
-        <p className="mt-1 text-[var(--public-muted)]">Lịch hẹn đã được xác nhận{email ? `. Email xác nhận sẽ gửi tới ${email}` : ""}. Cần đổi giờ khám, bạn liên hệ cơ sở khám.</p>
+        <p className="mt-1 text-[var(--public-muted)]">Lịch hẹn đã được xác nhận{email ? `. Email xác nhận sẽ gửi tới ${email}` : ""}.</p>
       </div>
 
       <div className="flex flex-col gap-2">
-        <Link href={primaryHref} replace className="public-button-primary inline-flex min-h-12 items-center justify-center rounded-lg px-4 text-base font-semibold">
-          {signedInEmail ? "Xem lịch hẹn của tôi" : "Đăng nhập để xem lịch hẹn"}
+        <Link href={appointmentHref(detailPath)} replace className="public-button-primary inline-flex min-h-12 items-center justify-center rounded-lg px-4 text-base font-semibold">
+          {signedInEmail ? "Xem chi tiết lịch hẹn" : "Đăng nhập để xem lịch hẹn"}
         </Link>
+        <Link href={appointmentHref(`${detailPath}#doi-lich`)} replace className="public-button-secondary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold">
+          <CalendarClock className="h-4 w-4" aria-hidden="true" />
+          Đổi lịch
+        </Link>
+        <p className="px-1 text-sm text-[var(--public-muted)]">
+          Bạn có thể tự đổi lịch khi còn lượt và trong thời hạn. Xem số lượt còn lại ở chi tiết lịch hẹn.
+        </p>
         {when ? (
           <button type="button" onClick={() => downloadCalendarFile({ code: verified.bookingCode, date: verified.appointmentDate, startTime: verified.startTime, endTime: verified.endTime, title: doctorName ? `Lịch khám với ${doctorName}` : "Lịch khám", location: facility })} className="public-button-secondary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold">
             <CalendarPlus className="h-4 w-4" aria-hidden="true" />
@@ -66,7 +75,7 @@ export function ResultPanel({ flow }: { flow: BookingFlow }) {
           <button type="button" onClick={() => void signOut()} className="font-semibold text-[var(--public-primary)] underline underline-offset-2">đăng xuất</button>.
         </p>
       ) : (
-        <p className="text-xs leading-5 text-[var(--public-muted)]">Đăng nhập bằng email đã đặt lịch để xem trạng thái hoặc hủy lịch; mã OTP gửi tới email đó.</p>
+        <p className="text-xs leading-5 text-[var(--public-muted)]">Dùng email đã đặt lịch để đăng nhập bằng mã OTP và quản lý lịch hẹn.</p>
       )}
     </div>
   );
