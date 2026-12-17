@@ -319,13 +319,15 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
 }
 
 String _bookingLocation(ChatbotAction action, ChatBookingDraft? draft) {
+  final browseSlots = action.payload['browseSlots'] == true;
   final prefill = action.payload['prefill'];
   final values = prefill is Map
       ? Map<String, dynamic>.from(prefill)
       : const <String, dynamic>{};
   String? value(String key, String? fallback) {
     final raw = values[key];
-    return raw is String && raw.trim().isNotEmpty ? raw : fallback;
+    if (raw is String && raw.trim().isNotEmpty) return raw;
+    return browseSlots ? null : fallback;
   }
 
   return Uri(
@@ -335,7 +337,9 @@ String _bookingLocation(ChatbotAction action, ChatBookingDraft? draft) {
       'packageId': ?value('packageId', draft?.packageId),
       'doctorId': ?value('doctorId', draft?.doctorId),
       'date': ?value('date', draft?.date),
-      'timeSlotId': ?value('timeSlotId', draft?.timeSlotId),
+      if (!browseSlots) 'timeSlotId': ?value('timeSlotId', draft?.timeSlotId),
+      if (browseSlots) 'browseSlots': '1',
+      if (browseSlots) 'timePeriod': ?value('timePeriod', null),
       'origin': 'chatbot',
     },
   ).toString();

@@ -165,6 +165,14 @@ test("lịch trống buổi chiều: lọc trong truy vấn trước khi giới 
   assert.ok(slots, "phải có danh sách khung giờ");
   assert.ok(slots.items.length >= 3);
   for (const item of slots.items) assert.ok(item.startTime >= "12:00", item.startTime);
+  assert.equal(slots.title, "Giờ khám gợi ý");
+  assert.match(slots.scopeLabel, /Buổi chiều/);
+  assert.equal(slots.items[0].departmentId, fixture.department.id);
+  const browse = response.body.data.suggestedActions.find((action: { type: string }) => action.type === "START_BOOKING");
+  assert.equal(browse?.payload.browseSlots, true);
+  assert.equal(browse?.payload.prefill.timePeriod, "AFTERNOON");
+  assert.equal(browse?.payload.prefill.doctorId, fixture.doctorOne.id);
+  assert.equal(browse?.payload.prefill.date, date);
 
   // Hỏi đúng một giờ: nói rõ giờ đó còn trống và không nói là đã giữ chỗ.
   const exact = await ask(`14 giờ ngày ${day}/${month}/${year}`, { sessionId: response.body.data.sessionId });

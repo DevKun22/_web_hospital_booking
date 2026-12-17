@@ -14,8 +14,15 @@ const formatTime = (value: string) => value.slice(0, 5);
 // Bước chọn ngày và giờ: bảng lịch tháng (chấm xanh là ngày còn giờ) ở trái, khung giờ của ngày đang chọn ở phải;
 // điện thoại xếp dọc. Giờ đã chọn nền xanh có dấu tích, bấm giờ khác để đổi.
 export function ScheduleStep({ flow }: { flow: BookingFlow }) {
-  const { state, dispatch, slots, slotsLoading } = flow;
+  const { state, dispatch, slots: allSlots, slotsLoading } = flow;
   const { selection, draft } = state;
+  const periodLabel = draft.timePeriod && { MORNING: "Buổi sáng", AFTERNOON: "Buổi chiều", EVENING: "Buổi tối" }[draft.timePeriod];
+  const slots = allSlots.filter(({ startTime }) => {
+    if (draft.timePeriod === "MORNING") return startTime < "12:00";
+    if (draft.timePeriod === "AFTERNOON") return startTime >= "12:00" && startTime < "18:00";
+    if (draft.timePeriod === "EVENING") return startTime >= "18:00";
+    return true;
+  });
   const today = todayInVietnam();
   const groups = groupSlotsByPeriod(slots);
   const chosen = slots.find((slot) => slot.id === draft.timeSlotId);
@@ -42,6 +49,12 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
                 </span>
               ) : null}
             </div>
+            {periodLabel ? (
+              <div className="mt-1 flex flex-wrap items-center gap-x-3 text-sm">
+                <span>{periodLabel}</span>
+                <button type="button" onClick={() => dispatch({ type: "draft_changed", patch: { timePeriod: undefined } })} className="min-h-11 font-semibold text-[var(--public-primary)] underline">Xem mọi giờ</button>
+              </div>
+            ) : null}
 
             {!draft.date ? (
               <EmptyNote>Chọn một ngày trên lịch để xem giờ trống.</EmptyNote>
@@ -60,7 +73,7 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
               </div>
             ) : (
               <EmptyNote>
-                {draft.date === today
+                {periodLabel && allSlots.length ? "Buổi này không còn giờ trống. Chọn “Xem mọi giờ” để xem các giờ khác." : draft.date === today
                   ? `Hôm nay không còn khung giờ nào sau ${getVietnamTimeInput()}. Hãy chọn ngày khác.`
                   : `Ngày ${formatVietnamDate(draft.date)} chưa có khung giờ trống. Hãy chọn ngày khác hoặc đổi bác sĩ.`}
               </EmptyNote>

@@ -150,7 +150,7 @@ export const getAskQuestion = (action: ChatbotSuggestedAction) => {
 export const buildBookingHref = (draft?: ChatBookingDraft, prefill?: Partial<ChatBookingDraft>) => {
   const source = { ...(draft || {}), ...(prefill || {}) };
   const params = new URLSearchParams();
-  (["departmentId", "packageId", "doctorId", "date", "timeSlotId"] as const).forEach((key) => {
+  (["departmentId", "packageId", "doctorId", "date", "timeSlotId", "timePeriod"] as const).forEach((key) => {
     const value = source[key];
     if (typeof value === "string" && value.trim()) params.set(key, value);
   });
@@ -168,7 +168,12 @@ export const getNavigationTarget = (action: ChatbotSuggestedAction, draft?: Chat
   }
   if (action.type === "CONTACT_STAFF") return "/ho-tro";
   if (action.type === "START_BOOKING") {
-    return buildBookingHref(draft, action.payload?.prefill as Partial<ChatBookingDraft> | undefined);
+    const prefill = action.payload?.prefill as Partial<ChatBookingDraft> | undefined;
+    if (action.payload?.browseSlots === true) {
+      const href = buildBookingHref(undefined, { ...prefill, timeSlotId: undefined });
+      return `${href}${href.includes("?") ? "&" : "?"}browseSlots=1`;
+    }
+    return buildBookingHref(draft, prefill);
   }
   return null;
 };

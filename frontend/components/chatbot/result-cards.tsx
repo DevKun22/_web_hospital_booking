@@ -15,6 +15,7 @@ import type {
 import { formatCurrency } from "@/lib/format";
 type ChatbotResultCardsProps = {
   groups?: ChatbotResultGroup[];
+  actions?: ChatbotSuggestedAction[];
   /** Khung giờ người dùng đang chọn, để đánh dấu trong danh sách. */
   selectedSlotId?: string;
   disabled?: boolean;
@@ -257,11 +258,13 @@ const groupSlots = (items: SlotItem[]) => {
 
 function SlotResults({
   items,
+  browseAction,
   selectedSlotId,
   disabled,
   onAction,
 }: {
   items: SlotItem[];
+  browseAction?: ChatbotSuggestedAction;
   selectedSlotId?: string;
   disabled?: boolean;
   onAction: (action: ChatbotSuggestedAction) => void;
@@ -288,7 +291,7 @@ function SlotResults({
             </p>
           </div>
 
-          <div className="mt-2 grid grid-cols-2 gap-1.5">
+          <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {group.slots.map((slot) => {
               const action = buildAction(slot);
               const selected = slot.id === selectedSlotId;
@@ -300,7 +303,7 @@ function SlotResults({
                   disabled={disabled || !action}
                   aria-pressed={selected}
                   onClick={() => action && onAction(action)}
-                  className={`kun-pop inline-flex min-h-9 min-w-0 items-center justify-center gap-1 rounded-md border px-1.5 text-[11px] font-semibold transition disabled:opacity-60 ${
+                  className={`kun-pop inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-semibold transition disabled:opacity-60 ${
                     selected
                       ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] ring-1 ring-[var(--primary)]"
                       : "border-[var(--border)] bg-[var(--surface)] text-[var(--primary)] hover:border-[var(--primary)] hover:bg-[var(--primary-soft)]"
@@ -308,12 +311,33 @@ function SlotResults({
                   aria-label={`Chọn khung giờ ${slot.startTime} đến ${slot.endTime}`}
                 >
                   <Clock className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-                  <span className="truncate">
+                  <span>
                     {slot.startTime}-{slot.endTime}
                   </span>
                 </button>
               );
             })}
+            <button
+              type="button"
+              disabled={disabled}
+              className="min-h-11 whitespace-nowrap px-2 text-xs font-semibold text-[var(--primary)] underline underline-offset-4 disabled:opacity-60"
+              aria-label={`Xem lịch ${group.doctorName || "bác sĩ"} ngày ${formatChatbotDate(group.date)}`}
+              onClick={() => onAction({
+                type: "START_BOOKING",
+                label: "Xem lịch bác sĩ",
+                payload: {
+                  browseSlots: true,
+                  prefill: {
+                    ...(browseAction?.payload?.prefill as Record<string, unknown> | undefined),
+                    ...(group.slots[0].departmentId ? { departmentId: group.slots[0].departmentId } : {}),
+                    doctorId: group.doctorId,
+                    date: group.date,
+                  },
+                },
+              })}
+            >
+              Xem lịch bác sĩ
+            </button>
           </div>
         </article>
       ))}
@@ -323,11 +347,13 @@ function SlotResults({
 
 export function ChatbotResultCards({
   groups,
+  actions,
   selectedSlotId,
   disabled,
   onAction,
 }: ChatbotResultCardsProps) {
   if (!groups?.length) return null;
+  const browseAction = actions?.find((action) => action.type === "START_BOOKING" && action.payload?.browseSlots === true);
 
   return (
     <div className="mt-3 space-y-3">
@@ -346,14 +372,18 @@ export function ChatbotResultCards({
           <section key={`${group.type}-${groupIndex}`} className="space-y-2">
             <div>
               <p className="text-xs font-semibold text-[var(--foreground)]">
-                {group.title}
+                {group.type === "slots" ? "Giờ khám gợi ý" : group.title}
               </p>
               {group.type !== "slots" && group.description ? (
                 <p className="mt-0.5 text-[11px] leading-4 text-[var(--text-muted)]">
                   {group.description}
                 </p>
               ) : null}
-              {group.total > group.items.length && group.type !== "appointments" ? (
+              {group.type === "slots" ? (
+                <p className="mt-0.5 text-[11px] text-[var(--text-soft)]">
+                  {[group.scopeLabel, `Đang gợi ý ${slotItems.length} khung giờ`].filter(Boolean).join(" · ")}
+                </p>
+              ) : group.total > group.items.length && group.type !== "appointments" ? (
                 <p className="mt-0.5 text-[11px] text-[var(--text-soft)]">
                   Đang hiện {group.items.length}/{group.total} kết quả. Xem đầy đủ ở phần đặt lịch.
                 </p>
@@ -363,6 +393,7 @@ export function ChatbotResultCards({
             {slotItems.length ? (
               <SlotResults
                 items={slotItems}
+                browseAction={browseAction}
                 selectedSlotId={selectedSlotId}
                 disabled={disabled}
                 onAction={onAction}

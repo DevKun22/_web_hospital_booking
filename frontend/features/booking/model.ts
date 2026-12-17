@@ -16,6 +16,7 @@ export type BookingSelection = {
 };
 
 export type BookingDraft = {
+  timePeriod?: "MORNING" | "AFTERNOON" | "EVENING";
   date: string;
   timeSlotId: string;
   patientName: string;

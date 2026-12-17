@@ -16,6 +16,7 @@ Future<void> showBookingDoctorPicker(
   required List<CatalogDepartment> departments,
   required ValueChanged<String> onSelected,
   String? selectedId,
+  String? initialDepartmentId,
   String? lockedDepartmentId,
 }) => showBookingPickerSheet(
   context,
@@ -23,6 +24,7 @@ Future<void> showBookingDoctorPicker(
     doctors: doctors,
     departments: departments,
     selectedId: selectedId,
+    initialDepartmentId: initialDepartmentId,
     lockedDepartmentId: lockedDepartmentId,
     scrollController: scrollController,
     onSelected: (id) {
@@ -39,6 +41,7 @@ class _DoctorPicker extends StatefulWidget {
     required this.scrollController,
     required this.onSelected,
     this.selectedId,
+    this.initialDepartmentId,
     this.lockedDepartmentId,
   });
 
@@ -47,6 +50,7 @@ class _DoctorPicker extends StatefulWidget {
   final ScrollController scrollController;
   final ValueChanged<String> onSelected;
   final String? selectedId;
+  final String? initialDepartmentId;
   final String? lockedDepartmentId;
 
   @override
@@ -91,7 +95,7 @@ class _DoctorPickerState extends State<_DoctorPicker> {
   @override
   void initState() {
     super.initState();
-    _departmentId = widget.lockedDepartmentId;
+    _departmentId = widget.lockedDepartmentId ?? widget.initialDepartmentId;
   }
 
   List<CatalogDoctor> get _filtered => widget.doctors

@@ -168,6 +168,7 @@ class ChatbotResultGroup {
     required this.total,
     required this.limit,
     this.description,
+    this.scopeLabel,
   });
 
   factory ChatbotResultGroup.fromJson(Map<String, dynamic> json) =>
@@ -175,6 +176,7 @@ class ChatbotResultGroup {
         type: json['type']?.toString() ?? '',
         title: json['title']?.toString() ?? '',
         description: jsonNullableString(json['description']),
+        scopeLabel: jsonNullableString(json['scopeLabel']),
         items: _maps(
           json['items'],
         ).map(ChatbotResultItem.fromJson).toList(growable: false),
@@ -185,6 +187,7 @@ class ChatbotResultGroup {
   final String type;
   final String title;
   final String? description;
+  final String? scopeLabel;
   final List<ChatbotResultItem> items;
   final int total;
   final int limit;
