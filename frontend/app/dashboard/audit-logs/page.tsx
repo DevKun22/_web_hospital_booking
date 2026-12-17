@@ -31,6 +31,8 @@ const actionLabels: Record<string, string> = {
   USER_PASSWORD_RESET: "Đặt lại mật khẩu cho người khác",
   PASSWORD_CHANGED: "Tự đổi mật khẩu",
   RBAC_MATRIX_UPDATED: "Đổi ma trận phân quyền",
+  SYSTEM_CONFIGURATION_UPDATED: "Cập nhật tham số hệ thống",
+  SYSTEM_CONFIGURATION_RESET: "Khôi phục cấu hình hệ thống",
   RBAC_MATRIX_RESET: "Khôi phục phân quyền mặc định",
   MEDICAL_RECORD_VIEWED: "Xem chi tiết bệnh án",
   PRESCRIPTION_VIEWED: "Xem chi tiết đơn thuốc",

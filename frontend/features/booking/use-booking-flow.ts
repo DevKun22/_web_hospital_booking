@@ -125,7 +125,7 @@ export function useBookingFlow(catalog: BookingCatalog) {
       type: "pending_restored",
       pending: restored,
       notice: "",
-      resendAt: Date.now() + RESEND_COOLDOWN_SECONDS * 1000,
+      resendAt: Date.now() + (restored.resendAfterSeconds ?? RESEND_COOLDOWN_SECONDS) * 1000,
     });
   }, [dispatch]);
 
@@ -306,7 +306,7 @@ export function useBookingFlow(catalog: BookingCatalog) {
           pending: created.pending,
           // Hộp thoại nhập mã đã nói mã gửi đi đâu (và cảnh báo khi gửi lỗi) nên không cần thông báo nổi.
           notice: "",
-          resendAt: Date.now() + RESEND_COOLDOWN_SECONDS * 1000,
+          resendAt: Date.now() + (created.pending.resendAfterSeconds ?? RESEND_COOLDOWN_SECONDS) * 1000,
         });
       }
       void refreshSlots();
@@ -367,9 +367,10 @@ export function useBookingFlow(catalog: BookingCatalog) {
       const result = await resendAppointmentOtp(pending.appointmentId);
       dispatch({
         type: "otp_resent",
-        resendAt: Date.now() + RESEND_COOLDOWN_SECONDS * 1000,
+        resendAt: Date.now() + (result.resendAfterSeconds ?? RESEND_COOLDOWN_SECONDS) * 1000,
         patch: {
           expiresIn: result.expiresIn,
+          resendAfterSeconds: result.resendAfterSeconds,
           otpDeliveryStatus: result.otpDeliveryStatus,
           debugOtp: result.debugOtp,
           holdExpiresAt: result.holdExpiresAt,
@@ -377,6 +378,10 @@ export function useBookingFlow(catalog: BookingCatalog) {
         notice: otpNotice(result.otpDeliveryStatus),
       });
     } catch (err) {
+      const failure = serverFailureOf(err);
+      if (failure?.retryAfterSeconds !== undefined) {
+        dispatch({ type: "otp_resend_wait", resendAt: Date.now() + failure.retryAfterSeconds * 1000 });
+      }
       fail(messageOf(err, "Không gửi lại được OTP"));
     }
   }, [pending, dispatch, fail]);

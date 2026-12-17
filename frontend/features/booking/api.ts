@@ -56,6 +56,7 @@ export const verifyAppointmentOtp = async (appointmentId: string, otp: string) =
 
 export type ResendOtpResult = {
   expiresIn: number;
+  resendAfterSeconds?: number;
   otpDeliveryStatus?: PendingAppointment["otpDeliveryStatus"];
   debugOtp?: string;
   holdExpiresAt?: string | null;

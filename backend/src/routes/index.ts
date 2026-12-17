@@ -44,11 +44,13 @@ import { bookingWindowHandler, patientCapabilitiesHandler } from "../controllers
 import patientAuthRouter from "./patientAuthV1.route.js";
 import patientNotificationRouter from "./patientNotification.route.js";
 import patientPortalRouter from "./patientPortalV1.route.js";
+import { getPublicPresentationPolicyHandler } from "../controllers/policy.controller.js";
 
 const router = Router();
 
 router.get("/capabilities", patientCapabilitiesHandler);
 router.get("/booking-window", bookingWindowHandler);
+router.get("/public/presentation-policy", getPublicPresentationPolicyHandler);
 // Nội dung chuyên khoa, bác sĩ, gói khám, hỏi đáp, thông tin cơ sở và chính sách đặt lịch là nguồn của kho tri thức chatbot: sửa xong thì nạp lại.
 router.use(
   ["/dashboard/departments", "/dashboard/doctors", "/dashboard/packages", "/dashboard/faqs", "/dashboard/site-settings", "/dashboard/policy", "/dashboard/legal"],

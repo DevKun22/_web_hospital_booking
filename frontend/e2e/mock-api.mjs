@@ -150,6 +150,7 @@ const server = http.createServer(async (req, res) => {
     if (found) return reply(200, { success: true, data: { ...found, schedules: [{ dayOfWeek: 1, startTime: "07:00", endTime: "11:30", facility: { id: "f1", name: "Cơ sở thử", address: "1 Đường Thử" } }] } });
     if (route === "/legal") return reply(200, legal);
     if (route === "/booking-window") return reply(200, { success: true, data: { openDays: 14, minLeadMinutes: 0, lastDate: dayFromNow(13) } });
+    if (route === "/public/presentation-policy") return reply(200, { success: true, data: { homeCacheSeconds: 60, bookingCacheSeconds: 300, slotFreshSeconds: 30, slotPollSeconds: 60, bookingWindowCacheSeconds: 300 } });
     if (route === "/chatbot/settings") return reply(200, { success: true, data: { isActive: false, value: { aiEnabled: false, faqEnabled: false, fallbackEnabled: false } } });
     if (route === "/capabilities")
       return reply(200, { success: true, data: { apiVersion: "v1", payment: { enabled: false, reason: null, supportedProviders: [] }, otp: { emailOtpAvailable: true }, notifications: { inAppInbox: true, pushDelivery: false }, pushNotifications: { enabled: false } } });

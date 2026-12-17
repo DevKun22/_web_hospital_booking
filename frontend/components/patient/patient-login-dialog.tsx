@@ -126,7 +126,7 @@ export function PatientLoginDialog({
       setDebugOtp(challenge.debugOtp || "");
       setSentTo(challenge.maskedTarget ?? email);
       setSeconds(challenge.expiresIn || 300);
-      setResendIn(RESEND_COOLDOWN);
+      setResendIn(challenge.resendAfterSeconds ?? RESEND_COOLDOWN);
       setOtp("");
       setStep("otp");
       window.requestAnimationFrame(() => otpRef.current?.focus());

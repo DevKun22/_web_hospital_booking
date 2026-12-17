@@ -3,6 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
+import { usePublicPresentationPolicy } from "@/lib/public-presentation-policy-client";
 
 export type PublicSlot = {
   id: string;
@@ -26,6 +27,7 @@ export const fetchPublicAvailableSlots = (
   });
 
 export function usePublicAvailableSlots(filters: PublicAvailableSlotFilters) {
+  const policy = usePublicPresentationPolicy();
   return useQuery({
     queryKey: queryKeys.publicAvailableSlots(filters),
     queryFn: () =>
@@ -38,8 +40,8 @@ export function usePublicAvailableSlots(filters: PublicAvailableSlotFilters) {
     // created, so a short aggressive poll only adds load without improving
     // correctness. Refresh on focus/reconnect and once per minute while the
     // booking screen remains visible.
-    staleTime: 30 * 1000,
-    refetchInterval: 60 * 1000,
+    staleTime: policy.slotFreshSeconds * 1000,
+    refetchInterval: policy.slotPollSeconds * 1000,
     refetchIntervalInBackground: false,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -57,11 +59,12 @@ export const fetchPublicAvailableDates = (filters: Required<PublicAvailableDateF
   });
 
 export function usePublicAvailableDates(filters: PublicAvailableDateFilters) {
+  const policy = usePublicPresentationPolicy();
   return useQuery({
     queryKey: queryKeys.publicAvailableDates(filters),
     queryFn: () => fetchPublicAvailableDates({ doctorId: filters.doctorId || "", from: filters.from || "", to: filters.to || "" }),
     enabled: Boolean(filters.doctorId && filters.from && filters.to),
-    staleTime: 30 * 1000,
+    staleTime: policy.slotFreshSeconds * 1000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });

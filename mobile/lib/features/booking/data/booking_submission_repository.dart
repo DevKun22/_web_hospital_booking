@@ -88,6 +88,10 @@ class BookingSubmissionRepository {
         bookingCode: pending.bookingCode,
         patientPhone: pending.patientPhone,
         expiresIn: jsonInt(data['expiresIn']),
+        resendAfterSeconds: jsonInt(
+          data['resendAfterSeconds'],
+          fallback: pending.resendAfterSeconds,
+        ),
         holdExpiresAt:
             DateTime.tryParse(data['holdExpiresAt']?.toString() ?? '') ??
             pending.holdExpiresAt,

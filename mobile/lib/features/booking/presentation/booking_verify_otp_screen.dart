@@ -30,7 +30,13 @@ class _BookingVerifyOtpScreenState
   @override
   void initState() {
     super.initState();
-    _resendAvailableAt = DateTime.now().add(const Duration(seconds: 60));
+    final seconds =
+        ref
+            .read(bookingSubmissionControllerProvider)
+            .pending
+            ?.resendAfterSeconds ??
+        60;
+    _resendAvailableAt = DateTime.now().add(Duration(seconds: seconds));
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {});
@@ -297,13 +303,20 @@ class _BookingVerifyOtpScreenState
   }
 
   Future<void> _resend() async {
-    setState(() {
-      _resendAvailableAt = DateTime.now().add(const Duration(seconds: 60));
-    });
     final sent = await ref
         .read(bookingSubmissionControllerProvider.notifier)
         .resendOtp();
-    if (!mounted || !sent) return;
+    if (!mounted) return;
+    final state = ref.read(bookingSubmissionControllerProvider);
+    final seconds = sent
+        ? state.pending?.resendAfterSeconds
+        : state.error?.retryAfterSeconds;
+    if (seconds != null) {
+      setState(() {
+        _resendAvailableAt = DateTime.now().add(Duration(seconds: seconds));
+      });
+    }
+    if (!sent) return;
     showAppToast(context, 'Đã gửi lại mã OTP.', tone: AppStatusTone.success);
   }
 

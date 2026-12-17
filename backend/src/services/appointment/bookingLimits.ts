@@ -11,8 +11,6 @@ import PolicyService from "../policy.service.js";
 // Lịch chờ OTP có trần riêng (MAX_OPEN_HOLDS_PER_EMAIL) và lịch bỏ giữ chỗ trước OTP không tính là hủy.
 
 const ACTIVE_STATUSES = ["PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"] as const;
-const CANCEL_WINDOW_MS = 24 * 60 * 60 * 1000;
-const CANCEL_COOLDOWN_MS = 60 * 60 * 1000;
 
 export type BookingLimitInput = {
   patientId: string;
@@ -75,17 +73,17 @@ const BookingLimits = {
         patientId: input.patientId,
         status: "CANCELLED_BY_PATIENT",
         confirmedAt: { not: null },
-        cancelledAt: { gte: new Date(now.getTime() - CANCEL_WINDOW_MS) },
+        cancelledAt: { gte: new Date(now.getTime() - policy.cancelWindowHours * 3_600_000) },
       },
       select: { cancelledAt: true },
       orderBy: { cancelledAt: "desc" },
       take: policy.cancelBurstLimit,
     });
     if (recentCancels.length >= policy.cancelBurstLimit && recentCancels[0]?.cancelledAt) {
-      const retryAfterSeconds = Math.ceil((recentCancels[0].cancelledAt.getTime() + CANCEL_COOLDOWN_MS - now.getTime()) / 1000);
+      const retryAfterSeconds = Math.ceil((recentCancels[0].cancelledAt.getTime() + policy.cancelCooldownMinutes * 60_000 - now.getTime()) / 1000);
       if (retryAfterSeconds > 0) {
         throw new AppError(
-          `Bạn đã hủy ${policy.cancelBurstLimit} lịch trong 24 giờ qua nên tạm thời chưa đặt thêm được. Vui lòng thử lại sau hoặc liên hệ cơ sở khám.`,
+          `Bạn đã hủy ${policy.cancelBurstLimit} lịch trong ${policy.cancelWindowHours} giờ qua nên tạm thời chưa đặt thêm được. Vui lòng thử lại sau hoặc liên hệ cơ sở khám.`,
           429,
           "CANCEL_COOLDOWN",
           { retryAfterSeconds },

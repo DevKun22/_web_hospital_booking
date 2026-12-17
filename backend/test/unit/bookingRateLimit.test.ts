@@ -8,6 +8,10 @@ delete process.env.QUEUE_REDIS_URL;
 
 const { bookingCreateEmailLimiter, bookingCreateIpLimiter } = await import("../../src/middlewares/publicRateLimits.js");
 const { errorMiddleware } = await import("../../src/middlewares/error.middleware.js");
+const { default: PolicyService } = await import("../../src/services/policy.service.js");
+const { getPolicyDefaults } = await import("../../src/config/configurationPolicy.js");
+const policy = getPolicyDefaults();
+test.mock.method(PolicyService, "get", async () => ({ ...policy }));
 
 type Outcome = { passed: boolean; status?: number; message?: string; retryAfter?: string };
 
@@ -25,6 +29,19 @@ const request = (ip: string, email: string) => ({
   headers: { "x-forwarded-for": ip },
   socket: { remoteAddress: ip },
   ip,
+});
+
+test("cấu hình dashboard thay đổi ngưỡng lượt tạo lịch đang áp dụng", async () => {
+  const formerLimit = policy.bookingRequestsPerEmail;
+  policy.bookingRequestsPerEmail = 2;
+  try {
+    const input = request("198.51.100.23", "configured@example.test");
+    assert.equal((await attempt(bookingCreateEmailLimiter as never, input)).passed, true);
+    assert.equal((await attempt(bookingCreateEmailLimiter as never, input)).passed, true);
+    assert.equal((await attempt(bookingCreateEmailLimiter as never, input)).status, 429);
+  } finally {
+    policy.bookingRequestsPerEmail = formerLimit;
+  }
 });
 
 test("the email limiter lets a normal retry pattern through and its message does not claim a booking was made", async () => {

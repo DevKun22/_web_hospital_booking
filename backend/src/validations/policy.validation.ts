@@ -1,15 +1,8 @@
 import { z } from "zod";
+import { POLICY_LIMITS, type PolicyKey } from "../config/configurationPolicy.js";
 
-// Khoảng giá trị do PolicyService kiểm tra để trả lỗi nêu đích danh tham số.
-export const updatePolicySchema = z.object({
-  bookingHoldMinutes: z.number().int().optional(),
-  reminderLeadMinutes: z.number().int().optional(),
-  patientCancelCutoffHours: z.number().int().optional(),
-  noShowGraceMinutes: z.number().int().optional(),
-  maxActiveAppointments: z.number().int().optional(),
-  maxActiveWithDependents: z.number().int().optional(),
-  cancelBurstLimit: z.number().int().optional(),
-  maxPatientReschedules: z.number().int().optional(),
-  bookingOpenDays: z.number().int().optional(),
-  bookingMinLeadMinutes: z.number().int().optional(),
-});
+const shape = Object.fromEntries(
+  Object.keys(POLICY_LIMITS).map((key) => [key, z.number().int().optional()]),
+) as Record<PolicyKey, z.ZodOptional<z.ZodNumber>>;
+
+export const updatePolicySchema = z.strictObject(shape);

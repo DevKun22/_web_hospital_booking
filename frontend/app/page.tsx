@@ -2,12 +2,11 @@ import type { PublicArticleList } from "@/lib/types";
 import { serverApiRequest } from "@/lib/server-api";
 import { PublicHomeClient } from "@/components/public/public-home-client";
 import type { PublicHomeData } from "@/components/public/public-home-types";
-import { loadPublicBootstrap } from "@/lib/public-bootstrap-server";
+import { loadPublicBootstrap, loadPublicPresentationPolicy } from "@/lib/public-bootstrap-server";
 import { absoluteUrl, buildOpenGraph, jsonLdString } from "@/lib/seo";
 import type { Metadata } from "next";
 
 import { BRAND_NAME } from "@/lib/brand";
-export const revalidate = 60;
 
 export const metadata: Metadata = {
   ...buildOpenGraph({
@@ -81,10 +80,11 @@ function buildWebSiteJsonLd(data: PublicHomeData) {
 }
 
 export default async function PublicHomePage() {
-  const snapshot = await loadPublicBootstrap("featured", 60);
+  const { homeCacheSeconds } = await loadPublicPresentationPolicy();
+  const snapshot = await loadPublicBootstrap("featured", homeCacheSeconds);
   const { data } = snapshot;
   // Bài viết mới nhất cho mục kiến thức; lỗi thì bỏ mục này, không làm hỏng trang chủ.
-  const articles = await serverApiRequest<PublicArticleList>("/articles", { query: { limit: 8 }, next: { revalidate: 60 } }).catch(() => null);
+  const articles = await serverApiRequest<PublicArticleList>("/articles", { query: { limit: 8 }, next: { revalidate: homeCacheSeconds } }).catch(() => null);
   const faqJsonLd = buildFaqJsonLd(data);
 
   return (

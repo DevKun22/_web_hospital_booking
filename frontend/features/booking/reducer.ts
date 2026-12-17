@@ -35,6 +35,7 @@ export type BookingAction =
   | { type: "hold_released"; notice: string }
   | { type: "otp_changed"; otp: string }
   | { type: "otp_resent"; patch: Partial<PendingAppointment>; notice: string; resendAt: number }
+  | { type: "otp_resend_wait"; resendAt: number }
   | { type: "verified"; appointment: Appointment; notice: string }
   | { type: "slots_loaded"; slots: BookingSlot[] }
   | { type: "kun_slot_checked"; candidate: string; slot?: BookingSlot; failed?: boolean }
@@ -198,6 +199,8 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
       return { ...state, stepError: action.message, error: "" };
     case "otp_error":
       return { ...state, otpError: action.message, error: "", submitting: false };
+    case "otp_resend_wait":
+      return { ...state, resendAt: action.resendAt };
     case "otp_resent":
       return {
         ...state,

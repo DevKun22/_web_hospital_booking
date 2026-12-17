@@ -4,6 +4,7 @@ import { maskEmail } from "../config/otpChannels.js";
 import { AppError } from "../utils/appError.js";
 import AuditLogService from "./auditLog.service.js";
 import AuthOtpService from "./authOtp.service.js";
+import PolicyService from "./policy.service.js";
 import AuthSessionService from "./authSession.service.js";
 
 // Người khám tự xóa tài khoản (Google Play bắt buộc với ứng dụng có tạo tài khoản).
@@ -12,8 +13,6 @@ import AuthSessionService from "./authSession.service.js";
 // Không làm được hoàn tác: bắt buộc xác thực OTP gửi tới email của chính tài khoản ngay trước khi xóa.
 
 const PURPOSE = "ACCOUNT_DELETION" as const;
-const CHALLENGE_EXPIRES_SECONDS = 5 * 60;
-const MAX_CHALLENGE_ATTEMPTS = 5;
 const ANONYMOUS_NAME = "Người khám đã xóa tài khoản";
 const ANONYMOUS_DEPENDENT_NAME = "Người thân (tài khoản đã xóa)";
 
@@ -65,12 +64,13 @@ const PatientAccountDeletionService = {
     const user = await findPatient(userId);
     await assertDeletable(userId);
 
+    const challengeSeconds = await AuthOtpService.validitySeconds();
     const challenge = await prisma.dashboardLoginChallenge.create({
-      data: { userId, purpose: PURPOSE, ipAddress: meta.ipAddress, expiresAt: new Date(Date.now() + CHALLENGE_EXPIRES_SECONDS * 1000) },
+      data: { userId, purpose: PURPOSE, ipAddress: meta.ipAddress, expiresAt: new Date(Date.now() + challengeSeconds * 1000) },
       select: { id: true, expiresAt: true },
     });
     try {
-      const otp = await AuthOtpService.sendOtp(user.email, PURPOSE, meta.ipAddress, { challengeId: challenge.id, userId });
+      const otp = await AuthOtpService.sendOtp(user.email, PURPOSE, meta.ipAddress, { challengeId: challenge.id, userId, expiresAt: challenge.expiresAt });
       if (otp.deliveryStatus === "FAILED" && !otp.debugOtp) {
         throw new AppError("Chưa gửi được mã tới email. Vui lòng thử lại sau ít phút.", 503, "OTP_DELIVERY_FAILED");
       }
@@ -84,7 +84,8 @@ const PatientAccountDeletionService = {
         maskedTarget: maskEmail(user.email),
         deliveryStatus: otp.deliveryStatus,
         expiresAt: challenge.expiresAt,
-        expiresIn: CHALLENGE_EXPIRES_SECONDS,
+        expiresIn: challengeSeconds,
+        resendAfterSeconds: otp.resendAfterSeconds,
         debugOtp: otp.debugOtp,
       };
     } catch (error) {
@@ -104,7 +105,7 @@ const PatientAccountDeletionService = {
     if (!challenge || challenge.userId !== userId || challenge.purpose !== PURPOSE || challenge.usedAt || challenge.expiresAt <= new Date()) {
       throw new AppError("Mã xác nhận không hợp lệ hoặc đã hết hạn", 400, "ACCOUNT_DELETION_CHALLENGE_INVALID");
     }
-    if (challenge.attempts >= MAX_CHALLENGE_ATTEMPTS) throw new AppError("Bạn đã nhập sai mã quá nhiều lần", 429);
+    if (challenge.attempts >= (await PolicyService.get()).otpChallengeAttempts) throw new AppError("Bạn đã nhập sai mã quá nhiều lần", 429);
 
     try {
       await AuthOtpService.verifyOtp(challenge.otpCodes[0]?.email || user.email, input.otp, PURPOSE, {
