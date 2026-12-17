@@ -28,6 +28,12 @@ test("mục lục lấy tiêu đề cấp 2 và neo trùng nhau được đánh 
   ]);
 });
 
+test("neo duy nhất cả khi tiêu đề có hậu tố sẵn hoặc trùng ID cố định của trang", () => {
+  const blocks = parseMarkdown("## **Lưu ý**\n### Lưu ý\n## [Lưu ý 2](/hoi-dap)\n## Bài viết\n## Related title");
+  const ids = blocks.flatMap((block) => block.type === "heading" ? [block.id] : []);
+  assert.deepEqual(ids, ["luu-y", "luu-y-2", "luu-y-2-2", "bai-viet-2", "related-title-2"]);
+});
+
 test("in đậm, in nghiêng và liên kết an toàn; liên kết nguy hiểm chỉ còn chữ", () => {
   const nodes = parseInline("Uống **đủ nước**, *nghỉ ngơi* và xem [bài này](/kien-thuc/a) hoặc [lừa](javascript:alert(1))");
   assert.equal(nodes.some((node) => node.type === "bold"), true);

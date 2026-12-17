@@ -227,6 +227,21 @@ test("bài viết Markdown: cắt theo mục, gộp mục ngắn, tách mục d�
   assert.equal(stripMarkdown("**Đậm** và [liên kết](https://x.test) cùng `mã`\n\n\n\n- mục"), "Đậm và liên kết cùng mã\n\n- mục");
 });
 
+test("nguồn Kun giữ neo đúng của tiêu đề trùng sau khi gộp mục ngắn", async () => {
+  const { articleDocs } = await import("../../src/services/chatbot/rag/chunker.js");
+  const long = "Nội dung dài của mục tài liệu kiểm thử. ".repeat(10);
+  const content = [
+    "## **Lưu ý**\nNgắn.",
+    `### Lưu ý\n${long}`,
+    `## [Lưu ý 2](/hoi-dap)\n${long}`,
+    `## Bài viết\n${long}`,
+    `## Related title\n${long}`,
+  ].join("\n\n");
+  const docs = articleDocs({ id: "a2", slug: "kiem-thu-neo", title: "Kiểm thử neo", summary: null, content, department: null });
+  assert.deepEqual(docs.map(doc => doc.url?.split("#")[1]), ["luu-y-2", "luu-y-2-2", "bai-viet-2", "related-title-2"]);
+  assert.match(docs[0].content, /Ngắn/);
+});
+
 test("đường lùi chỉ trả lời khi đoạn đầu khớp rõ; khớp lơ mơ thì để Kun nói chưa có thông tin", () => {
   const weak: RetrievedChunk = { chunk: corpus[0], score: 1, coverage: 0.5, similarity: 0.5 };
   const strongByWords: RetrievedChunk = { chunk: corpus[0], score: 1, coverage: 0.9, similarity: null };

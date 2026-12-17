@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { notFound } from "next/navigation";
+import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
 import { ArrowRight, Check } from "lucide-react";
 import Link from "next/link";
@@ -9,7 +9,7 @@ import { DetailTabs } from "@/components/public/detail-tabs";
 import { AskKunButton } from "@/components/public/ask-kun-button";
 import { PackageEntityCard } from "@/components/public/entity-cards";
 import type { PublicPackageCatalogResponse } from "@/components/public/public-home-types";
-import { serverApiRequest } from "@/lib/server-api";
+import { ServerApiError, serverApiRequest } from "@/lib/server-api";
 import {
   absoluteUrl,
   buildBreadcrumbJsonLd,
@@ -19,7 +19,7 @@ import {
   jsonLdString,
   truncateText,
 } from "@/lib/seo";
-import type { MedicalPackage } from "@/lib/types";
+import type { ChatbotSuggestedAction, MedicalPackage } from "@/lib/types";
 
 import { formatCurrency } from "@/lib/format";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -62,7 +62,7 @@ export async function generateMetadata({ params }: PageProps): Promise<Metadata>
     return buildOpenGraph({
       title: `${item.name} - Gói khám`,
       description: truncateText(cleanText(item.summary || item.description, `Chi tiết gói khám ${item.name}, chi phí dự kiến và hạng mục bao gồm.`)),
-      path: `/goi-kham/${slug}`,
+      path: `/goi-kham/${item.slug || slug}`,
     });
   } catch {
     return buildNoIndexMetadata({
@@ -78,12 +78,20 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
 
   try {
     packageItem = await getPackage(slug);
-  } catch {
-    notFound();
+  } catch (error) {
+    if (error instanceof ServerApiError && error.status === 404) notFound();
+    throw error;
   }
 
+  const canonicalPath = `/goi-kham/${packageItem.slug || slug}`;
+  if (packageItem.slug && slug !== packageItem.slug) permanentRedirect(canonicalPath);
   const relatedPackages = await getRelatedPackages(packageItem);
   const bookingUrl = getBookingUrl(packageItem);
+  const askKun: ChatbotSuggestedAction = {
+    type: "VIEW_PACKAGE",
+    label: "Hỏi Kun về gói này",
+    payload: { packageId: packageItem.id, packageSlug: packageItem.slug, name: packageItem.name },
+  };
   const description = cleanText(
     packageItem.summary || packageItem.description,
     "Gói khám được thiết kế để người khám xem trước hạng mục và chi phí dự kiến trước khi đặt lịch.",
@@ -95,7 +103,7 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
     "@type": "MedicalWebPage",
     name: packageItem.name,
     description,
-    url: absoluteUrl(`/goi-kham/${slug}`),
+    url: absoluteUrl(canonicalPath),
     about: packageItem.department ? { "@type": "MedicalSpecialty", name: packageItem.department.name } : undefined,
     mainEntity: {
       "@type": "Service",
@@ -120,7 +128,7 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
   const breadcrumbJsonLd = buildBreadcrumbJsonLd([
     { name: "Trang chủ", path: "/" },
     { name: "Gói khám", path: "/goi-kham" },
-    { name: packageItem.name, path: `/goi-kham/${slug}` },
+    { name: packageItem.name, path: canonicalPath },
   ]);
 
   return (
@@ -148,8 +156,15 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
       <div className="ui-container relative z-10 grid grid-cols-[minmax(0,1fr)] min-w-0 gap-6 pb-8 pt-5 sm:pb-12 lg:grid-cols-[minmax(0,1fr)_22rem] lg:items-start lg:gap-8 lg:pt-0">
         <div className="min-w-0 lg:-mt-20">
           {packageItem.image ? (
-            <SmartImage src={packageItem.image} alt={packageItem.name} width={960} height={540} fetchPriority="high" decoding="async" className={`mt-5 ${MEDIA_RATIO.wide} w-full rounded-xl border border-[var(--public-border)] object-cover`} />
+            <SmartImage src={packageItem.image} alt={packageItem.name} width={960} height={540} widths={[480, 800, 1200, 1600]} sizes="(min-width: 1280px) 860px, (min-width: 1024px) calc(100vw - 26rem), calc(100vw - 2rem)" fetchPriority="high" decoding="async" className={`mt-5 ${MEDIA_RATIO.wide} w-full rounded-xl border border-[var(--public-border)] object-cover`} />
           ) : null}
+          <details className="mt-4 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] px-4 lg:hidden">
+            <summary className="cursor-pointer py-3 text-sm font-semibold">Chi tiết chi phí và BHYT</summary>
+            <div className="pb-4">
+              <PackageCosts item={packageItem} includedCount={includedItems.length} />
+              <div className="mt-3"><AskKunButton label={askKun.label} start={askKun} /></div>
+            </div>
+          </details>
 
           <DetailTabs
             label="Thông tin gói khám"
@@ -180,7 +195,8 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
 
             {additionalItems.length ? (
               <div className="mt-6">
-                <h3 className="text-base font-bold">Hạng mục tính riêng nếu chọn thêm</h3>
+                <h3 className="text-base font-bold">Hạng mục bổ sung tính riêng</h3>
+                <p className="mt-1 text-sm text-[var(--public-muted)]">Trao đổi với cơ sở khi tiếp nhận nếu bạn cần thêm hạng mục.</p>
                 <ul className="mt-3 divide-y divide-[var(--public-divider)] overflow-hidden rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)]">
                   {additionalItems.map((item) => (
                     <li key={item.id} className="flex items-start justify-between gap-4 p-4">
@@ -269,16 +285,10 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
         <aside aria-label="Chi phí và đặt lịch" className="hidden h-fit min-w-0 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-4 sm:p-5 shadow-lg lg:sticky lg:top-28 lg:-mt-28 lg:block">
           <p className="text-sm text-[var(--public-muted)]">Chi phí dự kiến</p>
           <p className="mt-1 text-3xl font-bold tabular-nums text-[var(--public-primary-dark)]">{formatCurrency(packageItem.finalPrice)}</p>
-          <dl className="mt-4 space-y-2 border-y border-[var(--public-divider)] py-4 text-sm">
-            <SummaryRow label="Hạng mục bao gồm" value={String(includedItems.length)} />
-            <SummaryRow label="Tổng hạng mục" value={formatCurrency(packageItem.basePrice)} />
-            <SummaryRow label="Phí dịch vụ" value={formatCurrency(packageItem.serviceFee)} />
-            <SummaryRow label="BHYT" value={packageItem.isBHYTSupport ? "Có hỗ trợ" : "Không ghi nhận"} />
-          </dl>
-          <p className="mt-3 text-sm leading-5 text-[var(--public-muted)]">Chi phí cuối cùng có thể đổi khi thêm hạng mục hoặc theo chính sách lúc tiếp nhận.</p>
+          <div className="mt-4"><PackageCosts item={packageItem} includedCount={includedItems.length} /></div>
           <Link href={bookingUrl} className="public-button-primary mt-4 inline-flex min-h-12 w-full items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold">Chọn lịch với gói này<ArrowRight className="h-4 w-4" aria-hidden="true" /></Link>
           {packageItem.department?.slug ? <Link href={`/chuyen-khoa/${packageItem.department.slug}`} className="public-button-secondary mt-2 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-sm font-semibold">Xem chuyên khoa</Link> : null}
-          <div className="mt-2"><AskKunButton label="Hỏi Kun về gói này" /></div>
+          <div className="mt-2"><AskKunButton label={askKun.label} start={askKun} /></div>
         </aside>
       </div>
 
@@ -293,6 +303,18 @@ export default async function PublicPackageDetailPage({ params }: PageProps) {
       </div>
     </main>
   );
+}
+
+function PackageCosts({ item, includedCount }: { item: MedicalPackage; includedCount: number }) {
+  return <>
+    <dl className="space-y-2 border-y border-[var(--public-divider)] py-4 text-sm">
+      <SummaryRow label="Hạng mục bao gồm" value={String(includedCount)} />
+      <SummaryRow label="Chi phí hạng mục" value={formatCurrency(item.basePrice)} />
+      <SummaryRow label="Phí dịch vụ" value={formatCurrency(item.serviceFee)} />
+      <SummaryRow label="BHYT" value={item.isBHYTSupport ? "Có hỗ trợ" : "Không ghi nhận"} />
+    </dl>
+    <p className="mt-3 text-sm leading-5 text-[var(--public-muted)]">Chi phí cuối cùng có thể đổi khi thêm hạng mục hoặc theo chính sách lúc tiếp nhận.</p>
+  </>;
 }
 
 function SummaryRow({ label, value }: { label: string; value: string }) {

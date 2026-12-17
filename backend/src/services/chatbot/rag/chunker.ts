@@ -242,19 +242,26 @@ export const stripMarkdown = (value: string) =>
     .replace(/\n{3,}/g, "\n\n")
     .trim();
 
-type Section = { heading: string | null; body: string };
+type Section = { heading: string | null; body: string; anchor?: string };
 
 /** Cắt bài Markdown theo tiêu đề mục (## hoặc ###), rồi gộp mục ngắn và tách mục dài theo đoạn văn. */
 export const splitArticleSections = (markdown: string): Section[] => {
   const raw: Section[] = [];
   let current: Section = { heading: null, body: "" };
-  for (const line of markdown.replace(/\r\n/g, "\n").split("\n")) {
+  // Đồng bộ với Markdown web. Cấp ID trước khi gộp/tách để số thứ tự không phụ thuộc độ dài đoạn RAG.
+  const usedIds = new Set(["bai-viet", "noi-dung-bai-viet", "related-title"]);
+  for (const rawLine of markdown.replace(/\r\n/g, "\n").split("\n")) {
+    const line = rawLine.trimEnd();
     const heading = line.match(/^#{2,3}\s+(.+?)\s*#*$/);
     if (heading) {
       raw.push(current);
-      current = { heading: stripMarkdown(heading[1]), body: "" };
+      const base = createSlug(heading[1].replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "")) || "muc";
+      let anchor = base;
+      for (let suffix = 2; usedIds.has(anchor); suffix++) anchor = `${base}-${suffix}`;
+      usedIds.add(anchor);
+      current = { heading: stripMarkdown(heading[1]), anchor, body: "" };
     } else {
-      current.body += `${line}\n`;
+      current.body += `${rawLine}\n`;
     }
   }
   raw.push(current);
@@ -262,16 +269,16 @@ export const splitArticleSections = (markdown: string): Section[] => {
   const sections: Section[] = [];
   for (const section of raw) {
     const body = stripMarkdown(section.body);
-    if (!body && !section.heading) continue;
+    if (!body && !section.anchor) continue;
     const previous = sections[sections.length - 1];
     // Mục trước quá ngắn thì nhập vào mục này (mục này giữ tiêu đề và neo của nó, để liên kết nguồn trỏ đúng chỗ).
     if (previous && previous.body.length < ARTICLE_MIN_SECTION_CHARS) {
       sections.pop();
       const lead = previous.heading ? `${previous.heading}. ${previous.body}` : previous.body;
-      sections.push({ heading: section.heading, body: `${lead}\n${body}`.trim() });
+      sections.push({ ...section, body: `${lead}\n${body}`.trim() });
       continue;
     }
-    sections.push({ heading: section.heading, body });
+    sections.push({ ...section, body });
   }
 
   const result: Section[] = [];
@@ -283,12 +290,12 @@ export const splitArticleSections = (markdown: string): Section[] => {
     let buffer = "";
     for (const paragraph of section.body.split(/\n{2,}/)) {
       if (buffer && buffer.length + paragraph.length > ARTICLE_CHUNK_CHARS) {
-        result.push({ heading: section.heading, body: buffer.trim() });
+        result.push({ ...section, body: buffer.trim() });
         buffer = "";
       }
       buffer += `${paragraph}\n\n`;
     }
-    if (buffer.trim()) result.push({ heading: section.heading, body: buffer.trim() });
+    if (buffer.trim()) result.push({ ...section, body: buffer.trim() });
   }
   return result;
 };
@@ -303,7 +310,7 @@ export const articleDocs = (article: {
   department: { name: string } | null;
 }): KnowledgeDoc[] =>
   splitArticleSections(article.content).map((section, index) => {
-    const anchor = section.heading ? createSlug(section.heading) : "";
+    const anchor = section.anchor;
     return {
       sourceType: "ARTICLE" as const,
       sourceId: `${article.id}#${index}`,

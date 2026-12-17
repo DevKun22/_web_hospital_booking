@@ -9,6 +9,7 @@ import { addDays } from "@/features/booking/dates";
 import { useBookingWindow } from "@/lib/booking-window";
 import { formatVietnamDate } from "@/lib/date";
 import { formatWeekdayDate } from "@/lib/format";
+import { buildBookingHref } from "@/lib/chatbot-ui";
 import { type PublicSlot, usePublicAvailableDates, usePublicAvailableSlots } from "@/lib/public-slots-query";
 import type { DoctorProfile } from "@/lib/types";
 
@@ -28,18 +29,22 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
   const tomorrow = addDays(today, 1);
   const lastDate = useBookingWindow().data?.lastDate ?? addDays(today, 13);
   const openDates = usePublicAvailableDates({ doctorId: doctor.id, from: today, to: lastDate });
-  const quickDates = (openDates.data ?? []).slice(0, 3);
+  const quickDates = openDates.isError ? [] : (openDates.data ?? []).slice(0, 3);
   // Chưa chọn ngày: hôm nay còn giờ thì giữ hôm nay, không thì nhảy tới ngày còn giờ gần nhất.
   const date = picked || (initialSlots.length ? today : openDates.data?.[0]?.date ?? today);
   const query = usePublicAvailableSlots({ doctorId: doctor.id, date });
   // Hôm nay dùng khung giờ máy chủ đã tải sẵn để không phải chờ.
-  const slots = query.data ?? (date === today ? initialSlots : []);
+  const slots = query.isError ? [] : query.data ?? (date === today ? initialSlots : []);
   const findingNearest = !picked && !initialSlots.length && openDates.isLoading;
   const loading = findingNearest || (query.isLoading && !slots.length);
-  const selected = slots.find((slot) => slot.id === slotId);
-  const bookingUrl = `/dat-lich?departmentId=${doctor.department.id}&doctorId=${doctor.id}`;
-  // Chọn giờ rồi mới bấm Đặt lịch: giờ đã chọn được mang sang bước đặt, người khám vẫn đổi được sang giờ hoặc ngày khác.
-  const bookingHref = selected ? `${bookingUrl}&date=${selected.date.slice(0, 10)}&timeSlotId=${selected.id}` : bookingUrl;
+  const dateInWindow = date >= today && date <= lastDate;
+  const selected = dateInWindow ? slots.find((slot) => slot.id === slotId && slot.date.slice(0, 10) === date) : undefined;
+  const bookingHref = buildBookingHref({
+    departmentId: doctor.department.id,
+    doctorId: doctor.id,
+    date: dateInWindow && (picked || selected) ? date : undefined,
+    timeSlotId: selected?.id,
+  });
 
   const pickDate = (next: string) => {
     setPicked(next);
@@ -74,7 +79,7 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
                 type="button"
                 onClick={() => pickDate(item.date)}
                 aria-pressed={active}
-                className={`min-h-8 rounded-lg border px-2.5 text-xs font-medium transition ${active ? "border-[var(--public-primary)] bg-[var(--public-primary-soft)] font-semibold text-[var(--public-primary-dark)]" : "border-[var(--public-border)] bg-[var(--public-surface)] text-[var(--public-text-soft)] hover:border-[var(--public-primary)]"}`}
+                className={`min-h-11 rounded-lg border px-2.5 text-xs font-medium transition ${active ? "border-[var(--public-primary)] bg-[var(--public-primary-soft)] font-semibold text-[var(--public-primary-dark)]" : "border-[var(--public-border)] bg-[var(--public-surface)] text-[var(--public-text-soft)] hover:border-[var(--public-primary)]"}`}
               >
                 {formatQuickDate(item.date, today, tomorrow)}
               </button>
@@ -82,9 +87,15 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
           })}
         </div>
       ) : null}
+      {openDates.isError ? (
+        <div className="mt-2 flex flex-wrap items-center gap-x-2 text-sm" role="status">
+          <span>Chưa tải được ngày còn lịch.</span>
+          <button type="button" disabled={openDates.isFetching} onClick={() => void openDates.refetch()} className="min-h-11 font-semibold text-[var(--public-primary)] underline">Tải lại ngày</button>
+        </div>
+      ) : null}
       {calendarOpen ? (
         <div id="doctor-calendar" className="header-menu-in mt-2 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-2">
-          <MonthCalendar doctorId={doctor.id} today={today} value={date} onChange={pickDate} />
+          <MonthCalendar doctorId={doctor.id} today={today} value={date} onChange={pickDate} requireAvailability />
         </div>
       ) : null}
 
@@ -93,10 +104,16 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
         <div className="mt-2">
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-[var(--public-muted)]" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{findingNearest ? "Đang tìm ngày có lịch trống" : "Đang tải khung giờ"}</p>
-          ) : query.isError && !slots.length ? (
-            <p role="alert" className="text-sm text-[var(--public-danger)]">Không tải được khung giờ. Thử lại sau.</p>
+          ) : query.isError ? (
+            <div className="flex flex-wrap items-center gap-x-2 text-sm">
+              <p role="alert" className="text-[var(--public-danger)]">Không xác nhận được các khung giờ hiện tại.</p>
+              <button type="button" disabled={query.isFetching} onClick={() => { setSlotId(""); void query.refetch(); }} className="min-h-11 font-semibold text-[var(--public-primary)] underline">Tải lại giờ</button>
+            </div>
           ) : slots.length ? (
-            <SlotPicker slots={slots} selectedId={slotId} columns={4} onPick={(slot) => setSlotId(slot.id === slotId ? "" : slot.id)} />
+            <>
+              <SlotPicker slots={slots} selectedId={selected?.id ?? ""} columns={4} onPick={(slot) => setSlotId(slot.id === slotId ? "" : slot.id)} />
+              {selected?.facility ? <p className="mt-2 text-sm text-[var(--public-text-soft)]"><strong>{selected.facility.name}</strong>{selected.facility.address ? ` · ${selected.facility.address}` : ""}</p> : null}
+            </>
           ) : (
             <p className="rounded-lg border border-dashed border-[var(--public-border)] px-3 py-3 text-sm text-[var(--public-muted)]">Ngày này chưa có khung giờ trống. Chọn ngày khác.</p>
           )}

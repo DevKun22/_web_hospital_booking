@@ -94,6 +94,9 @@ const server = http.createServer(async (req, res) => {
   if (url.pathname === "/__state") return reply(200, { success: true, state });
 
   if (req.method === "GET") {
+    if (["/doctors/tam-gian-doan", "/packages/tam-gian-doan", "/articles/tam-gian-doan"].includes(route)) {
+      return reply(503, { success: false, message: "API tạm gián đoạn" });
+    }
     const overviewMatch = route.match(/^\/departments\/([^/]+)\/overview$/);
     if (overviewMatch) {
       const slug = overviewMatch[1];
@@ -157,7 +160,9 @@ const server = http.createServer(async (req, res) => {
     if (/^\/doctors\/[^/]+\/available-slots$/.test(route)) {
       state.calls.slots += 1;
       const date = url.searchParams.get("date") || dayFromNow(1);
-      return reply(200, { success: true, data: [slot("slot-0800", date, "08:00", "08:30"), slot("slot-0830", date, "08:30", "09:00")] });
+      return reply(200, { success: true, data: [slot("slot-0800", date, "08:00", "08:30"), {
+        ...slot("slot-0830", date, "08:30", "09:00"), facility: { id: "f1", name: "Cơ sở thử", address: "1 Đường Thử" },
+      }] });
     }
     if (route === "/me") {
       if (!req.headers.authorization || req.headers.authorization === "Bearer e2e-expired-access") return reply(401, { success: false, message: "Vui lòng đăng nhập" });

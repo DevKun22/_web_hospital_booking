@@ -8,28 +8,45 @@ export function ArticleOutline({ items, title = "Trong bài viết" }: { items: 
 
   useEffect(() => {
     const headings = items.map((item) => document.getElementById(item.id)).filter((node): node is HTMLElement => Boolean(node));
-    if (!headings.length || typeof IntersectionObserver === "undefined") return;
-    const observer = new IntersectionObserver(
-      (entries) => {
-        const visible = entries.filter((entry) => entry.isIntersecting).sort((a, b) => a.boundingClientRect.top - b.boundingClientRect.top);
-        if (visible[0]) setActive(visible[0].target.id);
-      },
-      { rootMargin: "-80px 0px -65% 0px" },
-    );
-    headings.forEach((heading) => observer.observe(heading));
-    return () => observer.disconnect();
+    if (!headings.length) return;
+    let frame = 0;
+    const update = () => {
+      frame = 0;
+      const anchorOffset = parseFloat(getComputedStyle(headings[0]).scrollMarginTop) || 0;
+      let current = "";
+      for (const heading of headings) {
+        if (heading.getBoundingClientRect().top > anchorOffset + 2) break;
+        current = heading.id;
+      }
+      setActive(current);
+    };
+    const schedule = () => {
+      if (!frame) frame = requestAnimationFrame(update);
+    };
+    schedule();
+    window.addEventListener("scroll", schedule, { passive: true });
+    window.addEventListener("resize", schedule);
+    const article = headings[0].closest("article");
+    const observer = article && typeof ResizeObserver !== "undefined" ? new ResizeObserver(schedule) : null;
+    if (article) observer?.observe(article);
+    return () => {
+      window.removeEventListener("scroll", schedule);
+      window.removeEventListener("resize", schedule);
+      observer?.disconnect();
+      if (frame) cancelAnimationFrame(frame);
+    };
   }, [items]);
 
   return (
     <nav aria-label="Mục lục" className="rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] p-4">
       <p className="text-base font-semibold">{title}</p>
-      <ol className="mt-3 space-y-2 text-sm">
+      <ol className="mt-2 text-sm">
         {items.map((item) => (
           <li key={item.id}>
             <a
               href={`#${item.id}`}
               aria-current={active === item.id ? "location" : undefined}
-              className={active === item.id ? "font-semibold text-[var(--public-primary)]" : "text-[var(--public-text-soft)] hover:text-[var(--public-primary)]"}
+              className={`flex min-h-11 items-center py-1.5 ${active === item.id ? "font-semibold text-[var(--public-primary)]" : "text-[var(--public-text-soft)] hover:text-[var(--public-primary)]"}`}
             >
               {item.text}
             </a>

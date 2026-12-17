@@ -11,7 +11,7 @@ import { CatalogHeader } from "@/components/public/catalog-parts";
 import { ReadingProgress } from "@/components/public/reading-progress";
 import { SummarizeWithKun } from "@/components/public/summarize-with-kun";
 import { estimateReadingMinutes, getOutline, parseMarkdown } from "@/lib/markdown";
-import { serverApiRequest } from "@/lib/server-api";
+import { ServerApiError, serverApiRequest } from "@/lib/server-api";
 import { absoluteUrl, buildBreadcrumbJsonLd, buildNoIndexMetadata, buildOpenGraph, cleanText, jsonLdString, truncateText } from "@/lib/seo";
 import type { Article, PublicArticleList } from "@/lib/types";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -68,8 +68,9 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
   let article: Article;
   try {
     article = await getArticle(slug);
-  } catch {
-    notFound();
+  } catch (error) {
+    if (error instanceof ServerApiError && error.status === 404) notFound();
+    throw error;
   }
 
   const blocks = parseMarkdown(article.content);
@@ -117,12 +118,12 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
           {article.reviewerName ? <span className="inline-flex items-center gap-1 font-medium text-white"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Bác sĩ duyệt</span> : null}
         </div>
       </CatalogHeader>
-      <ReadingProgress targetId="bai-viet" />
+      <ReadingProgress targetId="noi-dung-bai-viet" />
 
       <div className="ui-container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 py-5 sm:py-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
         <article id="bai-viet" className="min-w-0 max-w-3xl">
           {article.coverImage ? (
-            <SmartImage src={article.coverImage} alt="" width={1200} height={675} fetchPriority="high" decoding="async" className={`${MEDIA_RATIO.wide} w-full rounded-xl object-cover`} />
+            <SmartImage src={article.coverImage} alt="" width={1200} height={675} widths={[480, 800, 1200, 1600]} sizes="(min-width: 800px) 768px, calc(100vw - 2rem)" fetchPriority="high" decoding="async" className={`${MEDIA_RATIO.wide} w-full rounded-xl object-cover`} />
           ) : null}
 
           <div className="mt-4"><SummarizeWithKun slug={article.slug} /></div>
@@ -136,7 +137,7 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
             </p>
           ) : null}
 
-          <div className="mt-6">
+          <div id="noi-dung-bai-viet" className="mt-6">
             <ArticleContent blocks={blocks} />
           </div>
 
@@ -149,22 +150,24 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
           </Suspense>
         </article>
 
-        {outline.length > 1 || article.department ? (
-          <aside className="space-y-4 lg:sticky lg:top-28">
-            {outline.length > 1 ? <ArticleOutline items={outline} /> : null}
-            <section aria-label="Đặt lịch khám" className="hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] p-4 lg:block">
-              <p className="text-base font-semibold">{article.department ? `Đặt lịch khám ${article.department.name}` : "Đặt lịch khám"}</p>
-              <p className="mt-1 text-sm leading-6 text-[var(--public-text-soft)]">Chọn bác sĩ và giờ còn trống.</p>
-              <div className="mt-3 space-y-2">
-                <Link href={bookingHref} className="public-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold">
-                  Đặt lịch
-                  <ArrowRight className="h-4 w-4" aria-hidden="true" />
-                </Link>
-                <AskKunButton label="Hỏi Kun về bài này" />
-              </div>
-            </section>
-          </aside>
-        ) : null}
+        <aside className={`space-y-4 lg:sticky lg:top-28 ${outline.length <= 1 ? "hidden lg:block" : ""}`}>
+          {outline.length > 1 ? <ArticleOutline items={outline} /> : null}
+          <section aria-label="Đặt lịch khám" className="hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] p-4 lg:block">
+            <p className="text-base font-semibold">{article.department ? `Đặt lịch khám ${article.department.name}` : "Đặt lịch khám"}</p>
+            <p className="mt-1 text-sm leading-6 text-[var(--public-text-soft)]">Chọn bác sĩ và giờ còn trống.</p>
+            <div className="mt-3 space-y-2">
+              <Link href={bookingHref} className="public-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold">
+                Đặt lịch
+                <ArrowRight className="h-4 w-4" aria-hidden="true" />
+              </Link>
+              <AskKunButton label="Hỏi Kun về bài này" start={{
+                type: "ASK_QUESTION",
+                label: "Hỏi Kun về bài này",
+                payload: { question: `Giải thích thêm nội dung trong bài viết “${article.title}”.` },
+              }} />
+            </div>
+          </section>
+        </aside>
       </div>
 
       {/* Điện thoại: thanh nút đặt lịch cố định dưới màn hình, dùng chung kiểu với trang đặt lịch. */}

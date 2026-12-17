@@ -29,14 +29,15 @@ type MonthCalendarProps = {
   /** Ngày đang chọn (yyyy-mm-dd) hoặc rỗng. */
   value: string;
   onChange: (value: string) => void;
+  requireAvailability?: boolean;
 };
 
 const navButton =
-  "inline-flex h-9 w-9 items-center justify-center rounded-full border border-[var(--public-border)] hover:border-[var(--public-primary)] disabled:cursor-not-allowed disabled:opacity-40";
+  "inline-flex h-11 w-11 items-center justify-center rounded-full border border-[var(--public-border)] hover:border-[var(--public-primary)] disabled:cursor-not-allowed disabled:opacity-40";
 
 // Bảng lịch tháng chọn ngày khám: ngày còn giờ trống có chấm xanh, ngày đã qua hoặc hết giờ thì mờ và không chọn được,
 // hôm nay có viền nét đứt. Dữ liệu ngày còn giờ lấy theo tháng đang xem; trong lúc tải, các ngày từ hôm nay trở đi vẫn chọn được.
-export function MonthCalendar({ doctorId, today, value, onChange }: MonthCalendarProps) {
+export function MonthCalendar({ doctorId, today, value, onChange, requireAvailability = false }: MonthCalendarProps) {
   const [month, setMonth] = useState(() => monthKey(value || today));
   // Ngày được chọn từ nơi khác (ví dụ điền sẵn) thì lịch nhảy sang tháng của ngày đó.
   const [syncedValue, setSyncedValue] = useState(value);
@@ -48,7 +49,7 @@ export function MonthCalendar({ doctorId, today, value, onChange }: MonthCalenda
   const firstOfMonth = `${month}-01`;
   const query = usePublicAvailableDates({ doctorId, from: firstOfMonth > today ? firstOfMonth : today, to: lastDayOf(month) });
   const available = useMemo(() => new Map((query.data ?? []).map((item) => [item.date, item.count])), [query.data]);
-  const loaded = Boolean(query.data);
+  const loaded = Boolean(query.data) && !(requireAvailability && query.isError);
 
   const days = Array.from({ length: Number(lastDayOf(month).slice(8, 10)) }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`);
   const leading = (weekdayOf(firstOfMonth) + 6) % 7;
@@ -81,7 +82,7 @@ export function MonthCalendar({ doctorId, today, value, onChange }: MonthCalenda
           const count = available.get(day) ?? 0;
           const past = day < today;
           const closed = Boolean(lastOpen && day > lastOpen);
-          const disabled = past || closed || (loaded && count === 0);
+          const disabled = past || closed || (loaded && count === 0) || (requireAvailability && !loaded);
           const selected = value === day;
           const isToday = day === today;
           const stateLabel = closed ? ", chưa mở lịch" : loaded && !past ? (count ? `, còn ${count} giờ trống` : ", hết giờ trống") : "";
@@ -109,10 +110,16 @@ export function MonthCalendar({ doctorId, today, value, onChange }: MonthCalenda
           );
         })}
       </div>
-      <p className="mt-3 text-sm text-[var(--public-muted)]">
-        {query.isError ? "Chưa tải được ngày còn giờ trống, bạn vẫn có thể chọn ngày." : "Chấm xanh là ngày còn giờ trống."}
+      <p className="mt-3 text-sm text-[var(--public-muted)]" role="status">
+        {query.isError
+          ? requireAvailability ? "Chưa tải được ngày còn giờ trống." : "Chưa tải được ngày còn giờ trống, bạn vẫn có thể chọn ngày."
+          : query.isPending ? "Đang tải ngày còn giờ trống…"
+            : available.size ? "Chấm xanh là ngày còn giờ trống." : "Tháng này chưa có ngày còn giờ trống."}
         {lastOpen ? ` Mở đặt lịch đến ngày ${lastOpen.slice(8, 10)}/${lastOpen.slice(5, 7)}.` : ""}
       </p>
+      {query.isError && requireAvailability ? (
+        <button type="button" disabled={query.isFetching} onClick={() => void query.refetch()} className="min-h-11 text-sm font-semibold text-[var(--public-primary)] underline">Tải lại lịch tháng</button>
+      ) : null}
     </div>
   );
 }
