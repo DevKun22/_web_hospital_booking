@@ -28,13 +28,15 @@ export function ChatbotWidget() {
   const pathname = usePathname();
   const settingsQuery = usePublicChatbotSettings();
   const runtime = settingsQuery.data?.value;
-  const online = Boolean(settingsQuery.data?.isActive && (runtime?.aiEnabled || runtime?.faqEnabled || runtime?.fallbackEnabled));
-  const statusText = settingsQuery.isLoading ? "Đang kiểm tra trạng thái" : online ? "Đang sẵn sàng hỗ trợ" : "Đang tạm nghỉ";
+  const online = !settingsQuery.isError && Boolean(settingsQuery.data?.isActive && (runtime?.aiEnabled || runtime?.faqEnabled || runtime?.fallbackEnabled));
+  const statusText = settingsQuery.isError ? "Chưa kiểm tra được trạng thái" : settingsQuery.isPending ? "Đang kiểm tra trạng thái" : online ? "Đang sẵn sàng hỗ trợ" : "Đang tạm nghỉ";
 
   const siteSettings = usePublicSiteSettings();
   const contact = { hotline: siteSettings.data?.hotline, email: siteSettings.data?.email };
   const chat = useChatbot({ online });
+  const { ready, sending, pick } = chat;
   const [open, setOpen] = useState(false);
+  const [pendingStart, setPendingStart] = useState<ChatbotSuggestedAction>();
   // Máy tính: phóng to khung khi cần đọc nhiều; điện thoại vốn đã toàn màn hình.
   const [expanded, setExpanded] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
@@ -48,46 +50,43 @@ export function ChatbotWidget() {
   const close = useCallback(() => {
     setConfirmReset(false);
     setOpen(false);
+    setPendingStart(undefined);
   }, []);
 
   useDialogA11y(open, dialogRef, close);
   useModalFreeze(open);
 
-  // Mở khung chat; bấm nút trong tin nổi thì gửi luôn yêu cầu đó, khỏi bắt người dùng gõ.
-  const openChat = (start?: ChatbotSuggestedAction) => {
+  const openChat = useCallback((start?: ChatbotSuggestedAction) => {
     setOpen(true);
-    if (start) chat.pick(start);
-  };
-
-  // Sự kiện mở có thể kèm yêu cầu cần gửi ngay; dùng bản `pick` mới nhất qua ref để không phải nghe lại sự kiện mỗi lần render.
-  const pickRef = useRef(chat.pick);
-  useEffect(() => {
-    pickRef.current = chat.pick;
-  }, [chat.pick]);
+    if (start) setPendingStart(start);
+  }, []);
 
   useEffect(() => {
-    const openChat = (event: Event) => {
+    const onOpen = (event: Event) => {
       takePendingChatbotOpen();
-      setOpen(true);
-      const start = (event as CustomEvent<ChatbotSuggestedAction | undefined>).detail;
-      if (start) pickRef.current(start);
+      openChat((event as CustomEvent<ChatbotSuggestedAction | undefined>).detail);
     };
-    // Có người bấm mở trong lúc khung còn đang được tải: xử lý ngay bây giờ.
-    const pending = takePendingChatbotOpen();
-    const replay = pending
-      ? window.setTimeout(() => {
-          setOpen(true);
-          if (pending.start) pickRef.current(pending.start);
-        }, 0)
-      : 0;
-    window.addEventListener(PUBLIC_CHATBOT_OPEN_EVENT, openChat);
+    // Chỉ lấy yêu cầu trong callback còn hiệu lực để lần dựng lại hiệu ứng không làm mất nó.
+    const replay = window.setTimeout(() => {
+      const pending = takePendingChatbotOpen();
+      if (pending) openChat(pending.start);
+    }, 0);
+    window.addEventListener(PUBLIC_CHATBOT_OPEN_EVENT, onOpen);
     window.addEventListener(PUBLIC_CHATBOT_CLOSE_EVENT, close);
     return () => {
       window.clearTimeout(replay);
-      window.removeEventListener(PUBLIC_CHATBOT_OPEN_EVENT, openChat);
+      window.removeEventListener(PUBLIC_CHATBOT_OPEN_EVENT, onOpen);
       window.removeEventListener(PUBLIC_CHATBOT_CLOSE_EVENT, close);
     };
-  }, [close]);
+  }, [close, openChat]);
+
+  useEffect(() => {
+    if (!open || !pendingStart || !online || !ready || sending) return;
+    const timer = window.setTimeout(() => {
+      if (pick(pendingStart)) setPendingStart(undefined);
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [open, online, ready, sending, pendingStart, pick]);
 
   useEffect(() => {
     setPublicFloatingPanelVisibility(open);
@@ -98,10 +97,9 @@ export function ChatbotWidget() {
   useEffect(() => {
     if (prevPathRef.current !== pathname) {
       prevPathRef.current = pathname;
-      setConfirmReset(false);
-      setOpen(false);
+      close();
     }
-  }, [pathname]);
+  }, [close, pathname]);
 
   useEffect(() => {
     if (!open) return;
@@ -133,6 +131,8 @@ export function ChatbotWidget() {
   const latest = [...chat.messages].reverse().find((item) => item.role === "assistant" || item.role === "alert");
   const fresh = chat.messages.length === 1 && chat.messages[0].id === "welcome" && !chat.sending;
   const mood = chat.sending ? "thinking" : latest?.role === "alert" ? "alert" : "idle";
+  const blocked = !online || !ready || Boolean(pendingStart);
+  const startupError = settingsQuery.isError || chat.sessionError;
 
   return (
     <div className="public-floating-utility fixed bottom-[max(1rem,env(safe-area-inset-bottom))] right-3 z-[var(--z-float)] sm:bottom-6 sm:right-6">
@@ -195,7 +195,7 @@ export function ChatbotWidget() {
             <WaveEdge fill="var(--public-canvas)" />
           </header>
 
-          <ChatProgress summary={chat.draftSummary} disabled={chat.sending} onClear={chat.clearSelection} />
+          <ChatProgress summary={chat.draftSummary} disabled={blocked || sending} onClear={chat.clearSelection} />
 
           {confirmReset ? (
             <div className="flex items-center justify-between gap-2 border-b border-[var(--public-border)] bg-[var(--public-primary-soft)] px-3 py-2 text-xs text-[var(--public-ink)]" role="status">
@@ -212,6 +212,7 @@ export function ChatbotWidget() {
                   type="button"
                   onClick={() => {
                     setConfirmReset(false);
+                    setPendingStart(undefined);
                     chat.reset();
                   }}
                   className="min-h-8 rounded-lg bg-[var(--public-solid)] px-2.5 font-semibold text-white hover:opacity-95"
@@ -225,13 +226,13 @@ export function ChatbotWidget() {
           <div className="relative flex min-h-0 flex-1 flex-col">
             <div ref={listRef} onScroll={handleListScroll} className="flex-1 space-y-3 overflow-x-hidden overflow-y-auto bg-[var(--public-canvas)] px-3 py-4" aria-live="polite">
               {fresh ? (
-                <ChatWelcome actions={chat.messages[0].actions ?? []} disabled={!online} onPick={chat.pick} />
+                <ChatWelcome actions={chat.messages[0].actions ?? []} disabled={blocked} onPick={chat.pick} />
               ) : chat.messages.map((item) => (
                 <ChatMessage
                   key={item.id}
                   message={item}
                   selectedSlotId={chat.draftSummary?.slot?.id}
-                  disabled={chat.sending || !online}
+                  disabled={sending || blocked}
                   isLatest={item.id === chat.messages[chat.messages.length - 1]?.id && !chat.sending}
                   onAction={chat.pick}
                   onRetry={chat.retry}
@@ -257,12 +258,24 @@ export function ChatbotWidget() {
 
           <div className="border-t border-[var(--public-divider)] bg-white pt-2">
             <BookingCard summary={chat.draftSummary} onContinue={() => router.push(buildBookingHref(chat.draft))} />
-            {chat.notice ? (
+            {startupError ? (
+              <div className="px-3 pb-2 text-xs text-[var(--public-danger)]" role="status">
+                Chưa kết nối được với Kun.{pendingStart ? " Câu hỏi đang chờ gửi." : ""}{" "}
+                <button type="button" className="font-semibold underline" onClick={() => {
+                  if (settingsQuery.isError) void settingsQuery.refetch();
+                  if (chat.sessionError) void chat.recheckSession();
+                }}>Thử lại kết nối</button>
+              </div>
+            ) : pendingStart ? (
+              <p className="px-3 pb-2 text-xs text-[var(--public-muted)]" role="status">
+                {settingsQuery.isSuccess && !online ? "Kun đang tạm nghỉ. Câu hỏi đang chờ gửi." : "Kun sẽ gửi câu hỏi khi sẵn sàng."}
+              </p>
+            ) : chat.notice ? (
               <p className="px-3 pb-2 text-xs text-[var(--public-danger)]" role="alert">
                 {chat.notice}
               </p>
             ) : null}
-            <ChatComposer ref={inputRef} placeholder={chat.placeholder} disabled={!online} sending={chat.sending} onSend={(text) => void chat.send(text)} />
+            <ChatComposer ref={inputRef} placeholder={chat.placeholder} disabled={blocked} sending={sending} onSend={(text) => void chat.send(text)} />
           </div>
         </section>
       ) : (

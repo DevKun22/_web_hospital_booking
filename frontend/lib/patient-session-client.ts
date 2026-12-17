@@ -5,6 +5,16 @@ import { PatientApiError, patientApiRequest } from "@/lib/patient-portal-api";
 import type { PatientUser } from "@/lib/patient-portal-types";
 
 export const patientSessionQueryKey = ["patient-session"] as const;
+export const PATIENT_SESSION_CHANGE_KEY = "hospital-patient-session-changed";
+
+/** Nhắc các tab kiểm tra lại cookie sau một lần đăng nhập hoặc đăng xuất. */
+export function notifyPatientSessionChanged() {
+  try {
+    window.localStorage.setItem(PATIENT_SESSION_CHANGE_KEY, `${Date.now()}-${Math.random()}`);
+  } catch {
+    // Tab khác vẫn kiểm tra lại khi được đưa ra trước.
+  }
+}
 
 export const PATIENT_APPOINTMENTS_PATH = "/tai-khoan/lich-hen";
 export const PATIENT_LOGIN_LOOKUP_HREF = `/tai-khoan/dang-nhap?next=${PATIENT_APPOINTMENTS_PATH}`;
@@ -21,10 +31,10 @@ export function usePatientLookupLink() {
   return patientLookupLink(query.data);
 }
 
-export async function loadOptionalPatientSession(): Promise<PatientUser | null> {
+export async function loadOptionalPatientSession({ signal }: { signal?: AbortSignal } = {}): Promise<PatientUser | null> {
   try {
     // Khách trả `data: null` (200); 401 cũ vẫn được coi là chưa đăng nhập để tương thích.
-    return (await patientApiRequest<PatientUser | null>("/phien")).data ?? null;
+    return (await patientApiRequest<PatientUser | null>("/phien", { signal })).data ?? null;
   } catch (error) {
     if (error instanceof PatientApiError && error.status === 401) return null;
     throw error;

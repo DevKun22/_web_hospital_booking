@@ -19,7 +19,7 @@ import { validateDetailFields, validateOtp, validateSchedule, validateService } 
 import { portalApi } from "@/features/portal/api";
 import { portalKeys } from "@/features/portal/keys";
 import type { PatientDependent } from "@/lib/patient-portal-types";
-import { loadOptionalPatientSession, patientSessionQueryKey } from "@/lib/patient-session-client";
+import { loadOptionalPatientSession, notifyPatientSessionChanged, patientSessionQueryKey } from "@/lib/patient-session-client";
 import { usePublicAvailableSlots } from "@/lib/public-slots-query";
 import { usePublicCapabilities } from "@/lib/public-capabilities-query";
 import { queryKeys } from "@/lib/query-keys";
@@ -313,7 +313,11 @@ export function useBookingFlow(catalog: BookingCatalog) {
     try {
       const { appointment, user } = await verifyAppointmentOtp(pending.appointmentId, state.otp);
       // Máy chủ đã đăng nhập cổng người khám bằng cookie: cập nhật phiên để nút "Xem lịch của tôi" vào thẳng cổng.
-      if (user) queryClient.setQueryData(patientSessionQueryKey, user);
+      if (user) {
+        await queryClient.cancelQueries({ queryKey: patientSessionQueryKey });
+        queryClient.setQueryData(patientSessionQueryKey, user);
+        notifyPatientSessionChanged();
+      }
       clearPendingAppointment();
       dispatch({ type: "verified", appointment, notice: "" });
       void refreshSlots();
