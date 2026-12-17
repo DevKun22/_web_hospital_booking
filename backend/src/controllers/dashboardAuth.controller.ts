@@ -4,6 +4,7 @@ import DashboardAuthService, { MOBILE_DASHBOARD_ROLES } from "../services/dashbo
 import AuthSessionService from "../services/authSession.service.js";
 import { AppError } from "../utils/appError.js";
 import { getClientIp } from "../utils/clientIp.js";
+import PolicyService from "../services/policy.service.js";
 import { getRuntimeConfig } from "../config/runtimeConfig.js";
 
 type CookieSameSite = "strict" | "lax" | "none";
@@ -25,31 +26,27 @@ const dashboardCookieOptions = {
   path: "/",
 };
 
-const ACCESS_COOKIE_MAX_AGE =
-  getRuntimeConfig().dashboardAuth.accessCookieMaxAgeSeconds * 1000;
-const REFRESH_COOKIE_MAX_AGE =
-  getRuntimeConfig().dashboardAuth.refreshTokenDays * 24 * 60 * 60 * 1000;
-
 const getRequestMeta = (req: Request) => ({
   ipAddress: getClientIp(req),
   userAgent: req.headers["user-agent"],
 });
 
-const setDashboardAuthCookies = (
+const setDashboardAuthCookies = async (
   res: Response,
   result: {
     accessToken: string;
     refreshToken: string;
   },
 ) => {
+  const policy = await PolicyService.get();
   res.cookie("dashboard_token", result.accessToken, {
     ...dashboardCookieOptions,
-    maxAge: ACCESS_COOKIE_MAX_AGE,
+    maxAge: policy.dashboardAccessCookieSeconds * 1000,
   });
 
   res.cookie("dashboard_refresh_token", result.refreshToken, {
     ...dashboardCookieOptions,
-    maxAge: REFRESH_COOKIE_MAX_AGE,
+    maxAge: policy.dashboardRefreshDays * 86_400_000,
   });
 };
 
@@ -89,7 +86,7 @@ export const verifyOtpHandler = async (
     getRequestMeta(req),
   );
 
-  setDashboardAuthCookies(res, result);
+  await setDashboardAuthCookies(res, result);
 
   return res.json({
     success: true,
@@ -121,7 +118,7 @@ export const refreshHandler = async (
       getRequestMeta(req),
     );
 
-    setDashboardAuthCookies(res, result);
+    await setDashboardAuthCookies(res, result);
 
     return res.json({
       success: true,

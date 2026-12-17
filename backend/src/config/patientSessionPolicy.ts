@@ -1,21 +1,21 @@
-import { getRuntimeConfig } from "./runtimeConfig.js";
+import { getPolicyDefaults, type Policy } from "./configurationPolicy.js";
 
 const MINUTE_MS = 60 * 1000;
 const HOUR_MS = 60 * MINUTE_MS;
 const DAY_MS = 24 * HOUR_MS;
 
-const sessionConfig = getRuntimeConfig().patientSession;
-
-export const patientSessionPolicy = {
+export const buildPatientSessionPolicy = (policy: Policy) => ({
   webAbsoluteMs:
-    sessionConfig.webSessionHours * HOUR_MS,
+    policy.patientWebSessionHours * HOUR_MS,
   mobileAbsoluteMs:
-    sessionConfig.mobileSessionDays * DAY_MS,
+    policy.patientMobileSessionDays * DAY_MS,
   webIdleMs:
-    sessionConfig.webIdleMinutes * MINUTE_MS,
+    policy.patientWebIdleMinutes * MINUTE_MS,
   activityTouchMs:
-    sessionConfig.activityTouchMinutes * MINUTE_MS,
-} as const;
+    Math.min(policy.patientActivityTouchMinutes, policy.patientWebIdleMinutes) * MINUTE_MS,
+});
+
+export const patientSessionPolicy = buildPatientSessionPolicy(getPolicyDefaults());
 
 export const isPatientWebPlatform = (platform?: string | null) =>
   platform?.trim().toLowerCase() === "web";
@@ -28,20 +28,21 @@ const isPatientMobilePlatform = (platform?: string | null) =>
 export const getPatientAbsoluteExpiry = (
   platform: string | null | undefined,
   startedAt = new Date(),
+  policy = patientSessionPolicy,
 ) =>
   new Date(
     startedAt.getTime() +
       (isPatientMobilePlatform(platform)
-        ? patientSessionPolicy.mobileAbsoluteMs
-        : patientSessionPolicy.webAbsoluteMs),
+        ? policy.mobileAbsoluteMs
+        : policy.webAbsoluteMs),
   );
 
 export const getEffectivePatientExpiry = (input: {
   platform?: string | null;
   createdAt: Date;
   storedExpiresAt: Date;
-}) => {
-  const policyExpiry = getPatientAbsoluteExpiry(input.platform, input.createdAt);
+}, policy = patientSessionPolicy) => {
+  const policyExpiry = getPatientAbsoluteExpiry(input.platform, input.createdAt, policy);
   return policyExpiry < input.storedExpiresAt
     ? policyExpiry
     : input.storedExpiresAt;

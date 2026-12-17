@@ -1,16 +1,14 @@
 "use client";
 
 import { useMemo, useState } from "react";
+import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { DsButton, DsInput, DsNotice, DsPageHeader, DsPanel, DsTabs, DsToolbar, DsLoading, useActionToast, useConfirm } from "@/components/ds";
-import { PolicyPanel } from "@/components/dashboard/policy-panel";
+import { DsButton, DsInput, DsNotice, DsPageHeader, DsPanel, DsToolbar, DsLoading, useActionToast, useConfirm } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { dashboardRoleLabels } from "@/lib/dashboard-navigation";
 import type { DashboardRole } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
-
-// Phân quyền và chính sách: ma trận quyền theo vai trò (sửa nhiều ô rồi lưu một lần, thanh lưu hiện số thay đổi) và tham số chính sách đặt lịch.
 
 type PermissionRow = {
   code: string;
@@ -30,7 +28,6 @@ export default function DashboardPermissionsPage() {
   const matrixQuery = useQuery({ queryKey, queryFn: () => apiRequest<Matrix>("/dashboard/rbac"), staleTime: 0 });
   // Chỉ lưu các dòng người dùng đã sửa; dòng chưa sửa lấy từ máy chủ.
   const [edits, setEdits] = useState<Record<string, DashboardRole[]>>({});
-  const [view, setView] = useState("matrix");
   const [search, setSearch] = useState("");
   const confirm = useConfirm();
   const [notice, setNotice] = useState("");
@@ -94,111 +91,94 @@ export default function DashboardPermissionsPage() {
   return (
     <>
       <DsPageHeader
-        title="Phân quyền và chính sách"
+        title="Phân quyền theo vai trò"
         description="Bật hoặc tắt quyền cho từng vai trò. Ô xám là quyền cố định hoặc vai trò không đủ điều kiện nhận quyền đó (ví dụ chỉ bác sĩ được kê đơn)."
+        actions={<Link className="ds-btn" href="/dashboard/system-configuration">Cấu hình hệ thống</Link>}
       />
       <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
         {matrixQuery.error ? <DsNotice tone="bad">{matrixQuery.error instanceof Error ? matrixQuery.error.message : "Không tải được phân quyền"}</DsNotice> : null}
       </div>
 
-      <DsPanel flush>
-        <DsTabs
-          label="Phân quyền hoặc chính sách"
-          items={[
-            { id: "matrix", label: "Phân quyền theo vai trò" },
-            { id: "policy", label: "Chính sách đặt lịch" },
-          ]}
-          value={view}
-          onChange={setView}
-        />
-      </DsPanel>
-
       <div style={{ marginTop: 16, display: "grid", gap: 16 }}>
-        {view === "policy" ? <PolicyPanel /> : null}
+        <DsPanel flush>
+          <DsToolbar>
+            <div style={{ minWidth: 180, flex: "1 1 260px" }}>
+              <DsInput aria-label="Tìm quyền" value={search} placeholder="Gõ tên quyền, mã quyền hoặc nhóm để lọc" onChange={(event) => setSearch(event.target.value)} />
+            </div>
+            <DsButton onClick={() => void matrixQuery.refetch()}>
+              <RefreshCw aria-hidden="true" className={matrixQuery.isFetching ? "animate-spin" : undefined} />
+              Làm mới
+            </DsButton>
+            <DsButton disabled={resetMutation.isPending} onClick={() => void askReset()}>
+                Mặc định
+              </DsButton>
+          </DsToolbar>
+          {matrixQuery.isLoading ? <DsLoading label="Đang tải phân quyền..." /> : null}
+        </DsPanel>
 
-        {view === "matrix" ? (
-          <>
-            <DsPanel flush>
-              <DsToolbar>
-                <div style={{ minWidth: 180, flex: "1 1 260px" }}>
-                  <DsInput aria-label="Tìm quyền" value={search} placeholder="Gõ tên quyền, mã quyền hoặc nhóm để lọc" onChange={(event) => setSearch(event.target.value)} />
-                </div>
-                <DsButton onClick={() => void matrixQuery.refetch()}>
-                  <RefreshCw aria-hidden="true" className={matrixQuery.isFetching ? "animate-spin" : undefined} />
-                  Làm mới
-                </DsButton>
-                <DsButton disabled={resetMutation.isPending} onClick={() => void askReset()}>
-                    Mặc định
-                  </DsButton>
-              </DsToolbar>
-              {matrixQuery.isLoading ? <DsLoading label="Đang tải phân quyền..." /> : null}
-            </DsPanel>
-
-            {matrixQuery.data
-              ? groups.map(([group, items]) => (
-                  <DsPanel key={group} title={group} flush>
-                    <div className="ds-table-wrap">
-                      <table className="ds-table">
-                        <caption className="sr-only">{`Quyền nhóm ${group}`}</caption>
-                        <thead>
-                          <tr>
-                            <th scope="col">Quyền</th>
-                            {matrixQuery.data.roles.map((role) => (
-                              <th key={role} scope="col" style={{ textAlign: "center", width: 112 }}>
-                                {dashboardRoleLabels[role]}
-                              </th>
-                            ))}
-                          </tr>
-                        </thead>
-                        <tbody>
-                          {items.map((row) => (
-                            <tr key={row.code}>
-                              <td>
-                                <strong>{row.label}</strong>
-                                <div className="ds-mono" style={{ color: "var(--ds-muted)", fontSize: 12 }}>
-                                  {row.code}
-                                </div>
+        {matrixQuery.data
+          ? groups.map(([group, items]) => (
+              <DsPanel key={group} title={group} flush>
+                <div className="ds-table-wrap">
+                  <table className="ds-table">
+                    <caption className="sr-only">{`Quyền nhóm ${group}`}</caption>
+                    <thead>
+                      <tr>
+                        <th scope="col">Quyền</th>
+                        {matrixQuery.data.roles.map((role) => (
+                          <th key={role} scope="col" style={{ textAlign: "center", width: 112 }}>
+                            {dashboardRoleLabels[role]}
+                          </th>
+                        ))}
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {items.map((row) => (
+                        <tr key={row.code}>
+                          <td>
+                            <strong>{row.label}</strong>
+                            <div className="ds-mono" style={{ color: "var(--ds-muted)", fontSize: 12 }}>
+                              {row.code}
+                            </div>
+                          </td>
+                          {matrixQuery.data.roles.map((role) => {
+                            const eligible = row.eligibleRoles.includes(role);
+                            const fixed = row.fixedRoles.includes(role);
+                            const checked = rolesOf(row).includes(role);
+                            const changed = edits[row.code] !== undefined && checked !== row.roles.includes(role);
+                            return (
+                              <td key={role} style={{ textAlign: "center", background: changed ? "var(--ds-warn-soft)" : undefined }}>
+                                <input
+                                  type="checkbox"
+                                  aria-label={`${row.label}: ${dashboardRoleLabels[role]}`}
+                                  checked={checked}
+                                  disabled={!eligible || fixed}
+                                  onChange={() => toggle(row, role)}
+                                  style={{ width: 16, height: 16, accentColor: "var(--ds-accent)", cursor: !eligible || fixed ? "not-allowed" : "pointer", opacity: !eligible || fixed ? 0.4 : 1 }}
+                                />
                               </td>
-                              {matrixQuery.data.roles.map((role) => {
-                                const eligible = row.eligibleRoles.includes(role);
-                                const fixed = row.fixedRoles.includes(role);
-                                const checked = rolesOf(row).includes(role);
-                                const changed = edits[row.code] !== undefined && checked !== row.roles.includes(role);
-                                return (
-                                  <td key={role} style={{ textAlign: "center", background: changed ? "var(--ds-warn-soft)" : undefined }}>
-                                    <input
-                                      type="checkbox"
-                                      aria-label={`${row.label}: ${dashboardRoleLabels[role]}`}
-                                      checked={checked}
-                                      disabled={!eligible || fixed}
-                                      onChange={() => toggle(row, role)}
-                                      style={{ width: 16, height: 16, accentColor: "var(--ds-accent)", cursor: !eligible || fixed ? "not-allowed" : "pointer", opacity: !eligible || fixed ? 0.4 : 1 }}
-                                    />
-                                  </td>
-                                );
-                              })}
-                            </tr>
-                          ))}
-                        </tbody>
-                      </table>
-                    </div>
-                  </DsPanel>
-                ))
-              : null}
-            {matrixQuery.data && groups.length === 0 ? <DsNotice tone="info">Không có quyền nào khớp với từ khóa.</DsNotice> : null}
+                            );
+                          })}
+                        </tr>
+                      ))}
+                    </tbody>
+                  </table>
+                </div>
+              </DsPanel>
+            ))
+          : null}
+        {matrixQuery.data && groups.length === 0 ? <DsNotice tone="info">Không có quyền nào khớp với từ khóa.</DsNotice> : null}
 
-            {dirtyCodes.length > 0 ? (
-              <div className="ds-savebar" style={{ position: "sticky", bottom: 0, border: "1px solid var(--ds-line)", borderRadius: 8, background: "var(--ds-surface)" }}>
-                <span className="ds-savebar__msg">{dirtyCodes.length} quyền có thay đổi chưa lưu (ô nền vàng)</span>
-                <DsButton onClick={() => setEdits({})} disabled={saveMutation.isPending}>
-                  Hủy thay đổi
-                </DsButton>
-                <DsButton variant="primary" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
-                  {saveMutation.isPending ? "Đang lưu..." : `Lưu (${dirtyCodes.length})`}
-                </DsButton>
-              </div>
-            ) : null}
-          </>
+        {dirtyCodes.length > 0 ? (
+          <div className="ds-savebar" style={{ position: "sticky", bottom: 0, border: "1px solid var(--ds-line)", borderRadius: 8, background: "var(--ds-surface)" }}>
+            <span className="ds-savebar__msg">{dirtyCodes.length} quyền có thay đổi chưa lưu (ô nền vàng)</span>
+            <DsButton onClick={() => setEdits({})} disabled={saveMutation.isPending}>
+              Hủy thay đổi
+            </DsButton>
+            <DsButton variant="primary" disabled={saveMutation.isPending} onClick={() => saveMutation.mutate()}>
+              {saveMutation.isPending ? "Đang lưu..." : `Lưu (${dirtyCodes.length})`}
+            </DsButton>
+          </div>
         ) : null}
       </div>
     </>

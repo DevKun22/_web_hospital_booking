@@ -1,5 +1,6 @@
 import { randomUUID } from "crypto";
 import PatientPortalService from "../../patientPortal.service.js";
+import PolicyService from "../../policy.service.js";
 import { PATIENT_CANCEL_ALLOWED_STATUSES } from "../../appointment/appointment.shared.js";
 import { AppError } from "../../../utils/appError.js";
 import { getVietnamNowParts } from "../../../utils/time.js";
@@ -21,8 +22,6 @@ import type {
 // Mọi đọc/ghi đi qua PatientPortalService (cùng đường với cổng người khám): kiểm quyền sở hữu, trạng thái và mốc khóa hủy ở đó.
 // Không gọi AI ở đây và không gửi thông tin lịch hẹn cho AI.
 
-/** Thời gian chờ người dùng bấm xác nhận hủy. */
-const CONFIRMATION_TTL_MS = 5 * 60_000;
 const BOOKING_CODE = /\bBK\d{14}\b/i;
 const MAX_CARDS = 5;
 const CANCEL_REASON = "Người khám tự hủy qua trợ lý ảo Kun";
@@ -137,20 +136,21 @@ const narrowByReference = (items: PortalAppointment[], text: string, today: stri
   return narrowed;
 };
 
-const askConfirmation = (item: PortalAppointment, input: FlowInput, now: Date): AppointmentFlowResult => {
+const askConfirmation = async (item: PortalAppointment, input: FlowInput, now: Date): Promise<AppointmentFlowResult> => {
+  const { kunCancelConfirmationMinutes } = await PolicyService.get();
   const pending: PendingAction = {
     type: "CANCEL_APPOINTMENT",
     appointmentId: item.id,
     userId: input.actor!.userId,
     sessionId: input.session.id,
     nonce: randomUUID(),
-    expiresAt: new Date(now.getTime() + CONFIRMATION_TTL_MS).toISOString(),
+    expiresAt: new Date(now.getTime() + kunCancelConfirmationMinutes * 60_000).toISOString(),
   };
   return {
     personal: true,
     pendingAction: pending,
     output: output({
-      reply: `Quý khách muốn hủy ${describe(item)}? Thao tác này không hoàn tác được. Bấm "Xác nhận hủy lịch" trong 5 phút tới để hủy, hoặc "Không hủy nữa" để giữ lịch.`,
+      reply: `Quý khách muốn hủy ${describe(item)}? Thao tác này không hoàn tác được. Bấm "Xác nhận hủy lịch" trong ${kunCancelConfirmationMinutes} phút tới để hủy, hoặc "Không hủy nữa" để giữ lịch.`,
       intent: "APPOINTMENT_CANCEL",
       state: "AWAITING_CONFIRMATION",
       nextStep: "CONFIRM_ACTION",

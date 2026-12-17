@@ -267,6 +267,15 @@ export const dashboardNavItems: readonly DashboardNavItem[] = [
     group: "system",
   },
   {
+    key: "system-configuration",
+    href: "/dashboard/system-configuration",
+    label: "Cấu hình hệ thống",
+    description: "Tham số đặt lịch, xác thực và truy cập",
+    icon: Settings,
+    permissions: ["settings.view", "chatbot.view"],
+    group: "system",
+  },
+  {
     key: "permissions",
     href: "/dashboard/permissions",
     label: "Phân quyền",

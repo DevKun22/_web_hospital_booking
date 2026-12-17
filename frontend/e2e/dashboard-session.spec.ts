@@ -27,7 +27,7 @@ async function mockDashboard(page: Page) {
       return reply(200);
     }
     if (path === "/auth/dashboard/login") {
-      return reply(200, { challengeId: "test", otpTarget: "b@example.test", otpExpiresIn: 300 });
+      return reply(200, { challengeId: "test", otpTarget: "b@example.test", otpExpiresIn: 420, resendAfterSeconds: 90 });
     }
     if (path === "/auth/dashboard/verify-otp") {
       state.account = "B";
@@ -82,6 +82,7 @@ test("dashboard clears the previous account's inbox when signing in as another u
   await page.getByLabel("Email").fill("b@example.test");
   await page.locator("#login-password").fill("test-password");
   await page.getByRole("button", { name: "Tiếp tục" }).click();
+  await expect(page.getByRole("button", { name: /Gửi lại mã sau [7-9]\d giây/ })).toBeDisabled();
   await page.getByRole("textbox", { name: "Mã OTP 6 số" }).fill("123456");
   await page.getByRole("button", { name: "Vào dashboard" }).click();
   await expect(page).toHaveURL(/\/dashboard$/, { timeout: 30_000 });

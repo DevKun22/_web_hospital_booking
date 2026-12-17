@@ -1,49 +1,13 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
-import {
-  getAppointmentReminderLeadMinutes,
-  getBookingHoldMinutes,
-} from "../config/environment.js";
 import { AppError } from "../utils/appError.js";
+import { runWithConflictRetry } from "../utils/serializableRetry.js";
+import { getPolicyDefaults, POLICY_LIMITS, type Policy, type PolicyKey } from "../config/configurationPolicy.js";
+import AuditLogService from "./auditLog.service.js";
 
 const POLICY_KEY = "policy";
 const CACHE_TTL_MS = 15_000;
-
-// Khoảng cho phép của từng tham số; ngoài khoảng bị từ chối khi lưu và bị bỏ
-// qua (dùng mặc định) khi đọc, để cấu hình hỏng không làm sập đặt lịch.
-export const POLICY_LIMITS = {
-  bookingHoldMinutes: { min: 1, max: 60 },
-  reminderLeadMinutes: { min: 15, max: 1440 },
-  patientCancelCutoffHours: { min: 0, max: 72 },
-  noShowGraceMinutes: { min: 0, max: 240 },
-  // Giới hạn đặt lịch: lịch sắp tới đang hiệu lực mỗi tài khoản (có / không có hồ sơ người thân) và số lần hủy lịch đã xác nhận trong 24 giờ.
-  maxActiveAppointments: { min: 1, max: 20 },
-  maxActiveWithDependents: { min: 1, max: 50 },
-  cancelBurstLimit: { min: 1, max: 20 },
-  // Số lần người khám tự đổi giờ trên một lịch; 0 = tắt đổi giờ trực tuyến.
-  maxPatientReschedules: { min: 0, max: 5 },
-  // Khoảng đặt trực tuyến: số ngày đang mở (tính cả hôm nay, khung giờ tự sinh theo số này) và đặt trước tối thiểu.
-  bookingOpenDays: { min: 7, max: 60 },
-  bookingMinLeadMinutes: { min: 0, max: 1440 },
-} as const;
-
-type PolicyKey = keyof typeof POLICY_LIMITS;
-type Policy = Record<PolicyKey, number>;
-
-const getPolicyDefaults = (env: NodeJS.ProcessEnv = process.env): Policy => ({
-  bookingHoldMinutes: getBookingHoldMinutes(env),
-  reminderLeadMinutes: getAppointmentReminderLeadMinutes(env),
-  // Người khám không tự hủy trong 2 giờ trước giờ khám.
-  patientCancelCutoffHours: 2,
-  // 0 = tắt tự động đánh dấu vắng mặt.
-  noShowGraceMinutes: 0,
-  maxActiveAppointments: 5,
-  maxActiveWithDependents: 8,
-  cancelBurstLimit: 5,
-  maxPatientReschedules: 2,
-  bookingOpenDays: 14,
-  bookingMinLeadMinutes: 0,
-});
+const where = { scope_key: { scope: "SITE" as const, key: POLICY_KEY } };
 
 const isValid = (key: PolicyKey, value: unknown): value is number =>
   typeof value === "number" &&
@@ -66,25 +30,30 @@ const resolvePolicy = (
 };
 
 let cache: { policy: Policy; expiresAt: number } | null = null;
+let revision = 0;
+type AuditContext = Pick<Parameters<typeof AuditLogService.record>[0], "actor" | "ipAddress">;
 
 class PolicyService {
   invalidate() {
+    revision += 1;
     cache = null;
   }
 
   async get(): Promise<Policy> {
     if (cache && cache.expiresAt > Date.now()) return cache.policy;
+    const readRevision = revision;
 
     const setting = await prisma.appSetting.findUnique({
-      where: { scope_key: { scope: "SITE", key: POLICY_KEY } },
+      where,
       select: { value: true, isActive: true },
     });
     const policy = resolvePolicy(setting?.isActive ? setting.value : undefined);
+    if (readRevision !== revision) return this.get();
     cache = { policy, expiresAt: Date.now() + CACHE_TTL_MS };
     return policy;
   }
 
-  async update(input: Partial<Policy>) {
+  async update(input: Partial<Policy>, context?: AuditContext) {
     for (const [key, value] of Object.entries(input)) {
       if (!(key in POLICY_LIMITS)) {
         throw new AppError(`Tham số không tồn tại: ${key}`, 400, "POLICY_UNKNOWN_KEY");
@@ -99,19 +68,41 @@ class PolicyService {
       }
     }
 
-    const next = { ...(await this.get()), ...input };
-    const value = next as unknown as Prisma.InputJsonValue;
-    await prisma.appSetting.upsert({
-      where: { scope_key: { scope: "SITE", key: POLICY_KEY } },
-      create: { scope: "SITE", key: POLICY_KEY, value, description: "Tham số chính sách đặt lịch" },
-      update: { value, isActive: true },
-    });
+    if (!Object.keys(input).length) return this.get();
+
+    await runWithConflictRetry(() => prisma.$transaction(async (tx) => {
+      const existing = await tx.appSetting.findUnique({ where });
+      const stored = existing?.isActive && existing.value && typeof existing.value === "object" && !Array.isArray(existing.value)
+        ? existing.value
+        : {};
+      const value: Prisma.InputJsonValue = { ...stored, ...input };
+      await tx.appSetting.upsert({
+        where,
+        create: { scope: "SITE", key: POLICY_KEY, value, description: "Tham số cấu hình hệ thống" },
+        update: { value, isActive: true },
+      });
+      if (context) await AuditLogService.record({
+        ...context,
+        action: "SYSTEM_CONFIGURATION_UPDATED",
+        targetType: "APP_SETTING",
+        targetId: POLICY_KEY,
+        meta: { changed: Object.keys(input) },
+      }, tx);
+    }, { isolationLevel: "Serializable" }));
     this.invalidate();
     return this.get();
   }
 
-  async reset() {
-    await prisma.appSetting.deleteMany({ where: { scope: "SITE", key: POLICY_KEY } });
+  async reset(context?: AuditContext) {
+    await runWithConflictRetry(() => prisma.$transaction(async (tx) => {
+      await tx.appSetting.deleteMany({ where: { scope: "SITE", key: POLICY_KEY } });
+      if (context) await AuditLogService.record({
+        ...context,
+        action: "SYSTEM_CONFIGURATION_RESET",
+        targetType: "APP_SETTING",
+        targetId: POLICY_KEY,
+      }, tx);
+    }, { isolationLevel: "Serializable" }));
     this.invalidate();
     return this.get();
   }

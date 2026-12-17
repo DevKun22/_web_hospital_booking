@@ -1,13 +1,12 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
+import { useMemo, useState } from "react";
+import Link from "next/link";
 import { ChatbotKnowledgePanel } from "@/components/dashboard/chatbot-knowledge-panel";
 import {
   DsButton,
   DsDataTable,
   DsEmptyState,
-  DsField,
   DsInput,
   DsKeyValue,
   DsNotice,
@@ -21,51 +20,31 @@ import {
   DsToolbar,
   type DsColumn,
   DsLoading,
-  useActionToast,
 } from "@/components/ds";
-import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   useDashboardChatbotLogs,
   useDashboardChatbotOverview,
   useDashboardChatbotSession,
   useDashboardChatbotSessions,
-  useDashboardChatbotSettings,
 } from "@/lib/dashboard-chatbot-query";
 import { formatVietnamDateTime } from "@/lib/date";
 import { can } from "@/lib/permissions";
-import { queryKeys } from "@/lib/query-keys";
-import type { ChatbotLog, ChatbotRuntimeValue, ChatbotSession, ChatbotSessionDetail, ChatbotSettings, Pagination } from "@/lib/types";
+import type { ChatbotLog, ChatbotSession, ChatbotSessionDetail, Pagination } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 // Trợ lý tư vấn: bốn góc nhìn bằng tab (tổng quan, phiên, nhật ký, cấu hình). Ở tab Phiên, chọn một phiên thì khung chi tiết
 // mở cạnh danh sách. Ô tìm gõ là lọc.
 
 type TabKey = "overview" | "sessions" | "logs" | "settings";
-type SettingsForm = ChatbotRuntimeValue;
 
 const emptyPagination: Pagination = { page: 1, limit: 20, total: 0, totalPages: 1 };
-
-const defaultSettings: SettingsForm = {
-  aiEnabled: true,
-  fallbackEnabled: true,
-  faqEnabled: true,
-  model: "gemini-flash-lite-latest",
-  maxSuggestedActions: 3,
-  sessionExpiresDays: 7,
-};
 
 const tabs: { id: TabKey; label: string }[] = [
   { id: "overview", label: "Tổng quan" },
   { id: "sessions", label: "Phiên" },
   { id: "logs", label: "Nhật ký" },
   { id: "settings", label: "Cấu hình" },
-];
-
-/** Mô hình Gemini cho phép chọn: bí danh -latest không bị ngừng cấp như tên phiên bản cố định (gemini-2.5-flash đã ngừng với khóa mới). */
-const MODEL_OPTIONS = [
-  { value: "gemini-flash-lite-latest", label: "Flash-Lite (nhanh, tiết kiệm, khuyên dùng)" },
-  { value: "gemini-flash-latest", label: "Flash (mạnh hơn, chậm hơn)" },
 ];
 
 const formatDateTime = (value?: string | null) => (value ? formatVietnamDateTime(value) : "-");
@@ -115,12 +94,9 @@ function Pager({ pagination, onPage, unit }: { pagination: Pagination; onPage: (
 
 export default function ChatbotPage() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const canView = can(user, "chatbot.view");
   const canAdmin = can(user, "chatbot.config");
   const [activeTab, setActiveTab] = useState<TabKey>("overview");
-  const [settingsActive, setSettingsActive] = useState(true);
-  const [settingsForm, setSettingsForm] = useState<SettingsForm>(defaultSettings);
   const [sessionSearch, setSessionSearch] = useState("");
   const [sessionStatus, setSessionStatus] = useState("");
   const [sessionPage, setSessionPage] = useState(1);
@@ -128,10 +104,6 @@ export default function ChatbotPage() {
   const [logSearch, setLogSearch] = useState("");
   const [logIntent, setLogIntent] = useState("");
   const [logPage, setLogPage] = useState(1);
-  const [saving, setSaving] = useState(false);
-  const [error, setError] = useState("");
-  const [notice, setNotice] = useState("");
-  const settingsFormInitializedRef = useRef(false);
 
   // Gõ đến đâu lọc đến đó (chờ ngừng gõ một chút rồi mới gọi máy chủ).
   const appliedSessionSearch = useDebouncedValue(sessionSearch.trim());
@@ -142,58 +114,20 @@ export default function ChatbotPage() {
   const logQuery = useMemo(() => ({ search: appliedLogSearch || undefined, intent: appliedLogIntent || undefined, page: logPage, limit: 20 }), [appliedLogIntent, appliedLogSearch, logPage]);
 
   const overviewQuery = useDashboardChatbotOverview({}, canView && activeTab === "overview");
-  const settingsQuery = useDashboardChatbotSettings(canView && activeTab === "settings");
   const sessionsQuery = useDashboardChatbotSessions(sessionQuery, canView && activeTab === "sessions");
   const logsQuery = useDashboardChatbotLogs(logQuery, canView && activeTab === "logs");
   const selectedSessionQuery = useDashboardChatbotSession(selectedSessionId);
   const overview = overviewQuery.data;
-  const settings = settingsQuery.data;
   const sessions = sessionsQuery.data?.items ?? [];
   const sessionPagination = sessionsQuery.data?.pagination ?? emptyPagination;
   const selectedSession = selectedSessionQuery.data ?? null;
   const logs = logsQuery.data?.items ?? [];
   const logPagination = logsQuery.data?.pagination ?? emptyPagination;
-  const activeQuery = activeTab === "overview" ? overviewQuery : activeTab === "settings" ? settingsQuery : activeTab === "sessions" ? sessionsQuery : logsQuery;
-  const queryFailure = activeQuery.error || selectedSessionQuery.error;
+  const activeQuery = activeTab === "overview" ? overviewQuery : activeTab === "sessions" ? sessionsQuery : activeTab === "logs" ? logsQuery : undefined;
+  const queryFailure = activeQuery?.error || selectedSessionQuery.error;
   const queryError = queryFailure instanceof Error ? queryFailure.message : queryFailure ? "Không tải được dữ liệu trợ lý tư vấn" : "";
 
-  useEffect(() => {
-    if (!settingsQuery.data || settingsFormInitializedRef.current) return;
-    const timeoutId = window.setTimeout(() => {
-      settingsFormInitializedRef.current = true;
-      setSettingsActive(settingsQuery.data.isActive);
-      setSettingsForm(settingsQuery.data.value);
-    }, 0);
-    return () => window.clearTimeout(timeoutId);
-  }, [settingsQuery.data]);
-
-  // Kết quả thao tác hiện thành thông báo nổi ở góc trên phải; lỗi tải dữ liệu vẫn hiện trong trang vì cần giữ lại.
-  useActionToast({ notice, error, clear: () => { setNotice(""); setError(""); } });
-
-  const saveSettings = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!canAdmin) return;
-    setSaving(true);
-    setError("");
-    setNotice("");
-    try {
-      const result = await apiRequest<ChatbotSettings>("/dashboard/chatbot/settings", { method: "PATCH", body: { isActive: settingsActive, ...settingsForm } });
-      setSettingsActive(result.isActive);
-      setSettingsForm(result.value);
-      queryClient.setQueryData(queryKeys.dashboardChatbotSettings, result);
-      await queryClient.invalidateQueries({ queryKey: queryKeys.dashboardChatbotSettings });
-      await queryClient.invalidateQueries({ queryKey: queryKeys.publicChatbotSettings });
-      setNotice("Đã cập nhật cấu hình trợ lý tư vấn");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không cập nhật được cấu hình trợ lý tư vấn");
-    } finally {
-      setSaving(false);
-    }
-  };
-
   const openSession = (item: { id: string }) => {
-    setError("");
-    setNotice("");
     setSelectedSessionId(item.id);
     setActiveTab("sessions");
   };
@@ -447,55 +381,6 @@ export default function ChatbotPage() {
     </DsPanel>
   );
 
-  const toggle = (checked: boolean, onChange: (next: boolean) => void, title: string, hint?: string) => (
-    <label className="ds-check" style={{ cursor: canAdmin ? "pointer" : "default" }}>
-      <input type="checkbox" checked={checked} disabled={!canAdmin} onChange={(event) => onChange(event.target.checked)} style={{ marginTop: 3 }} />
-      <span>
-        <strong>{title}</strong>
-        {hint ? <small style={{ display: "block", color: "var(--ds-muted)" }}>{hint}</small> : null}
-      </span>
-    </label>
-  );
-
-  const settingsView = (
-    <DsPanel title="Cấu hình vận hành">
-      <form onSubmit={saveSettings} style={{ display: "grid", gap: 14, maxWidth: 720 }} aria-label="Cấu hình trợ lý tư vấn">
-        <p className="ds-hint" style={{ margin: 0 }}>
-          Nhân viên tiếp nhận được xem; chỉ quản trị viên được cập nhật cấu hình. Cập nhật lần cuối {formatDateTime(settings?.updatedAt)}.
-        </p>
-        {toggle(settingsActive, setSettingsActive, "Bật trợ lý tư vấn trên trang người dùng", "Tắt sẽ ẩn cửa sổ trò chuyện ở trang người dùng.")}
-        {toggle(settingsForm.aiEnabled, (next) => setSettingsForm((current) => ({ ...current, aiEnabled: next })), "Bật trí tuệ nhân tạo")}
-        {toggle(settingsForm.faqEnabled, (next) => setSettingsForm((current) => ({ ...current, faqEnabled: next })), "Bật kho tri thức", "Kun tra cứu hỏi đáp, chuyên khoa, bác sĩ, gói khám, chính sách và bài viết kiến thức để trả lời.")}
-        {toggle(settingsForm.fallbackEnabled, (next) => setSettingsForm((current) => ({ ...current, fallbackEnabled: next })), "Dùng câu trả lời dự phòng khi có lỗi")}
-        <div className="ds-grid-fields">
-          <DsField label="Mô hình xử lý" htmlFor="cb-model" hint="Bí danh -latest tự trỏ về bản hiện hành nên không bị Google ngừng cấp như tên phiên bản cố định">
-            <DsSelect id="cb-model" value={settingsForm.model} disabled={!canAdmin} onChange={(event) => setSettingsForm((current) => ({ ...current, model: event.target.value }))}>
-              {MODEL_OPTIONS.map((option) => (
-                <option key={option.value} value={option.value}>
-                  {option.label}
-                </option>
-              ))}
-              {MODEL_OPTIONS.some((option) => option.value === settingsForm.model) ? null : <option value={settingsForm.model}>{settingsForm.model} (đang dùng, tùy chỉnh)</option>}
-            </DsSelect>
-          </DsField>
-          <DsField label="Số hành động gợi ý" htmlFor="cb-actions" hint="1 đến 6">
-            <DsInput id="cb-actions" type="number" min={1} max={6} value={settingsForm.maxSuggestedActions} disabled={!canAdmin} onChange={(event) => setSettingsForm((current) => ({ ...current, maxSuggestedActions: Number(event.target.value) }))} />
-          </DsField>
-          <DsField label="Ngày hết hạn phiên" htmlFor="cb-expire" hint="1 đến 30">
-            <DsInput id="cb-expire" type="number" min={1} max={30} value={settingsForm.sessionExpiresDays} disabled={!canAdmin} onChange={(event) => setSettingsForm((current) => ({ ...current, sessionExpiresDays: Number(event.target.value) }))} />
-          </DsField>
-        </div>
-        {canAdmin ? (
-          <div>
-            <DsButton type="submit" variant="primary" disabled={saving}>
-              {saving ? "Đang lưu..." : "Lưu cấu hình"}
-            </DsButton>
-          </div>
-        ) : null}
-      </form>
-    </DsPanel>
-  );
-
   return (
     <>
       <DsPageHeader title="Trợ lý tư vấn" description="Theo dõi hội thoại và cấu hình trí tuệ nhân tạo. Câu hỏi thường gặp được quản lý chung tại Cấu hình website." />
@@ -509,7 +394,14 @@ export default function ChatbotPage() {
         {activeTab === "overview" ? (overviewQuery.isLoading ? <DsLoading label="Đang tải dữ liệu trợ lý tư vấn..." /> : overviewView) : null}
         {activeTab === "sessions" ? <DsSplit list={sessionList} pane={sessionPane} /> : null}
         {activeTab === "logs" ? logsView : null}
-        {activeTab === "settings" ? (settingsQuery.isLoading ? <DsLoading label="Đang tải cấu hình..." /> : <div style={{ display: "grid", gap: 16 }}>{settingsView}<ChatbotKnowledgePanel canSync={canAdmin} /></div>) : null}
+        {activeTab === "settings" ? (
+          <div className="grid gap-4">
+            <DsPanel title="Cấu hình vận hành">
+              <Link className="ds-btn" href="/dashboard/system-configuration#cau-hinh-kun">Mở cấu hình Kun</Link>
+            </DsPanel>
+            <ChatbotKnowledgePanel canSync={canAdmin} />
+          </div>
+        ) : null}
       </div>
     </>
   );

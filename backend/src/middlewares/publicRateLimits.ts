@@ -1,10 +1,24 @@
 import { getClientIp } from "../utils/clientIp.js";
+import PolicyService from "../services/policy.service.js";
+import type { PolicyKey } from "../config/configurationPolicy.js";
 import { rateLimit } from "./rateLimit.middleware.js";
 
 // Chính sách giới hạn cho các endpoint công khai tốn tài nguyên. Các endpoint
 // OTP và đăng nhập đã có giới hạn riêng trong AuthOtpService / dashboardLoginSecurity.
 
 const MINUTE_MS = 60_000;
+
+const resolveLimit = (maxKey: PolicyKey, window: PolicyKey | number, fallbackKey?: PolicyKey) => async () => {
+  const policy = await PolicyService.get();
+  const max = policy[maxKey];
+  return {
+    windowMs: (typeof window === "number" ? window : policy[window]) * MINUTE_MS,
+    max,
+    degraded: fallbackKey
+      ? { mode: "enforce" as const, max: Math.min(policy[fallbackKey], max) }
+      : { mode: "allow" as const },
+  };
+};
 
 const bodyEmail = (body: unknown) => {
   const value = (body as { patientEmail?: unknown } | undefined)?.patientEmail;
@@ -23,9 +37,7 @@ export const bookingCreateLimiterKey = (req: { patient?: { userId?: string } | u
 
 export const bookingCreateIpLimiter = rateLimit({
   name: "booking-create-ip",
-  windowMs: 10 * MINUTE_MS,
-  max: 30,
-  degraded: { mode: "enforce", max: 15 },
+  resolve: resolveLimit("bookingRequestsPerActor", "bookingRequestWindowMinutes", "bookingRequestsPerActorFallback"),
   failureMode: "deny",
   key: (req) => bookingCreateLimiterKey(req),
   message: "Có quá nhiều yêu cầu đặt lịch từ mạng của bạn. Vui lòng thử lại sau ít phút.",
@@ -33,9 +45,7 @@ export const bookingCreateIpLimiter = rateLimit({
 
 export const bookingCreateEmailLimiter = rateLimit({
   name: "booking-create-email",
-  windowMs: 10 * MINUTE_MS,
-  max: 10,
-  degraded: { mode: "enforce", max: 6 },
+  resolve: resolveLimit("bookingRequestsPerEmail", "bookingRequestWindowMinutes", "bookingRequestsPerEmailFallback"),
   failureMode: "deny",
   key: (req) => bodyEmail(req.body),
   message: "Có quá nhiều yêu cầu đặt lịch với email này. Vui lòng thử lại sau ít phút.",
@@ -43,18 +53,14 @@ export const bookingCreateEmailLimiter = rateLimit({
 
 export const searchLimiter = rateLimit({
   name: "search",
-  windowMs: MINUTE_MS,
-  max: 60,
-  degraded: { mode: "allow" },
+  resolve: resolveLimit("searchRequestsPerMinute", 1),
   key: (req) => getClientIp(req),
 });
 
 // Chatbot gọi mô hình AI có chi phí, giới hạn chặt hơn tìm kiếm.
 export const chatbotMessageLimiter = rateLimit({
   name: "chatbot-message",
-  windowMs: MINUTE_MS,
-  max: 30,
-  degraded: { mode: "enforce", max: 10 },
+  resolve: resolveLimit("chatRequestsPerMinute", 1, "chatRequestsFallback"),
   failureMode: "deny",
   key: (req) => (req.patient?.userId ? `user:${req.patient.userId}` : getClientIp(req)),
 });
@@ -69,9 +75,7 @@ export const chatbotSessionKey = (req: { body?: unknown }) => {
 // và có trần mỗi ngày. Tin đầu tiên chưa có sessionId nên chỉ chịu giới hạn theo IP.
 export const chatbotSessionBurstLimiter = rateLimit({
   name: "chatbot-session-burst",
-  windowMs: MINUTE_MS,
-  max: 12,
-  degraded: { mode: "enforce", max: 6 },
+  resolve: resolveLimit("chatSessionRequestsPerMinute", 1, "chatSessionMinuteFallback"),
   failureMode: "deny",
   key: chatbotSessionKey,
   message: "Bạn nhắn hơi nhanh, đợi một lát rồi hỏi tiếp nhé.",
@@ -79,9 +83,7 @@ export const chatbotSessionBurstLimiter = rateLimit({
 
 export const chatbotSessionDailyLimiter = rateLimit({
   name: "chatbot-session-daily",
-  windowMs: 24 * 60 * MINUTE_MS,
-  max: 300,
-  degraded: { mode: "enforce", max: 150 },
+  resolve: resolveLimit("chatSessionRequestsPerDay", 24 * 60, "chatSessionDayFallback"),
   failureMode: "deny",
   key: chatbotSessionKey,
   message: "Phiên trò chuyện này đã đạt giới hạn trong ngày. Bạn thử lại vào ngày mai hoặc nhờ nhân viên hỗ trợ nhé.",

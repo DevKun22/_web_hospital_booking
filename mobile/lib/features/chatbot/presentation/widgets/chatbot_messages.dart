@@ -188,7 +188,7 @@ class _ChatbotTypingIndicatorState extends State<ChatbotTypingIndicator> {
   );
 }
 
-/// Kun đã hỏi xác nhận hủy lịch: nói rõ còn hiệu lực đến mấy giờ (máy chủ cho 5 phút), hết hạn thì bấm xác nhận sẽ bị từ chối.
+/// Hiển thị thời điểm hết hạn xác nhận hủy lịch do máy chủ trả về.
 class ChatbotConfirmDeadline extends StatelessWidget {
   const ChatbotConfirmDeadline({super.key, required this.expiresAt});
 

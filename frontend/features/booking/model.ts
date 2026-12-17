@@ -47,6 +47,7 @@ export type PendingAppointment = {
   otpDeliveryStatus?: "PENDING" | "SENT" | "FAILED";
   debugOtp?: string;
   expiresIn: number;
+  resendAfterSeconds?: number;
   holdExpiresAt?: string | null;
   holdReleaseToken?: string;
   // Lựa chọn tại thời điểm giữ chỗ, để khôi phục phiếu tóm tắt sau khi tải lại trang.

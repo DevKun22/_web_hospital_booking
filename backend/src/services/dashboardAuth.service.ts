@@ -1,7 +1,7 @@
 import { maskContact } from "../utils/maskContact.js";
-import type { SignOptions } from "jsonwebtoken";
 import { prisma } from "../config/prisma.js";
 import AuthOtpService from "./authOtp.service.js";
+import PolicyService from "./policy.service.js";
 import { generateDashboardAccessToken } from "../utils/jwt.js";
 import { AppError } from "../utils/appError.js";
 import type { OtpPurpose, Role } from "../../generated/prisma/enums.js";
@@ -17,7 +17,6 @@ import {
   DUMMY_PASSWORD_HASH,
   hashPassword,
 } from "../utils/password.js";
-import { getRuntimeConfig } from "../config/runtimeConfig.js";
 
 const DASHBOARD_ROLES: Role[] = [...STAFF_ROLES];
 
@@ -29,12 +28,6 @@ const assertRoleAllowed = (role: Role, allowed?: readonly Role[]) => {
     throw new AppError("Vai trò này chưa dùng được trên ứng dụng di động", 403, "ROLE_NOT_ALLOWED_ON_MOBILE");
   }
 };
-const MAX_CHALLENGE_ATTEMPTS = 5;
-const CHALLENGE_EXPIRES_SECONDS = 5 * 60;
-const dashboardAuthConfig = getRuntimeConfig().dashboardAuth;
-const ACCESS_TOKEN_EXPIRES_IN =
-  dashboardAuthConfig.accessTokenExpiresIn as SignOptions["expiresIn"];
-const REFRESH_TOKEN_DAYS = dashboardAuthConfig.refreshTokenDays;
 const dashboardPurposeByRole: Record<StaffRole, OtpPurpose> = {
   ADMIN: "ADMIN_LOGIN",
   DOCTOR: "DOCTOR_LOGIN",
@@ -70,10 +63,10 @@ const toSafeDashboardUser = (user: {
   mustChangePassword: user.mustChangePassword ?? false,
 });
 
-const getRefreshExpiresAt = () =>
-  new Date(Date.now() + REFRESH_TOKEN_DAYS * 24 * 60 * 60 * 1000);
+const getRefreshExpiresAt = async () =>
+  new Date(Date.now() + (await PolicyService.get()).dashboardRefreshDays * 86_400_000);
 
-const createAccessToken = (
+const createAccessToken = async (
   user: { id: string; role: Role },
   sessionId: string,
 ) =>
@@ -83,7 +76,7 @@ const createAccessToken = (
       role: user.role,
       sessionId,
     },
-    ACCESS_TOKEN_EXPIRES_IN,
+    (await PolicyService.get()).dashboardAccessTokenSeconds,
   );
 
 class DashboardAuthService {
@@ -115,7 +108,8 @@ class DashboardAuthService {
     await DashboardLoginSecurityService.clearAccountFailures(email);
 
     const purpose = dashboardPurposeByRole[user.role];
-    const expiresAt = new Date(Date.now() + CHALLENGE_EXPIRES_SECONDS * 1000);
+    const challengeSeconds = await AuthOtpService.validitySeconds();
+    const expiresAt = new Date(Date.now() + challengeSeconds * 1000);
 
     const challenge = await prisma.dashboardLoginChallenge.create({
       data: {
@@ -132,6 +126,7 @@ class DashboardAuthService {
       otp = await AuthOtpService.sendOtp(user.email, purpose, ipAddress, {
         challengeId: challenge.id,
         userId: user.id,
+        expiresAt,
       });
     } catch (error) {
       await prisma.dashboardLoginChallenge.delete({
@@ -150,7 +145,8 @@ class DashboardAuthService {
       otpDeliveryStatus: otp.deliveryStatus,
       debugOtp: otp.debugOtp,
       expiresAt: challenge.expiresAt,
-      expiresIn: CHALLENGE_EXPIRES_SECONDS,
+      expiresIn: challengeSeconds,
+        resendAfterSeconds: otp.resendAfterSeconds,
       otpExpiresAt: otp.expiresAt,
       otpExpiresIn: otp.expiresIn,
     };
@@ -189,7 +185,8 @@ class DashboardAuthService {
       throw new AppError("Challenge đã hết hạn", 401);
     }
 
-    if (challenge.attempts >= MAX_CHALLENGE_ATTEMPTS) {
+    const maxChallengeAttempts = (await PolicyService.get()).otpChallengeAttempts;
+    if (challenge.attempts >= maxChallengeAttempts) {
       throw new AppError("Bạn đã nhập sai OTP quá nhiều lần", 429);
     }
 
@@ -225,7 +222,7 @@ class DashboardAuthService {
 
       // Báo số lần nhập mã còn lại của phiên đăng nhập này để giao diện nhắc người dùng.
       if (error instanceof AppError && error.statusCode < 500 && error.attemptsLeft === undefined) {
-        error.attemptsLeft = Math.max(0, MAX_CHALLENGE_ATTEMPTS - (challenge.attempts + 1));
+        error.attemptsLeft = Math.max(0, maxChallengeAttempts - (challenge.attempts + 1));
       }
       throw error;
     }
@@ -239,7 +236,7 @@ class DashboardAuthService {
       },
     });
 
-    const refreshExpiresAt = getRefreshExpiresAt();
+    const refreshExpiresAt = await getRefreshExpiresAt();
     const authSession = await AuthSessionService.create({
       userId: user.id,
       kind: "DASHBOARD",
@@ -248,7 +245,7 @@ class DashboardAuthService {
     });
 
     return {
-      accessToken: createAccessToken(user, authSession.session.id),
+      accessToken: await createAccessToken(user, authSession.session.id),
       refreshToken: authSession.refreshToken,
       refreshExpiresAt,
       user: toSafeDashboardUser(user),
@@ -261,7 +258,7 @@ class DashboardAuthService {
     meta: SessionMeta = {},
     allowedRoles?: readonly Role[],
   ) {
-    const refreshExpiresAt = getRefreshExpiresAt();
+    const refreshExpiresAt = await getRefreshExpiresAt();
     const rotated = await AuthSessionService.rotate({
       refreshToken,
       kind: "DASHBOARD",
@@ -280,7 +277,7 @@ class DashboardAuthService {
     assertRoleAllowed(user.role, allowedRoles);
 
     return {
-      accessToken: createAccessToken(user, rotated.session.id),
+      accessToken: await createAccessToken(user, rotated.session.id),
       refreshToken: rotated.refreshToken,
       refreshExpiresAt,
       user: toSafeDashboardUser(user),

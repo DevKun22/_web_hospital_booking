@@ -19,6 +19,7 @@ import { clearStoredChatbotConversation } from "@/lib/chatbot-ui";
 type OtpChallenge = {
   challengeId: string;
   maskedTarget?: string;
+  resendAfterSeconds?: number;
   expiresIn: number;
   deliveryStatus?: string;
   debugOtp?: string;

@@ -1,21 +1,16 @@
-import type { SignOptions } from "jsonwebtoken";
 import { logUnavailableEmail } from "./emailAvailability.js";
 import LegalService from "./legal.service.js";
 import { prisma } from "../config/prisma.js";
-import { getPatientAbsoluteExpiry } from "../config/patientSessionPolicy.js";
+import { getPatientAbsoluteExpiry, buildPatientSessionPolicy } from "../config/patientSessionPolicy.js";
 import { AppError } from "../utils/appError.js";
 import { generatePatientAccessToken } from "../utils/jwt.js";
 import AuthOtpService from "./authOtp.service.js";
+import PolicyService from "./policy.service.js";
 import { maskEmail } from "../config/otpChannels.js";
 import AuthSessionService, {
   type SessionMeta,
 } from "./authSession.service.js";
-import { getRuntimeConfig } from "../config/runtimeConfig.js";
 
-const MAX_CHALLENGE_ATTEMPTS = 5;
-const CHALLENGE_EXPIRES_SECONDS = 5 * 60;
-const ACCESS_TOKEN_EXPIRES_IN = getRuntimeConfig().patientSession
-  .accessTokenExpiresIn as SignOptions["expiresIn"];
 
 const toPatientUser = (user: {
   id: string;
@@ -33,10 +28,10 @@ const toPatientUser = (user: {
   isEmailVerified: user.isEmailVerified,
 });
 
-const createAccessToken = (userId: string, sessionId: string) =>
+const createAccessToken = async (userId: string, sessionId: string) =>
   generatePatientAccessToken(
     { userId, sessionId },
-    ACCESS_TOKEN_EXPIRES_IN,
+    (await PolicyService.get()).patientAccessTokenSeconds,
   );
 
 class PatientAuthService {
@@ -81,12 +76,13 @@ class PatientAuthService {
       await prisma.user.update({ where: { id: user.id }, data: { termsAcceptedAt: new Date(), termsVersion } });
     }
 
+    const challengeSeconds = await AuthOtpService.validitySeconds();
     const challenge = await prisma.dashboardLoginChallenge.create({
       data: {
         userId: user.id,
         purpose: "PATIENT_PORTAL_LOGIN",
         ipAddress,
-        expiresAt: new Date(Date.now() + CHALLENGE_EXPIRES_SECONDS * 1000),
+        expiresAt: new Date(Date.now() + challengeSeconds * 1000),
       },
       select: { id: true, expiresAt: true },
     });
@@ -96,7 +92,7 @@ class PatientAuthService {
         email,
         "PATIENT_PORTAL_LOGIN",
         ipAddress,
-        { challengeId: challenge.id, userId: user.id, decoy: isDecoy },
+        { challengeId: challenge.id, userId: user.id, decoy: isDecoy, expiresAt: challenge.expiresAt },
       );
 
       // Gửi thẳng (hàng đợi hỏng) mà nhà cung cấp email từ chối: báo ngay thay vì để người dùng chờ một mã không bao giờ tới.
@@ -127,7 +123,8 @@ class PatientAuthService {
         maskedTarget: maskEmail(email),
         deliveryStatus: otp.deliveryStatus,
         expiresAt: challenge.expiresAt,
-        expiresIn: CHALLENGE_EXPIRES_SECONDS,
+        expiresIn: challengeSeconds,
+        resendAfterSeconds: otp.resendAfterSeconds,
         debugOtp: otp.debugOtp,
       };
     } catch (error) {
@@ -160,7 +157,7 @@ class PatientAuthService {
       throw new AppError("Challenge không hợp lệ hoặc đã hết hạn", 401);
     }
 
-    if (challenge.attempts >= MAX_CHALLENGE_ATTEMPTS) {
+    if (challenge.attempts >= (await PolicyService.get()).otpChallengeAttempts) {
       throw new AppError("Bạn đã nhập sai OTP quá nhiều lần", 429);
     }
 
@@ -204,7 +201,7 @@ class PatientAuthService {
       where: { id: challenge.userId },
       data: { isEmailVerified: true },
     });
-    const refreshExpiresAt = getPatientAbsoluteExpiry(input.meta?.platform);
+    const refreshExpiresAt = getPatientAbsoluteExpiry(input.meta?.platform, new Date(), buildPatientSessionPolicy(await PolicyService.get()));
     const authSession = await AuthSessionService.create({
       userId: user.id,
       kind: "PATIENT",
@@ -214,7 +211,7 @@ class PatientAuthService {
 
     return {
       tokenType: "Bearer" as const,
-      accessToken: createAccessToken(user.id, authSession.session.id),
+      accessToken: await createAccessToken(user.id, authSession.session.id),
       refreshToken: authSession.refreshToken,
       refreshExpiresAt,
       user: toPatientUser(user),
@@ -247,7 +244,7 @@ class PatientAuthService {
       where: { id: appointment.patient.id },
       data: { isEmailVerified: true },
     });
-    const refreshExpiresAt = getPatientAbsoluteExpiry(meta?.platform);
+    const refreshExpiresAt = getPatientAbsoluteExpiry(meta?.platform, new Date(), buildPatientSessionPolicy(await PolicyService.get()));
     const authSession = await AuthSessionService.create({
       userId: user.id,
       kind: "PATIENT",
@@ -257,7 +254,7 @@ class PatientAuthService {
 
     return {
       tokenType: "Bearer" as const,
-      accessToken: createAccessToken(user.id, authSession.session.id),
+      accessToken: await createAccessToken(user.id, authSession.session.id),
       refreshToken: authSession.refreshToken,
       refreshExpiresAt,
       user: toPatientUser(user),
@@ -270,7 +267,7 @@ class PatientAuthService {
       kind: "PATIENT",
       // AuthSessionService keeps the original absolute patient-session expiry.
       // This value is only used by non-patient session kinds.
-      expiresAt: getPatientAbsoluteExpiry(meta?.platform),
+      expiresAt: getPatientAbsoluteExpiry(meta?.platform, new Date(), buildPatientSessionPolicy(await PolicyService.get())),
       meta,
     });
 
@@ -288,7 +285,7 @@ class PatientAuthService {
 
     return {
       tokenType: "Bearer" as const,
-      accessToken: createAccessToken(rotated.user.id, rotated.session.id),
+      accessToken: await createAccessToken(rotated.user.id, rotated.session.id),
       refreshToken: rotated.refreshToken,
       refreshExpiresAt: rotated.session.expiresAt,
       user: toPatientUser(rotated.user),

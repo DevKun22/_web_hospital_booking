@@ -12,10 +12,12 @@ import { shouldExposeDebugOtp } from "../config/otpChannels.js";
 import AuthAttemptService, { fingerprint } from "./authAttempt.service.js";
 import { getRuntimeConfig } from "../config/runtimeConfig.js";
 import { logger } from "../observability/logger.js";
+import PolicyService from "./policy.service.js";
 
 type SendOtpOptions = {
   challengeId?: string;
   userId?: string;
+  expiresAt?: Date;
   // Lượt gửi "giả" cho email không được phép đăng nhập (nhân sự, tài khoản khóa): vẫn đi qua mọi giới hạn và ghi một bản ghi OTP
   // đã bị đánh dấu dùng rồi (không bao giờ xác thực được), nhưng không gửi email. Nhờ vậy bên ngoài không phân biệt được với email thường.
   decoy?: boolean;
@@ -27,16 +29,6 @@ type VerifyOtpOptions = {
 };
 
 const OTP_SECRET = resolveOtpSecret();
-const RESEND_COOLDOWN_SECONDS = 60;
-const OTP_WINDOW_MINUTES = 15;
-const MAX_OTP_SENDS_PER_WINDOW = 5;
-const MAX_OTP_SENDS_PER_TARGET_WINDOW = 5;
-const MAX_OTP_SENDS_PER_IP_WINDOW = 20;
-const OTP_BLOCK_MINUTES = 30;
-const OTP_EXPIRES_SECONDS = 5 * 60;
-const VERIFY_WINDOW_MINUTES = 15;
-const MAX_VERIFY_FAILS_PER_TARGET_WINDOW = 5;
-const MAX_VERIFY_FAILS_PER_IP_WINDOW = 20;
 const OTP_ENQUEUE_TIMEOUT_MS = getRuntimeConfig().otp.enqueueTimeoutMs;
 
 type QueueAttemptResult =
@@ -102,8 +94,12 @@ const isSameOtp = (otp: string, otpHash: string) => {
 };
 
 class AuthOtpService {
-  private getBlockUntil() {
-    return new Date(Date.now() + OTP_BLOCK_MINUTES * 60 * 1000);
+  async validitySeconds() {
+    return (await PolicyService.get()).otpValidityMinutes * 60;
+  }
+
+  private async getBlockUntil() {
+    return new Date(Date.now() + (await PolicyService.get()).otpBlockMinutes * 60 * 1000);
   }
 
   private async assertNotBlocked(
@@ -167,7 +163,7 @@ class AuthOtpService {
         target: input.targetType === "IP" ? fingerprint("ip", input.target) : input.target,
         purpose: input.purpose,
         reason: input.reason,
-        blockedUntil: this.getBlockUntil(),
+        blockedUntil: await this.getBlockUntil(),
       },
     });
   }
@@ -177,7 +173,8 @@ class AuthOtpService {
     purpose: OtpPurpose,
     ipAddress: string,
   ) {
-    const windowStart = new Date(Date.now() - OTP_WINDOW_MINUTES * 60 * 1000);
+    const policy = await PolicyService.get();
+    const windowStart = new Date(Date.now() - policy.otpSendWindowMinutes * 60 * 1000);
     const ipKey = fingerprint("ip", ipAddress);
 
     const recentCodes = await prisma.otpCode.findMany({
@@ -201,7 +198,7 @@ class AuthOtpService {
       (item) => item.ipAddress === ipKey,
     ).length;
 
-    if (ipCount >= MAX_OTP_SENDS_PER_IP_WINDOW) {
+    if (ipCount >= policy.otpSendsPerIp) {
       await this.createBlock({
         targetType: "IP",
         target: ipAddress,
@@ -215,8 +212,8 @@ class AuthOtpService {
     }
 
     if (
-      targetCount >= MAX_OTP_SENDS_PER_TARGET_WINDOW ||
-      pairCount >= MAX_OTP_SENDS_PER_WINDOW
+      targetCount >= policy.otpSendsPerTarget ||
+      pairCount >= policy.otpSendsPerTargetAndIp
     ) {
       await this.createBlock({
         targetType: "TARGET",
@@ -245,15 +242,16 @@ class AuthOtpService {
     purpose: OtpPurpose,
     ipAddress?: string,
   ) {
+    const policy = await PolicyService.get();
     const { byTarget: targetFails, byIp: ipFails } = await AuthAttemptService.countFailures({
       kind: "OTP_VERIFY",
       target,
       purpose,
       ipAddress,
-      windowMs: VERIFY_WINDOW_MINUTES * 60 * 1000,
+      windowMs: policy.otpVerifyWindowMinutes * 60 * 1000,
     });
 
-    if (ipAddress && ipFails >= MAX_VERIFY_FAILS_PER_IP_WINDOW) {
+    if (ipAddress && ipFails >= policy.otpFailsPerIp) {
       await this.createBlock({
         targetType: "IP",
         target: ipAddress,
@@ -266,7 +264,7 @@ class AuthOtpService {
       );
     }
 
-    if (targetFails >= MAX_VERIFY_FAILS_PER_TARGET_WINDOW) {
+    if (targetFails >= policy.otpFailsPerTarget) {
       await this.createBlock({
         targetType: "TARGET",
         target,
@@ -306,13 +304,14 @@ class AuthOtpService {
       },
     });
 
+    const policy = await PolicyService.get();
     if (lastOtp) {
       const seconds = Math.floor(
         (Date.now() - lastOtp.createdAt.getTime()) / 1000,
       );
 
-      if (seconds < RESEND_COOLDOWN_SECONDS) {
-        const waitSeconds = RESEND_COOLDOWN_SECONDS - seconds;
+      if (seconds < policy.otpResendSeconds) {
+        const waitSeconds = policy.otpResendSeconds - seconds;
         throw new AppError(`Vui lòng đợi ${waitSeconds} giây để gửi lại OTP`, 429, "OTP_COOLDOWN", {
           retryAfterSeconds: waitSeconds,
         });
@@ -322,7 +321,8 @@ class AuthOtpService {
     await this.enforceSendLimits(target, purpose, ipAddress);
 
     const otp = randomInt(100000, 1000000).toString();
-    const expiresAt = new Date(Date.now() + OTP_EXPIRES_SECONDS * 1000);
+    const expiresAt = options.expiresAt ?? new Date(Date.now() + policy.otpValidityMinutes * 60_000);
+    const expiresIn = Math.max(0, Math.ceil((expiresAt.getTime() - Date.now()) / 1000));
 
     const otpRecord = await prisma.otpCode.create({
       data: {
@@ -346,7 +346,8 @@ class AuthOtpService {
         purpose: otpRecord.purpose,
         deliveryStatus: "SENT" as const,
         expiresAt: otpRecord.expiresAt,
-        expiresIn: OTP_EXPIRES_SECONDS,
+        expiresIn,
+      resendAfterSeconds: policy.otpResendSeconds,
         debugOtp: undefined,
       };
     }
@@ -356,7 +357,7 @@ class AuthOtpService {
       email: target,
       purpose,
       otp,
-      expiresInSeconds: OTP_EXPIRES_SECONDS,
+      expiresInSeconds: expiresIn,
     };
     let deliveryStatus: "PENDING" | "SENT" | "FAILED" = "PENDING";
 
@@ -436,7 +437,8 @@ class AuthOtpService {
       purpose: otpRecord.purpose,
       deliveryStatus,
       expiresAt: otpRecord.expiresAt,
-      expiresIn: OTP_EXPIRES_SECONDS,
+      expiresIn,
+      resendAfterSeconds: policy.otpResendSeconds,
       debugOtp: shouldExposeDebugOtp() ? otp : undefined,
     };
   }

@@ -169,24 +169,25 @@ const getDefaultStore = (): RateLimitStore => {
   return defaultStore;
 };
 
+type RateLimitThreshold = {
+  windowMs: number;
+  max: number;
+  degraded?: { mode: "enforce"; max: number } | { mode: "allow" };
+};
+
 type RateLimitOptions = {
   // Tên chính sách, dùng làm tiền tố khóa đếm.
   name: string;
-  windowMs: number;
-  max: number;
   // Trả null/rỗng để bỏ qua giới hạn cho request này.
   key: (req: Request) => string | null | undefined;
   message?: string;
   store?: RateLimitStore;
   enabled?: () => boolean;
   now?: () => number;
-  // Khi Redis lỗi, mỗi instance đếm riêng. `max` thấp hơn giữ tổng hạn mức
-  // gần chính sách gốc; `allow` chỉ dùng cho endpoint ưu tiên khả dụng.
-  degraded?: { mode: "enforce"; max: number } | { mode: "allow" };
   // Nếu cả Redis lẫn bộ đếm dự phòng cùng lỗi, endpoint nhạy cảm có thể chặn
   // yêu cầu thay vì vô tình chạy không còn lớp bảo vệ.
   failureMode?: "allow" | "deny";
-};
+} & (RateLimitThreshold | { resolve: () => Promise<RateLimitThreshold> });
 
 const RATE_LIMIT_CODE = "RATE_LIMITED";
 const RATE_LIMIT_UNAVAILABLE_CODE = "RATE_LIMIT_UNAVAILABLE";
@@ -205,16 +206,17 @@ export const rateLimit = (options: RateLimitOptions): RequestHandler => {
     if (!identity) return next();
 
     try {
+      const current = "resolve" in options ? await options.resolve() : options;
       const store = options.store ?? getDefaultStore();
       const hit = await store.hit(
         `rl:${options.name}:${identity}`,
-        options.windowMs,
+        current.windowMs,
       );
       const effectiveMax = hit.degraded
-        ? options.degraded?.mode === "allow"
+        ? current.degraded?.mode === "allow"
           ? Number.POSITIVE_INFINITY
-          : options.degraded?.max ?? options.max
-        : options.max;
+          : current.degraded?.max ?? current.max
+        : current.max;
 
       if (hit.count > effectiveMax) {
         const retryAfterSeconds = Math.max(

@@ -5,8 +5,9 @@ import { prisma } from "../config/prisma.js";
 import {
   getEffectivePatientExpiry,
   isPatientWebPlatform,
-  patientSessionPolicy,
+  buildPatientSessionPolicy,
 } from "../config/patientSessionPolicy.js";
+import PolicyService from "./policy.service.js";
 import { AppError } from "../utils/appError.js";
 
 export type SessionMeta = {
@@ -114,12 +115,13 @@ class AuthSessionService {
     const session = storedToken.session;
     const lastUsedAt = session.lastUsedAt ?? session.createdAt;
     const isPatientSession = input.kind === "PATIENT";
+    const sessionPolicy = isPatientSession ? buildPatientSessionPolicy(await PolicyService.get()) : undefined;
     const effectiveExpiresAt = isPatientSession
       ? getEffectivePatientExpiry({
           platform: session.platform,
           createdAt: session.createdAt,
           storedExpiresAt: session.expiresAt,
-        })
+        }, sessionPolicy)
       : input.expiresAt;
     const isReuse = Boolean(
       storedToken.usedAt ||
@@ -146,10 +148,10 @@ class AuthSessionService {
     }
 
     if (
-      isPatientSession &&
+      sessionPolicy &&
       isPatientWebPlatform(session.platform) &&
       now.getTime() - lastUsedAt.getTime() >=
-        patientSessionPolicy.webIdleMs
+        sessionPolicy.webIdleMs
     ) {
       await this.revokeFamily(session.id, now);
       throw new AppError(
@@ -515,11 +517,12 @@ class AuthSessionService {
       );
     }
 
+    const sessionPolicy = buildPatientSessionPolicy(await PolicyService.get());
     const effectiveExpiresAt = getEffectivePatientExpiry({
       platform: session.platform,
       createdAt: session.createdAt,
       storedExpiresAt: session.expiresAt,
-    });
+    }, sessionPolicy);
     const lastUsedAt = session.lastUsedAt ?? session.createdAt;
     if (effectiveExpiresAt <= now) {
       await this.revokeFamily(session.id, now);
@@ -529,7 +532,7 @@ class AuthSessionService {
     if (
       isPatientWebPlatform(session.platform) &&
       now.getTime() - lastUsedAt.getTime() >=
-        patientSessionPolicy.webIdleMs
+        sessionPolicy.webIdleMs
     ) {
       await this.revokeFamily(session.id, now);
       throw new AppError(
@@ -540,7 +543,7 @@ class AuthSessionService {
     }
 
     const touchBefore = new Date(
-      now.getTime() - patientSessionPolicy.activityTouchMs,
+      now.getTime() - sessionPolicy.activityTouchMs,
     );
     if (lastUsedAt <= touchBefore) {
       await prisma.authSession.updateMany({

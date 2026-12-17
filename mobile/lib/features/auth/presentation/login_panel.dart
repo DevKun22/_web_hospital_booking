@@ -14,7 +14,6 @@ import 'package:hospital_booking_mobile/features/auth/application/auth_controlle
 import 'package:hospital_booking_mobile/features/auth/application/auth_state.dart';
 import 'package:hospital_booking_mobile/features/legal/legal.dart';
 
-const _resendCooldown = Duration(seconds: 60);
 final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
 /// Khối đăng nhập người khám, căn giữa, hai bước trên cùng một chỗ: nhập email rồi nhập mã 6 số.
@@ -87,8 +86,12 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
     }
   }
 
-  void _startResendCountdown([Duration wait = _resendCooldown]) {
-    setState(() => _resendAt = DateTime.now().add(wait));
+  void _startResendCountdown([Duration? wait]) {
+    final seconds =
+        ref.read(authControllerProvider).challenge?.resendAfterSeconds ?? 60;
+    setState(
+      () => _resendAt = DateTime.now().add(wait ?? Duration(seconds: seconds)),
+    );
   }
 
   int get _secondsUntilResend {

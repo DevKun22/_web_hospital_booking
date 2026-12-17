@@ -30,6 +30,7 @@ class OtpChallenge {
     this.deliveryStatus,
     this.debugOtp,
     this.maskedTarget,
+    this.resendAfterSeconds = 60,
   });
 
   // Hạn mã tính từ `expiresIn` (số giây) cộng giờ của máy lúc nhận: giờ máy lệch với máy chủ vẫn đếm ngược đúng.
@@ -46,10 +47,12 @@ class OtpChallenge {
     deliveryStatus: json['deliveryStatus']?.toString(),
     debugOtp: json['debugOtp']?.toString(),
     maskedTarget: json['maskedTarget']?.toString(),
+    resendAfterSeconds: (json['resendAfterSeconds'] as num?)?.toInt() ?? 60,
   );
 
   final String challengeId;
   final DateTime expiresAt;
+  final int resendAfterSeconds;
   final String? deliveryStatus;
   final String? debugOtp;
 

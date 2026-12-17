@@ -13,22 +13,22 @@ import {
 import { subscribePublicContentUpdated } from "@/lib/public-content-sync";
 import { queryKeys } from "@/lib/query-keys";
 import type { SiteSettingsValue } from "@/lib/types";
-
-const STALE_MS = 60 * 1000;
+import { usePublicPresentationPolicy } from "@/lib/public-presentation-policy-client";
 
 export const fetchPublicBootstrap = async (view: PublicBootstrapView) =>
   toPublicHomeData(await apiRequest<PublicBootstrap>("/public/bootstrap", { query: { view } }));
 
 // Dữ liệu công khai cho trang chủ và trang đặt lịch: dùng bản máy chủ đã dựng sẵn, chỉ tải lại khi bản đó
-// đã cũ hơn 60 giây, khi quay lại cửa sổ, hoặc khi quản trị vừa sửa nội dung ở tab khác.
+// đã quá thời gian cấu hình, khi quay lại cửa sổ, hoặc khi quản trị vừa sửa nội dung ở tab khác.
 export function usePublicBootstrap(view: PublicBootstrapView, initial: PublicBootstrapSnapshot) {
+  const policy = usePublicPresentationPolicy();
   const hasInitial = hasPublicHomeData(initial.data);
   const query = useQuery({
     queryKey: queryKeys.publicBootstrap(view),
     queryFn: () => fetchPublicBootstrap(view),
     initialData: hasInitial ? initial.data : undefined,
     initialDataUpdatedAt: hasInitial ? initial.fetchedAt : undefined,
-    staleTime: STALE_MS,
+    staleTime: (view === "featured" ? policy.homeCacheSeconds : policy.bookingCacheSeconds) * 1000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });

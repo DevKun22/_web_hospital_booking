@@ -63,7 +63,6 @@ type BookingVerificationProof = "OTP" | "ACCOUNT_SESSION";
 
 // Số lịch chờ xác thực OTP (đang giữ khung giờ) tối đa cho một email. Đây là chốt chặn thật cho việc giữ chỗ hàng loạt: giới hạn theo
 // trạng thái lưu trữ chứ không theo số lần bấm, nên người dùng làm đúng quy trình không bao giờ bị khóa oan.
-const MAX_OPEN_HOLDS_PER_EMAIL = 2;
 
 export class AppointmentBookingUseCases extends AppointmentServiceSupport {
   constructor(
@@ -211,9 +210,8 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
     });
     // Đặt lịch cần OTP (khách chưa đăng nhập) thì phải đồng ý điều khoản; người đã đăng nhập đã đồng ý lúc đăng nhập.
     const termsVersion = skipOtp ? null : await LegalService.assertTermsConsent(input);
-    const holdExpiresAt = new Date(
-      Date.now() + (await PolicyService.get()).bookingHoldMinutes * 60 * 1000,
-    );
+    const policy = await PolicyService.get();
+    const holdExpiresAt = new Date(Date.now() + policy.bookingHoldMinutes * 60_000);
 
     await BookingWindowService.assertOpen(timeSlot);
 
@@ -241,7 +239,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       const openHolds = await prisma.appointment.count({
         where: { patientEmail, status: "PENDING_OTP", holdExpiresAt: { gt: new Date() } },
       });
-      if (openHolds >= MAX_OPEN_HOLDS_PER_EMAIL) {
+      if (openHolds >= policy.maxOpenHoldsPerEmail) {
         throw new AppError(
           `Bạn đang có ${openHolds} lịch chờ xác thực OTP. Hãy xác thực hoặc hủy các lịch đó (hoặc chờ hết thời gian giữ chỗ) rồi đặt thêm.`,
           409,
@@ -455,6 +453,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
         otpDeliveryStatus: otp.deliveryStatus,
         debugOtp: otp.debugOtp,
         expiresIn: otp.expiresIn,
+        resendAfterSeconds: otp.resendAfterSeconds,
       };
     } catch (error) {
       if (appointmentId && !confirmed) {
@@ -483,7 +482,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
     const latestOtp = await prisma.otpCode.findFirst({
       where: { email: patientEmail, purpose: "BOOK_APPOINTMENT" },
       orderBy: { createdAt: "desc" },
-      select: { deliveryStatus: true, expiresAt: true, usedAt: true },
+      select: { deliveryStatus: true, createdAt: true, expiresAt: true, usedAt: true },
     });
     const otpSecondsLeft = latestOtp && !latestOtp.usedAt ? Math.max(Math.ceil((latestOtp.expiresAt.getTime() - Date.now()) / 1000), 0) : 0;
 
@@ -497,6 +496,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       otpDeliveryStatus: latestOtp?.deliveryStatus ?? ("PENDING" as const),
       debugOtp: undefined,
       expiresIn: otpSecondsLeft,
+      resendAfterSeconds: latestOtp ? Math.max(0, (await PolicyService.get()).otpResendSeconds - Math.floor((Date.now() - latestOtp.createdAt.getTime()) / 1000)) : 0,
       resumed: true as const,
     };
   }
@@ -732,6 +732,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       otpDeliveryStatus: otp.deliveryStatus,
       debugOtp: otp.debugOtp,
       expiresIn: otp.expiresIn,
+        resendAfterSeconds: otp.resendAfterSeconds,
       holdExpiresAt: appointment.holdExpiresAt,
     };
   }

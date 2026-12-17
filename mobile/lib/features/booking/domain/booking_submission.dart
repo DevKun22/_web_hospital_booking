@@ -79,6 +79,7 @@ class PendingBooking {
     required this.bookingCode,
     required this.patientPhone,
     required this.expiresIn,
+    this.resendAfterSeconds = 60,
     this.holdExpiresAt,
     this.holdReleaseToken,
     this.otpDeliveryStatus,
@@ -91,6 +92,7 @@ class PendingBooking {
     bookingCode: json['bookingCode']?.toString() ?? '',
     patientPhone: json['patientPhone']?.toString() ?? '',
     expiresIn: jsonInt(json['expiresIn']),
+    resendAfterSeconds: jsonInt(json['resendAfterSeconds'], fallback: 60),
     holdExpiresAt: DateTime.tryParse(json['holdExpiresAt']?.toString() ?? ''),
     holdReleaseToken: jsonNullableString(json['holdReleaseToken']),
     otpDeliveryStatus: json['otpDeliveryStatus']?.toString(),
@@ -102,6 +104,7 @@ class PendingBooking {
   final String bookingCode;
   final String patientPhone;
   final int expiresIn;
+  final int resendAfterSeconds;
   final DateTime? holdExpiresAt;
   final String? holdReleaseToken;
   final String? otpDeliveryStatus;
@@ -115,6 +118,7 @@ class PendingBooking {
 
   PendingBooking copyWith({
     int? expiresIn,
+    int? resendAfterSeconds,
     DateTime? holdExpiresAt,
     String? holdReleaseToken,
     String? otpDeliveryStatus,
@@ -125,6 +129,7 @@ class PendingBooking {
     bookingCode: bookingCode,
     patientPhone: patientPhone,
     expiresIn: expiresIn ?? this.expiresIn,
+    resendAfterSeconds: resendAfterSeconds ?? this.resendAfterSeconds,
     holdExpiresAt: holdExpiresAt ?? this.holdExpiresAt,
     holdReleaseToken: holdReleaseToken ?? this.holdReleaseToken,
     otpDeliveryStatus: otpDeliveryStatus ?? this.otpDeliveryStatus,
@@ -137,6 +142,7 @@ class PendingBooking {
     'bookingCode': bookingCode,
     'patientPhone': patientPhone,
     'expiresIn': expiresIn,
+    'resendAfterSeconds': resendAfterSeconds,
     'holdExpiresAt': holdExpiresAt?.toIso8601String(),
     'holdReleaseToken': holdReleaseToken,
     'otpDeliveryStatus': otpDeliveryStatus,
