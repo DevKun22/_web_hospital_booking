@@ -68,8 +68,9 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
   @override
   void didUpdateWidget(covariant BookingStartScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.timePeriod != widget.timePeriod)
+    if (oldWidget.timePeriod != widget.timePeriod) {
       _timePeriod = widget.timePeriod;
+    }
     if (oldWidget.packageId != widget.packageId ||
         oldWidget.departmentId != widget.departmentId ||
         oldWidget.doctorId != widget.doctorId ||

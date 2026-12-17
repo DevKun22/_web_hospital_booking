@@ -39,7 +39,7 @@ class ChatbotResultGroups extends StatelessWidget {
                 if (group.type == 'slots') ...[
                   Text(
                     [
-                      if (group.scopeLabel case final scope?) scope,
+                      ?group.scopeLabel,
                       'Đang gợi ý ${group.items.length} khung giờ',
                     ].join(' · '),
                     style: Theme.of(context).textTheme.bodySmall,
@@ -133,7 +133,7 @@ class _SlotResults extends StatelessWidget {
                 Text(slots.first.displayName, style: textTheme.labelLarge),
                 Text(
                   [
-                    if (slots.first.departmentName case final name?) name,
+                    ?slots.first.departmentName,
                     if (slots.first.date case final day?) formatDateVi(day),
                   ].join(' · '),
                   style: textTheme.bodySmall,
