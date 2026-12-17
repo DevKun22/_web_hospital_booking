@@ -12,7 +12,7 @@ import type { ArticleSummary, DoctorProfile, MedicalPackage } from "@/lib/types"
 const timeOf = (value: string) => value.slice(0, 5);
 const dateOf = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "");
 const SLOT_CHIPS = 3;
-const SLOT_CHIP = "inline-flex min-h-11 min-w-0 items-center justify-center rounded-full border border-[var(--public-success)] px-1 text-xs font-medium tabular-nums text-[var(--public-success)] hover:bg-[var(--public-success-soft)]";
+const SLOT_CHIP = "inline-flex min-h-11 min-w-max grow items-center justify-center whitespace-nowrap rounded-full border border-[var(--public-success)] px-2.5 text-xs font-medium tabular-nums text-[var(--public-success)] hover:bg-[var(--public-success-soft)]";
 
 // Màu theo ý nghĩa, dùng chung mọi thẻ: xanh lá là sẵn sàng, vàng cam là sao và nổi bật, xanh dương là thông tin, xám là không có.
 const Rating = ({ value, count, extra }: { value: number; count: number; extra?: string }) => (
@@ -48,7 +48,7 @@ export function DoctorEntityCard({ doctor, today }: { doctor: DoctorProfile; tod
         reviews?.count ? <Rating value={reviews.averageRating} count={reviews.count} extra={doctor.experience ? `${doctor.experience} năm` : undefined} />
         : doctor.experience ? `${doctor.experience} năm kinh nghiệm` : null
       }
-      chips={slots || next ? <span className="grid w-full grid-flow-col auto-cols-fr gap-1.5">{
+      chips={slots || next ? <span className="flex w-full flex-wrap gap-1.5">{
         slots ? (
           <>
             {todaySlots.slice(0, SLOT_CHIPS).map((slot) => (

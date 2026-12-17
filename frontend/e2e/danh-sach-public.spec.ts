@@ -67,8 +67,23 @@ test("bác sĩ: ba giờ gợi ý và xem thêm, thiếu giờ hôm nay không k
   const url = new URL((await slots.nth(2).getAttribute("href"))!, "http://localhost");
   expect(url.searchParams.get("doctorId")).toBe(doctor.id);
   expect(url.searchParams.get("timeSlotId")).toBe("slot-2");
-  await expect(results.getByRole("link", { name: /^Xem thêm lịch/ })).toHaveText("Xem thêm");
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  const more = results.getByRole("link", { name: /^Xem thêm lịch/ });
+  await expect(more).toHaveText("Xem thêm");
+  for (const width of [320, 1024, 1440]) {
+    await page.setViewportSize({ width, height: 800 });
+    const layout = await more.evaluate(link => {
+      const range = document.createRange();
+      range.selectNodeContents(link);
+      const chip = link.getBoundingClientRect();
+      const row = link.parentElement!.getBoundingClientRect();
+      return {
+        lines: range.getClientRects().length,
+        fits: chip.left >= row.left && chip.right <= row.right + 1,
+      };
+    });
+    expect(layout, `chiều rộng màn hình ${width}px`).toEqual({ lines: 1, fits: true });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  }
 });
 
 test("gói khám: đích UUID mở được trang chi tiết thật", async ({ page }) => {
