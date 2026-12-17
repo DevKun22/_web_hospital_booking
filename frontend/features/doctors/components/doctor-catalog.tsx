@@ -5,10 +5,10 @@ import { scrollToCatalogResults } from "@/lib/catalog-navigation";
 import { CatalogHeader, CatalogStatusBar, ChatbotHint } from "@/components/public/catalog-parts";
 import { PublicEmptyState } from "@/components/public/public-page-layout";
 import { DoctorEntityCard } from "@/components/public/entity-cards";
+import { PublicPagination } from "@/components/public/public-catalog-controls";
 import { CATALOG_COPY } from "@/lib/catalog-copy";
 import { getVietnamDateInput } from "@/lib/date";
 import { DoctorFilterBar } from "@/features/doctors/components/doctor-filter-bar";
-import { DoctorPagination } from "@/features/doctors/components/doctor-pagination";
 import { PAGE_SIZE } from "@/features/doctors/filters";
 import { useDoctorFilters } from "@/features/doctors/use-doctor-filters";
 import { usePublicDepartments, usePublicDoctorCatalog } from "@/lib/public-lists-query";
@@ -85,7 +85,7 @@ export function DoctorCatalog() {
             <PublicEmptyState>Chưa tìm thấy bác sĩ phù hợp. Thử từ khóa hoặc chuyên khoa khác.</PublicEmptyState>
           ) : null}
         </div>
-        {pagination ? <DoctorPagination pagination={pagination} onChange={changePage} /> : null}
+        {pagination ? <PublicPagination page={pagination.page} totalPages={pagination.totalPages} onPageChange={changePage} /> : null}
         <ChatbotHint>Chưa rõ nên chọn bác sĩ hay chuyên khoa nào?</ChatbotHint>
       </section>
 
