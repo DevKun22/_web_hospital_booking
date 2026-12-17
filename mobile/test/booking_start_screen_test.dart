@@ -4,7 +4,9 @@ import 'dart:ui' show Tristate;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
+import 'package:hospital_booking_mobile/features/booking/application/booking_submission_controller.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_state.dart';
 import 'package:hospital_booking_mobile/features/booking/domain/booking_catalog.dart';
@@ -113,6 +115,9 @@ class _PackageBookingFlowController extends BookingFlowController {
 }
 
 class _RecordingBookingFlowController extends BookingFlowController {
+  _RecordingBookingFlowController({this.kunResult});
+
+  final SelectedSlotValidation? kunResult;
   final appliedDepartments = <String?>[];
 
   @override
@@ -131,8 +136,10 @@ class _RecordingBookingFlowController extends BookingFlowController {
     String? date,
     String? timeSlotId,
     bool browseSlots = false,
+    void Function(SelectedSlotValidation)? onKunSlotChecked,
   }) async {
     appliedDepartments.add(departmentId);
+    if (kunResult case final result?) onKunSlotChecked?.call(result);
   }
 }
 
@@ -141,7 +148,59 @@ class _GuestAuthController extends AuthController {
   AuthState build() => const AuthState.unauthenticated();
 }
 
+class _ReadyBookingSubmissionController extends BookingSubmissionController {
+  @override
+  BookingSubmissionState build() => const BookingSubmissionState.idle();
+}
+
 void main() {
+  for (final result in [
+    SelectedSlotValidation.available,
+    SelectedSlotValidation.unavailable,
+  ]) {
+    testWidgets('tiếp tục từ Kun đến đúng bước khi giờ ${result.name}', (
+      tester,
+    ) async {
+      final router = GoRouter(
+        initialLocation: '/booking',
+        routes: [
+          GoRoute(
+            path: '/booking',
+            builder: (_, _) => const BookingStartScreen(continueKun: true),
+          ),
+          GoRoute(
+            path: '/booking/patient',
+            builder: (_, _) =>
+                const Scaffold(body: Text('Nhập thông tin khám')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(_GuestAuthController.new),
+            bookingSubmissionControllerProvider.overrideWith(_ReadyBookingSubmissionController.new),
+            bookingFlowControllerProvider.overrideWith(
+              () => _RecordingBookingFlowController(kunResult: result),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      if (result == SelectedSlotValidation.available) {
+        expect(find.text('Nhập thông tin khám'), findsOneWidget);
+      } else {
+        expect(find.text('Nhập thông tin khám'), findsNothing);
+        expect(
+          find.textContaining('Giờ đã chọn trong Kun không còn khả dụng'),
+          findsOneWidget,
+        );
+      }
+    });
+  }
+
   testWidgets('renders a complete server-backed booking selection', (
     tester,
   ) async {

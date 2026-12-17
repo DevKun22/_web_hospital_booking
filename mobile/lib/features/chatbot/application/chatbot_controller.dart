@@ -404,7 +404,7 @@ String? _flowStatus(String state, String nextStep) {
     'CHOOSING_DOCTOR' => 'Đang chọn bác sĩ',
     'CHOOSING_DATE' => 'Đang chọn ngày khám',
     'CHOOSING_SLOT' => 'Đang chọn lịch trống',
-    'READY_TO_BOOK' => 'Sẵn sàng đặt lịch',
+    'READY_TO_BOOK' => 'Đã chọn giờ · Chưa giữ chỗ',
     'BOOKING_GUIDE' => 'Hướng dẫn đặt lịch',
     'EMERGENCY_CARE' => 'Cần hỗ trợ khẩn cấp',
     'LOGIN_REQUIRED' => 'Cần đăng nhập',

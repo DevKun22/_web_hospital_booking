@@ -2,6 +2,7 @@
 
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useSearchParams } from "next/navigation";
 import { releaseAppointmentHold, resendAppointmentOtp, verifyAppointmentOtp, createAppointment } from "@/features/booking/api";
 import {
   bookingFailureCode,
@@ -20,7 +21,7 @@ import { portalApi } from "@/features/portal/api";
 import { portalKeys } from "@/features/portal/keys";
 import type { PatientDependent } from "@/lib/patient-portal-types";
 import { loadOptionalPatientSession, notifyPatientSessionChanged, patientSessionQueryKey } from "@/lib/patient-session-client";
-import { usePublicAvailableSlots } from "@/lib/public-slots-query";
+import { fetchPublicAvailableSlots, usePublicAvailableSlots } from "@/lib/public-slots-query";
 import { usePublicCapabilities } from "@/lib/public-capabilities-query";
 import { queryKeys } from "@/lib/query-keys";
 import { ApiError } from "@/lib/api";
@@ -49,10 +50,13 @@ const serverFailureOf = (error: unknown): ServerFailure | null =>
 // Điều phối luồng đặt lịch: nối trạng thái (reducer), dữ liệu máy chủ (khung giờ, kênh OTP, hồ sơ)
 // và các bộ đếm giờ. Không chứa giao diện.
 export function useBookingFlow(catalog: BookingCatalog) {
+  const search = useSearchParams().toString();
   const queryClient = useQueryClient();
   const state = useBookingStore((store) => store.state);
   const dispatch = useBookingStore((store) => store.dispatch);
   const { selection, draft, pending } = state;
+  const { kunSlotCandidate, kunSlotCheckFailed } = state;
+  const checkingKunSlot = Boolean(kunSlotCandidate && !kunSlotCheckFailed && !pending);
 
   const [holdSeconds, setHoldSeconds] = useState(0);
   const [now, setNow] = useState(0);
@@ -96,16 +100,15 @@ export function useBookingFlow(catalog: BookingCatalog) {
   // Ngày mặc định là hôm nay (giờ Việt Nam), điền sau khi tải để tránh lệch giữa máy chủ và trình duyệt.
   useEffect(() => dispatch({ type: "date_defaulted", date: todayInVietnam() }), [dispatch]);
 
-  // Áp dụng tham số trên URL mỗi lần vào trang (một lần cho mỗi lần dựng trang), khi danh mục đã có dữ liệu. Store đặt lịch sống
-  // qua các lần chuyển trang nên không được dùng cờ "đã áp dụng" nằm trong store: nó chặn mọi liên kết sau lần đầu.
+  // Áp dụng URL mới cả khi mở Kun ngay tại trang đặt lịch, nơi Next giữ component giữa hai lần điều hướng.
   const catalogReady = catalog.departments.length > 0 || catalog.doctors.length > 0 || catalog.packages.length > 0;
-  const urlHandled = useRef(false);
+  const urlHandled = useRef<string | null>(null);
   useEffect(() => {
-    if (urlHandled.current || !catalogReady) return;
-    urlHandled.current = true;
-    const prefill = resolveUrlPrefill(new URLSearchParams(window.location.search), catalog);
+    if (urlHandled.current === search || !catalogReady) return;
+    urlHandled.current = search;
+    const prefill = resolveUrlPrefill(new URLSearchParams(search), catalog);
     if (hasUrlPrefill(prefill)) dispatch({ type: "url_applied", prefill });
-  }, [catalogReady, catalog, dispatch]);
+  }, [catalogReady, catalog, dispatch, search]);
 
   // Khôi phục phiếu chờ OTP sau khi tải lại trang.
   useEffect(() => {
@@ -165,6 +168,34 @@ export function useBookingFlow(catalog: BookingCatalog) {
   useEffect(() => {
     if (slotsQuery.data && selection.doctorId && draft.date) dispatch({ type: "slots_loaded", slots: slotsQuery.data });
   }, [slotsQuery.data, selection.doctorId, draft.date, dispatch]);
+
+  // Giờ mang từ Kun chỉ là lựa chọn. Bỏ qua cache cũ trước khi mở bước nhập thông tin.
+  useEffect(() => {
+    if (!kunSlotCandidate || !checkingKunSlot || state.step !== "schedule") return;
+    const date = draft.date;
+    const doctorId = selection.doctorId;
+    if (!doctorId || !date || date < todayInVietnam()) {
+      dispatch({ type: "kun_slot_checked", candidate: kunSlotCandidate });
+      return;
+    }
+    let active = true;
+    const filters = { doctorId, date };
+    void queryClient.fetchQuery({
+      queryKey: queryKeys.publicAvailableSlots(filters),
+      queryFn: () => fetchPublicAvailableSlots(filters),
+      staleTime: 0,
+    }).then(
+      (freshSlots) => {
+        if (!active) return;
+        const slot = freshSlots.find((item) => item.id === kunSlotCandidate && item.date.slice(0, 10) === date);
+        dispatch({ type: "kun_slot_checked", candidate: kunSlotCandidate, slot });
+      },
+      () => {
+        if (active) dispatch({ type: "kun_slot_checked", candidate: kunSlotCandidate, failed: true });
+      },
+    );
+    return () => { active = false; };
+  }, [checkingKunSlot, dispatch, draft.date, kunSlotCandidate, queryClient, selection.doctorId, state.step]);
 
   // Tự điền từ hồ sơ tài khoản khi đăng nhập; đăng xuất thì xóa phần đã tự điền. `profileOwnerId` nằm trong danh sách phụ thuộc: phiếu bị
   // xóa sạch (Đặt lịch khác) làm nó về null thì hiệu ứng chạy lại và điền hồ sơ cho lần đặt mới.
@@ -396,6 +427,7 @@ export function useBookingFlow(catalog: BookingCatalog) {
     catalog,
     slots,
     slotsLoading,
+    checkingKunSlot,
     slotsError,
     emailOtpAvailable,
     patient,

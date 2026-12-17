@@ -38,7 +38,7 @@ const actionLoadingText: Record<string, string> = {
   SELECT_PACKAGE: "Kun đang mở gói khám cho Quý khách…",
   VIEW_DOCTOR: "Kun đang tìm lịch trống của bác sĩ…",
   SELECT_DOCTOR: "Kun đang tìm lịch trống của bác sĩ…",
-  VIEW_AVAILABLE_SLOTS: "Kun đang giữ khung giờ này cho Quý khách…",
+  VIEW_AVAILABLE_SLOTS: "Kun đang ghi nhận giờ Quý khách chọn…",
   SELECT_SLOT: "Kun đang chuẩn bị lịch cho Quý khách…",
   CHANGE_DOCTOR: "Kun đang tìm bác sĩ khác…",
   CLEAR_SELECTION: "Kun đang cập nhật lựa chọn của Quý khách…",
@@ -163,6 +163,12 @@ export const buildBrowseBookingHref = (prefill?: Partial<ChatBookingDraft>) => {
   return `${href}${href.includes("?") ? "&" : "?"}browseSlots=1`;
 };
 
+export const buildKunBookingHref = (draft?: ChatBookingDraft, prefill?: Partial<ChatBookingDraft>) => {
+  const selection = { ...draft, ...prefill };
+  const href = buildBookingHref(selection);
+  return selection.doctorId && selection.date && selection.timeSlotId ? `${href}&continueKun=1` : href;
+};
+
 /** Đường dẫn trang đích của nút gợi ý chuyển trang (không cần hỏi máy chủ); null nếu là nút trao đổi với Kun. */
 export const getNavigationTarget = (action: ChatbotSuggestedAction, draft?: ChatBookingDraft, signedIn = false) => {
   // Đã đăng nhập thì vào thẳng lịch hẹn; chưa thì qua đăng nhập rồi quay lại.
@@ -175,7 +181,7 @@ export const getNavigationTarget = (action: ChatbotSuggestedAction, draft?: Chat
   if (action.type === "START_BOOKING") {
     const prefill = action.payload?.prefill as Partial<ChatBookingDraft> | undefined;
     if (action.payload?.browseSlots === true) return buildBrowseBookingHref(prefill);
-    return buildBookingHref(draft, prefill);
+    return prefill?.timeSlotId ? buildKunBookingHref(draft, prefill) : buildBookingHref(draft, prefill);
   }
   return null;
 };

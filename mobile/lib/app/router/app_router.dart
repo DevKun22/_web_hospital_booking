@@ -296,6 +296,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       timePeriod: state.uri.queryParameters['timePeriod'],
                       browseSlots:
                           state.uri.queryParameters['browseSlots'] == '1',
+                      continueKun:
+                          state.uri.queryParameters['continueKun'] == '1',
                       returnTo:
                           safeReturnLocation(
                             state.uri.queryParameters['returnTo'],

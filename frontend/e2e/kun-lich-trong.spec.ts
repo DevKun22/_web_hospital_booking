@@ -10,6 +10,7 @@ test("Kun gom giờ theo bác sĩ và đưa sang lịch đúng ngày, đúng bu�
     doctorId: doctor.id, doctorName: doctor.user.fullName, departmentName: doctor.department.name, departmentId: doctor.department.id,
   });
   const afternoon = [slot("kun-1300", "13:00"), slot("kun-1400", "14:00")];
+  await page.route("**/api/nguoi-kham/phien", route => route.fulfill({ json: reply(null) }));
   await page.route("**/api/v1/chatbot/settings", route => route.fulfill({ json: reply({ isActive: true, value: { faqEnabled: true } }) }));
   await page.route("**/api/v1/chatbot/message", route => route.fulfill({ json: reply({
     sessionId: "kun-e2e", reply: "Đây là các khung giờ phù hợp.", state: "CHOOSING_SLOT", nextStep: "CHOOSE_SLOT", source: "SYSTEM",

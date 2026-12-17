@@ -309,22 +309,36 @@ void main() {
     addTearDown(container.dispose);
 
     final controller = container.read(bookingFlowControllerProvider.notifier);
+    SelectedSlotValidation? result;
     await controller.applyPreset(
       departmentId: 'department-1',
       doctorId: 'doctor-1',
       date: date,
       timeSlotId: 'slot-from-chatbot',
+      onKunSlotChecked: (value) => result = value,
     );
-    await _waitUntil(() {
-      final state = container.read(bookingFlowControllerProvider);
-      return !state.isCatalogLoading && !state.isSlotsLoading;
-    });
+    await _waitUntil(() => result != null);
 
     final selection = container.read(bookingFlowControllerProvider).selection;
+    expect(result, SelectedSlotValidation.available);
     expect(selection.departmentId, 'department-1');
     expect(selection.doctorId, 'doctor-1');
     expect(selection.date, date);
     expect(selection.slotId, 'slot-from-chatbot');
+
+    repository.slots = [];
+    await controller.applyPreset(
+      departmentId: 'department-1',
+      doctorId: 'doctor-1',
+      date: date,
+      timeSlotId: 'slot-from-chatbot',
+      onKunSlotChecked: (value) => result = value,
+    );
+    final after = container.read(bookingFlowControllerProvider).selection;
+    expect(result, SelectedSlotValidation.unavailable);
+    expect(after.doctorId, 'doctor-1');
+    expect(after.date, date);
+    expect(after.slotId, isNull);
   });
 
   test('chatbot doctor preset replaces a restored package draft', () async {

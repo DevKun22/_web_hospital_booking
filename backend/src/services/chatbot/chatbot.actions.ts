@@ -50,12 +50,13 @@ const buildStartBookingAction = (
 
   return {
     type: "START_BOOKING",
-    label: "Đặt lịch ngay",
+    label: "Tiếp tục đặt lịch",
     payload: {
       prefill: {
         departmentId: draft.departmentId,
         packageId: draft.packageId,
         doctorId: draft.doctorId,
+        date: draft.date,
         timeSlotId: draft.timeSlotId,
         reason: draft.reason,
       },

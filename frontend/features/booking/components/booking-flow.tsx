@@ -60,7 +60,7 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
   const summary = <MobileSummaryLine flow={flow} />;
   const bar = {
     service: <ActionBar summary={summary} primaryLabel="Tiếp tục" onPrimary={actions.continueFromService} />,
-    schedule: <ActionBar summary={summary} onBack={() => actions.goToStep("service")} primaryLabel="Tiếp tục" onPrimary={actions.continueFromSchedule} />,
+    schedule: <ActionBar summary={summary} onBack={() => actions.goToStep("service")} primaryLabel="Tiếp tục" onPrimary={actions.continueFromSchedule} loading={flow.checkingKunSlot} />,
     details: (
       <ActionBar
         summary={summary}

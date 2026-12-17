@@ -77,6 +77,8 @@ export function classifyCreateResult(raw: unknown): CreateAppointmentResult {
 }
 
 export type BookingState = {
+  kunSlotCandidate?: string;
+  kunSlotCheckFailed?: boolean;
   step: BookingStep;
   selection: BookingSelection;
   draft: BookingDraft;

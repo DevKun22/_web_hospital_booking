@@ -60,8 +60,8 @@ export const chatbotReplies = {
 
   get slotSelected() {
     return vary([
-      "Quý khách đã chọn khung giờ này. Khung giờ CHƯA được giữ chỗ: Quý khách bấm đặt lịch để nhập thông tin người khám và xác thực OTP, lịch chỉ được ghi nhận sau bước đó.",
-      "Kun ghi lại khung giờ Quý khách chọn (chưa giữ chỗ). Quý khách bấm đặt lịch, điền thông tin người khám rồi xác thực OTP là xong.",
+      "Quý khách đã chọn giờ. Giờ này chưa giữ chỗ. Bấm Tiếp tục đặt lịch để kiểm tra lại giờ.",
+      "Kun đã ghi lại giờ Quý khách chọn. Giờ này chưa được giữ chỗ và sẽ được kiểm tra lại khi Quý khách tiếp tục đặt lịch.",
     ]);
   },
 
@@ -106,8 +106,8 @@ export const chatbotReplies = {
 
   get readyToBook() {
     return vary([
-      "Đã đủ bác sĩ và khung giờ rồi. Quý khách bấm đặt lịch để điền thông tin người khám và xác thực OTP nhé.",
-      "Mọi thứ đã sẵn sàng. Quý khách bấm đặt lịch để sang bước nhập thông tin và xác thực OTP.",
+      "Quý khách đã chọn bác sĩ và giờ khám. Giờ này chưa giữ chỗ. Bấm Tiếp tục đặt lịch để kiểm tra lại giờ.",
+      "Giờ đã chọn chưa được giữ chỗ. Kun sẽ chuyển Quý khách sang bước nhập thông tin nếu giờ vẫn còn trống.",
     ]);
   },
 
