@@ -31,6 +31,7 @@ class BookingStartScreen extends ConsumerStatefulWidget {
     this.timeSlotId,
     this.timePeriod,
     this.browseSlots = false,
+    this.continueKun = false,
     this.returnTo,
   });
 
@@ -41,6 +42,7 @@ class BookingStartScreen extends ConsumerStatefulWidget {
   final String? timeSlotId;
   final String? timePeriod;
   final bool browseSlots;
+  final bool continueKun;
   final String? returnTo;
 
   @override
@@ -56,6 +58,8 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
 
   final _slotKey = GlobalKey();
   String? _timePeriod;
+  SelectedSlotValidation? _kunSlotResult;
+  int _presetVersion = 0;
 
   @override
   void initState() {
@@ -76,14 +80,27 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
         oldWidget.doctorId != widget.doctorId ||
         oldWidget.date != widget.date ||
         oldWidget.timeSlotId != widget.timeSlotId ||
-        oldWidget.browseSlots != widget.browseSlots) {
+        oldWidget.browseSlots != widget.browseSlots ||
+        oldWidget.continueKun != widget.continueKun) {
       _applyRoutePreset();
     }
   }
 
   void _applyRoutePreset() {
+    final version = ++_presetVersion;
     Future<void>.microtask(() async {
-      if (!mounted) return;
+      if (!mounted || version != _presetVersion) return;
+      if (widget.continueKun) {
+        await ref
+            .read(bookingSubmissionControllerProvider.notifier)
+            .waitUntilRestored();
+        if (!mounted ||
+            version != _presetVersion ||
+            ref.read(bookingSubmissionControllerProvider).pending != null) {
+          return;
+        }
+        setState(() => _kunSlotResult = null);
+      }
       await ref
           .read(bookingFlowControllerProvider.notifier)
           .applyPreset(
@@ -93,6 +110,23 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
             date: widget.date,
             timeSlotId: widget.timeSlotId,
             browseSlots: widget.browseSlots,
+            onKunSlotChecked: widget.continueKun
+                ? (result) {
+                    if (!mounted || version != _presetVersion) return;
+                    setState(() => _kunSlotResult = result);
+                    if (result == SelectedSlotValidation.available &&
+                        ref.read(bookingSubmissionControllerProvider).pending ==
+                            null &&
+                        GoRouter.of(
+                              context,
+                            ).routeInformationProvider.value.uri.path ==
+                            '/booking') {
+                      unawaited(context.push('/booking/patient'));
+                    } else {
+                      _reveal(_slotKey);
+                    }
+                  }
+                : null,
           );
     });
   }
@@ -278,12 +312,21 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                 Align(
                   alignment: Alignment.centerLeft,
                   child: TextButton.icon(
-                    onPressed: state.selection.date == null
+                    onPressed: _kunSlotResult == SelectedSlotValidation.failed
+                        ? _applyRoutePreset
+                        : state.selection.date == null
                         ? controller.load
                         : controller.refreshSlots,
                     icon: const Icon(Icons.refresh_outlined),
                     label: const Text('Thử lại'),
                   ),
+                ),
+              ],
+              if (_kunSlotResult == SelectedSlotValidation.unavailable) ...[
+                const SizedBox(height: AppSpacing.sm),
+                const BookingInlineEmpty(
+                  message:
+                      'Giờ đã chọn trong Kun không còn khả dụng. Vui lòng chọn giờ khác.',
                 ),
               ],
               const SizedBox(height: AppSpacing.lg),

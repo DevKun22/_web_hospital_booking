@@ -1,5 +1,6 @@
 "use client";
 
+import { Suspense } from "react";
 import { BookingFlow } from "@/features/booking/components/booking-flow";
 import { usePublicBootstrap } from "@/lib/public-bootstrap-client";
 import type { PublicBootstrapSnapshot } from "@/lib/public-bootstrap";
@@ -15,7 +16,9 @@ export function PublicBookingPageClient({ snapshot }: { snapshot: PublicBootstra
         </div>
       ) : null}
 
-      <BookingFlow catalog={data} loading={loading} hotline={data.settings?.hotline?.trim() || data.settings?.emergencyHotline?.trim() || ""} />
+      <Suspense fallback={<p className="ui-container py-8 text-[var(--public-muted)]" role="status">Đang tải đặt lịch…</p>}>
+        <BookingFlow catalog={data} loading={loading} hotline={data.settings?.hotline?.trim() || data.settings?.emergencyHotline?.trim() || ""} />
+      </Suspense>
     </main>
   );
 }

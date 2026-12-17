@@ -49,7 +49,10 @@ test("câu chào, dự phòng và chưa có thông tin cùng giọng", () => {
 });
 
 test("câu chọn khung giờ luôn nói rõ chưa giữ chỗ", () => {
-  for (let i = 0; i < 40; i += 1) assert.match(chatbotReplies.slotSelected, /chưa giữ chỗ|CHƯA được giữ chỗ/);
+  for (let i = 0; i < 40; i += 1) {
+    assert.match(chatbotReplies.slotSelected, /chưa (?:được )?giữ chỗ/i);
+    assert.match(chatbotReplies.readyToBook, /chưa (?:được )?giữ chỗ/i);
+  }
 });
 
 test("nút gợi ý theo chủ đề câu hỏi chính sách", () => {

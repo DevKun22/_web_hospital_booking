@@ -116,6 +116,7 @@ class BookingFlowController extends Notifier<BookingFlowState> {
   String? _presetDate;
   String? _presetTimeSlotId;
   bool _presetBrowseSlots = false;
+  void Function(SelectedSlotValidation)? _onKunSlotChecked;
 
   @override
   BookingFlowState build() {
@@ -158,12 +159,17 @@ class BookingFlowController extends Notifier<BookingFlowState> {
       );
       await _persist(selection);
 
-      if (_hasPreset) await _applyPresetToLoadedCatalog();
-
-      final restoredSelection = state.selection;
-      if (restoredSelection.doctorId != null &&
-          restoredSelection.date != null) {
-        await _loadSlots(restoredSelection.doctorId!, restoredSelection.date!);
+      if (_hasPreset) {
+        await _applyPresetToLoadedCatalog();
+      } else {
+        final restoredSelection = state.selection;
+        if (restoredSelection.doctorId != null &&
+            restoredSelection.date != null) {
+          await _loadSlots(
+            restoredSelection.doctorId!,
+            restoredSelection.date!,
+          );
+        }
       }
     } on ApiException catch (error) {
       if (requestVersion != _catalogRequestVersion) return;
@@ -193,6 +199,7 @@ class BookingFlowController extends Notifier<BookingFlowState> {
     String? date,
     String? timeSlotId,
     bool browseSlots = false,
+    void Function(SelectedSlotValidation)? onKunSlotChecked,
   }) async {
     _presetPackageId = packageId;
     _presetDepartmentId = departmentId;
@@ -200,6 +207,7 @@ class BookingFlowController extends Notifier<BookingFlowState> {
     _presetDate = date;
     _presetTimeSlotId = timeSlotId;
     _presetBrowseSlots = browseSlots;
+    _onKunSlotChecked = onKunSlotChecked;
     if (!state.isCatalogLoading && state.departments.isNotEmpty) {
       await _applyPresetToLoadedCatalog();
     }
@@ -212,12 +220,14 @@ class BookingFlowController extends Notifier<BookingFlowState> {
     final date = _presetDate;
     final timeSlotId = _presetTimeSlotId;
     final browseSlots = _presetBrowseSlots;
+    final onKunSlotChecked = _onKunSlotChecked;
     _presetPackageId = null;
     _presetDepartmentId = null;
     _presetDoctorId = null;
     _presetDate = null;
     _presetTimeSlotId = null;
     _presetBrowseSlots = false;
+    _onKunSlotChecked = null;
 
     // Mở đặt lịch kèm gói, khoa hoặc bác sĩ (từ Kun, trang bác sĩ…) là một ý định mới: dựng bản nháp lại từ đầu
     // theo đúng những gì đường dẫn nêu. Không ghép với bản nháp cũ, kẻo ngày giờ của lần trước còn sót khi cùng bác sĩ.
@@ -260,6 +270,29 @@ class BookingFlowController extends Notifier<BookingFlowState> {
     }
     if (date != null) {
       await selectDate(date);
+    }
+    if (onKunSlotChecked != null) {
+      if (state.error != null) {
+        onKunSlotChecked(SelectedSlotValidation.failed);
+      } else if (timeSlotId != null &&
+          doctorId != null &&
+          date != null &&
+          state.selection.doctorId == doctorId &&
+          state.selection.date == date &&
+          state.selection.packageId == packageId &&
+          state.slots.any(
+            (slot) => slot.id == timeSlotId && slot.date.startsWith(date),
+          )) {
+        await selectSlot(timeSlotId);
+        onKunSlotChecked(
+          state.selection.slotId == timeSlotId
+              ? SelectedSlotValidation.available
+              : SelectedSlotValidation.unavailable,
+        );
+      } else {
+        onKunSlotChecked(SelectedSlotValidation.unavailable);
+      }
+      return;
     }
     if (!browseSlots &&
         timeSlotId != null &&

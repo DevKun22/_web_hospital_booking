@@ -330,14 +330,25 @@ String _bookingLocation(ChatbotAction action, ChatBookingDraft? draft) {
     return browseSlots ? null : fallback;
   }
 
+  final doctorId = value('doctorId', draft?.doctorId);
+  final date = value('date', draft?.date);
+  final slotId = browseSlots ? null : value('timeSlotId', draft?.timeSlotId);
+  final continueKun =
+      !browseSlots &&
+      values['timeSlotId'] == slotId &&
+      doctorId != null &&
+      date != null &&
+      slotId != null;
+
   return Uri(
     path: '/booking',
     queryParameters: {
       'departmentId': ?value('departmentId', draft?.departmentId),
       'packageId': ?value('packageId', draft?.packageId),
-      'doctorId': ?value('doctorId', draft?.doctorId),
-      'date': ?value('date', draft?.date),
-      if (!browseSlots) 'timeSlotId': ?value('timeSlotId', draft?.timeSlotId),
+      'doctorId': ?doctorId,
+      'date': ?date,
+      'timeSlotId': ?slotId,
+      if (continueKun) 'continueKun': '1',
       if (browseSlots) 'browseSlots': '1',
       if (browseSlots) 'timePeriod': ?value('timePeriod', null),
       'origin': 'chatbot',

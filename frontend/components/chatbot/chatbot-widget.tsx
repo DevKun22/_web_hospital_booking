@@ -14,7 +14,7 @@ import { ChatbotLauncher } from "@/components/chatbot/chatbot-launcher";
 import { KunAvatar } from "@/components/chatbot/kun-avatar";
 import { useChatbot } from "@/components/chatbot/use-chatbot";
 import { WaveEdge } from "@/components/public/wave-edge";
-import { buildBookingHref } from "@/lib/chatbot-ui";
+import { buildKunBookingHref } from "@/lib/chatbot-ui";
 import { preferredScrollBehavior } from "@/lib/scroll-top";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { usePublicChatbotSettings } from "@/lib/public-chatbot-query";
@@ -257,7 +257,10 @@ export function ChatbotWidget() {
           </div>
 
           <div className="border-t border-[var(--public-divider)] bg-white pt-2">
-            <BookingCard summary={chat.draftSummary} onContinue={() => router.push(buildBookingHref(chat.draft))} />
+            <BookingCard summary={chat.draftSummary} onContinue={() => {
+              const slot = chat.draftSummary?.slot;
+              if (slot) router.push(buildKunBookingHref(chat.draft, { date: slot.date, timeSlotId: slot.id }));
+            }} />
             {startupError ? (
               <div className="px-3 pb-2 text-xs text-[var(--public-danger)]" role="status">
                 Chưa kết nối được với Kun.{pendingStart ? " Câu hỏi đang chờ gửi." : ""}{" "}

@@ -37,6 +37,8 @@ export type BookingAction =
   | { type: "otp_resent"; patch: Partial<PendingAppointment>; notice: string; resendAt: number }
   | { type: "verified"; appointment: Appointment; notice: string }
   | { type: "slots_loaded"; slots: BookingSlot[] }
+  | { type: "kun_slot_checked"; candidate: string; slot?: BookingSlot; failed?: boolean }
+  | { type: "kun_slot_retry" }
   | { type: "profile_applied"; ownerId: string; patch: Partial<BookingDraft> }
   | { type: "person_chosen"; dependentId: string; patch: Partial<BookingDraft> }
   | { type: "profile_cleared" }
@@ -45,6 +47,8 @@ export type BookingAction =
 // Sửa lựa chọn hoặc thông tin làm phiếu giữ chỗ cũ không còn đúng: bỏ phiếu và các thông báo cũ.
 const dropFlowState = (state: BookingState): BookingState => ({
   ...state,
+  kunSlotCandidate: undefined,
+  kunSlotCheckFailed: false,
   pending: null,
   verified: null,
   otp: "",
@@ -80,12 +84,16 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
         selection.packageId === state.selection.packageId &&
         selection.serviceMode === state.selection.serviceMode;
       const date = prefill.date || state.draft.date;
-      if (prefill.browseSlots) {
+      if (prefill.browseSlots || prefill.continueKun) {
+        const canChooseSchedule = Boolean(selection.doctorId && selection.departmentId &&
+          (!prefill.continueKun || prefill.date));
+        const kunSlotCandidate = prefill.continueKun && canChooseSchedule ? prefill.timeSlotId : undefined;
         return {
           ...dropFlowState(state),
-          step: selection.doctorId && selection.departmentId ? "schedule" : "service",
+          step: canChooseSchedule ? "schedule" : "service",
           selection,
           slot: null,
+          kunSlotCandidate,
           draft: { ...state.draft, date, timeSlotId: "", timePeriod: prefill.timePeriod },
         };
       }
@@ -122,7 +130,7 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
     case "slot_chosen":
       return { ...dropFlowState(state), draft: { ...state.draft, timeSlotId: action.slot.id }, slot: action.slot };
     case "step_changed":
-      return { ...state, step: action.step, reviewing: false, error: "", stepError: "" };
+      return { ...state, step: action.step, reviewing: false, error: "", stepError: "", kunSlotCandidate: undefined, kunSlotCheckFailed: false };
     case "review_opened":
       return { ...state, reviewing: true, error: "", errorCode: "", stepError: "" };
     case "review_closed":
@@ -210,6 +218,22 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
       if (timeSlotId === state.draft.timeSlotId && date === state.draft.date && matched === state.slot) return state;
       return { ...state, draft: { ...state.draft, date, timeSlotId }, slot: matched };
     }
+    case "kun_slot_checked":
+      if (state.pending || state.step !== "schedule" || state.kunSlotCandidate !== action.candidate) return state;
+      if (action.failed) return { ...state, kunSlotCheckFailed: true };
+      if (!action.slot) {
+        return { ...state, kunSlotCandidate: undefined, stepError: "Giờ đã chọn trong Kun không còn khả dụng. Vui lòng chọn giờ khác." };
+      }
+      return {
+        ...state,
+        step: "details",
+        slot: action.slot,
+        draft: { ...state.draft, timeSlotId: action.slot.id },
+        kunSlotCandidate: undefined,
+        stepError: "",
+      };
+    case "kun_slot_retry":
+      return { ...state, kunSlotCheckFailed: false };
     case "profile_applied": {
       // Đổi sang tài khoản khác: bỏ phần thông tin của người trước, chỉ giữ ngày và giờ đã chọn.
       const switched = Boolean(state.profileOwnerId && state.profileOwnerId !== action.ownerId);

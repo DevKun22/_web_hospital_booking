@@ -14,7 +14,7 @@ const formatTime = (value: string) => value.slice(0, 5);
 // Bước chọn ngày và giờ: bảng lịch tháng (chấm xanh là ngày còn giờ) ở trái, khung giờ của ngày đang chọn ở phải;
 // điện thoại xếp dọc. Giờ đã chọn nền xanh có dấu tích, bấm giờ khác để đổi.
 export function ScheduleStep({ flow }: { flow: BookingFlow }) {
-  const { state, dispatch, slots: allSlots, slotsLoading } = flow;
+  const { state, dispatch, slots: allSlots, slotsLoading, checkingKunSlot } = flow;
   const { selection, draft } = state;
   const periodLabel = draft.timePeriod && { MORNING: "Buổi sáng", AFTERNOON: "Buổi chiều", EVENING: "Buổi tối" }[draft.timePeriod];
   const slots = allSlots.filter(({ startTime }) => {
@@ -42,10 +42,10 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
           <div aria-live="polite">
             <div className="flex items-center justify-between gap-3">
               <p className="text-sm font-semibold text-[var(--public-ink)]">{draft.date ? `Giờ trống ngày ${formatVietnamDate(draft.date)}` : "Khung giờ trống"}</p>
-              {slotsLoading ? (
+              {slotsLoading || checkingKunSlot ? (
                 <span className="inline-flex items-center gap-1 text-sm text-[var(--public-muted)]" role="status">
                   <Loader2 className="h-3.5 w-3.5 animate-spin" aria-hidden="true" />
-                  Đang tải
+                  {checkingKunSlot ? "Đang kiểm tra giờ đã chọn" : "Đang tải"}
                 </span>
               ) : null}
             </div>
@@ -58,7 +58,12 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
 
             {!draft.date ? (
               <EmptyNote>Chọn một ngày trên lịch để xem giờ trống.</EmptyNote>
-            ) : slotsLoading ? (
+            ) : state.kunSlotCheckFailed ? (
+              <div>
+                <EmptyNote>Chưa kiểm tra được giờ đã chọn. Vui lòng thử lại hoặc chọn ngày khác.</EmptyNote>
+                <button type="button" className="mt-2 min-h-11 font-semibold text-[var(--public-primary)] underline" onClick={() => dispatch({ type: "kun_slot_retry" })}>Thử kiểm tra lại</button>
+              </div>
+            ) : slotsLoading || checkingKunSlot ? (
               <div className="mt-2 grid grid-cols-3 gap-2">
                 {Array.from({ length: 6 }).map((_, index) => (
                   <span key={index} className="skeleton-shimmer h-11 rounded-lg" />
