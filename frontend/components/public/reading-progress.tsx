@@ -21,11 +21,15 @@ export function ReadingProgress({ targetId }: { targetId: string }) {
       if (!frame) frame = window.requestAnimationFrame(update);
     };
     update();
+    const target = document.getElementById(targetId);
+    const observer = target && typeof ResizeObserver !== "undefined" ? new ResizeObserver(onScroll) : null;
+    if (target) observer?.observe(target);
     window.addEventListener("scroll", onScroll, { passive: true });
     window.addEventListener("resize", onScroll);
     return () => {
       window.removeEventListener("scroll", onScroll);
       window.removeEventListener("resize", onScroll);
+      observer?.disconnect();
       if (frame) window.cancelAnimationFrame(frame);
     };
   }, [targetId]);

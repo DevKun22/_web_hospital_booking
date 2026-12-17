@@ -58,7 +58,8 @@ export const parseMarkdown = (source: string): Block[] => {
   const lines = source.replace(/\r\n/g, "\n").split("\n");
   let paragraph: string[] = [];
   let list: { ordered: boolean; items: string[] } | null = null;
-  const usedIds = new Map<string, number>();
+  // Cùng quy ước với articleDocs ở backend: giữ neo thường, cấp hậu tố khi trùng bất kỳ ID nào đã dùng.
+  const usedIds = new Set(["bai-viet", "noi-dung-bai-viet", "related-title"]);
 
   const flushParagraph = () => {
     if (paragraph.length) blocks.push({ type: "paragraph", children: parseInline(paragraph.join(" ")) });
@@ -90,10 +91,11 @@ export const parseMarkdown = (source: string): Block[] => {
       flushList();
       const children = parseInline(heading[2]);
       const text = plainText(children);
-      const base = slugifyHeading(text) || "muc";
-      const count = usedIds.get(base) ?? 0;
-      usedIds.set(base, count + 1);
-      blocks.push({ type: "heading", level: heading[1].length === 2 ? 2 : 3, id: count ? `${base}-${count + 1}` : base, children, text });
+      const base = slugifyHeading(heading[2].replace(/!?\[([^\]]*)\]\([^)]*\)/g, "$1").replace(/[*_`]/g, "")) || "muc";
+      let id = base;
+      for (let suffix = 2; usedIds.has(id); suffix++) id = `${base}-${suffix}`;
+      usedIds.add(id);
+      blocks.push({ type: "heading", level: heading[1].length === 2 ? 2 : 3, id, children, text });
     } else if (bullet || numbered) {
       flushParagraph();
       const ordered = Boolean(numbered);

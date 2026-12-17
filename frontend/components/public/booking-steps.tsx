@@ -2,10 +2,10 @@ import { CalendarSearch, ClipboardList, Package, ShieldCheck } from "lucide-reac
 
 // Hàng bốn bước đặt lịch cho trang chi tiết (cùng ngôn ngữ với mục quy trình ở trang chủ nhưng tĩnh).
 const STEPS = [
-  { title: "Chọn gói", text: "Gói này đã được chuyển sẵn sang trang đặt lịch.", icon: Package },
+  { title: "Chọn gói", text: "Gói sẽ được điền sẵn khi bạn nhấn đặt lịch.", icon: Package },
   { title: "Chọn lịch", text: "Chọn bác sĩ, ngày và khung giờ còn trống.", icon: CalendarSearch },
-  { title: "Nhập thông tin", text: "Thông tin người khám và BHYT nếu có.", icon: ClipboardList },
-  { title: "Xác thực OTP", text: "Nhập mã gửi về email để hoàn tất.", icon: ShieldCheck },
+  { title: "Nhập thông tin", text: "Thông tin người được khám và BHYT nếu có.", icon: ClipboardList },
+  { title: "Xác nhận lịch", text: "Nhập mã OTP gửi qua email khi được yêu cầu.", icon: ShieldCheck },
 ] as const;
 
 export function BookingSteps() {

@@ -75,7 +75,9 @@ test("gói khám: đích UUID mở được trang chi tiết thật", async ({ p
   const item = { ...fixture.packages[0], slug: null };
   await page.route("**/api/v1/packages/catalog?*", route => route.fulfill({ json: response([item]) }));
   await page.goto("/goi-kham");
-  await Promise.all([page.waitForURL(new RegExp(`/goi-kham/${item.id}$`), { timeout: 30_000 }), page.getByRole("heading", { name: item.name, exact: true }).getByRole("link").click()]);
+  const link = page.getByRole("heading", { name: item.name, exact: true }).getByRole("link");
+  await expect(link).toHaveAttribute("href", `/goi-kham/${item.id}`);
+  await Promise.all([page.waitForURL(`**/goi-kham/${fixture.packages[0].slug || item.id}`, { timeout: 30_000 }), link.click()]);
   await expect(page.getByRole("heading", { level: 1 })).toHaveText(item.name);
 });
 

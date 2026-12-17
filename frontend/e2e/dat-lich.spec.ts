@@ -227,9 +227,15 @@ test("trang bác sĩ: chọn ngày trên bảng lịch tháng, chọn giờ rồ
   await expect(card.getByText(/^Tháng \d+, \d{4}$/)).toBeVisible();
   await card.getByRole("button", { name: /còn \d+ giờ trống/ }).nth(1).click();
   await expect(card.getByText(/^Tháng \d+, \d{4}$/)).toHaveCount(0);
+  const withoutSlot = new URL((await card.getByRole("link", { name: "Đặt lịch với bác sĩ này" }).getAttribute("href"))!, "http://localhost");
+  expect(withoutSlot.searchParams.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  expect(withoutSlot.searchParams.get("timeSlotId")).toBeNull();
   await card.getByRole("radio", { name: "08:30" }).click();
   const book = card.getByRole("link", { name: /^Đặt lịch 08:30, \d{2}\/\d{2}$/ });
   await expect(book).toHaveAttribute("href", /timeSlotId=slot-0830/);
+  const withSlot = new URL((await book.getAttribute("href"))!, "http://localhost");
+  expect(withSlot.searchParams.get("date")).toBe(withoutSlot.searchParams.get("date"));
+  await expect(card.getByText("Cơ sở thử · 1 Đường Thử")).toBeVisible();
   expect(problems).toEqual([]);
 });
 

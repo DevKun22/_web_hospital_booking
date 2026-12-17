@@ -6,7 +6,7 @@ import { CatalogHeader } from "@/components/public/catalog-parts";
 import { SmartImage } from "@/components/ui/smart-image";
 import { formatCurrency } from "@/lib/format";
 import { getVietnamDateInput } from "@/lib/date";
-import { serverApiRequest } from "@/lib/server-api";
+import { ServerApiError, serverApiRequest } from "@/lib/server-api";
 import { absoluteUrl, buildBreadcrumbJsonLd, buildNoIndexMetadata, buildOpenGraph, cleanText, jsonLdString, truncateText } from "@/lib/seo";
 import type { DoctorProfile } from "@/lib/types";
 
@@ -50,10 +50,14 @@ export default async function PublicDoctorDetailPage({ params }: PageProps) {
 
   try {
     doctor = await getDoctor(slug);
-  } catch {
+  } catch (error) {
+    if (!(error instanceof ServerApiError && error.status === 404)) throw error;
     // Địa chỉ cũ (tên kèm số thứ tự): tìm bác sĩ theo địa chỉ mới rồi chuyển hướng vĩnh viễn.
     const next = legacyDoctorSlug(slug);
-    const moved = next ? await getDoctor(next).catch(() => null) : null;
+    const moved = next ? await getDoctor(next).catch((fallbackError: unknown) => {
+      if (fallbackError instanceof ServerApiError && fallbackError.status === 404) return null;
+      throw fallbackError;
+    }) : null;
     if (moved) permanentRedirect(`/bac-si/${moved.slug || next}`);
     notFound();
   }
@@ -69,6 +73,7 @@ export default async function PublicDoctorDetailPage({ params }: PageProps) {
 
   const slots = await serverApiRequest<PublicSlot[]>(`/doctors/${doctor.id}/available-slots`, {
     query: { date: today },
+    next: { revalidate: 0 },
   }).catch(() => []);
   const name = doctorDisplayName(doctor);
   const canonicalPath = `/bac-si/${canonicalSlug}`;
@@ -106,7 +111,7 @@ export default async function PublicDoctorDetailPage({ params }: PageProps) {
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd) }} />
       <CatalogHeader brand current={name} title={name} trail={[{ label: "Bác sĩ", href: "/bac-si" }]}>
         <div className="flex flex-wrap items-center gap-3">
-          {doctor.user.avatar ? <SmartImage src={doctor.user.avatar} alt="" decoding="async" fetchPriority="high" className="h-16 w-16 shrink-0 rounded-full border-2 border-white/60 object-cover object-top" /> : null}
+          {doctor.user.avatar ? <SmartImage src={doctor.user.avatar} alt="" width={64} height={64} widths={[64, 128, 192]} sizes="64px" decoding="async" fetchPriority="high" className="h-16 w-16 shrink-0 rounded-full border-2 border-white/60 object-cover object-top" /> : null}
           <div className="flex flex-wrap gap-2 text-sm font-medium">
             <span className="rounded-full border border-white/50 px-3 py-1">{specialtyLine}</span>
             {doctor.experience ? <span className="rounded-full border border-white/50 px-3 py-1">{doctor.experience} năm kinh nghiệm</span> : null}
