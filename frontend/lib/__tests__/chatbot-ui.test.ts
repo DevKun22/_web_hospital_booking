@@ -69,6 +69,11 @@ test("nút chuyển trang đi thẳng tới trang đích, nút khác thì để 
   assert.equal(getNavigationTarget({ type: "CONFIRM_CANCEL_APPOINTMENT", label: "", payload: { nonce: "x" } }), null);
   assert.equal(getNavigationTarget({ type: "CONTACT_STAFF", label: "", payload: {} }), "/ho-tro");
   assert.equal(getNavigationTarget({ type: "START_BOOKING", label: "", payload: { prefill: { doctorId: "b" } } }, { departmentId: "d1" }), "/dat-lich?departmentId=d1&doctorId=b");
+  assert.equal(getNavigationTarget({
+    type: "START_BOOKING",
+    label: "Xem thêm giờ khám",
+    payload: { browseSlots: true, prefill: { departmentId: "k1", packageId: "g1", timePeriod: "AFTERNOON" } },
+  }, { doctorId: "old", date: "2026-12-17", timeSlotId: "old-slot" }), "/dat-lich?departmentId=k1&packageId=g1&timePeriod=AFTERNOON&browseSlots=1");
   assert.equal(getNavigationTarget({ type: "VIEW_DEPARTMENTS", label: "", payload: {} }), null);
 });
 

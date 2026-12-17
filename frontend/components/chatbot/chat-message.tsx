@@ -85,7 +85,7 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
           </p>
         ) : null}
         <p className="whitespace-pre-line">{message.content}</p>
-        <ChatbotResultCards groups={message.results} selectedSlotId={selectedSlotId} disabled={disabled} onAction={onAction} />
+        <ChatbotResultCards groups={message.results} actions={message.actions} selectedSlotId={selectedSlotId} disabled={disabled} onAction={onAction} />
         {message.sources?.length ? (
           <div className="mt-2 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface-muted)] px-2.5 py-2 text-[11px] text-[var(--public-muted)]">
             <p className="flex items-center gap-1.5">

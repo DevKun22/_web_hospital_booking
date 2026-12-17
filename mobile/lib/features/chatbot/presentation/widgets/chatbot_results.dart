@@ -11,9 +11,11 @@ class ChatbotResultGroups extends StatelessWidget {
     required this.groups,
     required this.disabled,
     required this.onAction,
+    this.actions = const [],
   });
 
   final List<ChatbotResultGroup> groups;
+  final List<ChatbotAction> actions;
   final bool disabled;
   final ValueChanged<ChatbotAction> onAction;
 
@@ -29,41 +31,159 @@ class ChatbotResultGroups extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  group.title,
+                  group.type == 'slots' ? 'Giờ khám gợi ý' : group.title,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     fontWeight: AppFontWeight.strong,
                   ),
                 ),
-                if (group.description != null) ...[
-                  const SizedBox(height: AppSpacing.xxs),
+                if (group.type == 'slots') ...[
                   Text(
-                    group.description!,
+                    [
+                      ?group.scopeLabel,
+                      'Đang gợi ý ${group.items.length} khung giờ',
+                    ].join(' · '),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
-                ],
-                const SizedBox(height: AppSpacing.xs),
-                ...group.items.map(
-                  (item) => Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                    child: ChatbotResultCard(
-                      item: item,
-                      disabled: disabled,
-                      onAction: onAction,
+                  const SizedBox(height: AppSpacing.xs),
+                  _SlotResults(
+                    items: group.items,
+                    browseAction: actions
+                        .where(
+                          (action) =>
+                              action.type == 'START_BOOKING' &&
+                              action.payload['browseSlots'] == true,
+                        )
+                        .firstOrNull,
+                    disabled: disabled,
+                    onAction: onAction,
+                  ),
+                ] else ...[
+                  if (group.description != null) ...[
+                    const SizedBox(height: AppSpacing.xxs),
+                    Text(
+                      group.description!,
+                      style: Theme.of(context).textTheme.bodySmall,
+                    ),
+                  ],
+                  const SizedBox(height: AppSpacing.xs),
+                  ...group.items.map(
+                    (item) => Padding(
+                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+                      child: ChatbotResultCard(
+                        item: item,
+                        disabled: disabled,
+                        onAction: onAction,
+                      ),
                     ),
                   ),
-                ),
-                Text(
-                  'Hiển thị ${group.items.length}/${group.total} kết quả',
-                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                    color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  Text(
+                    'Hiển thị ${group.items.length}/${group.total} kết quả',
+                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                    ),
                   ),
-                ),
+                ],
               ],
             ),
           ),
         )
         .toList(growable: false),
   );
+}
+
+class _SlotResults extends StatelessWidget {
+  const _SlotResults({
+    required this.items,
+    required this.browseAction,
+    required this.disabled,
+    required this.onAction,
+  });
+
+  final List<ChatbotResultItem> items;
+  final ChatbotAction? browseAction;
+  final bool disabled;
+  final ValueChanged<ChatbotAction> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final groups = <(String?, String?), List<ChatbotResultItem>>{};
+    for (final slot in items.where(
+      (item) => item.type == ChatbotResultType.slot,
+    )) {
+      (groups[(slot.doctorId, slot.date)] ??= []).add(slot);
+    }
+    final prefill = browseAction?.payload['prefill'];
+    final textTheme = Theme.of(context).textTheme;
+    final colors = Theme.of(context).colorScheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        for (final slots in groups.values)
+          Container(
+            margin: const EdgeInsets.only(bottom: AppSpacing.xs),
+            padding: const EdgeInsets.all(AppSpacing.sm),
+            decoration: BoxDecoration(
+              color: colors.surfaceContainerLowest,
+              borderRadius: BorderRadius.circular(AppRadius.md),
+              border: Border.all(color: colors.outlineVariant),
+            ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(slots.first.displayName, style: textTheme.labelLarge),
+                Text(
+                  [
+                    ?slots.first.departmentName,
+                    if (slots.first.date case final day?) formatDateVi(day),
+                  ].join(' · '),
+                  style: textTheme.bodySmall,
+                ),
+                Wrap(
+                  spacing: AppSpacing.xs,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  children: [
+                    for (final slot in slots)
+                      OutlinedButton(
+                        onPressed: disabled || slot.action == null
+                            ? null
+                            : () => onAction(slot.action!),
+                        child: Text(
+                          '${slot.startTime ?? ''}–${slot.endTime ?? ''}',
+                        ),
+                      ),
+                    if (slots.first.doctorId != null &&
+                        slots.first.date != null)
+                      TextButton(
+                        onPressed: disabled
+                            ? null
+                            : () => onAction(
+                                ChatbotAction(
+                                  type: 'START_BOOKING',
+                                  label: 'Xem lịch bác sĩ',
+                                  payload: {
+                                    'browseSlots': true,
+                                    'prefill': {
+                                      if (prefill is Map)
+                                        ...Map<String, dynamic>.from(prefill),
+                                      if (slots.first.departmentId != null)
+                                        'departmentId':
+                                            slots.first.departmentId,
+                                      'doctorId': slots.first.doctorId,
+                                      'date': slots.first.date,
+                                    },
+                                  },
+                                ),
+                              ),
+                        child: const Text('Xem lịch bác sĩ'),
+                      ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+      ],
+    );
+  }
 }
 
 class ChatbotResultCard extends StatelessWidget {

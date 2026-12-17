@@ -38,6 +38,9 @@ export type ChatbotContext = {
   availableSlots: {
     id: string;
     doctorId: string;
+    doctorName?: string;
+    departmentId?: string;
+    departmentName?: string;
     date: string;
     startTime: string;
     endTime: string;
@@ -295,7 +298,10 @@ class ChatbotContextService {
     const findSlots = (date: Date | { gte: Date }, take: number) =>
       prisma.doctorTimeSlot.findMany({
         where: { ...baseWhere, date },
-        select: { id: true, doctorId: true, date: true, startTime: true, endTime: true },
+        select: {
+          id: true, doctorId: true, date: true, startTime: true, endTime: true,
+          doctor: { select: { title: true, user: { select: { fullName: true } }, department: { select: { id: true, name: true } } } },
+        },
         orderBy: [{ date: "asc" }, { startTime: "asc" }],
         take,
       });
@@ -309,6 +315,9 @@ class ChatbotContextService {
     let mapped = slots.map((slot) => ({
       id: slot.id,
       doctorId: slot.doctorId,
+      doctorName: slot.doctor ? [slot.doctor.title, slot.doctor.user.fullName].filter(Boolean).join(" ") : undefined,
+      departmentId: slot.doctor?.department.id,
+      departmentName: slot.doctor?.department.name,
       date: toDateOnly(slot.date),
       startTime: slot.startTime,
       endTime: slot.endTime,

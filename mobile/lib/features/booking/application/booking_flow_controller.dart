@@ -115,6 +115,7 @@ class BookingFlowController extends Notifier<BookingFlowState> {
   String? _presetDoctorId;
   String? _presetDate;
   String? _presetTimeSlotId;
+  bool _presetBrowseSlots = false;
 
   @override
   BookingFlowState build() {
@@ -182,7 +183,8 @@ class BookingFlowController extends Notifier<BookingFlowState> {
       _presetDepartmentId != null ||
       _presetDoctorId != null ||
       _presetDate != null ||
-      _presetTimeSlotId != null;
+      _presetTimeSlotId != null ||
+      _presetBrowseSlots;
 
   Future<void> applyPreset({
     String? packageId,
@@ -190,12 +192,14 @@ class BookingFlowController extends Notifier<BookingFlowState> {
     String? doctorId,
     String? date,
     String? timeSlotId,
+    bool browseSlots = false,
   }) async {
     _presetPackageId = packageId;
     _presetDepartmentId = departmentId;
     _presetDoctorId = doctorId;
     _presetDate = date;
     _presetTimeSlotId = timeSlotId;
+    _presetBrowseSlots = browseSlots;
     if (!state.isCatalogLoading && state.departments.isNotEmpty) {
       await _applyPresetToLoadedCatalog();
     }
@@ -207,15 +211,20 @@ class BookingFlowController extends Notifier<BookingFlowState> {
     final doctorId = _presetDoctorId;
     final date = _presetDate;
     final timeSlotId = _presetTimeSlotId;
+    final browseSlots = _presetBrowseSlots;
     _presetPackageId = null;
     _presetDepartmentId = null;
     _presetDoctorId = null;
     _presetDate = null;
     _presetTimeSlotId = null;
+    _presetBrowseSlots = false;
 
     // Mở đặt lịch kèm gói, khoa hoặc bác sĩ (từ Kun, trang bác sĩ…) là một ý định mới: dựng bản nháp lại từ đầu
     // theo đúng những gì đường dẫn nêu. Không ghép với bản nháp cũ, kẻo ngày giờ của lần trước còn sót khi cùng bác sĩ.
-    if (packageId != null || departmentId != null || doctorId != null) {
+    if (browseSlots ||
+        packageId != null ||
+        departmentId != null ||
+        doctorId != null) {
       _slotRequestVersion += 1;
       final selection = BookingSelection(
         serviceMode: packageId != null
@@ -249,10 +258,11 @@ class BookingFlowController extends Notifier<BookingFlowState> {
         await selectDoctor(doctorId);
       }
     }
-    if (date != null && state.selection.doctorId != null) {
+    if (date != null) {
       await selectDate(date);
     }
-    if (timeSlotId != null &&
+    if (!browseSlots &&
+        timeSlotId != null &&
         state.slots.any((slot) => slot.id == timeSlotId)) {
       await selectSlot(timeSlotId);
     }
@@ -345,6 +355,9 @@ class BookingFlowController extends Notifier<BookingFlowState> {
       return;
     }
     if (state.selection.doctorId == doctorId) return;
+    final pendingDate = state.selection.doctorId == null
+        ? state.selection.date
+        : null;
     _slotRequestVersion += 1;
     final selection = BookingSelection(
       serviceMode: state.selection.serviceMode,
@@ -359,11 +372,14 @@ class BookingFlowController extends Notifier<BookingFlowState> {
       selection: selection,
     );
     await _persist(selection);
+    if (pendingDate != null && state.selection.doctorId == doctorId) {
+      await selectDate(pendingDate);
+    }
   }
 
   Future<void> selectDate(String date) async {
     final doctorId = state.selection.doctorId;
-    if (doctorId == null || !_isSelectableDate(date)) return;
+    if (!_isSelectableDate(date)) return;
     final selection = BookingSelection(
       serviceMode: state.selection.serviceMode,
       packageId: state.selection.packageId,
@@ -376,10 +392,10 @@ class BookingFlowController extends Notifier<BookingFlowState> {
       doctors: state.doctors,
       packages: state.packages,
       selection: selection,
-      isSlotsLoading: true,
+      isSlotsLoading: doctorId != null,
     );
     await _persist(selection);
-    await _loadSlots(doctorId, date);
+    if (doctorId != null) await _loadSlots(doctorId, date);
   }
 
   Future<void> selectSlot(String slotId) async {

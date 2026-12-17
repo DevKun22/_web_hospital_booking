@@ -80,6 +80,15 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
         selection.packageId === state.selection.packageId &&
         selection.serviceMode === state.selection.serviceMode;
       const date = prefill.date || state.draft.date;
+      if (prefill.browseSlots) {
+        return {
+          ...dropFlowState(state),
+          step: selection.doctorId && selection.departmentId ? "schedule" : "service",
+          selection,
+          slot: null,
+          draft: { ...state.draft, date, timeSlotId: "", timePeriod: prefill.timePeriod },
+        };
+      }
       if (sameSelection) {
         // Quay lại đúng liên kết đã dùng: giữ nguyên tiến độ, chỉ nhận thêm ngày hoặc giờ nếu liên kết có.
         const timeSlotId = prefill.timeSlotId || state.draft.timeSlotId;
@@ -94,7 +103,7 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
         step: "service",
         selection,
         slot: null,
-        draft: { ...state.draft, date, timeSlotId: prefill.timeSlotId || "" },
+        draft: { ...state.draft, date, timeSlotId: prefill.timeSlotId || "", timePeriod: undefined },
       };
     }
     case "selection_changed":

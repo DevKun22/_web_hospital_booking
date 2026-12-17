@@ -150,12 +150,17 @@ export const getAskQuestion = (action: ChatbotSuggestedAction) => {
 export const buildBookingHref = (draft?: ChatBookingDraft, prefill?: Partial<ChatBookingDraft>) => {
   const source = { ...(draft || {}), ...(prefill || {}) };
   const params = new URLSearchParams();
-  (["departmentId", "packageId", "doctorId", "date", "timeSlotId"] as const).forEach((key) => {
+  (["departmentId", "packageId", "doctorId", "date", "timeSlotId", "timePeriod"] as const).forEach((key) => {
     const value = source[key];
     if (typeof value === "string" && value.trim()) params.set(key, value);
   });
   const query = params.toString();
   return `/dat-lich${query ? `?${query}` : ""}`;
+};
+
+export const buildBrowseBookingHref = (prefill?: Partial<ChatBookingDraft>) => {
+  const href = buildBookingHref(undefined, { ...prefill, timeSlotId: undefined });
+  return `${href}${href.includes("?") ? "&" : "?"}browseSlots=1`;
 };
 
 /** Đường dẫn trang đích của nút gợi ý chuyển trang (không cần hỏi máy chủ); null nếu là nút trao đổi với Kun. */
@@ -168,7 +173,9 @@ export const getNavigationTarget = (action: ChatbotSuggestedAction, draft?: Chat
   }
   if (action.type === "CONTACT_STAFF") return "/ho-tro";
   if (action.type === "START_BOOKING") {
-    return buildBookingHref(draft, action.payload?.prefill as Partial<ChatBookingDraft> | undefined);
+    const prefill = action.payload?.prefill as Partial<ChatBookingDraft> | undefined;
+    if (action.payload?.browseSlots === true) return buildBrowseBookingHref(prefill);
+    return buildBookingHref(draft, prefill);
   }
   return null;
 };

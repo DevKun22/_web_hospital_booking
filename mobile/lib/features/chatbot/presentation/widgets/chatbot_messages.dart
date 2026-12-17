@@ -93,6 +93,7 @@ class ChatbotMessageBubble extends StatelessWidget {
                   const SizedBox(height: AppSpacing.sm),
                   ChatbotResultGroups(
                     groups: message.results,
+                    actions: message.actions,
                     disabled: disabled,
                     onAction: onAction,
                   ),

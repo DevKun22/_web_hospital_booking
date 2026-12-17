@@ -236,10 +236,10 @@ const getMatchingSlots = (
 
 export const buildSlotResults = (
   context: ChatbotContext,
-  doctorId?: string,
+  draft: ChatBookingDraft,
   limit = 6,
 ): ChatbotResultGroup[] => {
-  const slots = getMatchingSlots(context, doctorId);
+  const slots = getMatchingSlots(context, draft.doctorId);
   if (!slots.length) return [];
 
   const items = slots.slice(0, limit).map((slot) => {
@@ -249,21 +249,29 @@ export const buildSlotResults = (
       type: "slot" as const,
       id: slot.id,
       doctorId: slot.doctorId,
-      doctorName: doctor ? `${doctor.title || ""} ${doctor.fullName}`.trim() : undefined,
-      departmentName: doctor?.departmentName,
+      doctorName: slot.doctorName ?? (doctor ? `${doctor.title || ""} ${doctor.fullName}`.trim() : undefined),
+      departmentId: slot.departmentId ?? doctor?.departmentId ?? draft.departmentId,
+      departmentName: slot.departmentName ?? doctor?.departmentName,
       date: slot.date,
       startTime: slot.startTime,
       endTime: slot.endTime,
     };
   });
+  const department = items[0].departmentName;
+  const day = items[0].date;
+  const period = !draft.preferredTime ? draft.timePeriod : undefined;
+  const periodLabel = period && { MORNING: "Buổi sáng", AFTERNOON: "Buổi chiều", EVENING: "Buổi tối" }[period];
+  const scopeLabel = [
+    items.every((item) => item.departmentName === department) ? department : undefined,
+    periodLabel,
+    items.every((item) => item.date === day) ? formatDateLabel(day) : undefined,
+  ].filter(Boolean).join(" · ");
 
   return [
     {
       type: "slots",
-      title: "Lịch trống phù hợp",
-      description: slots.length > limit
-        ? `Đang hiển thị ${limit}/${slots.length} khung giờ. Quý khách có thể xem thêm ở phần đặt lịch.`
-        : "Quý khách có thể chọn nhanh một khung giờ bên dưới hoặc mở phần đặt lịch.",
+      title: "Giờ khám gợi ý",
+      scopeLabel: scopeLabel || undefined,
       items,
       total: slots.length,
       limit,
@@ -276,13 +284,15 @@ export const buildOpenBookingAction = (
   date?: string,
 ): SuggestedAction => ({
   type: "START_BOOKING",
-  label: "Xem thêm ở phần đặt lịch",
+  label: "Xem thêm giờ khám",
   payload: {
+    browseSlots: true,
     prefill: {
       departmentId: draft.departmentId,
       packageId: draft.packageId,
       doctorId: draft.doctorId,
       date: date || draft.date,
+      timePeriod: draft.preferredTime ? undefined : draft.timePeriod,
     },
   },
 });

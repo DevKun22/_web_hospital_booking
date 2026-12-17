@@ -217,7 +217,7 @@ class BookingFlow {
         intent: "PACKAGE_DETAIL",
         state: "CHOOSING_SLOT",
         nextStep: "CHOOSE_SLOT",
-        results: buildSlotResults(input.context, draft.doctorId),
+        results: buildSlotResults(input.context, nextDraft),
         draft: nextDraft,
         suggestedActions: [
           buildOpenBookingAction(nextDraft, nearestDate || draft.date),
@@ -266,7 +266,7 @@ class BookingFlow {
     if (slotActions.length) {
       const exactDateSlot = hasExactDateSlot(input.context, draft);
       const nearestDate = getNearestSlotDate(input.context, draft.doctorId);
-      const results = buildSlotResults(input.context, draft.doctorId);
+      const results = buildSlotResults(input.context, nextDraft);
 
       return createOutput({
         reply: preferredTimeReply(input.context, nextDraft) ?? (draft.date && !exactDateSlot && nearestDate
@@ -493,7 +493,7 @@ class BookingFlow {
     if (slotActions.length) {
       const exactDateSlot = hasExactDateSlot(input.context, draft);
       const nearestDate = getNearestSlotDate(input.context, draft.doctorId);
-      const results = buildSlotResults(input.context, draft.doctorId);
+      const results = buildSlotResults(input.context, draft);
 
       return createOutput({
         reply: preferredTimeReply(input.context, draft) ?? (draft.date && !exactDateSlot && nearestDate

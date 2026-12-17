@@ -29,6 +29,8 @@ class BookingStartScreen extends ConsumerStatefulWidget {
     this.doctorId,
     this.date,
     this.timeSlotId,
+    this.timePeriod,
+    this.browseSlots = false,
     this.returnTo,
   });
 
@@ -37,6 +39,8 @@ class BookingStartScreen extends ConsumerStatefulWidget {
   final String? doctorId;
   final String? date;
   final String? timeSlotId;
+  final String? timePeriod;
+  final bool browseSlots;
   final String? returnTo;
 
   @override
@@ -51,10 +55,12 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
   );
 
   final _slotKey = GlobalKey();
+  String? _timePeriod;
 
   @override
   void initState() {
     super.initState();
+    _timePeriod = widget.timePeriod;
     _applyRoutePreset();
     _slotPoller.start();
   }
@@ -62,11 +68,15 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
   @override
   void didUpdateWidget(covariant BookingStartScreen oldWidget) {
     super.didUpdateWidget(oldWidget);
+    if (oldWidget.timePeriod != widget.timePeriod) {
+      _timePeriod = widget.timePeriod;
+    }
     if (oldWidget.packageId != widget.packageId ||
         oldWidget.departmentId != widget.departmentId ||
         oldWidget.doctorId != widget.doctorId ||
         oldWidget.date != widget.date ||
-        oldWidget.timeSlotId != widget.timeSlotId) {
+        oldWidget.timeSlotId != widget.timeSlotId ||
+        oldWidget.browseSlots != widget.browseSlots) {
       _applyRoutePreset();
     }
   }
@@ -82,6 +92,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
             doctorId: widget.doctorId,
             date: widget.date,
             timeSlotId: widget.timeSlotId,
+            browseSlots: widget.browseSlots,
           );
     });
   }
@@ -138,6 +149,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
       doctors: state.doctors,
       departments: state.departments,
       selectedId: state.selection.doctorId,
+      initialDepartmentId: state.selection.departmentId,
       lockedDepartmentId: state.selectedPackage?.departmentId,
       onSelected: (id) {
         unawaited(
@@ -185,6 +197,24 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
     final state = ref.watch(bookingFlowControllerProvider);
     final submission = ref.watch(bookingSubmissionControllerProvider);
     final controller = ref.read(bookingFlowControllerProvider.notifier);
+    final periodLabel = switch (_timePeriod) {
+      'MORNING' => 'Buổi sáng',
+      'AFTERNOON' => 'Buổi chiều',
+      'EVENING' => 'Buổi tối',
+      _ => null,
+    };
+    final slots = state.slots
+        .where(
+          (slot) => switch (_timePeriod) {
+            'MORNING' => slot.startTime.compareTo('12:00') < 0,
+            'AFTERNOON' =>
+              slot.startTime.compareTo('12:00') >= 0 &&
+                  slot.startTime.compareTo('18:00') < 0,
+            'EVENING' => slot.startTime.compareTo('18:00') >= 0,
+            _ => true,
+          },
+        )
+        .toList(growable: false);
     final isPackageMode =
         state.selection.serviceMode == BookingServiceMode.package;
     ref.listen(
@@ -339,7 +369,8 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                     onOpenCalendar: () => _pickDate(state),
                   ),
                 ],
-                if (state.selection.date != null) ...[
+                if (state.selection.doctorId != null &&
+                    state.selection.date != null) ...[
                   const SizedBox(height: AppSpacing.lg),
                   Text(
                     'Chọn khung giờ',
@@ -347,16 +378,28 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                     style: Theme.of(context).textTheme.titleMedium,
                   ),
                   const SizedBox(height: AppSpacing.sm),
+                  if (periodLabel != null)
+                    Wrap(
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text(periodLabel),
+                        TextButton(
+                          onPressed: () => setState(() => _timePeriod = null),
+                          child: const Text('Xem mọi giờ'),
+                        ),
+                      ],
+                    ),
                   if (state.isSlotsLoading)
                     const AppLoadingSkeleton(height: 88)
-                  else if (state.slots.isEmpty)
-                    const BookingInlineEmpty(
-                      message:
-                          'Ngày này chưa còn giờ trống. Hãy chọn ngày khác.',
+                  else if (slots.isEmpty)
+                    BookingInlineEmpty(
+                      message: periodLabel != null && state.slots.isNotEmpty
+                          ? 'Buổi này không còn giờ trống. Chọn “Xem mọi giờ” để xem các giờ khác.'
+                          : 'Ngày này chưa còn giờ trống. Hãy chọn ngày khác.',
                     )
                   else
                     BookingSlotPicker(
-                      items: state.slots,
+                      items: slots,
                       selectedId: state.selection.slotId,
                       onSelected: controller.selectSlot,
                     ),

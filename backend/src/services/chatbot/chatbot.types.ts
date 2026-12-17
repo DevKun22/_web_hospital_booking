@@ -198,6 +198,7 @@ type ChatbotResultItem =
       id: string;
       doctorId: string;
       doctorName?: string;
+      departmentId?: string;
       departmentName?: string;
       date: string;
       startTime: string;
@@ -208,6 +209,7 @@ export type ChatbotResultGroup = {
   type: "departments" | "packages" | "doctors" | "slots" | "appointments";
   title: string;
   description?: string;
+  scopeLabel?: string;
   items: ChatbotResultItem[];
   total: number;
   limit: number;

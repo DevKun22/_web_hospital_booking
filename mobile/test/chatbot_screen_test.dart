@@ -7,6 +7,7 @@ import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_con
 import 'package:hospital_booking_mobile/features/chatbot/data/chatbot_repository.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/chatbot_screen.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_results.dart';
 
 class _ScreenChatbotRepository extends ChatbotRepository {
   _ScreenChatbotRepository() : super(Dio(), Dio());
@@ -53,6 +54,74 @@ class _ScreenChatbotRepository extends ChatbotRepository {
 }
 
 void main() {
+  testWidgets('gộp giờ cùng bác sĩ và ngày, giữ bộ lọc khi xem lịch', (
+    tester,
+  ) async {
+    final first = ChatbotResultItem.fromJson({
+      'type': 'slot',
+      'id': 'slot-1',
+      'doctorId': 'doctor-1',
+      'doctorName': 'BS Nguyễn An',
+      'departmentId': 'tim-mach',
+      'date': '2026-12-18',
+      'startTime': '13:00',
+      'endTime': '13:30',
+    });
+    final second = ChatbotResultItem.fromJson({
+      'type': 'slot',
+      'id': 'slot-2',
+      'doctorId': 'doctor-1',
+      'doctorName': 'BS Nguyễn An',
+      'departmentId': 'tim-mach',
+      'date': '2026-12-18',
+      'startTime': '14:00',
+      'endTime': '14:30',
+    });
+    ChatbotAction? selected;
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChatbotResultGroups(
+            groups: [
+              ChatbotResultGroup(
+                type: 'slots',
+                title: 'Lịch trống phù hợp',
+                items: [first, second],
+                total: 20,
+                limit: 6,
+              ),
+            ],
+            actions: const [
+              ChatbotAction(
+                type: 'START_BOOKING',
+                label: 'Xem thêm giờ khám',
+                payload: {
+                  'browseSlots': true,
+                  'prefill': {'packageId': 'goi-1', 'timePeriod': 'AFTERNOON'},
+                },
+              ),
+            ],
+            disabled: false,
+            onAction: (value) => selected = value,
+          ),
+        ),
+      ),
+    );
+    expect(find.text('Đang gợi ý 2 khung giờ'), findsOneWidget);
+    expect(find.textContaining('2/20 kết quả'), findsNothing);
+    expect(find.text('13:00–13:30'), findsOneWidget);
+    expect(find.text('14:00–14:30'), findsOneWidget);
+    expect(find.text('Xem lịch bác sĩ'), findsOneWidget);
+    await tester.tap(find.text('Xem lịch bác sĩ'));
+    expect(selected?.payload['prefill'], {
+      'packageId': 'goi-1',
+      'timePeriod': 'AFTERNOON',
+      'departmentId': 'tim-mach',
+      'doctorId': 'doctor-1',
+      'date': '2026-12-18',
+    });
+  });
+
   testWidgets('prefills context without sending it automatically', (
     tester,
   ) async {

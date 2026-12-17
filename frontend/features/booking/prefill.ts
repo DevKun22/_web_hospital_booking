@@ -62,7 +62,7 @@ export const buildDependentPatch = (dependent: PatientDependent, user: PatientUs
   ...(user.email ? { patientEmail: user.email } : {}),
 });
 
-export type UrlPrefill = Partial<BookingSelection> & Partial<Pick<BookingDraft, "date" | "timeSlotId">>;
+export type UrlPrefill = Partial<BookingSelection> & Partial<Pick<BookingDraft, "date" | "timeSlotId" | "timePeriod">> & { browseSlots?: boolean };
 
 const dateOnly = (value?: string | null) => value?.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || "";
 
@@ -71,6 +71,8 @@ export function resolveUrlPrefill(params: URLSearchParams, catalog: BookingCatal
   const doctor = catalog.doctors.find((item) => item.id === params.get("doctorId"));
   const pack = catalog.packages.find((item) => item.id === params.get("packageId"));
   const department = catalog.departments.find((item) => item.id === params.get("departmentId"));
+  const browseSlots = params.get("browseSlots") === "1";
+  const period = params.get("timePeriod");
 
   return {
     departmentId: doctor?.department.id || pack?.department?.id || department?.id || "",
@@ -78,6 +80,10 @@ export function resolveUrlPrefill(params: URLSearchParams, catalog: BookingCatal
     packageId: pack?.id || "",
     date: dateOnly(params.get("date")),
     timeSlotId: params.get("timeSlotId") || "",
+    ...(browseSlots ? {
+      browseSlots,
+      timePeriod: period === "MORNING" || period === "AFTERNOON" || period === "EVENING" ? period : undefined,
+    } : {}),
   };
 }
 

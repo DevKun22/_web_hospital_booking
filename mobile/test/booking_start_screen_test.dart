@@ -130,6 +130,7 @@ class _RecordingBookingFlowController extends BookingFlowController {
     String? doctorId,
     String? date,
     String? timeSlotId,
+    bool browseSlots = false,
   }) async {
     appliedDepartments.add(departmentId);
   }
