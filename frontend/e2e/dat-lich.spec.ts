@@ -88,7 +88,8 @@ test("lỗi trùng lịch hiện lại mỗi lần bấm và có hướng xử l
   await confirmSelfBooking(page);
   await expect(alert).toBeVisible();
   await expect(alert).toBeFocused();
-  await expect(alert.getByRole("link", { name: "Xem lịch hẹn của tôi" })).toBeVisible();
+  await expect(alert.getByRole("link", { name: "Xem chi tiết lịch hẹn" })).toBeVisible();
+  await expect(alert.getByRole("link", { name: "Đổi lịch", exact: true })).toHaveAttribute("href", /\/tai-khoan\/lich-hen\/[^#]+#doi-lich$/);
 
   // Bấm lại khi lỗi vẫn còn: phản hồi phải đến lại (đưa tiêu điểm về khối lỗi), không im lặng.
   await page.getByLabel("Họ và tên").focus();
@@ -197,8 +198,10 @@ test("đang nhập mã: Back và Esc hỏi lại, tải lại trang mở lại �
 
 test("người khám đổi giờ từ chi tiết lịch hẹn rồi mở lịch mới", async ({ page }) => {
   await signIn(page);
-  await page.goto("/tai-khoan/lich-hen/44444444-4444-4444-8444-444444444444");
-  await page.getByRole("button", { name: "Đổi lịch", exact: true }).click();
+  await page.goto("/tai-khoan/lich-hen/44444444-4444-4444-8444-444444444444#doi-lich");
+  const reschedule = page.getByRole("region", { name: "Đổi giờ khám" });
+  await expect(reschedule).toContainText("Còn 2 lượt đổi lịch");
+  await reschedule.getByRole("button", { name: "Đổi lịch", exact: true }).click();
   const box = dialog(page);
   await box.getByRole("button", { name: /còn \d+ giờ trống/ }).first().click();
   await box.getByRole("radio", { name: "08:30" }).click();
