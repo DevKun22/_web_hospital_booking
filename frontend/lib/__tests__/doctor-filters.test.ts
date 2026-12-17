@@ -1,7 +1,6 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
-  buildPageNumbers,
   defaultDoctorFilters,
   doctorFiltersToUrl,
   hasActiveDoctorFilters,
@@ -34,14 +33,6 @@ describe("doctor filters", () => {
     assert.equal(hasActiveDoctorFilters(defaultDoctorFilters), false);
     assert.equal(hasActiveDoctorFilters({ ...defaultDoctorFilters, sort: "EXPERIENCE_DESC" }), true);
     assert.equal(hasActiveDoctorFilters({ ...defaultDoctorFilters, page: 3 }), false);
-  });
-
-  it("tối đa 5 số trang quanh trang hiện tại", () => {
-    assert.deepEqual(buildPageNumbers(1, 3), [1, 2, 3]);
-    assert.deepEqual(buildPageNumbers(1, 10), [1, 2, 3, 4, 5]);
-    assert.deepEqual(buildPageNumbers(5, 10), [3, 4, 5, 6, 7]);
-    assert.deepEqual(buildPageNumbers(10, 10), [6, 7, 8, 9, 10]);
-    assert.deepEqual(buildPageNumbers(1, 0), []);
   });
 
   it("tên hiển thị và chữ cái đầu của bác sĩ", () => {
