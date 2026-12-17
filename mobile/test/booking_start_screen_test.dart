@@ -150,7 +150,7 @@ class _GuestAuthController extends AuthController {
 
 class _ReadyBookingSubmissionController extends BookingSubmissionController {
   @override
-  BookingSubmissionState build() => const BookingSubmissionState();
+  BookingSubmissionState build() => const BookingSubmissionState.idle();
 }
 
 void main() {
