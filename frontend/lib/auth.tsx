@@ -24,6 +24,7 @@ type LoginResult = {
   expiresIn: number;
   otpExpiresAt: string;
   otpExpiresIn: number;
+  resendAfterSeconds?: number;
 };
 
 type VerifyResult = {

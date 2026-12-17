@@ -17,7 +17,7 @@ type LoginStep = "credentials" | "otp";
 type OtpDeliveryStatus = "PENDING" | "SENT" | "FAILED";
 
 // Chờ trước khi cho gửi lại mã, để không gửi dồn dập.
-const RESEND_COOLDOWN_SECONDS = 45;
+const DEFAULT_RESEND_COOLDOWN_SECONDS = 60;
 
 const buildOtpNotice = (target: string, status?: OtpDeliveryStatus) => {
   if (status === "SENT") return `Đã gửi mã OTP đến email ${target}.`;
@@ -81,7 +81,7 @@ export default function LoginPage() {
     setOtpTarget(target);
     setDebugOtp(result.debugOtp || "");
     setExpiresLeft(result.otpExpiresIn);
-    setResendLeft(RESEND_COOLDOWN_SECONDS);
+    setResendLeft(result.resendAfterSeconds ?? DEFAULT_RESEND_COOLDOWN_SECONDS);
     setOtp("");
     setNotice(buildOtpNotice(target, result.otpDeliveryStatus));
   };
@@ -116,6 +116,9 @@ export default function LoginPage() {
       applyChallenge(await login(email, password));
       window.requestAnimationFrame(() => otpRef.current?.focus());
     } catch (err) {
+      if (err instanceof ApiError && err.code === "OTP_COOLDOWN" && err.retryAfterSeconds !== undefined) {
+        setResendLeft(err.retryAfterSeconds);
+      }
       setError(err instanceof Error ? err.message : "Không gửi lại được mã OTP");
     } finally {
       setSubmitting(false);
