@@ -88,8 +88,7 @@ test("lỗi trùng lịch hiện lại mỗi lần bấm và có hướng xử l
   await confirmSelfBooking(page);
   await expect(alert).toBeVisible();
   await expect(alert).toBeFocused();
-  await expect(alert.getByRole("link", { name: "Xem chi tiết lịch hẹn" })).toBeVisible();
-  await expect(alert.getByRole("link", { name: "Đổi lịch", exact: true })).toHaveAttribute("href", /\/tai-khoan\/lich-hen\/[^#]+#doi-lich$/);
+  await expect(alert.getByRole("link", { name: "Xem lịch hẹn của tôi" })).toBeVisible();
 
   // Bấm lại khi lỗi vẫn còn: phản hồi phải đến lại (đưa tiêu điểm về khối lỗi), không im lặng.
   await page.getByLabel("Họ và tên").focus();
@@ -108,6 +107,8 @@ test("đặt lịch khác sau khi thành công vẫn tự điền hồ sơ tài 
   await reachDetails(page);
   await confirmSelfBooking(page);
   await expect(page.getByRole("heading", { name: "Đặt lịch thành công" })).toBeVisible();
+  await expect(dialog(page).getByRole("link", { name: "Xem chi tiết lịch hẹn" })).toBeVisible();
+  await expect(dialog(page).getByRole("link", { name: "Đổi lịch", exact: true })).toHaveAttribute("href", /\/tai-khoan\/lich-hen\/[^#]+#doi-lich$/);
 
   await page.getByRole("button", { name: "Đặt lịch khác" }).click();
   await page.getByRole("combobox", { name: "Chuyên khoa" }).selectOption(doctorA.department.id);
