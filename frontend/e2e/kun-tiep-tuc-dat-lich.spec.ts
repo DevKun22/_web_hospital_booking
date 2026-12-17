@@ -12,6 +12,7 @@ for (const available of [true, false]) {
     const responseGate = Promise.withResolvers<void>();
     let checked = false;
 
+    await page.route("**/api/nguoi-kham/phien", (route) => route.fulfill({ json: json(null) }));
     await page.route("**/api/v1/chatbot/settings", (route) => route.fulfill({ json: json({ isActive: true, value: { fallbackEnabled: true } }) }));
     await page.route("**/api/v1/chatbot/message", (route) => route.fulfill({ json: json({
       sessionId: "kun-check", source: "SYSTEM", state: "READY_TO_BOOK", reply: "Giờ đã chọn chưa được giữ chỗ.",
