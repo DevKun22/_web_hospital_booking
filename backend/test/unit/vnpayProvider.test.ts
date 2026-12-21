@@ -300,6 +300,8 @@ test("refund distinguishes a definite rejection from an unverifiable result", as
   // Mọi trường hợp còn lại có thể tiền đã được hoàn: phải báo chưa xác nhận.
   const unverifiedCases: Array<[string, typeof fetch]> = [
     ["unknown code", fakeFetch(signedRefundResponse({ vnp_ResponseCode: "99" }))],
+    // 94: yêu cầu trùng, yêu cầu trước có thể đã hoàn tiền nên không được mở lại cho thử.
+    ["duplicate request", fakeFetch(signedRefundResponse({ vnp_ResponseCode: "94" }))],
     ["tampered", fakeFetch({ ...signedRefundResponse(), vnp_Amount: "100" })],
     ["foreign txn", fakeFetch(signedRefundResponse({ vnp_TxnRef: "OTHER" }))],
     [

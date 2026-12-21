@@ -358,7 +358,6 @@ const REFUND_REJECT_MESSAGES: Record<string, string> = {
   "02": "Mã merchant VNPAY không hợp lệ",
   "03": "VNPAY không nhận dữ liệu yêu cầu hoàn tiền",
   "91": "VNPAY không tìm thấy giao dịch cần hoàn",
-  "94": "Yêu cầu hoàn tiền bị trùng trong thời gian ngắn",
   "95": "VNPAY từ chối hoàn tiền giao dịch này",
   "97": "VNPAY báo chữ ký yêu cầu không hợp lệ",
 };
@@ -488,7 +487,7 @@ export const refundVnpayTransaction = async (
     };
   }
   // Mã khác 00 được ký hợp lệ nhưng không thuộc danh sách từ chối đã biết (ví dụ 99 lỗi
-  // hệ thống) thì chưa chắc đã hoàn hay chưa: coi là chưa xác nhận.
+  // hệ thống, hoặc 94 "yêu cầu trùng": VNPAY thấy một yêu cầu tương tự vừa gửi nên yêu cầu trước có thể đã được xử lý) thì chưa chắc đã hoàn hay chưa: coi là chưa xác nhận.
   if (!REFUND_REJECT_MESSAGES[responseCode]) {
     throw unverified(`mã ${responseCode || "không rõ"}`);
   }
