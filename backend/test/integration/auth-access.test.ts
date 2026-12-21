@@ -987,7 +987,7 @@ test("the account owner is warned when an admin changes their email, phone, role
     assert.equal(sent.length, 2);
     await OutboxEventService.dispatchDue(20);
     assert.equal(sent.length, 3);
-    assert.match(sent[2].text, /Mật khẩu tài khoản đã được quản trị đặt lại/);
+    assert.match(sent[2].text, /Mật khẩu đã được quản trị viên đặt lại/);
     assert.ok(!sent[2].text.includes("SecretTemp99"));
 
     // Đổi tên (không ảnh hưởng đăng nhập) thì không gửi thư.
