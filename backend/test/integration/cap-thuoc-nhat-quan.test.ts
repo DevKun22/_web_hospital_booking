@@ -213,11 +213,14 @@ test("không phát hành được đơn có thuốc lấy từ kho mà thiếu s
   const cookie = await authCookie(pharmacist.id, "PHARMACIST");
   const medicine = await createMedicineViaApi(cookie, { code: "NO-QTY", name: "Thuốc thiếu số lượng", unitPrice: 0 });
   await receiveViaApi(cookie, medicine.id, 10);
+  const { prescription } = await createIssuedPrescription({
+    code: "RX-NO-QTY", phone: "0955700703", timeSlotId: fixture.slotOne.id,
+    items: [{ medicineName: "Thuốc thiếu số lượng", quantity: null, medicineId: medicine.id }],
+  });
+  await prisma.prescription.update({ where: { id: prescription.id }, data: { status: "DRAFT", issuedAt: null } });
   await assert.rejects(
-    createIssuedPrescription({
-      code: "RX-NO-QTY", phone: "0955700703", timeSlotId: fixture.slotOne.id,
-      items: [{ medicineName: "Thuốc thiếu số lượng", quantity: null, medicineId: medicine.id }],
-    }),
+    PrescriptionService.issue(prescription.id, { userId: fixture.doctorOneUser.id, role: "DOCTOR" }),
     (error: { statusCode?: number; code?: string }) => error.statusCode === 400 && error.code === "ITEM_QUANTITY_REQUIRED",
   );
+  assert.equal((await prisma.prescription.findUniqueOrThrow({ where: { id: prescription.id } })).status, "DRAFT");
 });
