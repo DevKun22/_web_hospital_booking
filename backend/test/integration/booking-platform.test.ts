@@ -115,6 +115,53 @@ test("one slot can be booked only once", async () => {
   assert.equal(appointments, 1);
 });
 
+test("MET-04: ten concurrent bookings cannot exceed one remaining slot", async () => {
+  const slotId = fixture.slotOne.id;
+  const initialSlot = await prisma.doctorTimeSlot.findUniqueOrThrow({
+    where: { id: slotId },
+    select: { status: true },
+  });
+  assert.equal(initialSlot.status, "AVAILABLE");
+
+  const results = await Promise.all(
+    Array.from({ length: 10 }, (_, index) =>
+      http.request("/api/v1/appointments", {
+        method: "POST",
+        body: bookingBody({
+          phone: `09123456${String(index).padStart(2, "0")}`,
+          timeSlotId: slotId,
+        }),
+      }),
+    ),
+  );
+
+  const accepted = results.filter((result) => result.status === 201);
+  const rejected = results.filter((result) => result.status !== 201);
+  const outcomes = results.map((result) => ({ status: result.status, code: result.body.code }));
+  assert.equal(accepted.length, 1, JSON.stringify(outcomes));
+  assert.equal(rejected.length, 9);
+  for (const result of rejected) {
+    assert.equal(result.status, 409, JSON.stringify(result.body));
+    assert.equal(result.body.code, "SLOT_UNAVAILABLE");
+  }
+
+  const stored = await prisma.appointment.findMany({
+    where: { timeSlotId: slotId },
+    select: { id: true, status: true },
+  });
+  assert.equal(stored.length, 1);
+  assert.equal(await prisma.appointment.count(), 1);
+  assert.equal(stored[0].id, accepted[0].body.data.appointmentId);
+  assert.equal(stored[0].status, "PENDING_OTP");
+  assert.equal(
+    (await prisma.doctorTimeSlot.findUniqueOrThrow({
+      where: { id: slotId },
+      select: { status: true },
+    })).status,
+    "BOOKED",
+  );
+});
+
 test("a signed hold grant releases only its pending slot", async () => {
   const booking = await http.request("/api/v1/appointments", {
     method: "POST",
