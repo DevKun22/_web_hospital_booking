@@ -1,0 +1,122 @@
+import { expect, test, type Page } from "@playwright/test";
+
+test.describe.configure({ timeout: 120_000 });
+
+// Hồ sơ khám: dữ liệu bác sĩ đang gõ (chưa bấm Lưu hồ sơ) không được mất khi thêm thuốc, tạo đơn, thêm kết quả cận lâm sàng hay phát hành đơn.
+
+const CORS = { "Access-Control-Allow-Origin": "http://localhost:3200", "Access-Control-Allow-Credentials": "true" };
+const now = "2026-12-21T01:00:00.000Z";
+
+const doctor = { id: "d1", userId: "u1", title: "BS.", specialization: null, user: { fullName: "Trần Hồng Vy", avatar: null }, department: { id: "dep", name: "Nội", slug: null } };
+const appointment = { id: "a1", bookingCode: "BK1", appointmentDate: "2026-12-21", startTime: "08:00", endTime: "08:30", status: "IN_PROGRESS", patientName: "An", patientPhone: "0900000000", reason: null };
+
+async function mockWorkspace(page: Page) {
+  const state = {
+    record: {
+      id: "r1", recordCode: "BK1", symptoms: "ho", diagnosis: null as string | null, treatment: null as string | null, doctorNotes: null as string | null,
+      status: "DRAFT", resultPdfUrl: null, publishedAt: null, createdAt: now, updatedAt: now,
+      patient: { id: "p1", fullName: "Nguyễn An", phone: "0900000000", email: null }, doctor, appointment,
+      labResults: [] as unknown[], prescriptions: [] as unknown[], prescriptionAccess: true,
+    },
+    prescription: null as null | { id: string; status: string; items: unknown[]; note: null },
+    recordPatches: 0,
+  };
+  const prescriptionBody = () => ({
+    ...state.prescription, prescriptionCode: "DT1", issuedAt: null, cancelledAt: null, createdAt: now, updatedAt: now, dispenseStatus: "NOT_DISPENSED",
+    patient: state.record.patient, doctor, appointment,
+    medicalRecord: { id: "r1", recordCode: "BK1", status: "DRAFT", diagnosis: null, treatment: null },
+  });
+  const syncSummary = () => {
+    state.record.prescriptions = state.prescription ? [{ id: "rx1", prescriptionCode: "DT1", status: state.prescription.status, note: null, issuedAt: null, cancelledAt: null, items: state.prescription.items }] : [];
+  };
+  await page.route(/\/api\/v1\/(?:auth\/dashboard|dashboard)\//, async (route) => {
+    const req = route.request();
+    if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...CORS, "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" } });
+    const url = new URL(req.url());
+    const path = url.pathname.replace("/api/v1", "");
+    const method = req.method();
+    const reply = (data: unknown) => route.fulfill({ status: 200, json: { success: true, data }, headers: CORS });
+    if (path === "/auth/dashboard/me" || path === "/auth/dashboard/refresh") {
+      return reply({ id: "u1", fullName: "Trần Hồng Vy", role: "DOCTOR", phone: null, email: null, avatar: null, permissions: ["record.view", "record.edit", "prescription.write", "prescription.view"] });
+    }
+    if (path === "/dashboard/medical-records" && method === "GET") {
+      return reply({ items: [state.record], pagination: { page: 1, limit: 20, total: 1, totalPages: 1 } });
+    }
+    if (path === "/dashboard/medical-records/r1" && method === "GET") return reply(state.record);
+    if (path === "/dashboard/medical-records/r1" && method === "PATCH") {
+      state.recordPatches += 1;
+      Object.assign(state.record, req.postDataJSON());
+      return reply(state.record);
+    }
+    if (path === "/dashboard/medical-records/r1/prescription" && method === "POST") {
+      state.prescription = { id: "rx1", status: "DRAFT", items: [], note: null };
+      syncSummary();
+      return reply({ id: "rx1" });
+    }
+    if (path === "/dashboard/medical-records/r1/lab-results" && method === "POST") {
+      state.record.labResults.push({ id: "l1", medicalRecordId: "r1", testName: "Công thức máu", resultValue: null, unit: null, referenceRange: null, conclusion: null, fileUrl: null, createdAt: now, updatedAt: now, ...req.postDataJSON() });
+      return reply(state.record.labResults[0]);
+    }
+    if (path === "/dashboard/prescriptions/rx1" && method === "GET") return reply(prescriptionBody());
+    if (path === "/dashboard/prescriptions/rx1/items" && method === "POST") {
+      const body = req.postDataJSON();
+      state.prescription!.items.push({ id: "i1", prescriptionId: "rx1", fulfillmentStatus: "OUTSIDE", sortOrder: 0, createdAt: now, updatedAt: now, ...body });
+      syncSummary();
+      return reply(prescriptionBody());
+    }
+    if (path === "/dashboard/prescriptions/rx1/issue" && method === "PATCH") {
+      state.prescription!.status = "ISSUED";
+      syncSummary();
+      return reply(prescriptionBody());
+    }
+    if (path.endsWith("/unread-count")) return reply({ unreadCount: 0 });
+    if (path === "/dashboard/prescriptions/medicine-options") return reply([]);
+    return reply({ items: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1 }, meta: { page: 1, totalPages: 1, total: 0, unreadCount: 0 } });
+  });
+  return state;
+}
+
+test("hồ sơ khám giữ nguyên phần chưa lưu khi tạo đơn, thêm thuốc, thêm kết quả cận lâm sàng và phát hành đơn", async ({ page }) => {
+  const state = await mockWorkspace(page);
+  await page.goto("/dashboard/medical-records?recordCode=BK1");
+
+  const diagnosis = page.getByLabel("Chẩn đoán");
+  await expect(diagnosis).toBeVisible();
+  await diagnosis.fill("TEST140");
+  await page.getByLabel("Hướng điều trị").fill("TEST140");
+  await page.getByLabel("Ghi chú của bác sĩ").fill("TEST140");
+  await expect(page.getByText("Có thay đổi chưa lưu")).toBeVisible();
+
+  const stillThere = async () => {
+    await expect(page.getByLabel("Chẩn đoán")).toHaveValue("TEST140");
+    await expect(page.getByLabel("Hướng điều trị")).toHaveValue("TEST140");
+    await expect(page.getByLabel("Ghi chú của bác sĩ")).toHaveValue("TEST140");
+    await expect(page.getByText("Có thay đổi chưa lưu")).toBeVisible();
+  };
+
+  await page.getByRole("button", { name: "Thêm kết quả" }).first().click();
+  await page.getByLabel("Tên xét nghiệm").fill("Công thức máu");
+  await page.getByRole("form", { name: "Thêm kết quả" }).getByRole("button", { name: "Thêm kết quả" }).click();
+  await expect(page.getByText("Công thức máu").first()).toBeVisible();
+  await stillThere();
+
+  await page.getByRole("button", { name: "Kê đơn thuốc" }).click();
+  await expect(page.getByText("Đơn chưa có thuốc")).toBeVisible();
+  await stillThere();
+
+  await page.getByRole("button", { name: "Thêm thuốc" }).first().click();
+  await page.getByLabel("Tên thuốc").fill("Paracetamol");
+  await page.getByRole("form", { name: "Thêm thuốc" }).getByRole("button", { name: "Thêm thuốc" }).click();
+  await expect(page.getByText("Thuốc trong đơn (1)")).toBeVisible();
+  await stillThere();
+
+  await page.getByRole("button", { name: "Phát hành đơn" }).click();
+  await expect(page.getByText("Đã phát hành", { exact: true })).toBeVisible();
+  await stillThere();
+  expect(state.recordPatches).toBe(0);
+
+  await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
+  await expect(page.getByText("Mọi thay đổi đã được lưu")).toBeVisible();
+  expect(state.recordPatches).toBe(1);
+  expect(state.record.diagnosis).toBe("TEST140");
+});

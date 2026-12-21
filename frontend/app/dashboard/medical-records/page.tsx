@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -51,6 +51,7 @@ import {
   statusTone,
   doctorName,
   toRecordForm,
+  rebaseRecordForm,
   buildRecordPayload,
   statusTabs,
   textFields,
@@ -151,13 +152,22 @@ export default function MedicalRecordsPage() {
     ]);
   };
 
+  // Bản hồ sơ đã nạp gần nhất: mốc để biết ô nào bác sĩ đã sửa mà chưa lưu.
+  const baselineRef = useRef<MedicalRecord | null>(null);
+  useEffect(() => {
+    baselineRef.current = selected;
+  }, [selected]);
+
+  // Nạp lại hồ sơ từ máy chủ nhưng giữ phần đang gõ dở (chẩn đoán, hướng điều trị, ghi chú, tệp kết quả chưa lưu).
   const refreshSelectedRecord = async (id: string) => {
+    const baseline = baselineRef.current && baselineRef.current.id === id ? toRecordForm(baselineRef.current) : null;
     const refreshed = await queryClient.fetchQuery({
       queryKey: queryKeys.dashboardMedicalRecord(id),
+      staleTime: 0,
       queryFn: () => fetchDashboardMedicalRecord(id),
     });
     setSelected(refreshed);
-    setRecordForm(toRecordForm(refreshed));
+    setRecordForm((current) => (baseline ? rebaseRecordForm(current, baseline, toRecordForm(refreshed)) : toRecordForm(refreshed)));
     return refreshed;
   };
 
