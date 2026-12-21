@@ -457,6 +457,46 @@ test("an expired VNPay transaction becomes EXPIRED but a genuine late success st
   );
 });
 
+test("paying again after the first link went stale issues a new VNPay code, but a quick double click does not", async () => {
+  const { invoice, authorization } = await createPayableInvoice({
+    bookingCode: "VNPAY-RETRY-NEW-LINK",
+  });
+  const first = await createVnpayPayment(invoice.id, authorization, "vnpay-retry-1");
+
+  // Bấm lại ngay (khác khóa idempotency): vẫn là giao dịch đó, không sinh mã thứ hai.
+  const quick = await createVnpayPayment(invoice.id, authorization, "vnpay-retry-2");
+  assert.equal(quick.id, first.id);
+
+  // Link cũ đã treo đủ lâu: cấp mã mới, mã cũ hết hạn và chỉ còn một giao dịch hoạt động.
+  await prisma.paymentTransaction.update({
+    where: { id: first.id },
+    data: { createdAt: new Date(Date.now() - 60 * 1000) },
+  });
+  const second = await createVnpayPayment(invoice.id, authorization, "vnpay-retry-3");
+  assert.notEqual(second.id, first.id);
+  assert.notEqual(second.transactionCode, first.transactionCode);
+  assert.equal(
+    (await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: first.id } })).status,
+    "EXPIRED",
+  );
+  assert.equal(
+    await prisma.paymentTransaction.count({
+      where: { invoiceId: invoice.id, status: "PENDING" },
+    }),
+    1,
+  );
+
+  // Tiền của mã cũ đến muộn vẫn được ghi nhận đúng một lần.
+  const late = await vnpayIpn(
+    buildVnpayCallbackQuery({ transactionCode: first.transactionCode, amount: 300000 }),
+  );
+  assert.equal(late.body.RspCode, "00");
+  assert.equal(
+    (await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status,
+    "PAID",
+  );
+});
+
 test("clinical and billing transitions create deep-linkable patient notifications", async () => {
   const appointment = await createStoredAppointment({
     status: "COMPLETED",
