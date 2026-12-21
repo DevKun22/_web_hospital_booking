@@ -25,6 +25,8 @@ import { generateUniqueCode } from "../utils/uniqueCode.js";
 import { logger } from "../observability/logger.js";
 
 const PAYMENT_EXPIRES_MINUTES = 15;
+// Bấm thanh toán lại sau ngần này thì cấp mã giao dịch mới thay vì trả link cũ.
+const PAYMENT_RETRY_SUPERSEDE_AFTER_MS = 20 * 1000;
 // Chỉ đối soát giao dịch đã treo đủ lâu để Return URL/IPN bình thường kịp tới trước.
 const RECONCILE_MIN_AGE_MS = 2 * 60 * 1000;
 // Chờ thêm sau hạn thanh toán trước khi kết luận giao dịch hết hạn.
@@ -192,6 +194,22 @@ class PaymentService {
             };
           }
         }
+
+        // Người dùng bấm thanh toán lại khi link cũ chưa có kết quả: link đó có thể
+        // đã hỏng ở phía cổng (VNPAY báo mã 01 khi một mã giao dịch bị mở lại).
+        // Cho giao dịch cũ hết hạn để cấp mã mới; EXPIRED chưa phải trạng thái chốt
+        // nên nếu tiền thật đến muộn thì IPN vẫn ghi nhận được. Giao dịch vừa tạo
+        // trong vài giây được giữ nguyên để bấm đúp không sinh hai mã.
+        await tx.paymentTransaction.updateMany({
+          where: {
+            activeKey,
+            status: "PENDING",
+            createdAt: {
+              lte: new Date(now.getTime() - PAYMENT_RETRY_SUPERSEDE_AFTER_MS),
+            },
+          },
+          data: { status: "EXPIRED", activeKey: null },
+        });
 
         const transactionCode = await this.generateUniqueTransactionCode(tx);
         const expiredAt = new Date(
