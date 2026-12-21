@@ -312,8 +312,11 @@ test("VNPay IPN rejects forged callbacks and settles a payment exactly once", as
 
   // Two identical valid IPNs in parallel, then a replay: one settlement only.
   const results = await Promise.all([vnpayIpn(signed), vnpayIpn(signed)]);
-  assert.ok(results.every((response) => response.status === 200 && response.body.RspCode === "00"));
-  assert.equal((await vnpayIpn(signed)).body.RspCode, "00");
+  // Hai IPN song song: chỉ một lần được xác nhận mới (00), lần còn lại có thể là 00 hoặc 02.
+  assert.ok(results.every((response) => response.status === 200 && ["00", "02"].includes(response.body.RspCode)));
+  assert.ok(results.some((response) => response.body.RspCode === "00"));
+  // Báo lại đơn đã xác nhận thì VNPAY mong nhận 02.
+  assert.equal((await vnpayIpn(signed)).body.RspCode, "02");
 
   const paid = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
   assert.equal(paid.status, "PAID");
@@ -410,6 +413,10 @@ test("a declined VNPay payment stays FAILED and frees the invoice", async () => 
     buildVnpayCallbackQuery({ transactionCode: first.transactionCode, amount: 300000, responseCode: "51" }),
   );
   assert.equal(declined.body.RspCode, "00");
+  const declinedAgain = await vnpayIpn(
+    buildVnpayCallbackQuery({ transactionCode: first.transactionCode, amount: 300000, responseCode: "51" }),
+  );
+  assert.equal(declinedAgain.body.RspCode, "02");
   const failed = await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: first.id } });
   assert.equal(failed.status, "FAILED");
   assert.equal(failed.activeKey, null);
