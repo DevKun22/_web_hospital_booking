@@ -353,7 +353,12 @@ class PaymentService {
         payDate: callback.payDate,
       },
     });
-    return { transaction: result, callback };
+    // VNPAY phân biệt lần xác nhận đầu (00) với lần báo lại một đơn đã chốt (02).
+    // EXPIRED chưa phải trạng thái chốt vì tiền thật có thể đến muộn.
+    const alreadyConfirmed = (["SUCCESS", "FAILED", "CANCELLED"] as const).includes(
+      transaction.status as "SUCCESS" | "FAILED" | "CANCELLED",
+    );
+    return { transaction: result, callback, alreadyConfirmed };
   }
 
   // Áp kết quả đã xác thực từ cổng thanh toán vào giao dịch + hóa đơn.

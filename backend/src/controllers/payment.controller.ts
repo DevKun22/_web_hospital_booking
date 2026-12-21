@@ -26,7 +26,12 @@ export const vnpayReturnHandler = async (req: Request, res: Response) => {
 // IPN: VNPAY gọi server-to-server (GET) và chờ phản hồi theo mã RspCode.
 export const vnpayIpnHandler = async (req: Request, res: Response) => {
   try {
-    await PaymentService.handleVnpayCallback(req.query as Record<string, unknown>);
+    const { alreadyConfirmed } = await PaymentService.handleVnpayCallback(
+      req.query as Record<string, unknown>,
+    );
+    if (alreadyConfirmed) {
+      return res.status(200).json({ RspCode: "02", Message: "Order already confirmed" });
+    }
     return res.status(200).json({ RspCode: "00", Message: "Confirm Success" });
   } catch (error) {
     const code = error instanceof AppError ? error.code : undefined;
