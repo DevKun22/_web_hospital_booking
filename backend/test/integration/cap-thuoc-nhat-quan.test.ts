@@ -207,3 +207,17 @@ test("phát hành với bản nháp cũ không thể khôi phục đơn vừa b�
   await issuing;
   assert.equal((await prisma.prescription.findUniqueOrThrow({ where: { id: prescription.id } })).status, "CANCELLED");
 });
+
+test("không phát hành được đơn có thuốc lấy từ kho mà thiếu số lượng", async () => {
+  const pharmacist = await createDashboardUser("PHARMACIST", "0900000703");
+  const cookie = await authCookie(pharmacist.id, "PHARMACIST");
+  const medicine = await createMedicineViaApi(cookie, { code: "NO-QTY", name: "Thuốc thiếu số lượng", unitPrice: 0 });
+  await receiveViaApi(cookie, medicine.id, 10);
+  await assert.rejects(
+    createIssuedPrescription({
+      code: "RX-NO-QTY", phone: "0955700703", timeSlotId: fixture.slotOne.id,
+      items: [{ medicineName: "Thuốc thiếu số lượng", quantity: null, medicineId: medicine.id }],
+    }),
+    (error: { statusCode?: number; code?: string }) => error.statusCode === 400 && error.code === "ITEM_QUANTITY_REQUIRED",
+  );
+});

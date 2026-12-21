@@ -85,13 +85,13 @@ test("hồ sơ khám giữ nguyên phần chưa lưu khi tạo đơn, thêm thu�
   await diagnosis.fill("TEST140");
   await page.getByLabel("Hướng điều trị").fill("TEST140");
   await page.getByLabel("Ghi chú của bác sĩ").fill("TEST140");
-  await expect(page.getByText("Có thay đổi chưa lưu")).toBeVisible();
+  await expect(page.getByText(/Chưa lưu: Chẩn đoán/)).toBeVisible();
 
   const stillThere = async () => {
     await expect(page.getByLabel("Chẩn đoán")).toHaveValue("TEST140");
     await expect(page.getByLabel("Hướng điều trị")).toHaveValue("TEST140");
     await expect(page.getByLabel("Ghi chú của bác sĩ")).toHaveValue("TEST140");
-    await expect(page.getByText("Có thay đổi chưa lưu")).toBeVisible();
+    await expect(page.getByText(/Chưa lưu: Chẩn đoán/)).toBeVisible();
   };
 
   await page.getByRole("button", { name: "Thêm kết quả" }).first().click();
@@ -106,7 +106,18 @@ test("hồ sơ khám giữ nguyên phần chưa lưu khi tạo đơn, thêm thu�
 
   await page.getByRole("button", { name: "Thêm thuốc" }).first().click();
   await page.getByLabel("Tên thuốc").fill("Paracetamol");
-  await page.getByRole("form", { name: "Thêm thuốc" }).getByRole("button", { name: "Thêm thuốc" }).click();
+  const addForm = page.getByRole("form", { name: "Thêm thuốc" });
+  // Thiếu cách dùng: báo lỗi ngay tại ô, chưa thêm thuốc.
+  await addForm.getByRole("button", { name: "Thêm thuốc" }).click();
+  await expect(addForm.getByText("Nhập liều mỗi lần, lớn hơn 0.")).toBeVisible();
+  await expect(page.getByText("Thuốc trong đơn (0)")).toBeVisible();
+  await addForm.getByLabel("Mỗi lần dùng").fill("1");
+  await addForm.getByLabel("Đơn vị").fill("viên");
+  await addForm.getByRole("button", { name: "7 ngày" }).click();
+  await addForm.getByRole("button", { name: "2 lần/ngày" }).click();
+  await expect(addForm.getByLabel("Số lượng cấp")).toHaveValue("14");
+  await expect(addForm.getByText("Mỗi lần 1 viên, 2 lần/ngày, trong 7 ngày.")).toBeVisible();
+  await addForm.getByRole("button", { name: "Thêm thuốc" }).click();
   await expect(page.getByText("Thuốc trong đơn (1)")).toBeVisible();
   await stillThere();
 

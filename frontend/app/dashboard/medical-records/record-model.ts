@@ -58,6 +58,12 @@ export const rebaseRecordForm = (current: RecordForm, baseline: RecordForm, fres
   return next;
 };
 
+const fieldLabel: Record<keyof RecordForm, string> = { symptoms: "Triệu chứng", diagnosis: "Chẩn đoán", treatment: "Hướng điều trị", doctorNotes: "Ghi chú", resultPdfUrl: "Tệp kết quả" };
+
+/** Tên các ô đã sửa mà chưa lưu, để dải trạng thái nói rõ phần nào còn chưa lưu. */
+export const changedFieldLabels = (current: RecordForm, saved: RecordForm) =>
+  (Object.keys(fieldLabel) as (keyof RecordForm)[]).filter((key) => current[key] !== saved[key]).map((key) => fieldLabel[key]);
+
 export const toLabForm = (lab: LabResult): LabForm => ({
   testName: lab.testName,
   resultValue: lab.resultValue || "",

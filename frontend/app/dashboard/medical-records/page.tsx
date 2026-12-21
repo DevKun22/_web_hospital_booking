@@ -52,6 +52,7 @@ import {
   doctorName,
   toRecordForm,
   rebaseRecordForm,
+  changedFieldLabels,
   buildRecordPayload,
   statusTabs,
   textFields,
@@ -562,7 +563,7 @@ export default function MedicalRecordsPage() {
       />
 
       <div className="ds-savebar">
-        <span className="ds-savebar__msg">{dirty ? <DsStatusPill tone="warn">Có thay đổi chưa lưu</DsStatusPill> : "Mọi thay đổi đã được lưu"}</span>
+        <span className="ds-savebar__msg">{dirty ? <DsStatusPill tone="warn">Chưa lưu: {changedFieldLabels(recordForm, selected ? toRecordForm(selected) : emptyRecordForm).join(", ")}</DsStatusPill> : "Mọi thay đổi đã được lưu"}</span>
         <DsButton disabled={!dirty || busy} onClick={() => selected && setRecordForm(toRecordForm(selected))}>
           Hủy thay đổi
         </DsButton>

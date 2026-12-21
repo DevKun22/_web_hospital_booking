@@ -492,6 +492,12 @@
 .ds .ds-file__text small { display: block; color: var(--ds-muted); font-size: 12px; }
 .ds .ds-check { display: flex; align-items: flex-start; gap: 10px; }
 .ds .ds-check small { display: block; color: var(--ds-muted); font-size: 12px; }
+.ds .ds-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 6px; }
+.ds .ds-chip { border: 1px solid var(--ds-line); border-radius: 999px; padding: 4px 12px; font-size: 13px; background: transparent; color: inherit; cursor: pointer; }
+.ds .ds-chip:hover { background: var(--ds-sunken); }
+.ds .ds-chip[aria-pressed="true"] { background: var(--ds-accent-soft, #e6f1fb); border-color: var(--ds-accent, #185fa5); color: var(--ds-accent, #185fa5); }
+.ds .ds-preview { border: 1px dashed var(--ds-line); border-radius: var(--ds-radius); padding: 10px 12px; background: var(--ds-sunken); }
+.ds .ds-preview small { display: block; color: var(--ds-muted); font-size: 12px; }
 .ds .ds-labrow { display: flex; gap: 10px; align-items: flex-start; padding: 14px 18px; border-bottom: 1px solid var(--ds-line); }
 .ds .ds-labrow:last-child { border-bottom: 0; }
 .ds .ds-labrow__main { flex: 1; min-width: 0; line-height: 1.35; }
