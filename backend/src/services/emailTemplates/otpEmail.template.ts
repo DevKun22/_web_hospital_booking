@@ -1,5 +1,6 @@
 import type { OtpPurpose } from "../../../generated/prisma/enums.js";
 import { getRuntimeConfig } from "../../config/runtimeConfig.js";
+import { escapeEmailHtml, renderEmailLayout } from "./emailLayout.js";
 
 type OtpEmailTemplateInput = {
   otp: string;
@@ -7,119 +8,42 @@ type OtpEmailTemplateInput = {
   expiresInSeconds: number;
 };
 
-const purposeLabel: Record<OtpPurpose, string> = {
-  BOOK_APPOINTMENT: "xác thực đặt lịch khám",
-  PATIENT_PORTAL_LOGIN: "đăng nhập cổng người khám",
-  ADMIN_LOGIN: "đăng nhập dashboard admin",
-  DOCTOR_LOGIN: "đăng nhập dashboard bác sĩ",
-  STAFF_LOGIN: "đăng nhập dashboard nhân viên",
-  PHARMACIST_LOGIN: "đăng nhập dashboard dược sĩ",
-  ACCOUNT_DELETION: "xác nhận xóa tài khoản người khám",
+const purposes: Record<OtpPurpose, { subject: string; description: string }> = {
+  BOOK_APPOINTMENT: { subject: "Mã xác thực đặt lịch khám", description: "xác nhận đặt lịch khám" },
+  PATIENT_PORTAL_LOGIN: { subject: "Mã đăng nhập cổng người khám", description: "đăng nhập cổng người khám" },
+  ADMIN_LOGIN: { subject: "Mã đăng nhập dashboard quản trị viên", description: "đăng nhập dashboard quản trị viên" },
+  DOCTOR_LOGIN: { subject: "Mã đăng nhập dashboard bác sĩ", description: "đăng nhập dashboard bác sĩ" },
+  STAFF_LOGIN: { subject: "Mã đăng nhập dashboard nhân viên", description: "đăng nhập dashboard nhân viên" },
+  PHARMACIST_LOGIN: { subject: "Mã đăng nhập dashboard dược sĩ", description: "đăng nhập dashboard dược sĩ" },
+  ACCOUNT_DELETION: { subject: "Mã xác nhận xóa tài khoản", description: "xác nhận xóa tài khoản người khám" },
 };
-
-const escapeHtml = (value: string) =>
-  value
-    .replace(/&/g, "&amp;")
-    .replace(/</g, "&lt;")
-    .replace(/>/g, "&gt;")
-    .replace(/"/g, "&quot;")
-    .replace(/'/g, "&#039;");
 
 export const buildOtpEmailTemplate = (input: OtpEmailTemplateInput) => {
   const brandName = getRuntimeConfig().email.brandName;
-  const expiresInMinutes = Math.max(Math.floor(input.expiresInSeconds / 60), 1);
-  const purpose = purposeLabel[input.purpose];
-  const safeBrandName = escapeHtml(brandName);
-  const safePurpose = escapeHtml(purpose);
-  const safeOtp = escapeHtml(input.otp);
+  const expiry = input.expiresInSeconds % 60 === 0
+    ? `${input.expiresInSeconds / 60} phút`
+    : `${input.expiresInSeconds} giây`;
+  const purpose = purposes[input.purpose];
 
   return {
-    subject: `[${brandName}] Mã OTP xác thực`,
+    subject: `[${brandName}] ${purpose.subject}`,
     text: [
-      `${brandName}`,
+      brandName,
       "",
-      `Mã OTP của bạn là: ${input.otp}`,
+      `Mã xác thực của bạn: ${input.otp}`,
       "",
-      `Mã này dùng để ${purpose}.`,
-      `Mã có hiệu lực trong ${expiresInMinutes} phút.`,
-      "Vui lòng không chia sẻ mã này cho người khác.",
+      `Nhập mã để ${purpose.description}. Mã có hiệu lực trong ${expiry}.`,
+      "Không chia sẻ mã này cho bất kỳ ai.",
       "",
       "Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email.",
     ].join("\n"),
-    html: `
-      <!doctype html>
-      <html lang="vi">
-        <head>
-          <meta charset="utf-8" />
-          <meta name="viewport" content="width=device-width, initial-scale=1" />
-          <style>
-            body {
-              margin: 0;
-              padding: 0;
-              background: #f6f8fb;
-              color: #102033;
-              font-family: Arial, sans-serif;
-            }
-
-            .email-wrapper {
-              max-width: 560px;
-              margin: 0 auto;
-              padding: 24px;
-            }
-
-            .email-card {
-              background: #ffffff;
-              border: 1px solid #e6eaf0;
-              border-radius: 12px;
-              padding: 24px;
-            }
-
-            .email-title {
-              margin: 0 0 12px;
-              font-size: 22px;
-              line-height: 1.3;
-            }
-
-            .email-text {
-              margin: 0 0 12px;
-              font-size: 15px;
-              line-height: 1.6;
-            }
-
-            .otp-box {
-              margin: 16px 0;
-              padding: 16px;
-              border-radius: 8px;
-              background: #f3f6fb;
-              text-align: center;
-              font-size: 32px;
-              line-height: 1.2;
-              font-weight: 700;
-              letter-spacing: 6px;
-            }
-
-            .email-muted {
-              margin: 16px 0 0;
-              color: #667085;
-              font-size: 14px;
-              line-height: 1.6;
-            }
-          </style>
-        </head>
-        <body>
-          <div class="email-wrapper">
-            <div class="email-card">
-              <h2 class="email-title">${safeBrandName}</h2>
-              <p class="email-text">Mã OTP của bạn:</p>
-              <div class="otp-box">${safeOtp}</div>
-              <p class="email-text">Mã này dùng để ${safePurpose}.</p>
-              <p class="email-text">Mã có hiệu lực trong <strong>${expiresInMinutes} phút</strong>.</p>
-              <p class="email-muted">Vui lòng không chia sẻ mã này cho người khác.</p>
-              <p class="email-muted">Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email.</p>
-            </div>
-          </div>
-        </body>
-      </html>
-    `,
+    html: renderEmailLayout({
+      title: purpose.subject,
+      lead: `Nhập mã này để ${purpose.description}.`,
+      tone: "otp",
+      body: `<div style="margin:0 0 20px;padding:16px;border-radius:8px;background:#eff7fb;text-align:center;font-size:32px;font-weight:700;letter-spacing:5px;word-break:break-all">${escapeEmailHtml(input.otp)}</div>
+        <p style="margin:0 0 12px;font-size:14px;line-height:1.6">Mã có hiệu lực trong <strong>${escapeEmailHtml(expiry)}</strong>. Không chia sẻ mã cho bất kỳ ai.</p>
+        <p style="margin:0;color:#5b7083;font-size:14px;line-height:1.6">Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email.</p>`,
+    }),
   };
 };

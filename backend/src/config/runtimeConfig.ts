@@ -4,6 +4,11 @@ const positiveInteger = (value: string | undefined, fallback: number) => {
 };
 
 const trimmed = (value: string | undefined) => value?.trim() || undefined;
+const emailSender = (value: string | undefined) => {
+  const configured = trimmed(value) || "onboarding@resend.dev";
+  const address = configured.match(/<([^<>]+)>$/)?.[1] || configured;
+  return `DevKunCare <${address}>`;
+};
 const durationDays = (value: string | undefined, fallback: number) => {
   const match = (value || "").trim().match(/^(\d+)\s*d?$/i);
   return match ? Number(match[1]) : fallback;
@@ -161,8 +166,8 @@ export const getRuntimeConfig = (env: NodeJS.ProcessEnv = process.env) => {
     },
     email: {
       resendApiKey: trimmed(env.RESEND_API_KEY),
-      from: trimmed(env.RESEND_FROM) || "Hospital Booking <onboarding@resend.dev>",
-      brandName: trimmed(env.MAIL_BRAND_NAME) || "Hospital Booking",
+      from: emailSender(env.RESEND_FROM),
+      brandName: "DevKunCare",
     },
     medicalFile: {
       allowedHosts: (trimmed(env.MEDICAL_FILE_ALLOWED_HOSTS) || "res.cloudinary.com")
