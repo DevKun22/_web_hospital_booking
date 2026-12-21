@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildPatientInfoForm, buildPatientInfoPayload, canEditPatientInfoStatus, toDateInputValue } from "../../app/dashboard/appointments/appointment-model";
-import { buildLabPayload, buildRecordPayload } from "../../app/dashboard/medical-records/record-model";
+import { buildLabPayload, buildRecordPayload, rebaseRecordForm } from "../../app/dashboard/medical-records/record-model";
 import { buildItemPayload, getIncludedItemsTotal } from "../../app/dashboard/packages/package-model";
 import type { Appointment, PackageItem } from "../types";
 
@@ -60,5 +60,26 @@ describe("gói khám: hạng mục", () => {
   it("dữ liệu hạng mục: giá và thứ tự mặc định 0, tên được cắt khoảng trắng", () => {
     const payload = buildItemPayload({ name: "  Xét nghiệm máu ", description: "", price: "", included: true, order: "" });
     assert.deepEqual(payload, { name: "Xét nghiệm máu", description: null, price: 0, included: true, order: 0 });
+  });
+});
+
+describe("hồ sơ khám: nạp lại từ máy chủ không làm mất phần đang gõ", () => {
+  const baseline = { symptoms: "ho", diagnosis: "", treatment: "", doctorNotes: "", resultPdfUrl: "" };
+
+  it("giữ ô bác sĩ đã sửa chưa lưu, kể cả tệp kết quả vừa tải lên", () => {
+    const current = { ...baseline, diagnosis: "TEST140", treatment: "TEST140", resultPdfUrl: "/uploads/a.pdf" };
+    const fresh = { ...baseline };
+    assert.deepEqual(rebaseRecordForm(current, baseline, fresh), current);
+  });
+
+  it("ô chưa sửa thì lấy giá trị mới của máy chủ", () => {
+    const current = { ...baseline, diagnosis: "TEST140" };
+    const fresh = { ...baseline, symptoms: "ho, sốt", doctorNotes: "đã gọi lại" };
+    assert.deepEqual(rebaseRecordForm(current, baseline, fresh), { ...fresh, diagnosis: "TEST140" });
+  });
+
+  it("không sửa gì thì bằng bản máy chủ", () => {
+    const fresh = { ...baseline, diagnosis: "viêm họng" };
+    assert.deepEqual(rebaseRecordForm(baseline, baseline, fresh), fresh);
   });
 });

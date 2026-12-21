@@ -46,6 +46,24 @@ export const toRecordForm = (record: MedicalRecord): RecordForm => ({
   resultPdfUrl: record.resultPdfUrl || "",
 });
 
+/**
+ * Nạp lại hồ sơ từ máy chủ (sau khi thêm thuốc, thêm kết quả cận lâm sàng, phát hành đơn...) mà không làm mất phần bác sĩ đang gõ:
+ * ô nào bác sĩ chưa sửa (còn bằng bản đã nạp trước đó) thì lấy giá trị mới của máy chủ, ô đã sửa thì giữ nguyên.
+ */
+export const rebaseRecordForm = (current: RecordForm, baseline: RecordForm, fresh: RecordForm): RecordForm => {
+  const next = { ...fresh };
+  (Object.keys(current) as (keyof RecordForm)[]).forEach((key) => {
+    if (current[key] !== baseline[key]) next[key] = current[key];
+  });
+  return next;
+};
+
+const fieldLabel: Record<keyof RecordForm, string> = { symptoms: "Triệu chứng", diagnosis: "Chẩn đoán", treatment: "Hướng điều trị", doctorNotes: "Ghi chú", resultPdfUrl: "Tệp kết quả" };
+
+/** Tên các ô đã sửa mà chưa lưu, để dải trạng thái nói rõ phần nào còn chưa lưu. */
+export const changedFieldLabels = (current: RecordForm, saved: RecordForm) =>
+  (Object.keys(fieldLabel) as (keyof RecordForm)[]).filter((key) => current[key] !== saved[key]).map((key) => fieldLabel[key]);
+
 export const toLabForm = (lab: LabResult): LabForm => ({
   testName: lab.testName,
   resultValue: lab.resultValue || "",

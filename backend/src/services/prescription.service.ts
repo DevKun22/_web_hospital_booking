@@ -320,6 +320,15 @@ class PrescriptionService {
     // để cấp. Bác sĩ phải xác nhận rõ; sau đó các dòng này được đánh dấu "kho hết hàng, người khám tự mua".
     // Dòng bác sĩ đã đánh dấu mua ngoài không lấy từ kho nên không tính vào nhu cầu kho.
     const stockItems = prescription.items.filter((item) => item.fulfillmentStatus === "PENDING");
+    // Dòng lấy từ kho phải có số lượng: nếu thiếu thì dược sĩ không trừ kho được, nên chặn ngay từ lúc phát hành.
+    const missingQuantity = stockItems.filter((item) => item.medicineId && (!item.quantity || item.quantity <= 0));
+    if (missingQuantity.length > 0) {
+      throw new AppError(
+        `Cần nhập số lượng cho ${missingQuantity.map((item) => item.medicineName).join(", ")} trước khi phát hành, hoặc đánh dấu người khám tự mua.`,
+        400,
+        "ITEM_QUANTITY_REQUIRED",
+      );
+    }
     const availability = await MedicineAvailabilityService.forItems(stockItems);
     const shortItems = stockItems.filter((item) => availability.get(item.id)?.short);
     if (shortItems.length > 0 && !options.acknowledgeShortage) {

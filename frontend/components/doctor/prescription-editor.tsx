@@ -2,58 +2,17 @@
 
 import { FormEvent, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { DsButton, DsField, DsInput, DsNotice, DsStatusPill, DsTextarea, useConfirm, useToast, type ConfirmFn } from "@/components/ds";
-import { MedicinePicker, availabilityLabel, availabilityTone, medicineDisplayName } from "@/components/dashboard/medicine-picker";
+import { DsButton, DsNotice, DsStatusPill, DsTextarea, useConfirm, useToast, type ConfirmFn } from "@/components/ds";
+import { availabilityLabel, availabilityTone } from "@/components/dashboard/medicine-picker";
 import { PrintButton, PrintablePrescription } from "@/components/dashboard/printable-documents";
 import { apiRequest } from "@/lib/api";
 import { fetchDashboardPrescription } from "@/lib/dashboard-prescriptions-query";
 import { queryKeys } from "@/lib/query-keys";
+import { PrescriptionItemForm, buildItemPayload, emptyItemForm, isItemFormValid, toItemForm, type ItemForm } from "./prescription-item-form";
 import type { Prescription, PrescriptionItem } from "@/lib/types";
 
 // Trình soạn đơn thuốc dùng chung cho trang Đơn thuốc và phần Đơn thuốc trong hồ sơ khám: thuốc, ghi chú, phát hành,
 // huỷ, và (sau khi phát hành) đánh dấu dòng kho không cấp được. Kết quả mỗi thao tác hiện bằng thông báo nổi.
-
-type ItemForm = {
-  // Thuốc chọn từ danh mục kho; null là thuốc ngoài danh mục (gõ tay).
-  medicineId: string | null;
-  medicineName: string;
-  dosage: string;
-  frequency: string;
-  duration: string;
-  quantity: string;
-  unit: string;
-  instruction: string;
-  // Thuốc có trong kho nhưng người khám tự mua ngoài: không trừ kho, không tính tiền.
-  buyOutside: boolean;
-};
-
-const emptyItemForm: ItemForm = { medicineId: null, medicineName: "", dosage: "", frequency: "", duration: "", quantity: "", unit: "", instruction: "", buyOutside: false };
-
-const toItemForm = (item: PrescriptionItem): ItemForm => ({
-  medicineId: item.medicineId,
-  medicineName: item.medicineName,
-  dosage: item.dosage || "",
-  frequency: item.frequency || "",
-  duration: item.duration || "",
-  quantity: item.quantity === null ? "" : String(item.quantity),
-  unit: item.unit || "",
-  instruction: item.instruction || "",
-  buyOutside: item.fulfillmentStatus === "OUTSIDE" && Boolean(item.medicineId),
-});
-
-const buildItemPayload = (form: ItemForm, sortOrder: number) => ({
-  medicineId: form.medicineId,
-  medicineName: form.medicineName.trim(),
-  dosage: form.dosage.trim() || null,
-  frequency: form.frequency.trim() || null,
-  duration: form.duration.trim() || null,
-  quantity: form.quantity ? Number(form.quantity) : null,
-  unit: form.unit.trim() || null,
-  instruction: form.instruction.trim() || null,
-  // Dòng không gắn thuốc kho luôn là mua ngoài (máy chủ tự xác định).
-  buyOutside: Boolean(form.medicineId) && form.buyOutside,
-  sortOrder,
-});
 
 const warnColor = { color: "var(--ds-warn, #b45309)" } as const;
 
@@ -90,6 +49,8 @@ export function PrescriptionEditor({
   const [editingItem, setEditingItem] = useState<PrescriptionItem | null>(null);
   const [deleteTarget, setDeleteTarget] = useState<PrescriptionItem | null>(null);
   const [itemForm, setItemForm] = useState<ItemForm>(emptyItemForm);
+  // Chỉ hiện lỗi từng ô sau khi bác sĩ bấm thêm thuốc lần đầu, để form mới mở không đỏ cả màn hình.
+  const [attempted, setAttempted] = useState(false);
   const [confirmCancel, setConfirmCancel] = useState(false);
   // null: ghi chú chưa sửa (hiện ghi chú đã lưu).
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
@@ -105,6 +66,7 @@ export function PrescriptionEditor({
     setEditingItem(null);
     setDeleteTarget(null);
     setItemForm(emptyItemForm);
+    setAttempted(false);
   };
 
   const refreshLists = () =>
@@ -136,6 +98,8 @@ export function PrescriptionEditor({
   const saveItem = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
     if (!editable) return;
+    setAttempted(true);
+    if (!isItemFormValid(itemForm)) return;
     const editing = editingItem;
     const ok = await run(
       () =>
@@ -219,7 +183,6 @@ export function PrescriptionEditor({
     );
   };
 
-  const setField = <K extends keyof ItemForm>(field: K, value: ItemForm[K]) => setItemForm((current) => ({ ...current, [field]: value }));
 
   return (
     <>
@@ -381,58 +344,7 @@ export function PrescriptionEditor({
               </div>
             ))}
             {itemOpen && editable ? (
-              <form className="ds-card__body" onSubmit={saveItem} style={{ borderTop: "1px solid var(--ds-line)" }} aria-label={editingItem ? "Sửa thuốc" : "Thêm thuốc"}>
-                <MedicinePicker
-                  onPick={(option) =>
-                    setItemForm((current) => ({ ...current, medicineId: option.id, medicineName: medicineDisplayName(option), unit: option.unit || current.unit }))
-                  }
-                />
-                <DsField
-                  label="Tên thuốc"
-                  htmlFor="item-name"
-                  required
-                  hint={itemForm.medicineId ? "Đã chọn từ danh mục kho. Sửa tên tay thì thuốc trở thành thuốc người khám tự mua." : "Thuốc ngoài danh mục: người khám tự mua."}
-                >
-                  <DsInput
-                    id="item-name"
-                    value={itemForm.medicineName}
-                    required
-                    onChange={(event) => setItemForm((current) => ({ ...current, medicineId: null, medicineName: event.target.value }))}
-                  />
-                </DsField>
-                <div className="ds-grid-fields">
-                  <DsField label="Liều dùng" htmlFor="item-dosage">
-                    <DsInput id="item-dosage" value={itemForm.dosage} onChange={(event) => setField("dosage", event.target.value)} />
-                  </DsField>
-                  <DsField label="Tần suất" htmlFor="item-frequency">
-                    <DsInput id="item-frequency" value={itemForm.frequency} onChange={(event) => setField("frequency", event.target.value)} />
-                  </DsField>
-                  <DsField label="Thời gian" htmlFor="item-duration">
-                    <DsInput id="item-duration" value={itemForm.duration} onChange={(event) => setField("duration", event.target.value)} />
-                  </DsField>
-                  <DsField label="Số lượng" htmlFor="item-quantity">
-                    <DsInput id="item-quantity" inputMode="numeric" value={itemForm.quantity} onChange={(event) => setField("quantity", event.target.value.replace(/\D/g, ""))} />
-                  </DsField>
-                  <DsField label="Đơn vị" htmlFor="item-unit">
-                    <DsInput id="item-unit" value={itemForm.unit} onChange={(event) => setField("unit", event.target.value)} />
-                  </DsField>
-                </div>
-                {itemForm.medicineId ? (
-                  <label className="ds-check" style={{ cursor: "pointer" }}>
-                    <input type="checkbox" checked={itemForm.buyOutside} onChange={(event) => setField("buyOutside", event.target.checked)} />
-                    <span>Người khám tự mua ngoài (không trừ kho, không tính tiền)</span>
-                  </label>
-                ) : null}
-                <DsField label="Hướng dẫn dùng thuốc" htmlFor="item-instruction">
-                  <DsTextarea id="item-instruction" rows={2} value={itemForm.instruction} onChange={(event) => setField("instruction", event.target.value)} />
-                </DsField>
-                <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                  <DsButton onClick={resetItemEditor}>Hủy</DsButton>
-                  <DsButton type="submit" variant="primary" loading={busy}>
-                    {editingItem ? "Lưu thuốc" : "Thêm thuốc"}
-                  </DsButton>
-                </div>
-              </form>
+              <PrescriptionItemForm form={itemForm} setForm={setItemForm} attempted={attempted} editing={Boolean(editingItem)} busy={busy} onSubmit={saveItem} onCancel={resetItemEditor} />
             ) : null}
           </div>
         </div>
