@@ -155,6 +155,28 @@ test("querydr sends a correctly signed request and accepts a signed paid respons
   assert.equal(result.transactionNo, "14000001");
 });
 
+test("querydr reports why the gateway could not be reached", async () => {
+  const { queryVnpayTransaction } = await import(
+    "../../src/services/paymentProviders/vnpay.provider.js"
+  );
+  const input = { txnRef: "PAY-UNIT-002", transactionDate: "20261108115900" };
+  const network = (async () => {
+    throw Object.assign(new TypeError("fetch failed"), { cause: { code: "ETIMEDOUT" } });
+  }) as unknown as typeof fetch;
+  await assert.rejects(
+    () => queryVnpayTransaction(input, network),
+    (error: unknown) =>
+      (error as { code?: string }).code === "VNPAY_QUERY_UNAVAILABLE" &&
+      /TypeError ETIMEDOUT/.test((error as Error).message),
+  );
+  const http = (async () => new Response("nope", { status: 403 })) as unknown as typeof fetch;
+  await assert.rejects(
+    () => queryVnpayTransaction(input, http),
+    (error: unknown) =>
+      (error as { code?: string }).code === "VNPAY_QUERY_UNAVAILABLE" && /HTTP 403/.test((error as Error).message),
+  );
+});
+
 test("querydr rejects tampered or foreign responses", async () => {
   const { queryVnpayTransaction } = await import(
     "../../src/services/paymentProviders/vnpay.provider.js"
