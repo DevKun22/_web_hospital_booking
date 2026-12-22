@@ -6,6 +6,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
@@ -20,6 +21,19 @@ class AppointmentsScreen extends ConsumerStatefulWidget {
 
   @override
   ConsumerState<AppointmentsScreen> createState() => _AppointmentsScreenState();
+}
+
+/// Máy chủ trả lịch theo ngày mới nhất trước, nên khi lịch cuối đã tải đã qua ngày thì các trang sau chỉ còn lịch cũ:
+/// tab "Sắp tới" không mời xem thêm nữa.
+bool _mayHaveMoreUpcoming(List<PatientAppointment> items) {
+  if (items.isEmpty) return true;
+  final date = DateTime.tryParse(items.last.appointmentDate);
+  if (date == null) return true;
+  return !DateTime.utc(
+    date.year,
+    date.month,
+    date.day,
+  ).isBefore(vietnamToday());
 }
 
 class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
@@ -172,7 +186,9 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
                   },
                 ),
               ),
-            if (state.hasNextPage)
+            if (state.hasNextPage &&
+                (filter != AppointmentListFilter.upcoming ||
+                    _mayHaveMoreUpcoming(state.items)))
               SliverPadding(
                 padding: const EdgeInsets.fromLTRB(
                   AppSpacing.md,
