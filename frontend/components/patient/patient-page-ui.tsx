@@ -3,8 +3,8 @@ import { AlertCircle, RefreshCw } from "lucide-react";
 
 export function PatientPageHeader({ title, description, action }: { title: string; description?: string; action?: ReactNode }) {
   return (
-    <header className="flex flex-col gap-3 sm:flex-row sm:items-end sm:justify-between">
-      <div>
+    <header className="flex flex-wrap items-end justify-between gap-3">
+      <div className="min-w-0">
         <h1 className="text-2xl font-bold tracking-tight">{title}</h1>
         {description ? <p className="mt-1 max-w-2xl text-sm leading-6 text-[var(--public-muted)]">{description}</p> : null}
       </div>
@@ -31,9 +31,8 @@ export function PatientPageLoading({ label = "Đang tải dữ liệu..." }: { l
 
 export function PatientRefreshButton({ refreshing, onRefresh }: { refreshing: boolean; onRefresh: () => void }) {
   return (
-    <button type="button" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing} className="public-button-secondary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-60">
+    <button type="button" onClick={onRefresh} disabled={refreshing} aria-busy={refreshing} aria-label={refreshing ? "Đang làm mới" : "Làm mới"} title="Làm mới" className="public-button-secondary inline-flex h-11 w-11 shrink-0 items-center justify-center rounded-lg disabled:opacity-60">
       <RefreshCw className={`h-4 w-4 ${refreshing ? "animate-spin" : ""}`} aria-hidden="true" />
-      {refreshing ? "Đang làm mới…" : "Làm mới"}
     </button>
   );
 }
@@ -60,7 +59,7 @@ export function PatientPageError({ message, onRetry, retrying = false, hasData =
 // Lời mời hành động, không phải lời xin lỗi: nói đây là nơi nào, rồi đưa nút làm việc tiếp theo.
 export function PatientEmptyState({ title, description, action }: { title: string; description: string; action?: ReactNode }) {
   return (
-    <div className="rounded-xl border border-dashed border-[var(--public-border)] p-6 text-center">
+    <div className="rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-6 text-center">
       <h2 className="font-bold">{title}</h2>
       <p className="mx-auto mt-1.5 max-w-md text-sm leading-6 text-[var(--public-muted)]">{description}</p>
       {action ? <div className="mt-4">{action}</div> : null}

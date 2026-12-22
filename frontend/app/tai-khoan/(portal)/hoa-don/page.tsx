@@ -48,8 +48,6 @@ export default function PatientInvoicesPage() {
         <PatientPageLoading />
       ) : (query.isError && !refreshFailed) || !query.data ? (
         <PatientPageError message={query.error instanceof Error ? query.error.message : "Không tải được hóa đơn."} onRetry={() => query.refetch()} retrying={query.isFetching} />
-      ) : invoices.length === 0 ? (
-        <PatientEmptyState title="Chưa có hóa đơn" description="Hóa đơn xuất hiện sau khi cơ sở khám lập chi phí cho lần khám." />
       ) : (
         <>
           {pending.length ? (
@@ -61,33 +59,34 @@ export default function PatientInvoicesPage() {
               </div>
               {pending.length === 1 ? (
                 <Link href={`/tai-khoan/hoa-don/${pending[0].id}`} className="public-button-primary inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">Thanh toán ngay</Link>
-              ) : (
-                <button type="button" onClick={() => setTab("pending")} className="public-button-primary inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">Xem hóa đơn chờ</button>
-              )}
+              ) : null}
             </section>
           ) : null}
 
           <PersonFilter people={people} active={active} onChange={setPerson} />
 
-          <div role="tablist" aria-label="Lọc hóa đơn" className="flex gap-6 overflow-x-auto border-b border-[var(--public-border)]">
-            {TABS.map((item) => {
-              const count = item.key === "pending" && pending.length ? ` (${pending.length})` : "";
-              return (
-                <button
-                  key={item.key}
-                  type="button"
-                  role="tab"
-                  aria-selected={tab === item.key}
-                  onClick={() => setTab(item.key)}
-                  className={`-mb-px min-h-11 shrink-0 border-b-2 text-sm font-semibold transition-colors ${tab === item.key ? "border-[var(--public-primary)] text-[var(--public-primary-dark)]" : "border-transparent text-[var(--public-muted)] hover:text-[var(--public-ink)]"}`}
-                >
-                  {item.label}{count}
-                </button>
-              );
-            })}
+          <div role="tablist" aria-label="Lọc hóa đơn" className="grid grid-cols-3 border-b border-[var(--public-border)] sm:flex sm:gap-6">
+            {TABS.map((item) => (
+              <button
+                key={item.key}
+                type="button"
+                role="tab"
+                aria-selected={tab === item.key}
+                onClick={() => setTab(item.key)}
+                className={`-mb-px min-h-11 shrink-0 border-b-2 text-sm font-semibold transition-colors ${tab === item.key ? "border-[var(--public-primary)] text-[var(--public-primary-dark)]" : "border-transparent text-[var(--public-muted)] hover:text-[var(--public-ink)]"}`}
+              >
+                {item.label}
+              </button>
+            ))}
           </div>
 
-          {items.length === 0 ? (
+          {invoices.length === 0 ? (
+            <PatientEmptyState
+              title="Chưa có hóa đơn"
+              description="Hóa đơn xuất hiện sau khi cơ sở khám lập chi phí cho lần khám."
+              action={<Link href="/tai-khoan/lich-hen" className="public-button-secondary inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">Xem lịch hẹn</Link>}
+            />
+          ) : items.length === 0 ? (
             <PatientEmptyState title={current.empty} description="Hóa đơn phù hợp sẽ tự xuất hiện ở đây khi có thay đổi." />
           ) : (
             <ul className="divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">

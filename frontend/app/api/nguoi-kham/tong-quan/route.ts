@@ -17,7 +17,7 @@ export async function GET() {
   const results = await Promise.all([
     getAuthorizedPatientRequest<PatientAppointment[]>("/me/appointments?page=1&limit=10"),
     getAuthorizedPatientRequest<PatientMedicalRecord[]>("/me/medical-records?page=1&limit=3"),
-    getAuthorizedPatientRequest<PatientInvoice[]>("/me/invoices?page=1&limit=3"),
+    getAuthorizedPatientRequest<PatientInvoice[]>("/me/invoices?page=1&limit=1&status=UNPAID"),
   ]);
   const [appointments, records, invoices] = results;
   const failed = results.find((item) => item.response.status === 401) ?? results.find((item) => !item.response.ok);
