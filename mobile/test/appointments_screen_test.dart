@@ -9,10 +9,11 @@ import 'package:hospital_booking_mobile/features/appointments/presentation/appoi
 PatientAppointment _appointment({
   required String id,
   required PatientAppointmentStatus status,
+  String date = '2030-01-02',
 }) => PatientAppointment(
   id: id,
   bookingCode: 'HB-$id',
-  appointmentDate: '2030-01-02',
+  appointmentDate: date,
   startTime: '09:00:00',
   endTime: '09:30:00',
   status: status,
@@ -35,7 +36,73 @@ class _LoadedAppointmentsController extends AppointmentsController {
   );
 }
 
+class _PagedAppointmentsController extends AppointmentsController {
+  _PagedAppointmentsController(this.lastDate);
+
+  final String lastDate;
+
+  @override
+  AppointmentsState build() => AppointmentsState(
+    items: [
+      _appointment(id: 'UPCOMING', status: PatientAppointmentStatus.confirmed),
+      _appointment(
+        id: 'LAST',
+        status: PatientAppointmentStatus.cancelledByPatient,
+        date: lastDate,
+      ),
+    ],
+    total: 40,
+    hasNextPage: true,
+  );
+}
+
+Future<void> _pumpPaged(WidgetTester tester, String lastDate) async {
+  await tester.binding.setSurfaceSize(const Size(900, 1400));
+  addTearDown(() => tester.binding.setSurfaceSize(null));
+  final router = GoRouter(
+    initialLocation: '/appointments',
+    routes: [
+      GoRoute(
+        path: '/appointments',
+        builder: (_, _) => const AppointmentsScreen(),
+      ),
+    ],
+  );
+  addTearDown(router.dispose);
+  await tester.pumpWidget(
+    ProviderScope(
+      overrides: [
+        appointmentsControllerProvider.overrideWith(
+          () => _PagedAppointmentsController(lastDate),
+        ),
+      ],
+      child: MaterialApp.router(routerConfig: router),
+    ),
+  );
+  await tester.pumpAndSettle();
+}
+
 void main() {
+  testWidgets('Sắp tới không mời xem thêm khi trang sau chỉ còn lịch cũ', (
+    tester,
+  ) async {
+    await _pumpPaged(tester, '2020-01-02');
+
+    expect(find.text('Xem thêm lịch khám'), findsNothing);
+
+    await tester.tap(find.text('Đã qua'));
+    await tester.pumpAndSettle();
+    expect(find.text('Xem thêm lịch khám'), findsOneWidget);
+  });
+
+  testWidgets('Sắp tới vẫn mời xem thêm khi còn thể có lịch sắp tới', (
+    tester,
+  ) async {
+    await _pumpPaged(tester, '2030-01-02');
+
+    expect(find.text('Xem thêm lịch khám'), findsOneWidget);
+  });
+
   testWidgets('shows upcoming appointments and can switch to history', (
     tester,
   ) async {
