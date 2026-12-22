@@ -75,52 +75,25 @@ export default function PatientPortalPage() {
         </Link>
       </header>
 
-      <section aria-labelledby="upcoming-heading">
-        <h2 id="upcoming-heading" className="mb-2 text-sm font-semibold text-[var(--public-muted)]">Lịch sắp tới</h2>
-        {upcoming ? (
-          <div className="rounded-xl border-2 border-[var(--public-primary)] bg-[var(--public-surface)] p-4 sm:p-5">
-            <div className="flex items-start gap-4">
-              <DateBlock date={upcoming.appointmentDate} />
-              <div className="min-w-0 flex-1">
-                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                  <p className="min-w-0 font-bold"><PersonName item={upcoming} /></p>
-                  <StatusChip status={upcoming.status} />
-                </div>
-                <p className="mt-1 text-lg font-bold tabular-nums">{timeRange(upcoming)}, {formatShortDate(upcoming.appointmentDate)}</p>
-                <p className="font-medium">{doctorLine(upcoming)}</p>
-                <p className="text-sm text-[var(--public-muted)]">{upcoming.department.name}{upcoming.package ? ` · ${upcoming.package.name}` : ""} · Mã {upcoming.bookingCode}</p>
-              </div>
-            </div>
-            <Link href={`/tai-khoan/lich-hen/${upcoming.id}`} className="public-button-secondary mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-sm font-semibold sm:w-auto">
-              Xem chi tiết
-            </Link>
-          </div>
-        ) : (
-          <div className="rounded-xl border border-dashed border-[var(--public-border)] p-5">
-            <p className="font-bold">Bạn chưa có lịch khám sắp tới</p>
-            <p className="mt-1 text-sm text-[var(--public-muted)]">Chọn chuyên khoa, bác sĩ và giờ trống, mất chừng một phút.</p>
-            <Link href="/dat-lich" className="public-button-primary mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold">
-              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-              Đặt lịch khám
-            </Link>
-          </div>
-        )}
-        {laterUpcoming.length ? (
-          <ul className="mt-2 divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
-            {laterUpcoming.map((item) => (
-              <li key={item.id}>
-                <Link href={`/tai-khoan/lich-hen/${item.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-[var(--public-surface-muted)]">
-                  <span className="min-w-0 flex-1">
-                    <span className="block text-sm font-semibold"><PersonName item={item} /></span>
-                    <span className="block truncate text-xs text-[var(--public-muted)]">{timeRange(item)}, {formatShortDate(item.appointmentDate)} · {item.department.name}</span>
+      <nav aria-label="Các mục trong tài khoản" className="!mt-4 lg:hidden">
+        <ul className="grid grid-cols-3 gap-2">
+          {PORTAL_GROUPS.flatMap((group) => group.items).map((item) => {
+            const Icon = item.icon;
+            const count = item.showUnread ? unread : item.href === "/tai-khoan/hoa-don" && unpaid ? data.invoices.total : 0;
+            return (
+              <li key={item.href}>
+                <Link href={item.href} className="flex h-full min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] px-1 py-2.5 text-center text-xs font-semibold leading-tight hover:bg-[var(--public-surface-muted)]">
+                  <span className="relative">
+                    <Icon className="h-6 w-6 text-[var(--public-primary)]" aria-hidden="true" />
+                    {count > 0 ? <span className="absolute -right-3.5 -top-1.5 min-w-5 rounded-full bg-[var(--public-danger)] px-1 text-[11px] font-bold leading-5 tabular-nums text-white">{count > 99 ? "99+" : count}<span className="sr-only"> mục đang chờ</span></span> : null}
                   </span>
-                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--public-muted)]" aria-hidden="true" />
+                  {item.shortLabel ?? item.label}
                 </Link>
               </li>
-            ))}
-          </ul>
-        ) : null}
-      </section>
+            );
+          })}
+        </ul>
+      </nav>
 
       {todo.length ? (
         <section aria-labelledby="todo-heading">
@@ -142,6 +115,52 @@ export default function PatientPortalPage() {
           </ul>
         </section>
       ) : null}
+
+      <section aria-labelledby="upcoming-heading">
+        <h2 id="upcoming-heading" className="mb-2 text-sm font-semibold text-[var(--public-muted)]">Lịch sắp tới</h2>
+        {upcoming ? (
+          <div className="rounded-xl border-2 border-[var(--public-primary)] bg-[var(--public-surface)] p-4 sm:p-5">
+            <div className="flex items-start gap-4">
+              <DateBlock date={upcoming.appointmentDate} />
+              <div className="min-w-0 flex-1">
+                <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
+                  <p className="min-w-0 font-bold"><PersonName item={upcoming} /></p>
+                  <StatusChip status={upcoming.status} />
+                </div>
+                <p className="mt-1 text-lg font-bold tabular-nums">{timeRange(upcoming)}, {formatShortDate(upcoming.appointmentDate)}</p>
+                <p className="font-medium">{doctorLine(upcoming)}</p>
+                <p className="text-sm text-[var(--public-muted)]">{upcoming.department.name}{upcoming.package ? ` · ${upcoming.package.name}` : ""} · Mã {upcoming.bookingCode}</p>
+              </div>
+            </div>
+            <Link href={`/tai-khoan/lich-hen/${upcoming.id}`} className="public-button-secondary mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-sm font-semibold sm:w-auto">
+              Xem chi tiết
+            </Link>
+          </div>
+        ) : (
+          <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] px-4 py-3">
+            <p className="text-sm font-semibold">Bạn chưa có lịch khám sắp tới</p>
+            <Link href="/dat-lich" className="public-button-primary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold">
+              <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+              Đặt lịch khám
+            </Link>
+          </div>
+        )}
+        {laterUpcoming.length ? (
+          <ul className="mt-2 divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
+            {laterUpcoming.map((item) => (
+              <li key={item.id}>
+                <Link href={`/tai-khoan/lich-hen/${item.id}`} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-[var(--public-surface-muted)]">
+                  <span className="min-w-0 flex-1">
+                    <span className="block text-sm font-semibold"><PersonName item={item} /></span>
+                    <span className="block truncate text-xs text-[var(--public-muted)]">{timeRange(item)}, {formatShortDate(item.appointmentDate)} · {item.department.name}</span>
+                  </span>
+                  <ChevronRight className="h-4 w-4 shrink-0 text-[var(--public-muted)]" aria-hidden="true" />
+                </Link>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+      </section>
 
       {history.length ? (
         <section aria-labelledby="history-heading">
@@ -165,36 +184,10 @@ export default function PatientPortalPage() {
         </section>
       ) : null}
 
-      <section aria-labelledby="menu-heading" className="lg:hidden">
-        <h2 id="menu-heading" className="sr-only">Tất cả mục trong tài khoản</h2>
-        {PORTAL_GROUPS.map((group) => (
-          <div key={group.title} className="mb-5">
-            <p className="mb-2 text-sm font-semibold text-[var(--public-muted)]">{group.title}</p>
-            <ul className="divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
-              {group.items.map((item) => {
-                const Icon = item.icon;
-                return (
-                  <li key={item.href}>
-                    <Link href={item.href} className="flex min-h-14 items-center gap-3 px-4 py-2.5 hover:bg-[var(--public-surface-muted)]">
-                      <Icon className="h-5 w-5 shrink-0 text-[var(--public-primary)]" aria-hidden="true" />
-                      <span className="min-w-0 flex-1">
-                        <span className="block text-sm font-semibold">{item.label}</span>
-                        <span className="block truncate text-xs text-[var(--public-muted)]">{item.hint}</span>
-                      </span>
-                      {item.showUnread && unread > 0 ? <span className="rounded-full bg-[var(--public-danger)] px-2 py-0.5 text-xs font-bold tabular-nums text-white">{unread}</span> : null}
-                      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--public-muted)]" aria-hidden="true" />
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        ))}
-        <button type="button" onClick={handleLogout} className="flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-[var(--public-border)] text-sm font-semibold text-[var(--public-danger)] hover:bg-[var(--public-danger-soft)]">
-          <LogOut className="h-4 w-4" aria-hidden="true" />
-          Đăng xuất
-        </button>
-      </section>
+      <button type="button" onClick={handleLogout} className="lg:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-[var(--public-border)] text-sm font-semibold text-[var(--public-danger)] hover:bg-[var(--public-danger-soft)]">
+        <LogOut className="h-4 w-4" aria-hidden="true" />
+        Đăng xuất
+      </button>
     </div>
   );
 }
