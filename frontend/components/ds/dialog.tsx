@@ -20,6 +20,7 @@ export function DsDialog({
   footer,
   size = "md",
   dismissOnOutsideClick = true,
+  bodyClassName,
   children,
 }: {
   open: boolean;
@@ -32,7 +33,8 @@ export function DsDialog({
   /** Hàng nút hành động cuối hộp thoại. */
   footer?: React.ReactNode;
   /** xl: gần kín màn hình, cho việc dài như soạn bài (điện thoại thì kín hẳn). */
-  size?: "sm" | "md" | "lg" | "xl";
+  size?: "sm" | "md" | "lg" | "wide" | "xl";
+  bodyClassName?: string;
   /** false: bấm ra ngoài không đóng (hộp có dữ liệu chưa lưu); Esc và nút đóng vẫn dùng được. */
   dismissOnOutsideClick?: boolean;
   children?: React.ReactNode;
@@ -48,6 +50,10 @@ export function DsDialog({
           className={cn("ds ds-dialog", `ds-dialog--${size}`)}
           onInteractOutside={(event) => {
             if (!dismissOnOutsideClick) event.preventDefault();
+          }}
+          // Ô tìm kiếm đang xổ danh sách thì Esc chỉ đóng danh sách, không đóng cả hộp thoại.
+          onEscapeKeyDown={(event) => {
+            if (event.target instanceof HTMLElement && event.target.matches('[role="combobox"][aria-expanded="true"]')) event.preventDefault();
           }}
           onOpenAutoFocus={() => {
             openerRef.current = document.activeElement instanceof HTMLElement ? document.activeElement : null;
@@ -74,7 +80,7 @@ export function DsDialog({
               </DsButton>
             </Dialog.Close>
           </div>
-          {children ? <div className="ds-dialog__body">{children}</div> : null}
+          {children ? <div className={cn("ds-dialog__body", bodyClassName)}>{children}</div> : null}
           {footer ? <div className="ds-dialog__foot">{footer}</div> : null}
         </Dialog.Content>
       </Dialog.Portal>

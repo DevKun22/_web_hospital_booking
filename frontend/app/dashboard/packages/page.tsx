@@ -599,7 +599,7 @@ export default function PackagesPage() {
 
   const paneNode = open ? (
     <DsEditDialog
-      size={selected ? "xl" : "lg"}
+      size={selected ? "xl" : "wide"}
       title={selected ? selected.name : "Tạo gói khám"}
       badge={selected ? <DsStatusPill tone={selected.isActive ? "good" : "neutral"}>{selected.isActive ? "Hiển thị" : "Tạm ẩn"}</DsStatusPill> : undefined}
       onClose={closePane}

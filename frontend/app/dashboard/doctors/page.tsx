@@ -381,12 +381,12 @@ export default function DoctorsPage() {
   );
 
   const paneNode = open ? (
-    <DsEditDialog size="lg"
+    <DsEditDialog size="wide"
       title={editing ? displayName(editing) : "Tạo hồ sơ bác sĩ"}
       badge={editing ? <DsStatusPill tone={editing.isAvailable ? "good" : "neutral"}>{editing.isAvailable ? "Sẵn sàng" : "Tạm ngừng"}</DsStatusPill> : undefined}
       onClose={closePane}
     >
-      <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }} aria-label={editing ? "Cập nhật hồ sơ bác sĩ" : "Tạo hồ sơ bác sĩ"}>
+      <form onSubmit={handleSubmit} className="ds-form-2col" aria-label={editing ? "Cập nhật hồ sơ bác sĩ" : "Tạo hồ sơ bác sĩ"}>
         {editing ? (
           <DsKeyValue
             items={[

@@ -20,8 +20,8 @@ export function DsEditDialog({
   badge?: React.ReactNode;
   onClose: () => void;
   footer?: React.ReactNode;
-  /** lg: biểu mẫu thường; xl: việc dài, nhiều cột. */
-  size?: "md" | "lg" | "xl";
+  /** lg: biểu mẫu ngắn; wide: biểu mẫu dài, xếp hai cột; xl: việc dài, nhiều cột. */
+  size?: "md" | "lg" | "wide" | "xl";
   children: React.ReactNode;
 }) {
   const confirm = useConfirm();

@@ -2,7 +2,7 @@
 
 import { useRef, useState } from "react";
 import { FileUp } from "lucide-react";
-import { DsButton, DsDataTable, DsNotice, DsPanel, type DsColumn } from "@/components/ds";
+import { DsButton, DsDataTable, DsNotice, DsDialog, type DsColumn } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 
 type ImportRow = {
@@ -119,32 +119,23 @@ export function ImportCsvPanel({
     URL.revokeObjectURL(url);
   };
 
-  if (!open) {
-    return (
+  const canApply = Boolean(result && !result.applied && result.summary.errors === 0 && result.rows.length > 0);
+
+  return (
+    <>
       <DsButton onClick={() => setOpen(true)}>
         <FileUp aria-hidden="true" />
         {title}
       </DsButton>
-    );
-  }
-
-  const canApply = Boolean(result && !result.applied && result.summary.errors === 0 && result.rows.length > 0);
-
-  return (
-    <div style={{ flexBasis: "100%", width: "min(720px, 100%)" }}>
-      <DsPanel
+      <DsDialog
+        open={open}
+        size="wide"
+        dismissOnOutsideClick={false}
         title={title}
-        actions={
-          <DsButton
-            variant="ghost"
-            onClick={() => {
-              reset();
-              setOpen(false);
-            }}
-          >
-            Đóng
-          </DsButton>
-        }
+        onOpenChange={(next) => {
+          if (!next) reset();
+          setOpen(next);
+        }}
       >
         <div style={{ display: "grid", gap: 12 }}>
           <p className="ds-hint" style={{ margin: 0 }}>
@@ -188,7 +179,7 @@ export function ImportCsvPanel({
             </>
           ) : null}
         </div>
-      </DsPanel>
-    </div>
+      </DsDialog>
+    </>
   );
 }

@@ -654,7 +654,7 @@ export default function MedicinesPage() {
       />
       <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
       </div>
-      <DsSplit wide list={list} pane={detailPane} />
+      <DsSplit list={list} pane={detailPane} />
       {createPane}
     </>
   );

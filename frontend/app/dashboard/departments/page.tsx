@@ -335,12 +335,12 @@ export default function DepartmentsPage() {
   );
 
   const paneNode = open ? (
-    <DsEditDialog size="lg"
+    <DsEditDialog size="wide"
       title={editing ? `Chuyên khoa ${editing.name}` : "Tạo chuyên khoa"}
       badge={editing ? <DsStatusPill tone={editing.isActive ? "good" : "neutral"}>{editing.isActive ? "Hoạt động" : "Tạm ẩn"}</DsStatusPill> : undefined}
       onClose={closePane}
     >
-      <form onSubmit={handleSubmit} style={{ display: "grid", gap: 12 }} aria-label={editing ? "Cập nhật chuyên khoa" : "Tạo chuyên khoa"}>
+      <form onSubmit={handleSubmit} className="ds-form-2col" aria-label={editing ? "Cập nhật chuyên khoa" : "Tạo chuyên khoa"}>
         <DsField label="Tên chuyên khoa" htmlFor="dep-name" required>
           <DsInput id="dep-name" value={form.name} required onChange={(event) => handleNameChange(event.target.value)} />
         </DsField>

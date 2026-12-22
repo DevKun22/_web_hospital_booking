@@ -22,6 +22,8 @@ type Props<T> = {
   emptyDescription?: string;
   selectedKey?: string | null;
   onRowClick?: (row: T) => void;
+  /** Vạch màu đầu dòng theo trạng thái, để quét mắt là thấy việc cần làm. */
+  rowTone?: (row: T) => string;
 };
 
 // Bảng dữ liệu dùng chung: tiêu đề dính, hàng bấm được (có bàn phím), trạng thái tải và rỗng.
@@ -35,6 +37,7 @@ export function DsDataTable<T>({
   emptyDescription,
   selectedKey,
   onRowClick,
+  rowTone,
 }: Props<T>) {
   if (!loading && rows.length === 0) {
     return <DsEmptyState title={emptyTitle} description={emptyDescription} />;
@@ -76,6 +79,7 @@ export function DsDataTable<T>({
                   <tr
                     key={key}
                     data-clickable={clickable || undefined}
+                    data-tone={rowTone?.(row)}
                     aria-selected={selectedKey ? selectedKey === key : undefined}
                     tabIndex={clickable ? 0 : undefined}
                     onClick={clickable ? () => onRowClick?.(row) : undefined}

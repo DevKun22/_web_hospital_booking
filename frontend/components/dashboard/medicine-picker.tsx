@@ -63,8 +63,7 @@ export function MedicinePicker({ onPick, onCustom }: { onPick: (option: Medicine
       event.preventDefault();
       if (open && !waiting) choose(current);
     } else if (event.key === "Escape" && open) {
-      // Chỉ đóng danh sách, không đóng cả hộp thoại đang soạn.
-      event.stopPropagation();
+      // Hộp thoại chứa ô này bỏ qua Esc khi danh sách còn mở.
       setOpen(false);
     }
   };

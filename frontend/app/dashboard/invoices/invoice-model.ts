@@ -11,11 +11,9 @@ export type InsuranceForm = {
   note: string;
 };
 
-// "Chưa thanh toán" đứng đầu và là tab mặc định: đó là việc của thu ngân; hóa đơn tự tạo khi bác sĩ hoàn thành khám.
+// Chưa thanh toán (mặc định) và đã thanh toán chọn bằng ô việc cần làm ở trên; dãy tab giữ các trạng thái còn lại.
 export const statusTabs = [
-  { id: "UNPAID", label: "Chưa thanh toán" },
   { id: "", label: "Tất cả" },
-  { id: "PAID", label: "Đã thanh toán" },
   { id: "CANCELLED", label: "Đã hủy" },
   { id: "REFUNDED", label: "Đã hoàn tiền" },
 ];

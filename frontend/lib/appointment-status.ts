@@ -17,7 +17,7 @@ export const appointmentStatusLabel: Record<AppointmentStatus, string> = {
 };
 
 export const appointmentStatusTone = (status: AppointmentStatus): DsTone => {
-  if (status === "IN_PROGRESS") return "info";
+  if (status === "IN_PROGRESS" || status === "CONFIRMED") return "info";
   if (status === "COMPLETED") return "good";
   if (status === "CHECKED_IN" || status === "PENDING_CONFIRM") return "warn";
   if (status.startsWith("CANCELLED") || status === "NO_SHOW") return "bad";

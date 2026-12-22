@@ -1,5 +1,7 @@
 "use client";
 
+import { WorkTiles } from "@/components/dashboard/work-tiles";
+import { useWorkCounts } from "@/lib/use-work-counts";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
@@ -7,7 +9,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import {
   DsButton,
   DsDataTable,
-  DsEmptyState,
   DsInput,
   DsKeyValue,
   DsPageHeader,
@@ -49,10 +50,12 @@ import {
   canEditPatientInfoStatus,
   otherStatuses,
   ACTIVE_TAB,
+  PENDING_INVOICE_TAB,
+  freshBookingLabel,
   mainStatusTabs,
 } from "./appointment-model";
 
-// Lịch hẹn: danh sách bên trái; chọn một lịch thì danh sách thu hẹp và khung bên phải gom thông tin người khám,
+// Lịch hẹn: ô việc cần làm trên cùng, danh sách tô vạch màu theo trạng thái; chọn một lịch thì hộp thoại gom thông tin người khám,
 // thanh toán và các thao tác (xác nhận, tiếp nhận, đổi lịch, hủy, cập nhật thông tin tiếp nhận).
 
 export default function AppointmentsPage() {
@@ -65,8 +68,6 @@ export default function AppointmentsPage() {
   const [date, setDate] = useState("");
   const [search, setSearch] = useState("");
   const [page, setPage] = useState(1);
-  // Khi khung chi tiết đang mở, cột danh sách hẹp nên chỉ giữ ô tìm; các bộ lọc khác gập sau nút "Bộ lọc".
-  const [showFilters, setShowFilters] = useState(false);
   const [busy, setBusy] = useState(false);
   // Dòng đang xử lý: nút ở các dòng khác chỉ khóa, không quay spinner.
   const [busyId, setBusyId] = useState("");
@@ -84,9 +85,12 @@ export default function AppointmentsPage() {
   const term = useDebouncedValue(search.trim());
 
   const activeView = status === ACTIVE_TAB;
+  const invoiceQueue = status === PENDING_INVOICE_TAB;
+  const work = useWorkCounts(user);
   const query = useMemo(
     () => ({
-      status: activeView ? undefined : status || undefined,
+      status: activeView ? undefined : invoiceQueue ? "COMPLETED" : status || undefined,
+      billingState: invoiceQueue ? ("PENDING_INVOICE" as const) : undefined,
       view: activeView ? ("ACTIVE" as const) : undefined,
       doctorId: isDoctor ? undefined : doctorId || undefined,
       date: activeView ? undefined : date || undefined,
@@ -94,7 +98,7 @@ export default function AppointmentsPage() {
       page,
       limit: 20,
     }),
-    [activeView, date, doctorId, isDoctor, page, status, term],
+    [activeView, date, doctorId, invoiceQueue, isDoctor, page, status, term],
   );
   const doctorQuery = useMemo(() => ({ limit: 100 }), []);
   const appointmentsQuery = useDashboardAppointments(query);
@@ -238,7 +242,8 @@ export default function AppointmentsPage() {
       header: "Người khám",
       cell: (row) => (
         <div>
-          <strong>{row.patientName}</strong>
+          <strong>{row.patientName}</strong>{" "}
+          {freshBookingLabel(row) ? <DsStatusPill tone="info">{freshBookingLabel(row)}</DsStatusPill> : null}
           <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>
             {row.patientPhone} · <span className="ds-mono">{row.bookingCode}</span>
           </div>
@@ -288,8 +293,6 @@ export default function AppointmentsPage() {
     },
   ];
 
-  const open = Boolean(selected);
-
   const list = (
     <DsPanel flush>
       <form onSubmit={(event) => event.preventDefault()} aria-label="Lọc lịch hẹn">
@@ -305,13 +308,6 @@ export default function AppointmentsPage() {
               placeholder="Gõ SĐT, mã lịch hoặc tên để lọc"
             />
           </div>
-          {open ? (
-            <DsButton variant="ghost" aria-expanded={showFilters} style={{ order: -1 }} onClick={() => setShowFilters((current) => !current)}>
-              Bộ lọc
-            </DsButton>
-          ) : null}
-          {!open || showFilters ? (
-            <>
           {!activeView ? (
             <>
           <div style={{ minWidth: 150, flex: "0 1 170px" }}>
@@ -386,48 +382,20 @@ export default function AppointmentsPage() {
           <DsButton variant="ghost" onClick={resetFilters}>
             Đặt lại
           </DsButton>
-            </>
-          ) : null}
         </DsToolbar>
       </form>
       <DsTabs label="Lọc lịch hẹn theo trạng thái" items={mainStatusTabs} value={tabValue} onChange={changeTab} />
-      {open ? (
-        appointments.length ? (
-          <div role="listbox" aria-label="Danh sách lịch hẹn">
-            {appointments.map((appointment) => (
-              <button
-                key={appointment.id}
-                type="button"
-                role="option"
-                className="ds-listrow"
-                aria-selected={appointment.id === selected?.id}
-                onClick={() => openDetail(appointment)}
-              >
-                <span className="ds-listrow__main">
-                  <strong>{appointment.patientName}</strong>
-                  <small>
-                    {formatVietnamDate(appointment.appointmentDate)} {appointment.startTime} · {doctorName(appointment.doctor)}
-                  </small>
-                </span>
-                <DsStatusPill tone={appointmentStatusTone(appointment.status)}>{appointmentStatusLabel[appointment.status]}</DsStatusPill>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <DsEmptyState title="Chưa có lịch hẹn phù hợp" />
-        )
-      ) : (
-        <DsDataTable
-          caption="Danh sách lịch hẹn"
-          columns={columns}
-          rows={appointments}
-          rowKey={(row) => row.id}
-          loading={loading}
-          emptyTitle="Chưa có lịch hẹn phù hợp"
-          emptyDescription="Thử đổi ngày, trạng thái hoặc đặt lại bộ lọc."
-          onRowClick={openDetail}
-        />
-      )}
+      <DsDataTable
+        caption="Danh sách lịch hẹn"
+        columns={columns}
+        rows={appointments}
+        rowKey={(row) => row.id}
+        loading={loading}
+        emptyTitle="Chưa có lịch hẹn phù hợp"
+        emptyDescription="Thử đổi ngày, trạng thái hoặc đặt lại bộ lọc."
+        onRowClick={openDetail}
+        rowTone={(row) => appointmentStatusTone(row.status)}
+      />
       <div className="ds-pager">
         <span>
           {pagination.total} lịch · trang {pagination.page}/{pagination.totalPages || 1}
@@ -589,7 +557,23 @@ export default function AppointmentsPage() {
       <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
       </div>
       {queryErrorMessage ? <DsNotice tone="bad">{queryErrorMessage}</DsNotice> : null}
-      <DsSplit wide list={list} pane={pane} />
+      <WorkTiles
+        label="Việc cần làm"
+        value={status}
+        onSelect={(id) => {
+          // Bấm lại ô đang chọn thì về hàng đợi mặc định.
+          setStatus(status === id ? ACTIVE_TAB : id);
+          setDate("");
+          setPage(1);
+        }}
+        tiles={[
+          { id: "PENDING_CONFIRM", label: "Chờ xác nhận", count: work.pendingConfirm, tone: "warn" },
+          { id: "CONFIRMED", label: "Chờ tiếp nhận", count: work.confirmed, tone: "info" },
+          { id: "IN_PROGRESS", label: "Đang khám", count: work.inProgress, tone: "info" },
+          ...(can(user, "invoice.view") ? [{ id: PENDING_INVOICE_TAB, label: "Chờ lập hóa đơn", count: work.pendingInvoice, tone: "warn" as const }] : []),
+        ]}
+      />
+      <DsSplit list={list} pane={pane} />
     </>
   );
 }

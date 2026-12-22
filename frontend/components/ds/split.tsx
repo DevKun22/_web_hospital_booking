@@ -1,30 +1,17 @@
 "use client";
 
 import * as React from "react";
-import { X } from "lucide-react";
-import { DsButton } from "@/components/ds/button";
+import { DsDialog } from "@/components/ds/dialog";
 import { cn } from "@/lib/utils";
 
-// Danh sách và chi tiết cạnh nhau: chi tiết mở ra chia chỗ với danh sách chứ không phủ lên nội dung
-// khác. Màn hình hẹp thì chi tiết xếp xuống dưới danh sách (không bao giờ che danh sách).
-export function DsSplit({
-  list,
-  pane,
-  className,
-  wide = false,
-}: {
-  list: React.ReactNode;
-  /** null: chưa chọn gì, danh sách chiếm toàn bề ngang. */
-  pane: React.ReactNode | null;
-  className?: string;
-  /** Khung chi tiết là nơi làm việc chính: danh sách thu hẹp, chi tiết chiếm phần còn lại. */
-  wide?: boolean;
-}) {
+// Danh sách và chi tiết: danh sách luôn rộng cả trang, chọn một mục thì chi tiết mở thành hộp thoại phía trên,
+// nên bảng không bị ép cột và chỗ nhập liệu đủ rộng.
+export function DsSplit({ list, pane }: { list: React.ReactNode; /** null: chưa chọn gì. */ pane: React.ReactNode | null }) {
   return (
-    <div className={cn("ds-split", pane ? "ds-split--open" : undefined, wide && "ds-split--wide", className)}>
-      <div className="ds-split__list">{list}</div>
-      {pane ? <div className="ds-split__pane">{pane}</div> : null}
-    </div>
+    <>
+      <div style={{ display: "flex", flexDirection: "column", gap: 20, minWidth: 0 }}>{list}</div>
+      {pane}
+    </>
   );
 }
 
@@ -41,31 +28,25 @@ export function DsPane({
   badge?: React.ReactNode;
   onClose: () => void;
   footer?: React.ReactNode;
+  /** Khung làm việc nhiều cột: hộp thoại rộng hơn. */
   wide?: boolean;
   /** Ghi đè lớp của phần thân (ví dụ bỏ đệm để bên trong tự chia cột). */
   bodyClassName?: string;
   children: React.ReactNode;
 }) {
-  // Màn hẹp xếp khung chi tiết xuống dưới danh sách: mở một mục thì cuộn tới khung đó ngay, người dùng không phải tự kéo.
-  const ref = React.useRef<HTMLElement>(null);
-  React.useEffect(() => {
-    if (window.matchMedia("(max-width: 1100px)").matches) {
-      ref.current?.scrollIntoView({ behavior: "smooth", block: "start" });
-    }
-  }, [title]);
-
   return (
-    <aside ref={ref} className={cn("ds-pane", wide && "ds-pane--wide")} aria-label={title}>
-      <div className="ds-pane__head">
-        <h2 className="ds-pane__title">{title}</h2>
-        {badge}
-        <DsButton variant="ghost" icon aria-label="Đóng chi tiết" onClick={onClose}>
-          <X />
-        </DsButton>
-      </div>
-      <div className={bodyClassName ?? "ds-pane__body"}>{children}</div>
-      {footer ? <div className="ds-pane__foot">{footer}</div> : null}
-    </aside>
+    <DsDialog
+      open
+      size={wide ? "wide" : "lg"}
+      dismissOnOutsideClick={false}
+      onOpenChange={(open) => (open ? undefined : onClose())}
+      title={title}
+      badge={badge}
+      footer={footer}
+      bodyClassName={bodyClassName ?? "ds-pane__body"}
+    >
+      {children}
+    </DsDialog>
   );
 }
 
