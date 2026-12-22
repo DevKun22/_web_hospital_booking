@@ -497,6 +497,114 @@ test("paying again after the first link went stale issues a new VNPay code, but 
   );
 });
 
+test("an abandoned VNPay payment stops blocking counter collection once the late-money window has passed", async () => {
+  const { invoice, authorization } = await createPayableInvoice({
+    bookingCode: "VNPAY-EXPIRED-BLOCK",
+  });
+  const payment = await createVnpayPayment(invoice.id, authorization, "vnpay-expired-block");
+  const expire = (minutesAgo: number) =>
+    prisma.paymentTransaction.update({
+      where: { id: payment.id },
+      data: { status: "EXPIRED", activeKey: null, expiredAt: new Date(Date.now() - minutesAgo * 60_000) },
+    });
+
+  // Vừa hết hạn: tiền thật còn có thể đến muộn nên quầy chưa được thu.
+  await expire(5);
+  await assert.rejects(
+    () => InvoiceService.pay(invoice.id, { paymentMethod: "CASH" }, fixture.adminUser.id),
+    (error: unknown) => (error as { code?: string }).code === "ONLINE_PAYMENT_PENDING",
+  );
+
+  // Đã quá cửa sổ chờ: khách bỏ ngang thì quầy phải thu được, không bị chặn mãi.
+  await expire(24 * 60);
+  const paid = await InvoiceService.pay(invoice.id, { paymentMethod: "CASH" }, fixture.adminUser.id);
+  assert.equal(paid.status, "PAID");
+  assert.equal(
+    (await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).paymentMethod,
+    "CASH",
+  );
+});
+
+test("a failure callback for an EXPIRED VNPay transaction makes it final", async () => {
+  const { invoice, authorization } = await createPayableInvoice({
+    bookingCode: "VNPAY-EXPIRED-FAILED",
+  });
+  const payment = await createVnpayPayment(invoice.id, authorization, "vnpay-expired-failed");
+  await prisma.paymentTransaction.update({
+    where: { id: payment.id },
+    data: { status: "EXPIRED", activeKey: null, expiredAt: new Date(Date.now() - 60_000) },
+  });
+
+  const declined = await vnpayIpn(
+    buildVnpayCallbackQuery({ transactionCode: payment.transactionCode, amount: 300000, responseCode: "51" }),
+  );
+  assert.equal(declined.body.RspCode, "00");
+  assert.equal(
+    (await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: payment.id } })).status,
+    "FAILED",
+  );
+  const again = await vnpayIpn(
+    buildVnpayCallbackQuery({ transactionCode: payment.transactionCode, amount: 300000, responseCode: "51" }),
+  );
+  assert.equal(again.body.RspCode, "02");
+});
+
+test("when the old and the new VNPay code both succeed, the second payment is flagged for refund", async () => {
+  const { invoice, authorization } = await createPayableInvoice({
+    bookingCode: "VNPAY-DOUBLE-PAID",
+  });
+  const first = await createVnpayPayment(invoice.id, authorization, "vnpay-double-1");
+  await prisma.paymentTransaction.update({
+    where: { id: first.id },
+    data: { createdAt: new Date(Date.now() - 60 * 1000) },
+  });
+  const second = await createVnpayPayment(invoice.id, authorization, "vnpay-double-2");
+  assert.notEqual(second.id, first.id);
+
+  // Mã mới thanh toán trước và chốt hóa đơn.
+  const paidFirst = await vnpayIpn(
+    buildVnpayCallbackQuery({ transactionCode: second.transactionCode, amount: 300000 }),
+  );
+  assert.equal(paidFirst.body.RspCode, "00");
+  const settled = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+  assert.equal(settled.status, "PAID");
+
+  // Tiền của mã cũ cũng về: VNPay được báo "đã xác nhận", hóa đơn giữ nguyên.
+  const duplicate = await vnpayIpn(
+    buildVnpayCallbackQuery({ transactionCode: first.transactionCode, amount: 300000 }),
+  );
+  assert.equal(duplicate.body.RspCode, "02");
+  const after = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+  assert.equal(after.status, "PAID");
+  assert.equal(after.paidAt?.getTime(), settled.paidAt?.getTime());
+
+  // Khoản thứ hai không bị im lặng: giao dịch đánh dấu trùng, có nhật ký và thông báo quản trị.
+  const stored = await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: first.id } });
+  assert.equal(stored.status, "SUCCESS");
+  assert.equal((stored.rawResponse as { duplicatePayment?: boolean } | null)?.duplicatePayment, true);
+  assert.equal(
+    await prisma.auditLog.count({
+      where: { targetType: "APPOINTMENT", targetId: settled.appointmentId, action: "PAYMENT_DUPLICATE" },
+    }),
+    1,
+  );
+  assert.equal(
+    await prisma.notification.count({
+      where: { userId: fixture.adminUser.id, entityType: "INVOICE", entityId: invoice.id, title: { contains: "trùng" } },
+    }),
+    1,
+  );
+
+  // IPN báo lại lần nữa không tạo thêm dấu vết.
+  await vnpayIpn(buildVnpayCallbackQuery({ transactionCode: first.transactionCode, amount: 300000 }));
+  assert.equal(
+    await prisma.auditLog.count({
+      where: { targetType: "APPOINTMENT", targetId: settled.appointmentId, action: "PAYMENT_DUPLICATE" },
+    }),
+    1,
+  );
+});
+
 test("clinical and billing transitions create deep-linkable patient notifications", async () => {
   const appointment = await createStoredAppointment({
     status: "COMPLETED",
