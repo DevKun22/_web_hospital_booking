@@ -50,7 +50,8 @@ import {
   doctorName,
 } from "./invoice-model";
 import { CreateInvoiceDialog } from "./create-invoice-dialog";
-import { AdjustInvoiceDialog, CancelInvoiceDialog, PayInvoiceDialog, RefundInvoiceDialog } from "./invoice-action-dialogs";
+import { AdjustInvoiceDialog, CancelInvoiceDialog, PayInvoiceDialog } from "./invoice-action-dialogs";
+import { RefundDialog } from "./refund-dialog";
 import { InvoiceDetailCards } from "./invoice-detail-cards";
 
 // Hóa đơn: danh sách bên trái; chọn một hóa đơn (hoặc bấm "Tạo hóa đơn") thì khung bên phải mở cạnh để xem chi tiết,
@@ -518,9 +519,9 @@ export default function InvoicesPage() {
       {activeAction?.type === "pay" ? <PayInvoiceDialog invoice={selected} {...actionProps} /> : null}
       {activeAction?.type === "cancel" ? <CancelInvoiceDialog invoice={activeAction.invoice} {...actionProps} /> : null}
       {activeAction?.type === "adjust" ? <AdjustInvoiceDialog invoice={activeAction.invoice} {...actionProps} /> : null}
-      {activeAction?.type === "refund" ? <RefundInvoiceDialog invoice={activeAction.invoice} {...actionProps} /> : null}
+      {activeAction?.type === "refund" ? <RefundDialog invoice={activeAction.invoice} canCollect={can(user, "invoice.collect")} {...actionProps} /> : null}
 
-      <InvoiceDetailCards invoice={selected} canRefund={canRefund} canCollect={can(user, "invoice.collect")} onChanged={invalidateInvoices} />
+      <InvoiceDetailCards invoice={selected} canCollect={can(user, "invoice.collect")} onChanged={invalidateInvoices} />
     </DsPane>
   ) : null;
 

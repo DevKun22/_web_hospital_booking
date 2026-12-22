@@ -171,6 +171,8 @@ const invoiceSelect = {
 
 const withSupplementDue = <T extends { status: InvoiceStatus; supplements: { status: string; amount: number }[] }>(invoice: T) => ({
   ...invoice,
+  // Hóa đơn chính đã hoàn hoặc hủy thì khoản bổ sung chưa thu không còn đòi nữa.
+  supplements: invoice.supplements.filter((item) => invoice.status === "PAID" || item.status !== "UNPAID"),
   supplementDue: invoice.status === "PAID"
     ? invoice.supplements.filter((item) => item.status === "UNPAID").reduce((sum, item) => sum + item.amount, 0)
     : 0,

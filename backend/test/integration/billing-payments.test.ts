@@ -1620,3 +1620,53 @@ test("the active queue lists unfinished visits by priority and leaves finished o
   const after = await http.request("/api/v1/dashboard/appointments?view=ACTIVE", { headers: dashboardHeaders(staffCookie) });
   assert.deepEqual((after.body.data.items as { bookingCode: string }[]).map((item) => item.bookingCode), [checkedIn.bookingCode]);
 });
+
+test("an unpaid supplement blocks a full refund, and the counter can offset the medicine refund against it", async () => {
+  const admin = await authCookie(fixture.adminUser.id, "ADMIN");
+  const staff = await createDashboardUser("STAFF", "0900000093");
+  const staffCookie = await authCookie(staff.id, "STAFF");
+  const medicine = await prisma.medicine.create({ data: { code: "RF-NET", name: "Thuốc bù trừ", unit: "viên", unitPrice: 2000 } });
+  const { appointment, prescription } = await createIssuedPrescription({
+    code: "RX-REFUND-NET",
+    phone: "0944000093",
+    timeSlotId: fixture.slotOne.id,
+    items: [{ medicineName: "Thuốc bù trừ", quantity: 3, medicineId: medicine.id }],
+  });
+  const created = await http.request(`/api/v1/dashboard/invoices/appointments/${appointment.id}`, {
+    method: "POST",
+    headers: dashboardHeaders(staffCookie),
+    body: {},
+  });
+  assert.equal(created.status, 201);
+  const invoiceId = created.body.data.id as string;
+  await prisma.invoice.update({ where: { id: invoiceId }, data: { status: "PAID", paymentMethod: "VNPAY", paymentReference: "PAY-REF-1", paidAt: new Date() } });
+  await prisma.prescriptionItem.updateMany({ where: { prescriptionId: prescription.id }, data: { fulfillmentStatus: "OUT_OF_STOCK" } });
+  await prisma.invoiceSupplement.create({ data: { supplementCode: "BS-NET-1", invoiceId, amount: 9000 } });
+  const base = `/api/v1/dashboard/invoices/${invoiceId}`;
+  const post = (path: string, cookie: string, body: Record<string, unknown>, method = "POST") =>
+    http.request(`${base}${path}`, { method, headers: dashboardHeaders(cookie), body });
+
+  // Còn khoản chưa thu: không hoàn toàn bộ được, kể cả qua VNPay (và không giữ lại mã yêu cầu).
+  const manual = await post("/refund", admin, { refundReason: "Thu nhầm", refundReference: "VNP-HOAN-1" }, "PATCH");
+  assert.equal(manual.status, 409);
+  assert.equal(manual.body.code, "SUPPLEMENT_UNPAID");
+  const auto = await post("/refund/vnpay", admin, { refundReason: "Thu nhầm" });
+  assert.equal(auto.body.code, "SUPPLEMENT_UNPAID");
+  assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } })).refundRequestId, null);
+
+  // Mã giao dịch thanh toán không được dùng làm mã hoàn tiền.
+  const sameReference = await post("/medicine-refund", admin, { refundReference: "PAY-REF-1" });
+  assert.equal(sameReference.body.code, "REFUND_REFERENCE_INVALID");
+
+  // Bù trừ: hoàn 6000, thu khoản 9000, khách chỉ đưa thêm 3000.
+  assert.equal((await post("/medicine-refund/offset", staffCookie, { expectedCollect: 3000 })).status, 403);
+  assert.equal((await post("/medicine-refund/offset", admin, { expectedCollect: 1 })).status, 409);
+  const offset = await post("/medicine-refund/offset", admin, { expectedCollect: 3000 });
+  assert.equal(offset.status, 200, JSON.stringify(offset.body));
+  assert.equal(offset.body.data.total, 6000);
+  const after = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { supplements: true } });
+  assert.equal(after.status, "PAID");
+  assert.equal(after.refundedAmount, 6000);
+  assert.equal(after.supplements[0].status, "PAID");
+  assert.equal(after.supplements[0].paymentMethod, "CASH");
+});

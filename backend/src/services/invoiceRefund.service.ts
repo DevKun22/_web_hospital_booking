@@ -17,6 +17,17 @@ type RefundInvoiceInput = {
   refundReference?: string | null;
 };
 
+/** Hoàn toàn bộ nghĩa là lần thu không còn giá trị, nên phải xử lý xong khoản bổ sung chưa thu trước. */
+const assertNoUnpaidSupplement = async (tx: Prisma.TransactionClient, invoiceId: string) => {
+  const unpaid = await tx.invoiceSupplement.aggregate({ where: { invoiceId, status: "UNPAID" }, _sum: { amount: true } });
+  if (!unpaid._sum.amount) return;
+  throw new AppError(
+    `Còn ${unpaid._sum.amount.toLocaleString("vi-VN")} đ tiền thuốc bổ sung chưa thu nên chưa hoàn toàn bộ được. Nếu chỉ trả lại tiền thuốc không được cấp, hãy chọn hoàn tiền thuốc.`,
+    409,
+    "SUPPLEMENT_UNPAID",
+  );
+};
+
 class InvoiceRefundService {
   // Hoàn tiền toàn phần qua API VNPAY rồi ghi nhận vào hóa đơn. Hoàn tiền không đảo ngược
   // được nên: (1) mã yêu cầu được lưu và commit TRƯỚC khi gọi VNPAY để một hóa đơn không
@@ -77,6 +88,7 @@ class InvoiceRefundService {
           "REFUND_PENDING_VERIFICATION",
         );
       }
+      await assertNoUnpaidSupplement(tx, id);
       const payment = invoice.paymentTransactions[0];
       const request = payment?.rawRequest as Record<string, unknown> | null | undefined;
       const transactionDate =
@@ -180,6 +192,7 @@ class InvoiceRefundService {
           status: true,
           finalAmount: true,
           paymentMethod: true,
+          paymentReference: true,
           invoiceCode: true,
           patientId: true,
           appointmentId: true,
@@ -199,6 +212,13 @@ class InvoiceRefundService {
           "REFUND_REFERENCE_REQUIRED",
         );
       }
+      // Qua API VNPAY thì tiền đã chạy rồi, chỉ còn ghi sổ; các kiểm tra này dành cho ghi nhận tay.
+      if (context.via !== "VNPAY_API") {
+        await assertNoUnpaidSupplement(tx, id);
+        if (refundReference && refundReference === invoice.paymentReference) {
+          throw new AppError("Đây là mã giao dịch thanh toán, không phải mã hoàn tiền", 400, "REFUND_REFERENCE_INVALID");
+        }
+      }
       const refundedAt = new Date();
       const claimed = await tx.invoice.updateMany({
         where: { id, status: "PAID" },
@@ -210,6 +230,10 @@ class InvoiceRefundService {
         },
       });
       if (claimed.count !== 1) throw new AppError("Trạng thái hóa đơn đã thay đổi", 409, "INVOICE_STATE_CONFLICT");
+      // Tiền thuốc bổ sung đã thu cũng được trả lại cùng lần hoàn toàn bộ.
+      const paidSupplementLines = { refundedAt: null, supplement: { invoiceId: id, status: "PAID" as const } };
+      const supplementRefund = await tx.invoiceSupplementItem.aggregate({ where: paidSupplementLines, _sum: { amount: true } });
+      await tx.invoiceSupplementItem.updateMany({ where: paidSupplementLines, data: { refundedAt, refundReference } });
       await AuditLogService.record(
         {
           actor: actorId ? { userId: actorId, role: context.role ?? "ADMIN" } : null,
@@ -217,7 +241,7 @@ class InvoiceRefundService {
           targetType: "INVOICE",
           targetId: id,
           ipAddress: context.ipAddress,
-          meta: { via: context.via ?? "MANUAL", amount: invoice.finalAmount },
+          meta: { via: context.via ?? "MANUAL", amount: invoice.finalAmount, supplementAmount: supplementRefund._sum.amount ?? 0 },
         },
         tx,
       );

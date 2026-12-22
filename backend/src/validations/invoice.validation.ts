@@ -91,6 +91,10 @@ export const refundMedicineSchema = z.object({
   note: z.string().trim().max(300).nullable().optional(),
 });
 
+export const offsetMedicineRefundSchema = z.object({
+  expectedCollect: z.number().int().min(0),
+});
+
 export const refundInvoiceViaVnpaySchema = z.object({
   refundReason: refundInvoiceSchema.shape.refundReason,
 });

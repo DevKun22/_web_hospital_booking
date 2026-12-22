@@ -3,7 +3,6 @@
 import { DsKeyValue, DsStatusPill } from "@/components/ds";
 import { InvoiceMoneySummary } from "@/components/dashboard/invoice-money-summary";
 import { MedicineLineNote } from "@/components/dashboard/medicine-line-note";
-import { MedicineRefundPanel } from "@/components/dashboard/medicine-refund-panel";
 import { SupplementPanel } from "@/components/dashboard/supplement-panel";
 import { formatVietnamDateTime } from "@/lib/date";
 import { formatCurrency } from "@/lib/format";
@@ -14,12 +13,10 @@ import { insuranceRouteLabel, paymentLabel, transactionStatusLabel, transactionT
 
 export function InvoiceDetailCards({
   invoice,
-  canRefund,
   canCollect,
   onChanged,
 }: {
   invoice: Invoice;
-  canRefund: boolean;
   canCollect: boolean;
   onChanged: () => Promise<void>;
 }) {
@@ -107,7 +104,9 @@ export function InvoiceDetailCards({
             {invoice.status === "PAID" && invoice.supplements && invoice.supplements.length > 0 ? (
               <SupplementPanel invoiceId={invoice.id} supplements={invoice.supplements} canCollect={canCollect} onChanged={onChanged} />
             ) : null}
-            {canRefund && invoice.status === "PAID" ? <MedicineRefundPanel invoiceId={invoice.id} onChanged={onChanged} /> : null}
+            {invoice.status === "PAID" && invoice.refundedAmount ? (
+              <p style={{ margin: "12px 0 0", color: "var(--ds-muted)" }}>Đã hoàn một phần tiền thuốc: {formatCurrency(invoice.refundedAmount)}.</p>
+            ) : null}
             {invoice.status === "REFUNDED" ? (
               <DsKeyValue
                 items={[
