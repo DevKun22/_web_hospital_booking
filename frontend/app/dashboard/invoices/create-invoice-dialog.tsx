@@ -12,6 +12,7 @@ import {
 } from "@/components/ds";
 import { ApiError, apiRequest } from "@/lib/api";
 import { useDashboardAppointments } from "@/lib/dashboard-appointments-query";
+import { formatVietnamDate } from "@/lib/date";
 import { formatCurrency } from "@/lib/format";
 import type { Invoice } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -24,7 +25,8 @@ import {
   type InsuranceForm,
 } from "./invoice-model";
 
-// Hộp thoại tạo hóa đơn từ mã lịch hẹn. Giữ trạng thái riêng (mã lịch, BHYT, tra cứu lịch) nên mở lần mới luôn sạch,
+// Hộp thoại tạo hóa đơn: chọn từ danh sách lịch đã khám xong đang chờ lập hóa đơn (lọc theo tên, SĐT, mã lịch).
+// Giữ trạng thái riêng (lịch đã chọn, BHYT) nên mở lần mới luôn sạch,
 // trang chỉ cần biết hóa đơn nào vừa được phát hành hoặc đã tồn tại.
 
 export function CreateInvoiceDialog({
@@ -44,20 +46,22 @@ export function CreateInvoiceDialog({
   invalidate: () => Promise<void>;
   onError: (message: string) => void;
 }) {
-  const [appointmentId, setAppointmentId] = useState(initialCode);
+  const [code, setCode] = useState(initialCode);
+  const [search, setSearch] = useState("");
   const [insuranceForm, setInsuranceForm] = useState<InsuranceForm>(defaultInsuranceForm);
   const [busy, setBusy] = useState(false);
 
-  // Mã lịch tự tra sau khi ngừng gõ.
-  const normalizedCode = appointmentId.trim().toUpperCase();
-  const lookupKey = useDebouncedValue(normalizedCode);
-  const previewQuery = useDashboardAppointments(
-    { bookingCode: lookupKey || undefined, page: 1, limit: 1 },
-    Boolean(lookupKey) && canUse,
+  const term = useDebouncedValue(search.trim());
+  const pendingQuery = useDashboardAppointments(
+    { status: "COMPLETED", billingState: "PENDING_INVOICE", q: term || undefined, page: 1, limit: 20 },
+    !code && canUse,
   );
+  const pending = pendingQuery.data?.items ?? [];
+  const normalizedCode = code.trim().toUpperCase();
+  const previewQuery = useDashboardAppointments({ bookingCode: normalizedCode || undefined, page: 1, limit: 1 }, Boolean(normalizedCode) && canUse);
   const preview = previewQuery.data?.items[0] ?? null;
   const readyForInvoice = Boolean(preview && preview.status === "COMPLETED" && !preview.invoice);
-  const previewSettled = Boolean(lookupKey) && lookupKey === normalizedCode && !previewQuery.isFetching;
+  const previewSettled = Boolean(normalizedCode) && !previewQuery.isFetching;
   const discount = calculateInsuranceDiscount(insuranceForm);
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
@@ -97,16 +101,34 @@ export function CreateInvoiceDialog({
   return (
     <DsEditDialog size="lg" title="Tạo hóa đơn" onClose={onClose}>
       <form onSubmit={submit} style={{ display: "grid", gap: 12 }} aria-label="Tạo hóa đơn">
-        <DsField label="Mã lịch hẹn" htmlFor="create-appointment" hint="Lịch phải ở trạng thái hoàn thành khám và chưa có hóa đơn">
-          <DsInput
-            id="create-appointment"
-            value={appointmentId}
-            placeholder="Ví dụ: HB-8492"
-            required
-            onChange={(event) => setAppointmentId(event.target.value)}
-          />
-        </DsField>
-        {lookupKey && previewQuery.isFetching ? <p className="ds-hint">Đang kiểm tra lịch hẹn...</p> : null}
+        {!normalizedCode ? (
+          <>
+            <DsField label="Lịch đã khám xong, chờ lập hóa đơn" htmlFor="create-appointment">
+              <DsInput id="create-appointment" value={search} placeholder="Gõ tên, số điện thoại hoặc mã lịch để lọc" onChange={(event) => setSearch(event.target.value)} />
+            </DsField>
+            <div className="ds-card" role="listbox" aria-label="Lịch chờ lập hóa đơn" style={{ maxHeight: 280, overflowY: "auto" }}>
+              {pending.map((appointment) => (
+                <button key={appointment.id} type="button" role="option" aria-selected={false} className="ds-listrow" onClick={() => setCode(appointment.bookingCode)}>
+                  <span className="ds-listrow__main">
+                    <strong>{appointment.patientName}</strong>
+                    <small>
+                      {formatVietnamDate(appointment.appointmentDate)} {appointment.startTime} · {appointment.bookingCode} · {appointment.patientPhone}
+                    </small>
+                  </span>
+                  <span>{formatCurrency(appointment.estimatedPrice + appointment.serviceFee)}</span>
+                </button>
+              ))}
+              {!pending.length ? (
+                <p style={{ margin: 0, padding: 14, color: "var(--ds-muted)" }}>{pendingQuery.isLoading ? "Đang tải..." : "Không có lịch nào chờ lập hóa đơn."}</p>
+              ) : null}
+            </div>
+          </>
+        ) : (
+          <DsButton variant="ghost" onClick={() => setCode("")} style={{ justifySelf: "start" }}>
+            Chọn lịch khác
+          </DsButton>
+        )}
+        {normalizedCode && previewQuery.isFetching ? <p className="ds-hint">Đang kiểm tra lịch hẹn...</p> : null}
         {previewQuery.error ? (
           <DsNotice tone="bad">{previewQuery.error instanceof Error ? previewQuery.error.message : "Không tải được lịch hẹn"}</DsNotice>
         ) : null}
@@ -139,23 +161,25 @@ export function CreateInvoiceDialog({
               </div>
             </div>
           ) : (
-            <DsNotice tone="bad">Không tìm thấy lịch hẹn có mã {lookupKey}. Hãy kiểm tra lại mã lịch.</DsNotice>
+            <DsNotice tone="bad">Không tìm thấy lịch hẹn có mã {normalizedCode}.</DsNotice>
           )
         ) : null}
-        <div className="ds-card">
-          <div className="ds-card__head">
-            <h3>Tính BHYT</h3>
+        {readyForInvoice ? (
+          <div className="ds-card">
+            <div className="ds-card__head">
+              <h3>Tính BHYT</h3>
+            </div>
+            <div className="ds-card__body">
+              <p className="ds-hint" style={{ margin: 0 }}>
+                Nhập phần tiền đủ điều kiện BHYT và mức hưởng, hệ thống tự tính giảm trừ.
+              </p>
+              <InsuranceFields idPrefix="create" form={insuranceForm} onChange={setInsuranceForm} />
+              <DsKeyValue items={[{ label: "Giảm BHYT dự kiến", value: <strong>{formatCurrency(discount)}</strong> }]} />
+            </div>
           </div>
-          <div className="ds-card__body">
-            <p className="ds-hint" style={{ margin: 0 }}>
-              Nhập phần tiền đủ điều kiện BHYT và mức hưởng, hệ thống tự tính giảm trừ.
-            </p>
-            <InsuranceFields idPrefix="create" form={insuranceForm} onChange={setInsuranceForm} />
-            <DsKeyValue items={[{ label: "Giảm BHYT dự kiến", value: <strong>{formatCurrency(discount)}</strong> }]} />
-          </div>
-        </div>
+        ) : null}
         <div className="ds-form-actions" style={{ alignItems: "center" }}>
-          {!readyForInvoice ? <span className="ds-hint">Cần một lịch hẹn đã hoàn thành khám và chưa có hóa đơn.</span> : null}
+          {!readyForInvoice ? <span className="ds-hint">Chọn một lịch hẹn chờ lập hóa đơn.</span> : null}
           <DsButton onClick={onClose}>Hủy</DsButton>
           <DsButton type="submit" variant="primary" disabled={busy || !readyForInvoice}>
             {busy ? "Đang phát hành..." : "Phát hành hóa đơn"}

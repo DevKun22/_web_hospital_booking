@@ -4,7 +4,7 @@ import { useMemo, useState } from "react";
 import Link from "next/link";
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
-import { DsButton, DsInput, DsNotice, DsPageHeader, DsPanel, DsToolbar, DsLoading, useActionToast, useConfirm } from "@/components/ds";
+import { DsButton, DsInput, DsNotice, DsPageHeader, DsPanel, DsTabs, DsToolbar, DsLoading, useActionToast, useConfirm } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { dashboardRoleLabels } from "@/lib/dashboard-navigation";
 import type { DashboardRole } from "@/lib/types";
@@ -85,6 +85,11 @@ export default function DashboardPermissionsPage() {
     return [...map.entries()];
   }, [rows, term]);
 
+  // Mỗi lần một nhóm cho bảng ngắn, luôn thấy tiêu đề cột vai trò; đang tìm thì hiện mọi nhóm có kết quả.
+  const [activeGroup, setActiveGroup] = useState("");
+  const currentGroup = groups.some(([group]) => group === activeGroup) ? activeGroup : (groups[0]?.[0] ?? "");
+  const shownGroups = term ? groups : groups.filter(([group]) => group === currentGroup);
+
   const mutationError = [saveMutation.error, resetMutation.error].find((error) => error instanceof Error) as Error | undefined;
   useActionToast({ notice, error: mutationError?.message, clear: () => setNotice("") });
 
@@ -114,10 +119,13 @@ export default function DashboardPermissionsPage() {
               </DsButton>
           </DsToolbar>
           {matrixQuery.isLoading ? <DsLoading label="Đang tải phân quyền..." /> : null}
+          {!term && groups.length > 1 ? (
+            <DsTabs label="Nhóm quyền" items={groups.map(([group]) => ({ id: group, label: group }))} value={currentGroup} onChange={setActiveGroup} />
+          ) : null}
         </DsPanel>
 
         {matrixQuery.data
-          ? groups.map(([group, items]) => (
+          ? shownGroups.map(([group, items]) => (
               <DsPanel key={group} title={group} flush>
                 <div className="ds-table-wrap">
                   <table className="ds-table">

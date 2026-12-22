@@ -1,12 +1,13 @@
 "use client";
 
+import { WorkTiles } from "@/components/dashboard/work-tiles";
+import { useWorkCounts } from "@/lib/use-work-counts";
 import { useEffect, useMemo, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import {
   DsButton,
   DsDataTable,
-  DsEmptyState,
   DsInput,
   DsNotice,
   DsPageHeader,
@@ -76,6 +77,7 @@ export default function InvoicesPage() {
 
   const canUse = can(user, "invoice.view");
   const canRefund = can(user, "invoice.refund");
+  const work = useWorkCounts(user);
 
   // Gõ đến đâu lọc đến đó.
   const term = useDebouncedValue(search.trim());
@@ -336,8 +338,6 @@ export default function InvoicesPage() {
     },
   ];
 
-  const open = creating || Boolean(selected);
-
   const list = (
     <DsPanel flush>
       <form
@@ -383,54 +383,25 @@ export default function InvoicesPage() {
           setPage(1);
         }}
       />
-      {open ? (
-        invoices.length ? (
-          <div role="listbox" aria-label="Danh sách hóa đơn">
-            {invoices.map((invoice) => (
-              <button
-                key={invoice.id}
-                type="button"
-                role="option"
-                className="ds-listrow"
-                aria-selected={invoice.id === selected?.id}
-                onClick={() => openDetail(invoice)}
-              >
-                <span className="ds-listrow__main">
-                  <strong>{invoice.patient.fullName}</strong>
-                  <small>
-                    {invoice.invoiceCode} ·{" "}
-                    {formatCurrency(invoice.finalAmount)}
-                  </small>
-                </span>
-                <DsStatusPill tone={statusTone[invoice.status]}>
-                  {statusLabel[invoice.status]}
-                </DsStatusPill>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <DsEmptyState title="Chưa có hóa đơn phù hợp" />
-        )
-      ) : (
-        <DsDataTable
-          caption="Danh sách hóa đơn"
-          columns={columns}
-          rows={invoices}
-          rowKey={(row) => row.id}
-          loading={loading}
-          emptyTitle={
-            status === "UNPAID"
-              ? "Không có hóa đơn nào đang chờ thu"
-              : "Chưa có hóa đơn phù hợp"
-          }
-          emptyDescription={
-            status === "UNPAID"
-              ? "Hóa đơn tự tạo khi bác sĩ hoàn thành khám và hiện ở đây cho đến khi được thu."
-              : "Đổi bộ lọc để xem hóa đơn khác."
-          }
-          onRowClick={openDetail}
-        />
-      )}
+      <DsDataTable
+        caption="Danh sách hóa đơn"
+        columns={columns}
+        rows={invoices}
+        rowKey={(row) => row.id}
+        loading={loading}
+        emptyTitle={
+          status === "UNPAID"
+            ? "Không có hóa đơn nào đang chờ thu"
+            : "Chưa có hóa đơn phù hợp"
+        }
+        emptyDescription={
+          status === "UNPAID"
+            ? "Hóa đơn tự tạo khi bác sĩ hoàn thành khám và hiện ở đây cho đến khi được thu."
+            : "Đổi bộ lọc để xem hóa đơn khác."
+        }
+        onRowClick={openDetail}
+        rowTone={(row) => statusTone[row.status]}
+      />
       <div className="ds-pager">
         <span>
           {pagination.total} hóa đơn · trang {pagination.page}/
@@ -570,7 +541,21 @@ export default function InvoicesPage() {
       {queryErrorMessage ? (
         <DsNotice tone="bad">{queryErrorMessage}</DsNotice>
       ) : null}
-      <DsSplit wide list={list} pane={detailPane} />
+      <WorkTiles
+        label="Việc cần làm"
+        value={status}
+        onSelect={(id) => {
+          if (id === "CREATE") return startCreate();
+          setStatus(id);
+          setPage(1);
+        }}
+        tiles={[
+          { id: "CREATE", label: "Chờ lập hóa đơn", count: work.pendingInvoice, tone: "warn" },
+          { id: "UNPAID", label: "Chưa thanh toán", count: work.unpaid, tone: "warn" },
+          { id: "PAID", label: "Đã thanh toán", count: work.paid, tone: "good" },
+        ]}
+      />
+      <DsSplit list={list} pane={detailPane} />
       {creating ? (
         <CreateInvoiceDialog
           initialCode={initialCode}

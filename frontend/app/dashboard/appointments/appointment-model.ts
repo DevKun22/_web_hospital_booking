@@ -88,12 +88,19 @@ export const otherStatuses: { value: AppointmentStatus; label: string }[] = [
 
 // "Cần xử lý" là hàng đợi mặc định: ca đang khám, người đã đến chờ, lịch đã xác nhận, lịch chờ xác nhận theo thứ tự ưu tiên.
 export const ACTIVE_TAB = "ACTIVE";
+// Chờ xác nhận, chờ tiếp nhận, đang khám và chờ lập hóa đơn đã có ô việc cần làm ở trên nên không lặp lại ở dãy tab.
+export const PENDING_INVOICE_TAB = "PENDING_INVOICE";
 export const mainStatusTabs = [
   { id: ACTIVE_TAB, label: "Cần xử lý" },
   { id: "all", label: "Tất cả" },
-  { id: "PENDING_CONFIRM", label: "Chờ xác nhận" },
-  { id: "CONFIRMED", label: "Đã xác nhận" },
   { id: "CHECKED_IN", label: "Đã tiếp nhận" },
-  { id: "IN_PROGRESS", label: "Đang khám" },
   { id: "COMPLETED", label: "Hoàn thành" },
 ];
+
+/** "Mới đặt 10 phút" cho lịch đặt trong 24 giờ qua còn chờ tiếp đón. */
+export const freshBookingLabel = (appointment: Appointment, now = Date.now()) => {
+  if (!appointment.createdAt || !["PENDING_CONFIRM", "CONFIRMED"].includes(appointment.status)) return "";
+  const minutes = Math.max(1, Math.round((now - new Date(appointment.createdAt).getTime()) / 60_000));
+  if (minutes >= 24 * 60) return "";
+  return minutes < 60 ? `Mới đặt ${minutes} phút` : `Mới đặt ${Math.floor(minutes / 60)} giờ`;
+};

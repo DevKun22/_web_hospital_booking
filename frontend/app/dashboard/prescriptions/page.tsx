@@ -5,7 +5,6 @@ import Link from "next/link";
 import {
   DsButton,
   DsDataTable,
-  DsEmptyState,
   DsInput,
   DsPageHeader,
   DsPane,
@@ -27,7 +26,7 @@ import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { can } from "@/lib/permissions";
 import type { DoctorProfile, Prescription, PrescriptionStatus } from "@/lib/types";
 
-// Đơn thuốc: danh sách bên trái; chọn một đơn thì khung bên phải để soạn thuốc, kiểm tra và phát hành (trình soạn dùng
+// Đơn thuốc: danh sách rộng cả trang; chọn một đơn thì mở hộp thoại để soạn thuốc, kiểm tra và phát hành (trình soạn dùng
 // chung với phần Đơn thuốc trong hồ sơ khám). Đơn mới được tạo từ hồ sơ khám, không gõ mã hồ sơ ở đây.
 
 const statusTabs = [
@@ -169,43 +168,16 @@ export default function PrescriptionsPage() {
           setPage(1);
         }}
       />
-      {selected ? (
-        prescriptions.length ? (
-          <div role="listbox" aria-label="Danh sách đơn thuốc">
-            {prescriptions.map((prescription) => (
-              <button
-                key={prescription.id}
-                type="button"
-                role="option"
-                className="ds-listrow"
-                aria-selected={prescription.id === selected.id}
-                onClick={() => setSelected(prescription)}
-              >
-                <span className="ds-listrow__main">
-                  <strong>{prescription.patient.fullName}</strong>
-                  <small>
-                    {prescription.prescriptionCode} · {prescription.items.length} thuốc
-                  </small>
-                </span>
-                <DsStatusPill tone={statusTone[prescription.status]}>{statusLabel[prescription.status]}</DsStatusPill>
-              </button>
-            ))}
-          </div>
-        ) : (
-          <DsEmptyState title="Chưa có đơn thuốc phù hợp" />
-        )
-      ) : (
-        <DsDataTable
-          caption="Danh sách đơn thuốc"
-          columns={columns}
-          rows={prescriptions}
-          rowKey={(row) => row.id}
-          loading={prescriptionsQuery.isLoading}
-          emptyTitle="Chưa có đơn thuốc phù hợp"
-          emptyDescription="Đơn mới được tạo từ hồ sơ khám."
-          onRowClick={setSelected}
-        />
-      )}
+      <DsDataTable
+        caption="Danh sách đơn thuốc"
+        columns={columns}
+        rows={prescriptions}
+        rowKey={(row) => row.id}
+        loading={prescriptionsQuery.isLoading}
+        emptyTitle="Chưa có đơn thuốc phù hợp"
+        emptyDescription="Đơn mới được tạo từ hồ sơ khám."
+        onRowClick={setSelected}
+      />
       <div className="ds-pager">
         <span>
           {pagination.total} đơn · trang {pagination.page}/{pagination.totalPages || 1}
@@ -256,7 +228,7 @@ export default function PrescriptionsPage() {
         description={isDoctor ? `${draftCount} đơn nháp trong danh sách · ${emptyDraft} đơn chưa có thuốc` : "Quản lý thuốc trong đơn và theo dõi trạng thái phát hành"}
       />
       {queryErrorMessage ? <DsNotice tone="bad">{queryErrorMessage}</DsNotice> : null}
-      <DsSplit wide list={list} pane={detailPane} />
+      <DsSplit list={list} pane={detailPane} />
     </>
   );
 }

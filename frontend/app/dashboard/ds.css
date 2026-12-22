@@ -208,6 +208,10 @@
 }
 .ds-dialog--sm { width: min(400px, calc(100vw - 32px)); }
 .ds-dialog--lg { width: min(640px, calc(100vw - 32px)); }
+.ds-dialog--wide { width: min(980px, calc(100vw - 32px)); }
+@media (max-width: 720px) {
+  .ds-dialog--wide, .ds-dialog--lg { width: 100vw; max-height: 100dvh; border-radius: 0; border: 0; }
+}
 .ds-dialog--xl { width: min(1180px, calc(100vw - 32px)); height: calc(100dvh - 48px); }
 .ds-dialog--xl .ds-dialog__body { flex: 1; min-height: 0; padding-bottom: 12px; overflow: hidden; }
 @media (max-width: 720px) {
@@ -405,26 +409,7 @@
 }
 
 /* ---- Danh sách + chi tiết cạnh nhau (không che nội dung) ---- */
-.ds .ds-split { display: grid; grid-template-columns: minmax(0, 1fr); gap: 20px; align-items: start; }
-.ds .ds-split--open { grid-template-columns: minmax(0, 1fr) minmax(320px, 400px); }
-.ds .ds-split__list { min-width: 0; display: flex; flex-direction: column; gap: 20px; }
-.ds .ds-split__pane { min-width: 0; position: sticky; top: 68px; align-self: start; }
-@media (max-width: 1100px) {
-  .ds .ds-split--open { grid-template-columns: minmax(0, 1fr); }
-  .ds .ds-split__pane { position: static; }
-}
-.ds .ds-pane { display: flex; flex-direction: column; background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: var(--ds-radius); max-height: calc(100dvh - 88px); }
-@media (max-width: 1100px) { .ds .ds-pane { max-height: none; } }
-/* Màn hẹp: khung chi tiết xếp dưới danh sách và cuộn theo trang, nên tiêu đề và hàng nút chính dính mép để luôn thao tác được. */
-@media (max-width: 1100px) {
-  .ds .ds-pane__head { position: sticky; top: 56px; z-index: 4; background: var(--ds-surface); border-radius: var(--ds-radius) var(--ds-radius) 0 0; }
-  .ds .ds-pane__foot { position: sticky; bottom: 0; z-index: 4; background: var(--ds-surface); border-radius: 0 0 var(--ds-radius) var(--ds-radius); box-shadow: 0 -6px 12px -10px rgb(8 12 14 / 0.35); }
-}
-.ds .ds-pane { scroll-margin-top: 68px; }
-.ds .ds-pane__head { display: flex; align-items: center; gap: 10px; padding: 14px 14px 14px 20px; border-bottom: 1px solid var(--ds-line); }
-.ds .ds-pane__title { margin: 0; flex: 1; min-width: 0; font-size: 16px; font-weight: 600; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .ds .ds-pane__body { padding: 20px; overflow-y: auto; display: flex; flex-direction: column; gap: 18px; min-height: 0; }
-.ds .ds-pane__foot { display: flex; gap: 8px; justify-content: flex-end; flex-wrap: wrap; padding: 14px 20px; border-top: 1px solid var(--ds-line); }
 
 .ds .ds-steps { list-style: none; margin: 0; padding: 0; border: 1px solid var(--ds-line); border-radius: var(--ds-radius); }
 .ds .ds-step { display: flex; align-items: center; gap: 12px; padding: 10px 12px; border-bottom: 1px solid var(--ds-line); }
@@ -466,10 +451,6 @@
 .ds .ds-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; }
 
 /* ---- Khung làm việc rộng: danh sách thu hẹp, chi tiết chiếm phần còn lại ---- */
-.ds .ds-split--wide.ds-split--open { grid-template-columns: minmax(280px, 340px) minmax(0, 1fr); }
-@media (max-width: 1100px) { .ds .ds-split--wide.ds-split--open { grid-template-columns: minmax(0, 1fr); } }
-.ds .ds-split--wide .ds-split__pane { top: 64px; }
-.ds .ds-pane--wide { max-height: none; }
 .ds .ds-listrow { display: flex; align-items: center; gap: 10px; width: 100%; padding: 15px 18px; border: 0; border-bottom: 1px solid var(--ds-line); background: transparent; color: inherit; text-align: left; cursor: pointer; font: inherit; }
 .ds .ds-listrow:last-child { border-bottom: 0; }
 .ds .ds-listrow:hover { background: var(--ds-sunken); }
@@ -607,3 +588,37 @@
 .ds .ds-combo__list .ds-listrow[aria-selected="true"] { background: var(--ds-sunken); }
 .ds .ds-combo__note { margin: 0; padding: 10px 12px; color: var(--ds-muted); font-size: 13px; }
 .ds .ds-pane__body--flush .ds-rx { padding-inline: 16px; }
+
+/* Biểu mẫu dài trong hộp thoại rộng: ô ngắn xếp hai cột, khối lớn và hàng nút chiếm cả hàng. */
+.ds .ds-form-2col { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px 20px; align-items: start; }
+@media (min-width: 860px) {
+  .ds .ds-form-2col { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .ds .ds-form-2col > :not(.ds-field), .ds .ds-form-2col > .ds-field:has(textarea) { grid-column: 1 / -1; }
+}
+
+/* Bảng trong nửa trang (hai khung cạnh nhau): không ép bề rộng tối thiểu, tránh bị cắt mất cột. */
+.ds .ds-grid2 > * { min-width: 0; }
+.ds .ds-grid2 .ds-table { min-width: 0; }
+.ds .ds-grid2 .ds-table th, .ds .ds-grid2 .ds-table td { padding-inline: 10px; }
+
+/* ---- Ô việc cần làm và vạch màu đầu dòng. Vàng: chờ bạn làm · xanh dương: đang trong quy trình · xanh lá: xong · đỏ: hủy ---- */
+.ds .ds-worktiles { margin-bottom: 16px; }
+.ds button.ds-attn { text-align: left; font: inherit; cursor: pointer; }
+.ds button.ds-attn:hover { border-color: var(--ds-line-strong); }
+.ds button.ds-attn[aria-pressed="true"] { outline: 2px solid var(--ds-accent); outline-offset: -1px; }
+.ds .ds-attn[data-tone="warn"] { border-color: var(--ds-warn); background: var(--ds-warn-soft); }
+.ds .ds-attn[data-tone="warn"] .ds-attn__label { color: var(--ds-warn); }
+.ds .ds-attn[data-tone="info"] { border-color: var(--ds-accent); background: var(--ds-accent-soft); }
+.ds .ds-attn[data-tone="info"] .ds-attn__label { color: var(--ds-accent); }
+.ds .ds-table tbody tr[data-tone] td:first-child { box-shadow: inset 4px 0 0 var(--ds-line-strong); }
+.ds .ds-table tbody tr[data-tone="warn"] td:first-child { box-shadow: inset 4px 0 0 var(--ds-warn); }
+.ds .ds-table tbody tr[data-tone="info"] td:first-child { box-shadow: inset 4px 0 0 var(--ds-accent); }
+.ds .ds-table tbody tr[data-tone="good"] td:first-child { box-shadow: inset 4px 0 0 var(--ds-good); }
+.ds .ds-table tbody tr[data-tone="bad"] td:first-child { box-shadow: inset 4px 0 0 var(--ds-bad); }
+.ds .ds-attn[data-tone="good"] { border-color: var(--ds-good); background: var(--ds-good-soft); }
+.ds .ds-attn[data-tone="good"] .ds-attn__label { color: var(--ds-good); }
+@media (max-width: 720px) {
+  .ds .ds-worktiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ds .ds-worktiles .ds-attn { padding: 10px 12px; gap: 2px; }
+  .ds .ds-worktiles .ds-attn__value { font-size: 20px; }
+}

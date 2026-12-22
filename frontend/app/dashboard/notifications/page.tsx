@@ -309,7 +309,7 @@ export default function DashboardNotificationsPage() {
 
   const composePane =
     pane?.kind === "compose" ? (
-      <DsEditDialog size="lg" title={confirming ? `Xác nhận ${sendMode === "now" ? "gửi thông báo" : "lên lịch gửi"}` : "Soạn thông báo"} onClose={closePane}>
+      <DsEditDialog size="wide" title={confirming ? `Xác nhận ${sendMode === "now" ? "gửi thông báo" : "lên lịch gửi"}` : "Soạn thông báo"} onClose={closePane}>
         {confirming ? (
           <div style={{ display: "grid", gap: 12 }}>
             <p className="ds-hint" style={{ margin: 0 }}>
@@ -340,7 +340,7 @@ export default function DashboardNotificationsPage() {
             </div>
           </div>
         ) : (
-          <form onSubmit={requestConfirmation} style={{ display: "grid", gap: 12 }} aria-label="Soạn thông báo mới">
+          <form onSubmit={requestConfirmation} className="ds-form-2col" aria-label="Soạn thông báo mới">
             <fieldset style={{ border: 0, margin: 0, padding: 0, display: "grid", gap: 8 }}>
               <legend style={{ fontSize: 13, fontWeight: 600, marginBottom: 6 }}>Nhóm người nhận</legend>
               {[

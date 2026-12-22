@@ -29,6 +29,8 @@ import {
   useDsRoot,
 } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
+import { useWorkCounts } from "@/lib/use-work-counts";
+import { can } from "@/lib/permissions";
 import { useAuth } from "@/lib/auth";
 import {
   dashboardNavGroups,
@@ -104,7 +106,10 @@ function NavLink({
   item,
   pathname,
   onNavigate,
+  count,
 }: {
+  /** Số việc đang chờ ở mục này. */
+  count?: number;
   item: DashboardNavItem;
   pathname: string;
   onNavigate?: () => void;
@@ -118,12 +123,13 @@ function NavLink({
       prefetch
       onClick={onNavigate}
       aria-current={active ? "page" : undefined}
-      aria-label={item.label}
+      aria-label={count ? `${item.label}, ${count} việc đang chờ` : item.label}
       title={item.label}
       className="ds-nav__link"
     >
       <Icon aria-hidden="true" />
       <span>{item.label}</span>
+      {count ? <b className="ds-nav__count" aria-hidden="true">{count > 99 ? "99+" : count}</b> : null}
     </Link>
   );
 }
@@ -140,6 +146,12 @@ function Navigation({
   onNavigate?: () => void;
 }) {
   const activeGroup = items.find((item) => isDashboardItemActive(item, pathname))?.group;
+  const { user } = useAuth();
+  const work = useWorkCounts(user);
+  const waiting: Record<string, number> = {
+    "/dashboard/appointments": can(user, "appointment.front_desk") ? (work.pendingConfirm ?? 0) : 0,
+    "/dashboard/invoices": (work.unpaid ?? 0) + (work.pendingInvoice ?? 0),
+  };
   const [closedGroups, setClosedGroups] = useState<Set<string>>(() => new Set());
 
   const toggleGroup = (key: string) =>
@@ -176,7 +188,7 @@ function Navigation({
             {closed
               ? null
               : groupItems.map((item) => (
-                  <NavLink key={item.key} item={item} pathname={pathname} onNavigate={onNavigate} />
+                  <NavLink key={item.key} item={item} pathname={pathname} onNavigate={onNavigate} count={waiting[item.href]} />
                 ))}
           </div>
         );

@@ -83,7 +83,7 @@ const statusTabs = [
   { id: "DISPENSED", label: "Đã cấp" },
 ];
 
-// Hàng đợi cấp thuốc: danh sách đơn bên trái, chọn một đơn thì khung kiểm tra và cấp mở cạnh danh sách.
+// Hàng đợi cấp thuốc: chọn một đơn thì mở hộp thoại kiểm tra và cấp.
 export default function PharmacyQueuePage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -407,9 +407,7 @@ export default function PharmacyQueuePage() {
           </DsButton>
         }
       />
-      <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-      </div>
-      <DsSplit wide list={list} pane={pane} />
+      <DsSplit list={list} pane={pane} />
     </>
   );
 }
