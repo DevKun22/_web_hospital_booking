@@ -11,7 +11,7 @@
 //  3. Đăng nhập email + OTP → quay lại Kun: cuộc trò chuyện của khách còn nguyên; hỏi lại → Kun trả lời theo tài khoản.
 //  4. Hỏi "sáng thứ hai tuần sau còn lịch không" → Kun vẫn nhớ bác sĩ đã chọn lúc là khách (phiên được xoay mang theo lựa chọn).
 //  5. Chọn giờ → "Đặt lịch ngay" mở form điền sẵn → đặt thành công (đã đăng nhập).
-//  6. Quay lại Kun: "hủy lịch hẹn giúp tôi" → hỏi xác nhận → xác nhận → "Mình đã hủy".
+//  6. Quay lại Kun: "hủy lịch hẹn giúp tôi" → hỏi xác nhận → xác nhận → "Kun đã hủy".
 //  7. Đăng xuất → mở Kun: cuộc trò chuyện cũ (có thẻ lịch hẹn) đã bị xóa khỏi máy.
 //  8. Người khác đăng nhập trên cùng máy, hỏi "xem lịch hẹn của tôi" → không thấy lịch của người trước.
 
@@ -60,6 +60,11 @@ Future<void> _tap(WidgetTester tester, Finder finder, {String? reason}) async {
   await tester.tap(touchable.evaluate().isNotEmpty ? touchable.last : finder.last);
   await tester.pump(const Duration(milliseconds: 300));
 }
+
+/// Nút khung giờ gợi ý của Kun: Kun trả thẳng các khung giờ theo nhóm bác sĩ, mỗi giờ là một nút "08:00–08:30".
+final Finder _slotButton = find.byWidgetPredicate(
+  (w) => w is OutlinedButton && w.child is Text && RegExp(r'^\d{2}:\d{2}–\d{2}:\d{2}$').hasMatch((w.child! as Text).data ?? ''),
+);
 
 ProviderContainer _container(WidgetTester tester) =>
     ProviderScope.containerOf(tester.element(find.byType(HospitalBookingApp)));
@@ -112,6 +117,12 @@ Future<void> _openKun(WidgetTester tester) async {
   await _waitFor(tester, button, reason: 'nút Hỏi Kun');
   unawaited(GoRouter.of(tester.element(button.first)).push<void>('/chatbot'));
   await _waitFor(tester, find.text('Đang sẵn sàng hỗ trợ'), reason: 'Kun sẵn sàng');
+}
+
+/// Rời màn Kun (không có thanh tab) để về tab trước đó, như người dùng bấm quay lại.
+Future<void> _closeKun(WidgetTester tester) async {
+  GoRouter.of(tester.element(find.text('Đang sẵn sàng hỗ trợ').first)).pop();
+  await _waitFor(tester, find.text('Tài khoản'), reason: 'về màn có thanh tab');
 }
 
 /// Đăng nhập bằng email + OTP thử (mã đọc từ trạng thái app, máy chủ chế độ phát triển trả kèm).
@@ -168,7 +179,7 @@ void main() {
     await _tap(tester, find.text('Chọn chuyên khoa'), reason: 'thẻ chuyên khoa');
     await _tap(tester, find.text('Khám theo bác sĩ'), reason: 'nút khám theo bác sĩ');
     await _tap(tester, find.text('Chọn bác sĩ'), reason: 'thẻ bác sĩ');
-    await _tap(tester, find.text('Chọn khung giờ'), reason: 'thẻ khung giờ');
+    await _tap(tester, _slotButton, reason: 'nút khung giờ gợi ý');
     await _expectReply(tester, 'giữ chỗ', reason: 'Kun nói rõ chưa giữ chỗ');
 
     // 2. Khách hỏi lịch của mình → mời đăng nhập; nút đăng nhập mở tab Lịch hẹn (không màn trắng).
@@ -191,10 +202,10 @@ void main() {
 
     // 4. Kun vẫn nhớ bác sĩ đã chọn lúc là khách.
     await _say(tester, 'sáng thứ hai tuần sau còn lịch không');
-    await _waitFor(tester, find.text('Chọn khung giờ'), reason: 'Kun tìm giờ của đúng bác sĩ đã chọn trước khi đăng nhập');
+    await _waitFor(tester, _slotButton, reason: 'Kun tìm giờ của đúng bác sĩ đã chọn trước khi đăng nhập');
 
     // 5. Chọn giờ → "Đặt lịch ngay" mở form điền sẵn → đặt thành công.
-    await _tap(tester, find.text('Chọn khung giờ'));
+    await _tap(tester, _slotButton);
     // Chờ Kun trả lời lượt chọn giờ rồi mới đọc bản nháp.
     final slotDeadline = DateTime.now().add(_timeout);
     while (DateTime.now().isBefore(slotDeadline)) {
@@ -204,10 +215,18 @@ void main() {
     }
     final chosenSlot = _container(tester).read(chatbotControllerProvider).draft?.timeSlotId;
     expect(chosenSlot, isNotNull, reason: 'Kun giữ khung giờ vừa chọn trong bản nháp');
-    await _tap(tester, find.text('Đặt lịch ngay'), reason: 'nút đặt lịch có khung giờ điền sẵn');
+    await _tap(tester, find.text('Tiếp tục đặt lịch'), reason: 'nút tiếp tục đặt lịch có khung giờ điền sẵn');
     // Bước "Chọn lịch" hiện sẵn bác sĩ, ngày, giờ từ Kun; bấm "Tiếp tục" sang form thông tin.
-    await _tap(tester, find.text('Tiếp tục'), reason: 'bước chọn lịch đã điền sẵn từ Kun');
     final name = find.byWidgetPredicate((w) => w is TextField && w.decoration?.labelText == 'Họ và tên *');
+    // Màn đặt lịch kiểm tra lại giờ từ Kun rồi dựng lại, nên nút "Tiếp tục" có thể biến mất đúng lúc bấm: thử lại tới khi vào form.
+    final stepEnd = DateTime.now().add(_timeout);
+    while (name.evaluate().isEmpty && DateTime.now().isBefore(stepEnd)) {
+      final next = find.text('Tiếp tục').hitTestable();
+      if (next.evaluate().isNotEmpty) {
+        await tester.tap(next.last);
+      }
+      await tester.pump(const Duration(milliseconds: 500));
+    }
     await _waitFor(tester, name, reason: 'form thông tin người khám');
     if ((tester.widget<TextField>(name).controller?.text ?? '').trim().isEmpty) {
       await tester.enterText(name, 'Nguoi Kham A');
@@ -232,27 +251,35 @@ void main() {
     expect(find.textContaining(RegExp('Đặt lịch thành công|Đã tiếp nhận lịch khám')), findsWidgets);
 
     // 6. Hủy qua Kun: hỏi xác nhận trước, xác nhận mới hủy.
+    // Màn đặt lịch thành công không có thanh tab: về trang chủ trước khi mở Kun.
+    await _tap(tester, find.text('Về trang chủ'), reason: 'nút về trang chủ sau khi đặt lịch');
     await _openKun(tester);
     await _say(tester, 'hủy lịch hẹn giúp tôi');
     await _tap(tester, find.text('Xác nhận hủy lịch'), reason: 'Kun hỏi xác nhận trước khi hủy');
-    await _expectReply(tester, 'Mình đã hủy', reason: 'hủy thành công');
+    await _expectReply(tester, 'Kun đã hủy', reason: 'hủy thành công');
 
     // 7. Đăng xuất → cuộc trò chuyện có thẻ lịch hẹn bị xóa khỏi máy.
+    await _closeKun(tester);
     await _tap(tester, find.text('Tài khoản'));
-    await _tap(tester, find.text('Đăng xuất'), reason: 'nút đăng xuất');
+    // Nút đăng xuất ở cuối danh sách dựng lười: cuộn tới khi nó được dựng.
+    final signOut = find.text('Đăng xuất thiết bị này');
+    await _waitFor(tester, find.byType(Scrollable), reason: 'màn tài khoản');
+    await tester.scrollUntilVisible(signOut, 300, scrollable: find.byType(Scrollable).hitTestable().first);
+    await _tap(tester, signOut, reason: 'nút đăng xuất');
     await _tap(tester, find.widgetWithText(FilledButton, 'Đăng xuất'), reason: 'xác nhận đăng xuất');
     final endLogout = DateTime.now().add(_timeout);
     while (_container(tester).read(authControllerProvider).user != null && DateTime.now().isBefore(endLogout)) {
       await tester.pump(const Duration(milliseconds: 200));
     }
     await _openKun(tester);
-    expect(find.textContaining('Mình đã hủy'), findsNothing, reason: 'không còn thẻ lịch của người trước');
+    expect(find.textContaining('Kun đã hủy'), findsNothing, reason: 'không còn thẻ lịch của người trước');
     final cleared = _container(tester).read(chatbotControllerProvider);
     expect(cleared.messages.length, 1, reason: 'chỉ còn lời chào');
     expect(cleared.sessionId, isNull, reason: 'không dùng lại phiên của tài khoản trước');
     expect(find.text('Tra cứu lịch hẹn'), findsOneWidget, reason: 'về lời chào ban đầu');
 
     // 8. Người khác đăng nhập trên cùng máy: không thấy lịch của người trước.
+    await _closeKun(tester);
     await _tap(tester, find.text('Lịch hẹn'));
     await _login(tester, emailB);
     await _openKun(tester);
