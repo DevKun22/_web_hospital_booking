@@ -1,19 +1,17 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useCallback, useEffect, useMemo, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   DsButton,
   DsDataTable,
-  DsEmptyState,
+  DsDialog,
   DsField,
   DsInput,
   DsPageHeader,
-  DsPane,
   DsPanel,
   DsSelect,
-  DsSplit,
   DsStatusPill,
   DsTabs,
   DsTextarea,
@@ -58,8 +56,9 @@ import {
   textFields,
 } from "./record-model";
 
-// Hồ sơ khám: danh sách bên trái; chọn một hồ sơ thì danh sách thu hẹp và khung làm việc chiếm phần còn lại
-// (biểu mẫu chuyên môn, tệp kết quả, kết quả cận lâm sàng, việc cần làm trước khi công bố).
+// Hồ sơ khám: danh sách rộng cả trang; chọn một hồ sơ thì mở màn khám gần kín màn hình (bệnh án bên trái, đơn thuốc bên phải).
+// Ca đang khám thì hồ sơ nháp tự lưu khi ngừng gõ. Ca đã hoàn thành phải bấm Lưu: máy chủ tự công bố hồ sơ đã thu tiền ngay khi
+// lưu có kết luận, còn hồ sơ đã công bố thì người khám thấy ngay, nên không được gửi nội dung đang gõ dở.
 
 export default function MedicalRecordsPage() {
   const { user } = useAuth();
@@ -177,7 +176,10 @@ export default function MedicalRecordsPage() {
     setRecordForm(toRecordForm(record));
   };
 
-  const closeDetail = () => setSelected(null);
+  const [rxPending, setRxPending] = useState(false);
+  const onRxPending = useCallback((value: boolean) => setRxPending(value), []);
+  const [examTab, setExamTab] = useState("record");
+  const [autoFailed, setAutoFailed] = useState("");
 
   useEffect(() => {
     if (!linkedRecordCode || openedLink === linkedRecordCode) return;
@@ -190,7 +192,51 @@ export default function MedicalRecordsPage() {
     return () => window.clearTimeout(timeoutId);
   });
 
-  const dirty = Boolean(selected) && JSON.stringify(recordForm) !== JSON.stringify(selected ? toRecordForm(selected) : emptyRecordForm);
+  // So theo dữ liệu gửi đi: khoảng trắng thừa ở cuối không tính là thay đổi (máy chủ lưu bản đã cắt gọn).
+  const payloadText = JSON.stringify(buildRecordPayload(recordForm));
+  const dirty = Boolean(selected) && payloadText !== JSON.stringify(buildRecordPayload(selected ? toRecordForm(selected) : emptyRecordForm));
+  const autoSaves = canEdit && selected?.status === "DRAFT" && selected.appointment.status === "IN_PROGRESS";
+  const [saving, setSaving] = useState(false);
+  const saveDraft = async () => {
+    if (!selected) return false;
+    setSaving(true);
+    try {
+      const updated = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${selected.id}`, { method: "PATCH", body: buildRecordPayload(recordForm) });
+      queryClient.setQueryData(queryKeys.dashboardMedicalRecord(updated.id), updated);
+      setSelected(updated);
+      setAutoFailed("");
+      return true;
+    } catch (err) {
+      setAutoFailed(payloadText);
+      setError(err instanceof Error ? err.message : "Không tự lưu được hồ sơ khám");
+      return false;
+    } finally {
+      setSaving(false);
+    }
+  };
+  const saveDraftRef = useRef(saveDraft);
+  useEffect(() => {
+    saveDraftRef.current = saveDraft;
+  });
+  useEffect(() => {
+    // Lưu lỗi thì chờ bác sĩ sửa tiếp hoặc bấm Lưu, không gửi lại liên tục.
+    if (!autoSaves || !dirty || busy || saving || autoFailed === payloadText) return;
+    const timeoutId = window.setTimeout(() => void saveDraftRef.current(), 1500);
+    return () => window.clearTimeout(timeoutId);
+  }, [autoFailed, autoSaves, busy, dirty, payloadText, saving]);
+
+  const closeDetail = async () => {
+    if (rxPending && !(await confirm({ title: "Đóng khi đơn còn phần chưa lưu?", message: "Dòng thuốc chưa đủ cách dùng sẽ không được giữ lại.", confirmLabel: "Vẫn đóng", tone: "danger" }))) return;
+    if (dirty) {
+      if (autoSaves) {
+        if (!(await saveDraft())) return;
+      } else if (!(await confirm({ title: "Bỏ phần chưa lưu?", confirmLabel: "Bỏ thay đổi", tone: "danger" }))) return;
+    }
+    setSelected(null);
+    setExamTab("record");
+    setRxPending(false);
+    await invalidateMedicalRecords();
+  };
 
   const saveRecord = async (event?: FormEvent) => {
     event?.preventDefault();
@@ -281,6 +327,10 @@ export default function MedicalRecordsPage() {
   // Mỗi bước dùng lại API sẵn có; dừng ở bước nào lỗi thì các bước trước vẫn giữ nguyên và bấm lại để làm tiếp.
   const finishExam = async () => {
     if (!selected) return;
+    if (rxPending) {
+      setError("Đơn thuốc còn dòng chưa lưu: điền đủ cách dùng hoặc xóa dòng đó trước khi kết thúc khám.");
+      return;
+    }
     setBusy(true);
     setError("");
     setNotice("");
@@ -427,41 +477,16 @@ export default function MedicalRecordsPage() {
             setPage(1);
           }}
         />
-        {selected ? (
-          records.length ? (
-            <div role="listbox" aria-label="Danh sách hồ sơ">
-              {records.map((record) => (
-                <button
-                  key={record.id}
-                  type="button"
-                  role="option"
-                  className="ds-listrow"
-                  aria-selected={record.id === selected.id}
-                  onClick={() => openDetail(record)}
-                >
-                  <span className="ds-listrow__main">
-                    <strong>{record.patient.fullName}</strong>
-                    <small>{record.recordCode}</small>
-                  </span>
-                  <DsStatusPill tone={statusTone[record.status]}>{statusLabel[record.status]}</DsStatusPill>
-                </button>
-              ))}
-            </div>
-          ) : (
-            <DsEmptyState title="Chưa có hồ sơ phù hợp" />
-          )
-        ) : (
-          <DsDataTable
-            caption="Danh sách hồ sơ khám"
-            columns={tableColumns}
-            rows={records}
-            rowKey={(row) => row.id}
-            loading={loading}
-            emptyTitle="Chưa có hồ sơ phù hợp"
-            emptyDescription="Đổi ngày hoặc bộ lọc để xem hồ sơ khác."
-            onRowClick={openDetail}
-          />
-        )}
+        <DsDataTable
+          caption="Danh sách hồ sơ khám"
+          columns={tableColumns}
+          rows={records}
+          rowKey={(row) => row.id}
+          loading={loading}
+          emptyTitle="Chưa có hồ sơ phù hợp"
+          emptyDescription="Đổi ngày hoặc bộ lọc để xem hồ sơ khác."
+          onRowClick={openDetail}
+        />
         {pager}
       </DsPanel>
     </>
@@ -470,71 +495,65 @@ export default function MedicalRecordsPage() {
   const hasFile = Boolean(recordForm.resultPdfUrl);
   const savedFile = selected && selected.resultPdfUrl && recordForm.resultPdfUrl === selected.resultPdfUrl;
 
-  const pane = selected ? (
-    <DsPane
-      wide
-      bodyClassName="ds-pane__body ds-pane__body--flush"
-      title={`${selected.recordCode} · ${selected.patient.fullName}`}
+  const exam = selected ? (
+    <DsDialog
+      open
+      size="xl"
+      dismissOnOutsideClick={false}
+      onOpenChange={(open) => (open ? undefined : void closeDetail())}
+      title={`${selected.patient.fullName} · ${selected.recordCode}`}
       badge={<DsStatusPill tone={statusTone[selected.status]}>{statusLabel[selected.status]}</DsStatusPill>}
-      onClose={closeDetail}
+      description={`${selected.patient.phone || "-"} · ${selected.appointment.bookingCode} · khám ngày ${formatVietnamDate(selected.appointment.appointmentDate)} · ${doctorName(selected.doctor)} · ${selected.doctor.department.name}`}
+      footer={
+        <>
+          <span className="ds-savebar__msg" aria-live="polite">
+            {saving ? "Đang lưu..." : dirty ? <DsStatusPill tone="warn">Chưa lưu: {changedFieldLabels(recordForm, toRecordForm(selected)).join(", ")}</DsStatusPill> : "Mọi thay đổi đã được lưu"}
+          </span>
+          {canArchive && selected.status !== "ARCHIVED" ? (
+            <DsButton variant="ghost" disabled={busy} onClick={() => void simpleRecordAction(selected, "/archive", "Đã lưu trữ hồ sơ")}>
+              Lưu trữ
+            </DsButton>
+          ) : null}
+          {selected.status !== "PUBLISHED" && canEdit ? (
+            <DsButton
+              disabled={busy || dirty || saving}
+              title="Hồ sơ tự công bố khi hóa đơn đã thanh toán; bấm đây để công bố sớm hơn"
+              onClick={() => void simpleRecordAction(selected, "/publish", "Đã công bố kết quả cho người khám")}
+            >
+              Công bố sớm
+            </DsButton>
+          ) : null}
+          <DsButton type="submit" form="record-form" disabled={!dirty || busy || saving || uploadingRecordFile || !canEdit}>
+            Lưu hồ sơ
+          </DsButton>
+          {selected.appointment.status === "IN_PROGRESS" && canEdit && isDoctor ? (
+            <DsButton variant="primary" loading={busy} disabled={uploadingRecordFile || saving} onClick={() => void finishExam()}>
+              Kết thúc khám
+            </DsButton>
+          ) : null}
+        </>
+      }
     >
-      <div style={{ padding: "12px 16px 0", color: "var(--ds-muted)", fontSize: 13 }}>
-        {selected.patient.phone || "-"} · {selected.appointment.bookingCode} · khám ngày {formatVietnamDate(selected.appointment.appointmentDate)} ·{" "}
-        {doctorName(selected.doctor)} · {selected.doctor.department.name}
+      <div className="ds-exam__tabs">
+        <DsTabs label="Phần của hồ sơ" items={[{ id: "record", label: "Bệnh án" }, { id: "rx", label: "Đơn thuốc" }]} value={examTab} onChange={setExamTab} />
       </div>
-
-      <div className="ds-savebar" style={{ borderTop: 0, position: "static", paddingTop: 12 }}>
-        {selected.status !== "PUBLISHED" && canEdit ? (
-          <DsButton
-            disabled={busy}
-            title="Hồ sơ tự công bố khi hóa đơn đã thanh toán; bấm đây để công bố sớm hơn"
-            onClick={() => void simpleRecordAction(selected, "/publish", "Đã công bố kết quả cho người khám")}
-          >
-            Công bố sớm
-          </DsButton>
-        ) : null}
-        <span style={{ flex: 1 }} />
-        {canArchive && selected.status !== "ARCHIVED" ? (
-          <DsButton variant="ghost" loading={busy} onClick={() => void simpleRecordAction(selected, "/archive", "Đã lưu trữ hồ sơ")}>
-            Lưu trữ
-          </DsButton>
-        ) : null}
-      </div>
-
-      <div className="ds-editor">
-        <form className="ds-editor__col" onSubmit={saveRecord} id="record-form" aria-label="Nội dung chuyên môn">
-          <div className="ds-card">
-            <div className="ds-card__head">
-              <h3>Nội dung chuyên môn</h3>
-            </div>
-            <div className="ds-card__body">
-              {textFields.map((field) => (
-                <DsField key={field.key} label={field.label} htmlFor={`rf-${field.key}`} hint={field.hint}>
-                  <DsTextarea
-                    id={`rf-${field.key}`}
-                    rows={field.rows}
-                    value={recordForm[field.key]}
-                    disabled={!canEdit}
-                    onChange={(event) => setRecordForm((current) => ({ ...current, [field.key]: event.target.value }))}
-                    aria-describedby={field.hint ? `rf-${field.key}-hint` : undefined}
-                    style={field.internal ? { background: "var(--ds-sunken)" } : undefined}
-                  />
-                </DsField>
-              ))}
-            </div>
-          </div>
-        </form>
-
-        <div className="ds-editor__col">
-          <ResultFileCard
-            recordId={selected.id}
-            hasFile={hasFile}
-            saved={Boolean(savedFile)}
-            canEdit={canEdit}
-            uploading={uploadingRecordFile}
-            onUpload={(file) => void uploadRecordResultFile(file)}
-            onRemove={() => setRecordForm((current) => ({ ...current, resultPdfUrl: "" }))}
-          />
+      <div className="ds-exam">
+        <div className="ds-exam__col" data-hidden={examTab !== "record"}>
+          <form onSubmit={saveRecord} id="record-form" aria-label="Nội dung chuyên môn" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
+            {textFields.map((field) => (
+              <DsField key={field.key} label={field.label} htmlFor={`rf-${field.key}`} hint={field.hint}>
+                <DsTextarea
+                  id={`rf-${field.key}`}
+                  rows={2}
+                  value={recordForm[field.key]}
+                  disabled={!canEdit}
+                  onChange={(event) => setRecordForm((current) => ({ ...current, [field.key]: event.target.value }))}
+                  aria-describedby={field.hint ? `rf-${field.key}-hint` : undefined}
+                  style={field.internal ? { background: "var(--ds-sunken)" } : undefined}
+                />
+              </DsField>
+            ))}
+          </form>
 
           <LabResultsCard
             key={selected.id}
@@ -545,38 +564,36 @@ export default function MedicalRecordsPage() {
             onNotice={setNotice}
             onError={setError}
           />
+
+          <ResultFileCard
+            recordId={selected.id}
+            hasFile={hasFile}
+            saved={Boolean(savedFile)}
+            canEdit={canEdit}
+            uploading={uploadingRecordFile}
+            onUpload={(file) => void uploadRecordResultFile(file)}
+            onRemove={() => setRecordForm((current) => ({ ...current, resultPdfUrl: "" }))}
+          />
+        </div>
+
+        <div className="ds-exam__col" data-hidden={examTab !== "rx"}>
+          <PrescriptionSection
+            record={selected}
+            prescriptions={prescriptions}
+            activePrescriptionId={activePrescriptionId}
+            prescription={prescription}
+            canView={canViewPrescriptions}
+            canCreate={canCreatePrescription}
+            hasDraft={hasDraftPrescription}
+            busy={busy}
+            onChoose={setChosenPrescriptionId}
+            onCreate={() => void createPrescriptionFromRecord(selected)}
+            onChanged={() => void refreshSelectedRecord(selected.id)}
+            onPendingChange={onRxPending}
+          />
         </div>
       </div>
-
-      <PrescriptionSection
-        record={selected}
-        prescriptions={prescriptions}
-        activePrescriptionId={activePrescriptionId}
-        prescription={prescription}
-        canView={canViewPrescriptions}
-        canCreate={canCreatePrescription}
-        hasDraft={hasDraftPrescription}
-        busy={busy}
-        onChoose={setChosenPrescriptionId}
-        onCreate={() => void createPrescriptionFromRecord(selected)}
-        onChanged={() => void refreshSelectedRecord(selected.id)}
-      />
-
-      <div className="ds-savebar">
-        <span className="ds-savebar__msg">{dirty ? <DsStatusPill tone="warn">Chưa lưu: {changedFieldLabels(recordForm, selected ? toRecordForm(selected) : emptyRecordForm).join(", ")}</DsStatusPill> : "Mọi thay đổi đã được lưu"}</span>
-        <DsButton disabled={!dirty || busy} onClick={() => selected && setRecordForm(toRecordForm(selected))}>
-          Hủy thay đổi
-        </DsButton>
-        <DsButton type="submit" form="record-form" variant={selected.appointment.status === "IN_PROGRESS" ? "default" : "primary"} disabled={!dirty || busy || uploadingRecordFile || !canEdit}>
-          Lưu hồ sơ
-        </DsButton>
-        {selected.appointment.status === "IN_PROGRESS" && canEdit && isDoctor ? (
-          <DsButton variant="primary" loading={busy} disabled={uploadingRecordFile} onClick={() => void finishExam()}>
-            Kết thúc khám
-          </DsButton>
-        ) : null}
-      </div>
-    </DsPane>
+    </DsDialog>
   ) : null;
 
   return (
@@ -589,10 +606,9 @@ export default function MedicalRecordsPage() {
             : "Theo dõi chẩn đoán, điều trị và kết quả khám của người khám"
         }
       />
-      <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-      </div>
       {queryErrorMessage ? <DsNotice tone="bad">{queryErrorMessage}</DsNotice> : null}
-      <DsSplit wide list={list} pane={pane} />
+      {list}
+      {exam}
     </>
   );
 }

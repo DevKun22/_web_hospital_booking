@@ -1,8 +1,8 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState, type KeyboardEvent } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
-import { DsField, DsInput, DsStatusPill, type DsTone } from "@/components/ds";
+import { DsInput, DsStatusPill, type DsTone } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import type { MedicineAvailability, MedicineOption } from "@/lib/types";
@@ -22,51 +22,78 @@ export const availabilityTone: Record<MedicineAvailability, DsTone> = {
 export const medicineDisplayName = (option: Pick<MedicineOption, "name" | "strength">) =>
   [option.name, option.strength].filter(Boolean).join(" ");
 
-// Chọn thuốc từ danh mục kho khi kê đơn. Bác sĩ chỉ thấy mức khả dụng, không thấy số tồn hay giá.
-export function MedicinePicker({ onPick }: { onPick: (option: MedicineOption) => void }) {
+// Ô tìm thuốc khi kê đơn: gõ, chọn bằng phím mũi tên, Enter để thêm. Bác sĩ chỉ thấy mức khả dụng, không thấy số tồn hay giá.
+// Dòng cuối luôn là "thêm ngoài danh mục" để gõ tay thuốc người khám tự mua.
+export function MedicinePicker({ onPick, onCustom }: { onPick: (option: MedicineOption) => void; onCustom: (name: string) => void }) {
   const [search, setSearch] = useState("");
-  const term = useDebouncedValue(search.trim());
+  const [active, setActive] = useState(0);
+  const [open, setOpen] = useState(false);
+  const listId = useId();
+  const typed = search.trim();
+  const term = useDebouncedValue(typed);
   const options = useQuery({
     queryKey: ["dashboard", "prescriptions", "medicine-options", term],
     queryFn: () =>
       apiRequest<MedicineOption[]>("/dashboard/prescriptions/medicine-options", { query: { q: term || undefined, limit: 8 } }),
     placeholderData: keepPreviousData,
     staleTime: 15_000,
+    enabled: open,
   });
-  const items = options.data ?? [];
+  // Kết quả của từ khóa cũ không được để Enter chọn nhầm.
+  const items = term === typed && !options.isPlaceholderData ? (options.data ?? []) : [];
+  const count = items.length + (typed ? 1 : 0);
+  const current = Math.min(active, Math.max(count - 1, 0));
+  const waiting = Boolean(typed) && (term !== typed || options.isFetching);
+
+  const choose = (index: number) => {
+    if (index < items.length) onPick(items[index]);
+    else if (typed) onCustom(typed);
+    else return;
+    setSearch("");
+    setActive(0);
+    setOpen(false);
+  };
+
+  const onKeyDown = (event: KeyboardEvent<HTMLInputElement>) => {
+    if (event.key === "ArrowDown" || event.key === "ArrowUp") {
+      event.preventDefault();
+      setOpen(true);
+      if (count) setActive((current + (event.key === "ArrowDown" ? 1 : count - 1)) % count);
+    } else if (event.key === "Enter") {
+      event.preventDefault();
+      if (open && !waiting) choose(current);
+    } else if (event.key === "Escape" && open) {
+      // Chỉ đóng danh sách, không đóng cả hộp thoại đang soạn.
+      event.stopPropagation();
+      setOpen(false);
+    }
+  };
 
   return (
-    <DsField
-      label="Chọn từ danh mục thuốc"
-      htmlFor="medicine-search"
-      hint="Không thấy thuốc cần kê thì cứ gõ tên bên dưới: thuốc đó coi như người khám tự mua."
-    >
+    <div className="ds-combo" onBlur={(event) => (event.currentTarget.contains(event.relatedTarget as Node | null) ? undefined : setOpen(false))}>
       <DsInput
-        id="medicine-search"
+        role="combobox"
+        aria-label="Thêm thuốc"
+        aria-expanded={open && count > 0}
+        aria-controls={listId}
+        aria-autocomplete="list"
         value={search}
-        placeholder="Gõ tên thuốc, mã hoặc hoạt chất để tìm"
-        onChange={(event) => setSearch(event.target.value)}
+        placeholder="Gõ tên thuốc, mã hoặc hoạt chất rồi nhấn Enter"
+        onFocus={() => setOpen(true)}
+        onClick={() => setOpen(true)}
+        onChange={(event) => {
+          setSearch(event.target.value);
+          setActive(0);
+          setOpen(true);
+        }}
+        onKeyDown={onKeyDown}
       />
-      {options.isError ? (
-        <small style={{ color: "var(--ds-bad)" }}>Không tải được danh mục thuốc. Vẫn gõ tên thuốc bên dưới được.</small>
-      ) : null}
-      {search.trim() && !options.isLoading && items.length === 0 ? (
-        <small style={{ color: "var(--ds-muted)" }}>Không có thuốc phù hợp trong danh mục.</small>
-      ) : null}
-      {items.length > 0 ? (
-        <div role="listbox" aria-label="Kết quả tìm thuốc" style={{ marginTop: 6 }}>
-          {items.map((option) => (
-            <button
-              key={option.id}
-              type="button"
-              role="option"
-              aria-selected={false}
-              className="ds-listrow"
-              onClick={() => {
-                onPick(option);
-                setSearch("");
-              }}
-            >
+      {open ? (
+        <div id={listId} role="listbox" aria-label="Kết quả tìm thuốc" className="ds-combo__list">
+          {options.isError ? <p className="ds-combo__note">Không tải được danh mục thuốc. Vẫn thêm thuốc ngoài danh mục được.</p> : null}
+          {waiting ? <p className="ds-combo__note">Đang tìm...</p> : null}
+          {items.map((option, index) => (
+            <button key={option.id} type="button" role="option" aria-selected={index === current} className="ds-listrow" onMouseEnter={() => setActive(index)} onClick={() => choose(index)}>
               <span className="ds-listrow__main">
                 <strong>{medicineDisplayName(option)}</strong>
                 <small>{[option.code, option.dosageForm, option.unit].filter(Boolean).join(" · ")}</small>
@@ -74,8 +101,16 @@ export function MedicinePicker({ onPick }: { onPick: (option: MedicineOption) =>
               <DsStatusPill tone={availabilityTone[option.availability]}>{availabilityLabel[option.availability]}</DsStatusPill>
             </button>
           ))}
+          {typed && !waiting ? (
+            <button type="button" role="option" aria-selected={current === items.length} className="ds-listrow" onMouseEnter={() => setActive(items.length)} onClick={() => choose(items.length)}>
+              <span className="ds-listrow__main">
+                <strong>Thêm “{typed}” ngoài danh mục</strong>
+                <small>Người khám tự mua, không tính tiền</small>
+              </span>
+            </button>
+          ) : null}
         </div>
       ) : null}
-    </DsField>
+    </div>
   );
 }

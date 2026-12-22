@@ -1227,6 +1227,18 @@ button:disabled {
     visibility: hidden;
   }
 
+  /* Bản in nằm trong hộp thoại (màn khám): bỏ khung cố định và cuộn để không bị cắt. */
+  .ds-dialog,
+  .ds-dialog__body,
+  .ds-exam,
+  .ds-exam__col {
+    position: static !important;
+    transform: none !important;
+    overflow: visible !important;
+    height: auto !important;
+    max-height: none !important;
+  }
+
   .print-sheet,
   .print-sheet * {
     visibility: visible;

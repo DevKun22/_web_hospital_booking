@@ -2,7 +2,8 @@ import { expect, test, type Page } from "@playwright/test";
 
 test.describe.configure({ timeout: 120_000 });
 
-// Hồ sơ khám: dữ liệu bác sĩ đang gõ (chưa bấm Lưu hồ sơ) không được mất khi thêm thuốc, tạo đơn, thêm kết quả cận lâm sàng hay phát hành đơn.
+// Màn khám: dữ liệu bác sĩ đang gõ không được mất khi thêm thuốc, tạo đơn, thêm kết quả cận lâm sàng hay phát hành đơn;
+// ca đang khám thì hồ sơ nháp tự lưu, dòng thuốc chưa đủ cách dùng không được gửi đi.
 
 const CORS = { "Access-Control-Allow-Origin": "http://localhost:3200", "Access-Control-Allow-Credentials": "true" };
 const now = "2026-12-21T01:00:00.000Z";
@@ -76,7 +77,7 @@ async function mockWorkspace(page: Page) {
   return state;
 }
 
-test("hồ sơ khám giữ nguyên phần chưa lưu khi tạo đơn, thêm thuốc, thêm kết quả cận lâm sàng và phát hành đơn", async ({ page }) => {
+test("màn khám tự lưu bệnh án, giữ nguyên chữ đã gõ khi kê đơn, thêm kết quả cận lâm sàng và phát hành đơn", async ({ page }) => {
   const state = await mockWorkspace(page);
   await page.goto("/dashboard/medical-records?recordCode=BK1");
 
@@ -85,13 +86,13 @@ test("hồ sơ khám giữ nguyên phần chưa lưu khi tạo đơn, thêm thu�
   await diagnosis.fill("TEST140");
   await page.getByLabel("Hướng điều trị").fill("TEST140");
   await page.getByLabel("Ghi chú của bác sĩ").fill("TEST140");
-  await expect(page.getByText(/Chưa lưu: Chẩn đoán/)).toBeVisible();
+  await expect(page.getByText("Mọi thay đổi đã được lưu")).toBeVisible();
+  expect(state.record.diagnosis).toBe("TEST140");
 
   const stillThere = async () => {
     await expect(page.getByLabel("Chẩn đoán")).toHaveValue("TEST140");
     await expect(page.getByLabel("Hướng điều trị")).toHaveValue("TEST140");
     await expect(page.getByLabel("Ghi chú của bác sĩ")).toHaveValue("TEST140");
-    await expect(page.getByText(/Chưa lưu: Chẩn đoán/)).toBeVisible();
   };
 
   await page.getByRole("button", { name: "Thêm kết quả" }).first().click();
@@ -104,30 +105,32 @@ test("hồ sơ khám giữ nguyên phần chưa lưu khi tạo đơn, thêm thu�
   await expect(page.getByText("Đơn chưa có thuốc")).toBeVisible();
   await stillThere();
 
-  await page.getByRole("button", { name: "Thêm thuốc" }).first().click();
-  await page.getByLabel("Tên thuốc").fill("Paracetamol");
-  const addForm = page.getByRole("form", { name: "Thêm thuốc" });
-  // Thiếu cách dùng: báo lỗi ngay tại ô, chưa thêm thuốc.
-  await addForm.getByRole("button", { name: "Thêm thuốc" }).click();
-  await expect(addForm.getByText("Nhập liều mỗi lần, lớn hơn 0.")).toBeVisible();
+  const search = page.getByRole("combobox", { name: "Thêm thuốc" });
+  await search.fill("Paracetamol");
+  await expect(page.getByRole("option", { name: /ngoài danh mục/ })).toBeVisible();
+  await search.press("Enter");
+  const row = page.getByRole("form", { name: "Paracetamol" });
+  // Thiếu cách dùng: rời dòng thì báo lỗi ngay dưới dòng, chưa gửi máy chủ và chưa cho phát hành.
+  await row.getByLabel(/^Mỗi lần dùng/).focus();
+  await page.getByLabel("Chẩn đoán").click();
+  await expect(row.getByRole("alert")).toContainText("Nhập liều mỗi lần, lớn hơn 0.");
   await expect(page.getByText("Thuốc trong đơn (0)")).toBeVisible();
-  await addForm.getByLabel("Mỗi lần dùng").fill("1");
-  await addForm.getByLabel("Đơn vị").fill("viên");
-  await addForm.getByRole("button", { name: "7 ngày" }).click();
-  await addForm.getByRole("button", { name: "2 lần/ngày" }).click();
-  await expect(addForm.getByLabel("Số lượng cấp")).toHaveValue("14");
-  await expect(addForm.getByText("Mỗi lần 1 viên, 2 lần/ngày, trong 7 ngày.")).toBeVisible();
-  await addForm.getByRole("button", { name: "Thêm thuốc" }).click();
+  await expect(page.getByRole("button", { name: "Phát hành đơn" })).toBeDisabled();
+
+  await row.getByLabel(/^Mỗi lần dùng/).fill("1");
+  await row.getByLabel(/^Đơn vị/).fill("viên");
+  await row.getByLabel(/^Số ngày/).fill("7");
+  await row.getByLabel(/^Số lần dùng/).selectOption({ label: "2 lần/ngày" });
+  await expect(row.getByLabel(/^Số lượng cấp/)).toHaveValue("14");
+  await expect(row.getByText("Mỗi lần 1 viên, 2 lần/ngày, trong 7 ngày.")).toBeVisible();
+  await row.getByLabel(/^Số lượng cấp/).press("Enter");
   await expect(page.getByText("Thuốc trong đơn (1)")).toBeVisible();
   await stillThere();
 
   await page.getByRole("button", { name: "Phát hành đơn" }).click();
   await expect(page.getByText("Đã phát hành", { exact: true })).toBeVisible();
   await stillThere();
-  expect(state.recordPatches).toBe(0);
 
-  await page.getByRole("button", { name: "Lưu hồ sơ" }).click();
-  await expect(page.getByText("Mọi thay đổi đã được lưu")).toBeVisible();
-  expect(state.recordPatches).toBe(1);
-  expect(state.record.diagnosis).toBe("TEST140");
+  await page.getByRole("button", { name: "Đóng", exact: true }).click();
+  await expect(page.getByRole("dialog")).toHaveCount(0);
 });

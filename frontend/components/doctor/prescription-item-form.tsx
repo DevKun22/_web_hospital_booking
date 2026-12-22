@@ -1,12 +1,11 @@
 "use client";
 
-import type { Dispatch, FormEvent, SetStateAction } from "react";
-import { DsButton, DsField, DsInput, DsTextarea } from "@/components/ds";
-import { MedicinePicker, medicineDisplayName } from "@/components/dashboard/medicine-picker";
+import { useEffect, useRef, useState, type FormEvent } from "react";
+import { Trash2 } from "lucide-react";
+import { DsButton, DsInput, DsSelect, DsStatusPill } from "@/components/ds";
+import { availabilityLabel, availabilityTone } from "@/components/dashboard/medicine-picker";
 import {
   CUSTOM_FREQUENCY,
-  DAY_SUGGESTIONS,
-  DOSE_SUGGESTIONS,
   FREQUENCY_PRESETS,
   type DosingForm,
   autoQuantity,
@@ -15,14 +14,13 @@ import {
   buildFrequencyPayload,
   buildPreview,
   emptyDosing,
-  formatNumber,
   parseDosing,
-  parseNumber,
   validateDosing,
 } from "@/lib/prescription-dosing";
-import type { PrescriptionItem } from "@/lib/types";
+import type { MedicineAvailability, PrescriptionItem } from "@/lib/types";
 
-// Biểu mẫu thêm/sửa một dòng thuốc: gợi ý nhanh cách dùng, tự tính số lượng, câu hướng dẫn xem trước và lỗi ngay tại ô.
+// Một dòng của bảng kê thuốc, sửa ngay tại chỗ: tự tính số lượng, câu người khám sẽ thấy và lỗi ngay dưới dòng.
+// Rời khỏi dòng (hoặc Enter) thì lưu; dòng chưa đủ cách dùng nằm lại trên bảng, chưa gửi máy chủ.
 
 export type ItemForm = {
   // Thuốc chọn từ danh mục kho; null là thuốc ngoài danh mục (gõ tay).
@@ -74,153 +72,151 @@ export const isItemFormValid = (form: ItemForm) => {
   return !(problems.dose || problems.days || problems.frequency || problems.quantity);
 };
 
-export function PrescriptionItemForm({
-  form: itemForm,
-  setForm: setItemForm,
-  attempted,
-  editing,
-  busy,
-  onSubmit,
-  onCancel,
+export function PrescriptionItemRow({
+  saved,
+  initial,
+  availability,
+  warning,
+  note,
+  onSave,
+  onRemove,
+  onPendingChange,
 }: {
-  form: ItemForm;
-  setForm: Dispatch<SetStateAction<ItemForm>>;
-  attempted: boolean;
-  editing: boolean;
-  busy: boolean;
-  onSubmit: (event: FormEvent<HTMLFormElement>) => void;
-  onCancel: () => void;
+  /** Biểu mẫu của dòng đã lưu trên máy chủ; bỏ trống với dòng mới thêm. */
+  saved?: ItemForm;
+  initial: ItemForm;
+  availability?: MedicineAvailability;
+  warning?: string;
+  note?: string;
+  onSave: (form: ItemForm) => Promise<boolean>;
+  onRemove: () => void;
+  /** Dòng còn thay đổi chưa lên máy chủ. */
+  onPendingChange: (pending: boolean) => void;
 }) {
-  const setField = <K extends keyof ItemForm>(field: K, value: ItemForm[K]) => setItemForm((current) => ({ ...current, [field]: value }));
+  // null: chưa sửa gì, hiện đúng dữ liệu máy chủ.
+  const [draft, setDraft] = useState<ItemForm | null>(saved ? null : initial);
+  const [attempted, setAttempted] = useState(false);
+  const [detailOpen, setDetailOpen] = useState(Boolean(initial.instruction));
+  const saving = useRef(false);
+  const form = draft ?? saved ?? initial;
+  const pending = !saved || (draft !== null && JSON.stringify(buildItemPayload(draft, 0)) !== JSON.stringify(buildItemPayload(saved, 0)));
+  const usesStock = Boolean(form.medicineId) && !form.buyOutside;
+  const errors = validateDosing(form.dosing, { quantity: form.quantity, buyOutside: !usesStock });
+  const problem = attempted ? errors.dose ?? errors.frequency ?? errors.days ?? errors.quantity : undefined;
+
+  const report = useRef(onPendingChange);
+  useEffect(() => {
+    report.current = onPendingChange;
+  });
+  useEffect(() => {
+    report.current(pending);
+    return () => report.current(false);
+  }, [pending]);
+
+  const change = (update: (current: ItemForm) => ItemForm) => setDraft((current) => update(current ?? saved ?? initial));
+  const setField = <K extends keyof ItemForm>(field: K, value: ItemForm[K]) => change((current) => ({ ...current, [field]: value }));
   // Đổi cách dùng thì số lượng tự tính lại, trừ khi bác sĩ đã tự sửa số lượng.
   const setDosing = (patch: Partial<DosingForm>) =>
-    setItemForm((current) => {
+    change((current) => {
       const dosing = { ...current.dosing, ...patch };
       const auto = autoQuantity(dosing);
       return { ...current, dosing, quantity: current.quantityManual || auto === null ? current.quantity : String(auto) };
     });
-  const usesStock = Boolean(itemForm.medicineId) && !itemForm.buyOutside;
-  const errors = validateDosing(itemForm.dosing, { quantity: itemForm.quantity, buyOutside: !usesStock });
-  const shown = (message?: string) => (attempted ? message : undefined);
-  const autoQty = autoQuantity(itemForm.dosing);
-  const unitLabel = itemForm.dosing.unit.trim();
+
+  const commit = async () => {
+    if (saving.current || !pending) return;
+    setAttempted(true);
+    if (!form.medicineName.trim() || !isItemFormValid(form)) return;
+    saving.current = true;
+    const sent = form;
+    const ok = await onSave(sent);
+    saving.current = false;
+    // Đang gõ tiếp trong lúc lưu thì giữ phần mới gõ.
+    if (ok) setDraft((current) => (current === sent ? null : current));
+  };
+
+  const submit = (event: FormEvent) => {
+    event.preventDefault();
+    void commit();
+  };
+  const name = form.medicineName || "thuốc mới";
 
   return (
-              <form className="ds-card__body" onSubmit={onSubmit} style={{ borderTop: "1px solid var(--ds-line)" }} aria-label={editing ? "Sửa thuốc" : "Thêm thuốc"}>
-                <MedicinePicker
-                  onPick={(option) =>
-                    setItemForm((current) => ({ ...current, medicineId: option.id, medicineName: medicineDisplayName(option), dosing: { ...current.dosing, unit: option.unit || current.dosing.unit } }))
-                  }
-                />
-                <DsField
-                  label="Tên thuốc"
-                  htmlFor="item-name"
-                  required
-                  hint={itemForm.medicineId ? "Đã chọn từ danh mục kho. Sửa tên tay thì thuốc trở thành thuốc người khám tự mua." : "Thuốc ngoài danh mục: người khám tự mua."}
-                >
-                  <DsInput
-                    id="item-name"
-                    value={itemForm.medicineName}
-                    required
-                    onChange={(event) => setItemForm((current) => ({ ...current, medicineId: null, medicineName: event.target.value }))}
-                  />
-                </DsField>
-                <div className="ds-grid-fields">
-                  <DsField label="Mỗi lần dùng" htmlFor="item-dose" hint="Ví dụ: 1, 2, 0,5." error={shown(errors.dose)}>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <DsInput id="item-dose" inputMode="decimal" value={itemForm.dosing.dose} onChange={(event) => setDosing({ dose: event.target.value.replace(/[^\d.,]/g, "") })} style={{ width: 90 }} />
-                      <DsInput aria-label="Đơn vị" id="item-unit" value={itemForm.dosing.unit} placeholder="viên" onChange={(event) => setDosing({ unit: event.target.value })} style={{ width: 110 }} />
-                    </div>
-                    <div className="ds-chips">
-                      {DOSE_SUGGESTIONS.map((value) => (
-                        <button key={value} type="button" className="ds-chip" aria-pressed={itemForm.dosing.dose === value} onClick={() => setDosing({ dose: value })}>
-                          {value}
-                          {unitLabel ? ` ${unitLabel}` : ""}
-                        </button>
-                      ))}
-                    </div>
-                  </DsField>
-                  <DsField label="Dùng trong bao lâu" htmlFor="item-days" hint="Ví dụ: 5 ngày, 7 ngày." error={shown(errors.days)}>
-                    <div style={{ display: "flex", gap: 8, alignItems: "center" }}>
-                      <DsInput id="item-days" inputMode="numeric" value={itemForm.dosing.days} onChange={(event) => setDosing({ days: event.target.value.replace(/\D/g, "") })} style={{ width: 90 }} />
-                      <span>ngày</span>
-                    </div>
-                    <div className="ds-chips">
-                      {DAY_SUGGESTIONS.map((value) => (
-                        <button key={value} type="button" className="ds-chip" aria-pressed={itemForm.dosing.days === value} onClick={() => setDosing({ days: value })}>
-                          {value} ngày
-                        </button>
-                      ))}
-                    </div>
-                  </DsField>
-                </div>
-                <DsField label="Dùng mấy lần" error={shown(errors.frequency)}>
-                  <div className="ds-chips" role="group" aria-label="Tần suất">
-                    {FREQUENCY_PRESETS.map((preset) => (
-                      <button key={preset.id} type="button" className="ds-chip" aria-pressed={itemForm.dosing.freqId === preset.id} onClick={() => setDosing({ freqId: preset.id })}>
-                        {preset.label}
-                      </button>
-                    ))}
-                    <button type="button" className="ds-chip" aria-pressed={itemForm.dosing.freqId === CUSTOM_FREQUENCY} onClick={() => setDosing({ freqId: CUSTOM_FREQUENCY })}>
-                      Ghi tay
-                    </button>
-                  </div>
-                  {itemForm.dosing.freqId === CUSTOM_FREQUENCY ? (
-                    <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap", marginTop: 8 }}>
-                      <DsInput aria-label="Cách dùng ghi tay" placeholder="Ví dụ: sáng 1 viên, tối 2 viên" value={itemForm.dosing.customFreq} onChange={(event) => setDosing({ customFreq: event.target.value })} style={{ flex: 1, minWidth: 180 }} />
-                      <span>tổng</span>
-                      <DsInput aria-label="Tổng số lượng dùng mỗi ngày" inputMode="decimal" value={itemForm.dosing.customPerDay} onChange={(event) => setDosing({ customPerDay: event.target.value.replace(/[^\d.,]/g, "") })} style={{ width: 70 }} />
-                      <span>{unitLabel || "đơn vị"}/ngày</span>
-                    </div>
-                  ) : null}
-                </DsField>
-                <DsField
-                  label="Số lượng cấp"
-                  htmlFor="item-quantity"
-                  hint={itemForm.dosing.freqId === "prn" ? "Dùng khi cần: nhập số lượng cấp bằng tay." : undefined}
-                  error={shown(errors.quantity) ?? errors.quantityWarning}
-                >
-                  <div style={{ display: "flex", gap: 8, alignItems: "center", flexWrap: "wrap" }}>
-                    <DsInput
-                      id="item-quantity"
-                      inputMode="numeric"
-                      value={itemForm.quantity}
-                      onChange={(event) => setItemForm((current) => ({ ...current, quantity: event.target.value.replace(/\D/g, ""), quantityManual: true }))}
-                      style={{ width: 100 }}
-                    />
-                    <span>{unitLabel}</span>
-                    {autoQty !== null ? (
-                      <small style={{ color: "var(--ds-muted)" }}>
-                        = {formatNumber(parseNumber(itemForm.dosing.dose) || 0)} × {itemForm.dosing.freqId === CUSTOM_FREQUENCY ? "" : `${FREQUENCY_PRESETS.find((item) => item.id === itemForm.dosing.freqId)?.perDay ?? 0} lần × `}
-                        {itemForm.dosing.days} ngày = {autoQty}
-                      </small>
-                    ) : null}
-                    {itemForm.quantityManual && autoQty !== null ? (
-                      <DsButton variant="ghost" onClick={() => setItemForm((current) => ({ ...current, quantity: String(autoQty), quantityManual: false }))}>
-                        Tính lại tự động
-                      </DsButton>
-                    ) : null}
-                  </div>
-                </DsField>
-                {itemForm.medicineId ? (
-                  <label className="ds-check" style={{ cursor: "pointer" }}>
-                    <input type="checkbox" checked={itemForm.buyOutside} onChange={(event) => setField("buyOutside", event.target.checked)} />
-                    <span>Người khám tự mua ngoài (không trừ kho, không tính tiền)</span>
-                  </label>
-                ) : null}
-                <div className="ds-preview" aria-live="polite">
-                  <small>Người khám sẽ thấy</small>
-                  <div>{buildPreview(itemForm.dosing, itemForm.instruction) || "Nhập cách dùng để xem câu hướng dẫn."}</div>
-                </div>
-                <DsField label="Hướng dẫn thêm (không bắt buộc)" htmlFor="item-instruction">
-                  <DsTextarea id="item-instruction" rows={2} placeholder="Ví dụ: uống sau ăn" value={itemForm.instruction} onChange={(event) => setField("instruction", event.target.value)} />
-                </DsField>
-                <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
-                  <DsButton onClick={onCancel}>Hủy</DsButton>
-                  <DsButton type="submit" variant="primary" loading={busy}>
-                    {editing ? "Lưu thuốc" : "Thêm thuốc"}
-                  </DsButton>
-                </div>
-              </form>
+    <form
+      className="ds-rx__row"
+      aria-label={name}
+      noValidate
+      onSubmit={submit}
+      onBlur={(event) => {
+        if (!event.currentTarget.contains(event.relatedTarget as Node | null)) void commit();
+      }}
+    >
+      <div className="ds-rx__name">
+        <strong>{form.medicineName}</strong>
+        {availability ? <DsStatusPill tone={availabilityTone[availability]}>{availabilityLabel[availability]}</DsStatusPill> : null}
+        {!form.medicineId ? <DsStatusPill tone="neutral">Ngoài danh mục</DsStatusPill> : null}
+      </div>
+      <label className="ds-rx__cell">
+        <span>Mỗi lần</span>
+        <span className="ds-rx__pair">
+          <DsInput autoFocus={!saved} aria-label={`Mỗi lần dùng, ${name}`} inputMode="decimal" value={form.dosing.dose} placeholder={form.dosing.doseRaw} onChange={(event) => setDosing({ dose: event.target.value.replace(/[^\d.,]/g, "") })} />
+          <DsInput aria-label={`Đơn vị, ${name}`} value={form.dosing.unit} placeholder="viên" onChange={(event) => setDosing({ unit: event.target.value })} />
+        </span>
+      </label>
+      <label className="ds-rx__cell">
+        <span>Số lần</span>
+        <DsSelect aria-label={`Số lần dùng, ${name}`} value={form.dosing.freqId} onChange={(event) => setDosing({ freqId: event.target.value })}>
+          <option value="">Chọn</option>
+          {FREQUENCY_PRESETS.map((preset) => (
+            <option key={preset.id} value={preset.id}>
+              {preset.label}
+            </option>
+          ))}
+          <option value={CUSTOM_FREQUENCY}>Ghi tay</option>
+        </DsSelect>
+      </label>
+      <label className="ds-rx__cell">
+        <span>Số ngày</span>
+        <DsInput aria-label={`Số ngày, ${name}`} inputMode="numeric" value={form.dosing.days} placeholder={form.dosing.daysRaw} onChange={(event) => setDosing({ days: event.target.value.replace(/\D/g, "") })} />
+      </label>
+      <label className="ds-rx__cell">
+        <span>SL cấp</span>
+        <DsInput aria-label={`Số lượng cấp, ${name}`} inputMode="numeric" value={form.quantity} onChange={(event) => change((current) => ({ ...current, quantity: event.target.value.replace(/\D/g, ""), quantityManual: true }))} />
+      </label>
+      <DsButton variant="ghost" icon className="ds-rx__remove" aria-label={`Xóa ${name}`} onClick={onRemove}>
+        <Trash2 />
+      </DsButton>
+      <button type="submit" hidden />
+
+      {form.dosing.freqId === CUSTOM_FREQUENCY ? (
+        <div className="ds-rx__extra">
+          <DsInput aria-label={`Cách dùng ghi tay, ${name}`} placeholder="Ví dụ: sáng 1 viên, tối 2 viên" value={form.dosing.customFreq} onChange={(event) => setDosing({ customFreq: event.target.value })} />
+          <DsInput aria-label={`Tổng số lượng dùng mỗi ngày, ${name}`} inputMode="decimal" placeholder="Tổng/ngày" value={form.dosing.customPerDay} onChange={(event) => setDosing({ customPerDay: event.target.value.replace(/[^\d.,]/g, "") })} style={{ flex: "0 0 110px" }} />
+        </div>
+      ) : null}
+      <div className="ds-rx__foot">
+        <span className="ds-rx__preview">{buildPreview(form.dosing, form.instruction)}</span>
+        {form.medicineId ? (
+          <label className="ds-check">
+            <input type="checkbox" checked={form.buyOutside} onChange={(event) => setField("buyOutside", event.target.checked)} />
+            <span>Mua ngoài</span>
+          </label>
+        ) : null}
+        {!detailOpen ? (
+          <button type="button" className="ds-rx__link" onClick={() => setDetailOpen(true)}>
+            + Hướng dẫn thêm
+          </button>
+        ) : null}
+      </div>
+      {detailOpen ? (
+        <div className="ds-rx__extra">
+          <DsInput aria-label={`Hướng dẫn thêm, ${name}`} placeholder="Ví dụ: uống sau ăn" value={form.instruction} onChange={(event) => setField("instruction", event.target.value)} />
+        </div>
+      ) : null}
+      {problem ? <small className="ds-rx__error" role="alert">{problem}</small> : null}
+      {!problem && errors.quantityWarning ? <small className="ds-rx__warn">{errors.quantityWarning}</small> : null}
+      {warning ? <small className="ds-rx__warn">{warning}</small> : null}
+      {note ? <small className="ds-rx__warn">{note}</small> : null}
+    </form>
   );
 }
