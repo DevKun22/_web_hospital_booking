@@ -74,3 +74,10 @@ test("account warning names the old email and never exposes a new password", () 
   assert.match(warning.text, /địa chỉ trước khi thay đổi/);
   assert.match(warning.text, /không gửi mật khẩu mới/);
 });
+
+test("preview text keeps the brand, the code and the footer apart", () => {
+  const { html } = buildOtpEmailTemplate({ otp: "123456", purpose: "PATIENT_PORTAL_LOGIN", expiresInSeconds: 300 });
+  // Cách hộp thư ghép chữ: bỏ thẻ không chèn khoảng trắng, chỉ <br> mới tách.
+  const flat = html.replace(/>\s+</g, "><").replace(/<br>/g, "\n").replace(/<[^>]+>/g, "");
+  assert.doesNotMatch(flat, /DevKunCare123456|123456Email|123456Mã/);
+});

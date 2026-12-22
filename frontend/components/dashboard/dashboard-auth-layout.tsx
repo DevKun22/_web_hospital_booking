@@ -45,7 +45,14 @@ export function DashboardAuthLayout({
         <DsEmptyState
           title="Chưa kiểm tra được phiên đăng nhập"
           description="Kiểm tra kết nối rồi thử lại."
-          action={retry}
+          action={
+            <div className="flex flex-col items-center gap-2">
+              {retry}
+              <Link href="/" className="ds-btn ds-btn--ghost">
+                Về trang chủ
+              </Link>
+            </div>
+          }
         />
       </main>
     );

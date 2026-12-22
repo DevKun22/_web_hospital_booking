@@ -8,6 +8,7 @@ export const escapeEmailHtml = (value: string) =>
 
 type EmailTone = "otp" | "appointment" | "security";
 
+// Hộp thư ghép chữ các khối liền nhau khi làm dòng xem trước, nên mỗi khối kết thúc bằng <br> (không thêm dòng khi hiển thị).
 const colors: Record<EmailTone, string> = {
   otp: "#0369a1",
   appointment: "#087f8c",
@@ -36,7 +37,7 @@ export const renderEmailLayout = (input: {
     <table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;border-collapse:collapse;background:#f3f7fa">
       <tr><td align="center" style="padding:24px 12px">
         <table role="presentation" cellspacing="0" cellpadding="0" style="width:100%;max-width:480px;border-collapse:collapse">
-          <tr><td style="padding:0 4px 12px;color:#086a9f;font-size:20px;font-weight:700">DevKunCare</td></tr>
+          <tr><td style="padding:0 4px 12px;color:#086a9f;font-size:20px;font-weight:700">DevKunCare<br></td></tr>
           <tr><td style="padding:24px 20px;border:1px solid #dce6ed;border-radius:12px;background:#fff">
             <h1 style="margin:0 0 12px;font-size:20px;line-height:1.35">${escapeEmailHtml(input.title)}</h1>
             ${input.lead ? `<p style="margin:0 0 16px;font-size:15px;line-height:1.6">${escapeEmailHtml(input.lead)}</p>` : ""}
@@ -44,7 +45,7 @@ export const renderEmailLayout = (input: {
             ${input.action ? `<p style="margin:20px 0 0"><a href="${escapeEmailHtml(input.action.url)}" style="display:block;padding:14px 18px;border-radius:8px;background:${accent};color:#fff;text-align:center;text-decoration:none;font-size:16px;font-weight:700">${escapeEmailHtml(input.action.label)}</a></p>` : ""}
             ${input.links?.length ? `<p style="margin:14px 0 0;text-align:center;font-size:14px">${input.links.map((link) => `<a href="${escapeEmailHtml(link.url)}" style="color:#086a9f;font-weight:700">${escapeEmailHtml(link.label)}</a>`).join(" &middot; ")}</p>` : ""}
           </td></tr>
-          <tr><td style="padding:14px 4px 0;color:#5b7083;font-size:12px;line-height:1.5">Email tự động từ DevKunCare. Vui lòng không trả lời email này.</td></tr>
+          <tr><td style="padding:14px 4px 0;color:#5b7083;font-size:12px;line-height:1.5">Email tự động từ DevKunCare. Vui lòng không trả lời email này.<br></td></tr>
         </table>
       </td></tr>
     </table>
