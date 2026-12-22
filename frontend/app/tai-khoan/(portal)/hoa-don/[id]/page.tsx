@@ -64,6 +64,30 @@ export default function InvoiceDetailPage() {
           ) : (
             <p className="mt-3 text-sm text-[var(--public-muted)]">Hóa đơn chưa có chi tiết hạng mục.</p>
           )}
+
+          {invoice.supplements?.map((supplement) => (
+            <div key={supplement.id} className="mt-4 rounded-lg border border-[var(--public-border)] p-4">
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">Tiền thuốc bổ sung {supplement.supplementCode}</h3>
+                <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${invoiceStatusDisplay(supplement.status).style}`}>{supplement.status === "UNPAID" ? "Trả tại quầy" : invoiceStatusDisplay(supplement.status).label}</span>
+              </div>
+              <ul className="mt-2 divide-y divide-[var(--public-divider)]">
+                {supplement.items.map((item) => (
+                  <li key={item.id} className="flex items-start justify-between gap-4 py-2 text-sm">
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{item.description}</span>
+                      <span className="block text-xs text-[var(--public-muted)]">Đơn giá {formatMoney(item.unitPrice)} × {item.quantity}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">{formatMoney(item.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 flex justify-between gap-3 border-t border-[var(--public-divider)] pt-2 text-sm font-bold">
+                <span>{supplement.status === "UNPAID" ? "Cần trả tại quầy" : "Đã thu"}</span>
+                <span className="tabular-nums">{formatMoney(supplement.amount)}</span>
+              </p>
+            </div>
+          ))}
         </section>
 
         <aside className="h-fit rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5">
@@ -76,6 +100,12 @@ export default function InvoiceDetailPage() {
               <dd className="font-bold tabular-nums text-[var(--public-primary-dark)]">{formatMoney(invoice.finalAmount)}</dd>
             </div>
           </dl>
+
+          {invoice.supplementDue ? (
+            <p className={`mt-4 rounded-lg p-4 text-sm font-semibold ${invoiceStatusDisplay("UNPAID").style}`}>
+              Còn {formatMoney(invoice.supplementDue)} tiền thuốc bổ sung, vui lòng trả tại quầy trước khi nhận thuốc.
+            </p>
+          ) : null}
 
           {invoice.status === "PAID" ? (
             <div className="mt-4 flex items-start gap-3 rounded-lg bg-[var(--public-success-soft)] p-4 text-sm text-[var(--public-success)]">

@@ -192,6 +192,44 @@ class InvoicePaymentSummary extends StatelessWidget {
   );
 }
 
+class InvoiceSupplementSection extends StatelessWidget {
+  const InvoiceSupplementSection({super.key, required this.supplement});
+
+  final PatientInvoiceSupplement supplement;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final strong = theme.textTheme.titleMedium?.copyWith(
+      fontWeight: AppFontWeight.strong,
+    );
+    return Card(
+      margin: EdgeInsets.zero,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text('Tiền thuốc bổ sung', style: strong),
+            Text(supplement.supplementCode, style: theme.textTheme.bodySmall),
+            const SizedBox(height: AppSpacing.sm),
+            for (final item in supplement.items)
+              InvoiceTextRow(
+                label: '${item.description} × ${item.quantity}',
+                value: formatVnd(item.amount),
+              ),
+            const Divider(height: 20),
+            InvoiceTextRow(
+              label: supplement.isUnpaid ? 'Cần trả tại quầy' : 'Đã thu',
+              value: formatVnd(supplement.amount),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
 class InvoiceInsuranceSection extends StatelessWidget {
   const InvoiceInsuranceSection({super.key, required this.invoice});
 

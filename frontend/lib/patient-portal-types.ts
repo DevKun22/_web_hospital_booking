@@ -106,6 +106,9 @@ export type PatientInvoice = {
   createdAt: string;
   appointment: { id?: string; bookingCode: string; patientName?: string; dependentProfileId?: string | null; appointmentDate?: string; startTime?: string; endTime?: string; department: { name: string }; doctor?: { title: string | null; user: { fullName: string } }; package?: { name: string } | null };
   items?: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number }>;
+  /** Tiền thuốc bổ sung còn phải trả tại quầy. */
+  supplementDue?: number;
+  supplements?: Array<{ id: string; supplementCode: string; amount: number; status: string; paidAt: string | null; items: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number }> }>;
 };
 
 export type PatientDependent = {

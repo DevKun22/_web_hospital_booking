@@ -1411,6 +1411,15 @@ test("a prescription issued after the invoice was paid becomes a supplement coll
   assert.equal(blocked.body.code, "PAYMENT_REQUIRED");
 
   // Thu tại quầy: thẻ cần mã tham chiếu, VNPAY không dùng cho hóa đơn bổ sung, người không có quyền thu bị từ chối.
+  // Người khám thấy khoản bổ sung trong danh sách hóa đơn chưa thanh toán của mình.
+  const patientHeaders = { authorization: `Bearer ${(await loginPatient("0944000085")).accessToken}` };
+  const due = () => http.request("/api/v1/me/invoices?status=UNPAID", { headers: patientHeaders });
+  const before = await due();
+  assert.equal(before.status, 200);
+  assert.equal(before.body.data[0].id, invoiceId);
+  assert.equal(before.body.data[0].supplementDue, 6000);
+  assert.equal(before.body.data[0].supplements[0].items.length, 1);
+
   const payPath = `/api/v1/dashboard/invoices/${invoiceId}/supplements/${supplement.id}/pay`;
   assert.equal((await http.request(payPath, { method: "PATCH", headers: dashboardHeaders(pharmacistCookie), body: { paymentMethod: "CASH" } })).status, 403);
   assert.equal((await http.request(payPath, { method: "PATCH", headers: dashboardHeaders(staffCookie), body: { paymentMethod: "CARD" } })).status, 400);
@@ -1419,6 +1428,8 @@ test("a prescription issued after the invoice was paid becomes a supplement coll
   assert.equal(paid.status, 200);
   assert.equal(paid.body.data.supplements[0].status, "PAID");
   assert.equal((await http.request(payPath, { method: "PATCH", headers: dashboardHeaders(staffCookie), body: { paymentMethod: "CASH" } })).status, 409);
+  assert.equal((await due()).body.data.length, 0);
+  assert.equal((await http.request(`/api/v1/me/invoices/${invoiceId}`, { headers: patientHeaders })).body.data.supplementDue, 0);
 
   // Đã thu: dược sĩ cấp được đúng dòng thuốc A; hóa đơn chính vẫn không đổi.
   const ok = await dispense();

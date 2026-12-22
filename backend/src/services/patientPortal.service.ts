@@ -131,6 +131,22 @@ const invoiceSelect = {
       sortOrder: true,
     },
   },
+  // Tiền thuốc phát sinh sau khi hóa đơn chính đã thanh toán; chỉ thu tại quầy.
+  supplements: {
+    where: { status: { not: "CANCELLED" } },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      supplementCode: true,
+      amount: true,
+      status: true,
+      paidAt: true,
+      items: {
+        orderBy: { createdAt: "asc" },
+        select: { id: true, description: true, quantity: true, unitPrice: true, amount: true },
+      },
+    },
+  },
   appointment: {
     select: {
       id: true,
@@ -152,6 +168,13 @@ const invoiceSelect = {
     },
   },
 } satisfies Prisma.InvoiceSelect;
+
+const withSupplementDue = <T extends { status: InvoiceStatus; supplements: { status: string; amount: number }[] }>(invoice: T) => ({
+  ...invoice,
+  supplementDue: invoice.status === "PAID"
+    ? invoice.supplements.filter((item) => item.status === "UNPAID").reduce((sum, item) => sum + item.amount, 0)
+    : 0,
+});
 
 const mapMedicalRecord = <T extends { id: string; resultPdfUrl: string | null; labResults: Array<{ id: string; fileUrl: string | null }> }>(record: T) => {
   // Tách đường dẫn tệp ra khỏi kết quả (ghi đè lên T làm kiểu trả về thành never).
@@ -423,7 +446,10 @@ class PatientPortalService {
   }
 
   async listInvoices(patientId: string, input: { page: number; limit: number; status?: InvoiceStatus }) {
-    const where: Prisma.InvoiceWhereInput = { patientId, status: input.status };
+    // Lọc "chưa thanh toán" gồm cả hóa đơn đã trả còn hóa đơn bổ sung chưa thu.
+    const where: Prisma.InvoiceWhereInput = input.status === "UNPAID"
+      ? { patientId, OR: [{ status: "UNPAID" }, { status: "PAID", supplements: { some: { status: "UNPAID" } } }] }
+      : { patientId, status: input.status };
     const [items, total] = await Promise.all([
       prisma.invoice.findMany({
         where,
@@ -434,7 +460,7 @@ class PatientPortalService {
       }),
       prisma.invoice.count({ where }),
     ]);
-    return { items, meta: paginationMeta(input.page, input.limit, total) };
+    return { items: items.map(withSupplementDue), meta: paginationMeta(input.page, input.limit, total) };
   }
 
   async getInvoice(patientId: string, id: string) {
@@ -443,7 +469,7 @@ class PatientPortalService {
       select: invoiceSelect,
     });
     if (!item) throw new AppError("Không tìm thấy hóa đơn", 404);
-    return item;
+    return withSupplementDue(item);
   }
 
   async getMedicalFileSource(patientId: string, recordId: string, labResultId?: string) {
