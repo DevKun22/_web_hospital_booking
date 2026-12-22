@@ -163,6 +163,10 @@ model InvoiceSupplementItem {
   unitPrice   Int
   amount      Int
 
+  // Đã hoàn tiền vì thuốc không được cấp (đơn huỷ, kho hết hàng, người khám tự mua).
+  refundedAt      DateTime?
+  refundReference String?
+
   createdAt DateTime @default(now())
 
   @@index([supplementId])

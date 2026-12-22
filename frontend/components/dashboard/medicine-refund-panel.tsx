@@ -12,10 +12,10 @@ type RefundableMedicine = {
   paymentMethod: PaymentMethod | null;
   refundedAmount: number;
   total: number;
-  lines: Array<{ id: string; description: string; amount: number; reason: "OUTSIDE" | "OUT_OF_STOCK" }>;
+  lines: Array<{ id: string; description: string; amount: number; reason: "OUTSIDE" | "OUT_OF_STOCK" | "CANCELLED" }>;
 };
 
-const reasonLabel = { OUTSIDE: "Người khám tự mua", OUT_OF_STOCK: "Kho hết hàng" } as const;
+const reasonLabel = { OUTSIDE: "Người khám tự mua", OUT_OF_STOCK: "Kho hết hàng", CANCELLED: "Đơn đã huỷ" } as const;
 
 // Hóa đơn đã thanh toán mà có thuốc không được cấp (kho hết hàng hoặc người khám tự mua): hiện các dòng cần hoàn
 // và cho ghi nhận đã hoàn. Tiền được hoàn ở cổng thanh toán hoặc tiền mặt; hệ thống chỉ ghi nhận để đối soát.
@@ -63,6 +63,7 @@ export function MedicineRefundPanel({ invoiceId, onChanged }: { invoiceId: strin
       {data.total > 0 ? (
         <form onSubmit={submit} aria-label="Hoàn tiền thuốc không được cấp" style={{ display: "grid", gap: 8 }}>
           <DsNotice tone="warn">
+            <div>
             <strong>Thuốc không được cấp, cần hoàn {formatCurrency(data.total)}:</strong>
             <ul style={{ margin: "6px 0 0", paddingLeft: 18 }}>
               {data.lines.map((line) => (
@@ -74,6 +75,7 @@ export function MedicineRefundPanel({ invoiceId, onChanged }: { invoiceId: strin
             <span style={{ display: "block", marginTop: 6 }}>
               Hãy hoàn tiền cho người khám {needsReference ? "trên cổng quản trị VNPAY" : "(tiền mặt hoặc chuyển khoản)"} rồi ghi nhận ở đây. Hệ thống không tự chuyển tiền.
             </span>
+            </div>
           </DsNotice>
           <DsField
             label={needsReference ? "Mã tham chiếu hoàn tiền" : "Mã tham chiếu (không bắt buộc)"}
@@ -87,7 +89,7 @@ export function MedicineRefundPanel({ invoiceId, onChanged }: { invoiceId: strin
           </DsField>
           <div>
             <DsButton type="submit" variant="primary" disabled={busy || (needsReference && !reference.trim())}>
-              {busy ? "Đang ghi nhận..." : "Ghi nhận đã hoàn tiền thuốc"}
+              {busy ? "Đang ghi nhận..." : `Ghi nhận đã hoàn ${formatCurrency(data.total)}`}
             </DsButton>
           </div>
         </form>

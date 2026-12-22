@@ -1,6 +1,8 @@
 "use client";
 
 import { DsKeyValue, DsStatusPill } from "@/components/ds";
+import { InvoiceMoneySummary } from "@/components/dashboard/invoice-money-summary";
+import { MedicineLineNote } from "@/components/dashboard/medicine-line-note";
 import { MedicineRefundPanel } from "@/components/dashboard/medicine-refund-panel";
 import { SupplementPanel } from "@/components/dashboard/supplement-panel";
 import { formatVietnamDateTime } from "@/lib/date";
@@ -22,6 +24,8 @@ export function InvoiceDetailCards({
   onChanged: () => Promise<void>;
 }) {
   return (
+    <>
+    <InvoiceMoneySummary invoice={invoice} />
     <div className="ds-editor">
       <div className="ds-editor__col">
         <div className="ds-card">
@@ -39,6 +43,7 @@ export function InvoiceDetailCards({
                         {item.quantity} × {formatCurrency(item.unitPrice)}
                       </div>
                     ) : null}
+                    <MedicineLineNote line={item} />
                   </div>
                   <strong style={{ flex: "none" }}>{formatCurrency(item.amount)}</strong>
                 </div>
@@ -141,5 +146,6 @@ export function InvoiceDetailCards({
         </div>
       </div>
     </div>
+    </>
   );
 }

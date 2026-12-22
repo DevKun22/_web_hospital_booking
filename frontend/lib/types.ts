@@ -365,6 +365,9 @@ export type InvoiceItem = {
   unitPrice: number;
   amount: number;
   sortOrder: number;
+  prescriptionCode?: string | null;
+  prescriptionCancelled?: boolean;
+  refundPending?: boolean;
 };
 export type PaymentMethod =
   | "CASH"
@@ -471,6 +474,10 @@ export type Invoice = {
   refundedAmount?: number;
   createdAt: string;
   updatedAt: string;
+  /** Còn phải thu, kể cả hóa đơn bổ sung. */
+  amountDue?: number;
+  /** Tiền thuốc đã thu đang chờ hoàn. */
+  refundPendingAmount?: number;
   items: InvoiceItem[];
   // Hóa đơn bổ sung tiền thuốc (đơn phát hành sau khi hóa đơn chính đã thanh toán), thu tại quầy.
   supplements?: Array<{
@@ -482,7 +489,7 @@ export type Invoice = {
     paymentReference: string | null;
     paidAt: string | null;
     createdAt: string;
-    items: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number }>;
+    items: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number; refundedAt?: string | null; prescriptionCode?: string | null; prescriptionCancelled?: boolean; refundPending?: boolean }>;
   }>;
   paymentTransactions: Array<{
     id: string;

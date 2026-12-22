@@ -7,6 +7,7 @@ import type { Invoice, ListResult } from "@/lib/types";
 
 export type DashboardInvoiceFilters = {
   status?: string;
+  refundPending?: boolean;
   paymentMethod?: string;
   phone?: string;
   invoiceCode?: string;

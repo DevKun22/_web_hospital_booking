@@ -617,6 +617,8 @@
 .ds .ds-table tbody tr[data-tone="bad"] td:first-child { box-shadow: inset 4px 0 0 var(--ds-bad); }
 .ds .ds-attn[data-tone="good"] { border-color: var(--ds-good); background: var(--ds-good-soft); }
 .ds .ds-attn[data-tone="good"] .ds-attn__label { color: var(--ds-good); }
+.ds .ds-attn[data-tone="bad"] { border-color: var(--ds-bad); background: var(--ds-bad-soft); }
+.ds .ds-attn[data-tone="bad"] .ds-attn__label { color: var(--ds-bad); }
 @media (max-width: 720px) {
   .ds .ds-worktiles { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
   .ds .ds-worktiles .ds-attn { padding: 10px 12px; gap: 2px; }

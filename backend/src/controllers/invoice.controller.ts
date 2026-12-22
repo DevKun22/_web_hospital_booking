@@ -33,6 +33,7 @@ export const listInvoicesHandler = async (
     invoiceCode:
       parseStringQuery(req.query.invoiceCode),
     q: parseStringQuery(req.query.q),
+    refundPending: req.query.refundPending === "true",
     barcode:
       parseStringQuery(req.query.barcode),
     phone: parseStringQuery(req.query.phone),

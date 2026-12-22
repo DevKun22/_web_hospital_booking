@@ -150,7 +150,7 @@ function Navigation({
   const work = useWorkCounts(user);
   const waiting: Record<string, number> = {
     "/dashboard/appointments": can(user, "appointment.front_desk") ? (work.pendingConfirm ?? 0) : 0,
-    "/dashboard/invoices": (work.unpaid ?? 0) + (work.pendingInvoice ?? 0),
+    "/dashboard/invoices": (work.unpaid ?? 0) + (work.pendingInvoice ?? 0) + (work.refundPending ?? 0),
   };
   const [closedGroups, setClosedGroups] = useState<Set<string>>(() => new Set());
 

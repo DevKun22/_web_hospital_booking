@@ -73,6 +73,7 @@ export const invoiceSelect = {
       amount: true,
       sortOrder: true,
       refundedAt: true,
+      prescriptionItemId: true,
     },
   },
   supplements: {
@@ -87,7 +88,7 @@ export const invoiceSelect = {
       paymentReference: true,
       paidAt: true,
       createdAt: true,
-      items: { orderBy: { createdAt: "asc" }, select: { id: true, description: true, quantity: true, unitPrice: true, amount: true } },
+      items: { orderBy: { createdAt: "asc" }, select: { id: true, description: true, quantity: true, unitPrice: true, amount: true, refundedAt: true, prescriptionItemId: true } },
     },
   },
   paymentTransactions: {

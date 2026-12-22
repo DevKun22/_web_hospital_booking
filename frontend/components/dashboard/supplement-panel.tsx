@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DsButton, DsField, DsInput, DsNotice, DsSelect, useToast } from "@/components/ds";
+import { MedicineLineNote } from "@/components/dashboard/medicine-line-note";
 import { apiRequest } from "@/lib/api";
 import { formatVietnamDateTime } from "@/lib/date";
 import { formatCurrency } from "@/lib/format";
@@ -73,6 +74,7 @@ export function SupplementPanel({
               {supplement.items.map((item) => (
                 <li key={item.id}>
                   {item.description} · {item.quantity} × {formatCurrency(item.unitPrice)} = {formatCurrency(item.amount)}
+                  <MedicineLineNote line={item} />
                 </li>
               ))}
             </ul>

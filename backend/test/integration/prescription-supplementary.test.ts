@@ -158,3 +158,43 @@ test("a supplementary prescription issued after payment gets its own supplement 
   assert.equal((await prisma.prescription.findUniqueOrThrow({ where: { id: second.id } })).dispenseStatus, "DISPENSED");
   void adminCookie;
 });
+
+test("cancelling a paid prescription needs a reason and puts the money into the refund queue, supplements included", async () => {
+  const pharmacist = await createDashboardUser("PHARMACIST", "0900000504");
+  const pharmacistCookie = await authCookie(pharmacist.id, "PHARMACIST");
+  const medicine = await createMedicineViaApi(pharmacistCookie, { code: "SUP-E", name: "Thuốc E", unitPrice: 1000 });
+  await receiveViaApi(pharmacistCookie, medicine.id, 50);
+  const { appointment, record } = await createRecord("SUP-RECORD-5", "0955700005", fixture.slotTwo.id);
+  const create = (quantity: number) =>
+    PrescriptionService.createForMedicalRecord(record.id, { items: [{ medicineName: "Thuốc E", quantity, medicineId: medicine.id }] }, doctorActor());
+
+  const first = await create(2);
+  await PrescriptionService.issue(first.id, doctorActor());
+  const invoice = await InvoiceService.createForAppointment(appointment.id, {});
+  await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "PAID", paymentMethod: "CASH", paidAt: new Date() } });
+  const second = await create(3);
+  await PrescriptionService.issue(second.id, doctorActor());
+
+  // Hóa đơn đã trả nhưng còn hóa đơn bổ sung chưa thu vẫn nằm trong "Chưa thanh toán".
+  const unpaid = await InvoiceService.list({ status: "UNPAID" });
+  assert.equal(unpaid.items.find((item) => item.id === invoice.id)?.amountDue, 3000);
+
+  const supplement = await prisma.invoiceSupplement.findFirstOrThrow({ where: { invoiceId: invoice.id } });
+  await InvoiceMedicineService.paySupplement(invoice.id, supplement.id, { paymentMethod: "CASH" }, fixture.adminUser.id);
+
+  await assert.rejects(
+    () => PrescriptionService.cancel(second.id, doctorActor()),
+    (error: { code?: string }) => error.code === "CANCEL_REASON_REQUIRED",
+  );
+  await PrescriptionService.cancel(first.id, doctorActor(), "Kê sai thuốc");
+  await PrescriptionService.cancel(second.id, doctorActor(), "Kê sai liều");
+
+  const queue = await InvoiceService.list({ refundPending: true });
+  assert.equal(queue.items.find((item) => item.id === invoice.id)?.refundPendingAmount, 5000);
+  assert.equal((await InvoiceMedicineService.prescriptionBilling(second.id)).refundPending, 3000);
+
+  const refunded = await InvoiceMedicineService.recordMedicineRefund(invoice.id, {}, { userId: fixture.adminUser.id, role: "ADMIN" });
+  assert.equal(refunded.total, 5000);
+  assert.equal((await InvoiceService.list({ refundPending: true })).items.some((item) => item.id === invoice.id), false);
+  assert.equal((await InvoiceMedicineService.prescriptionBilling(second.id)).refunded, 3000);
+});
