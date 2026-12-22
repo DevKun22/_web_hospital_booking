@@ -59,6 +59,7 @@ async function mockWorkspace(page: Page) {
       return reply(state.record.labResults[0]);
     }
     if (path === "/dashboard/prescriptions/rx1" && method === "GET") return reply(prescriptionBody());
+    if (path === "/dashboard/prescriptions/rx1/billing") return reply({ collected: 0, unpaid: 0, refundPending: 0, refunded: 0, documents: [] });
     if (path === "/dashboard/prescriptions/rx1/items" && method === "POST") {
       const body = req.postDataJSON();
       state.prescription!.items.push({ id: "i1", prescriptionId: "rx1", fulfillmentStatus: "OUTSIDE", sortOrder: 0, createdAt: now, updatedAt: now, ...body });

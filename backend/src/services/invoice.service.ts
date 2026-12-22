@@ -17,6 +17,7 @@ import { logger } from "../observability/logger.js";
 
 import { buildInvoiceItems, calculateInsurance, type InsuranceInput } from "../utils/invoiceBilling.js";
 import { billableItemSelect, blockingOnlinePaymentWhere, invoiceSelect, type InvoiceActor, type PayInvoiceInput } from "./invoice.shared.js";
+import InvoiceMedicineService from "./invoiceMedicine.service.js";
 
 class InvoiceService {
   async list(query: {
@@ -29,6 +30,8 @@ class InvoiceService {
     phone?: string;
     /** Tìm gần đúng theo mã hóa đơn, mã vạch, mã lịch, số điện thoại hoặc tên người khám. */
     q?: string;
+    /** Chỉ hóa đơn đang có tiền thuốc chờ hoàn. */
+    refundPending?: boolean;
     page?: number;
     limit?: number;
   }) {
@@ -37,24 +40,32 @@ class InvoiceService {
     const skip = (page - 1) * limit;
     const searchTerm = query.q?.trim() || undefined;
 
+    // "Chưa thanh toán" gồm cả hóa đơn đã trả nhưng còn hóa đơn bổ sung tiền thuốc chưa thu.
+    const unpaid = query.status === "UNPAID";
+    const conditions: Prisma.InvoiceWhereInput[] = [];
+    if (unpaid) conditions.push({ OR: [{ status: "UNPAID" }, { status: "PAID", supplements: { some: { status: "UNPAID" } } }] });
+    if (query.refundPending) conditions.push({ id: { in: await InvoiceMedicineService.invoiceIdsAwaitingRefund() } });
     const where: Prisma.InvoiceWhereInput = {
-      status: query.status,
+      status: unpaid ? undefined : query.status,
       paymentMethod: query.paymentMethod,
       patientId: query.patientId,
       appointmentId: query.appointmentId,
       invoiceCode: query.invoiceCode,
       barcode: query.barcode,
-      AND: searchTerm
-        ? [
-            {
-              OR: [
+      AND: [
+        ...conditions,
+        ...(searchTerm
+          ? [
+              {
+                OR: [
                 { invoiceCode: { contains: searchTerm, mode: "insensitive" as const } },
                 { barcode: { contains: searchTerm, mode: "insensitive" as const } },
                 { appointment: { is: { OR: [{ bookingCode: { contains: searchTerm, mode: "insensitive" as const } }, { patientPhone: { contains: searchTerm, mode: "insensitive" as const } }, { patientName: { contains: searchTerm, mode: "insensitive" as const } }] } } },
-              ],
-            },
-          ]
-        : undefined,
+                ],
+              },
+            ]
+          : []),
+      ],
       appointment: query.phone
         ? {
             patientPhone: {
@@ -78,7 +89,7 @@ class InvoiceService {
     ]);
 
     return {
-      items,
+      items: await InvoiceMedicineService.withLedger(items),
       pagination: {
         page,
         limit,
@@ -98,7 +109,7 @@ class InvoiceService {
       throw new AppError("Không tìm thấy hóa đơn", 404);
     }
 
-    return invoice;
+    return (await InvoiceMedicineService.withLedger([invoice]))[0];
   }
 
   async createForAppointment(

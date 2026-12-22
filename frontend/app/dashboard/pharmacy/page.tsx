@@ -64,6 +64,8 @@ type QueuePrescription = {
   };
   dispensedBy: { fullName: string } | null;
   items: PrescriptionItem[];
+  /** false khi còn dòng thuốc chưa được thu tiền (kể cả ở hóa đơn bổ sung). */
+  medicineCovered?: boolean;
 };
 
 type Paged<T> = { items: T[]; pagination: { total: number; totalPages?: number } };
@@ -71,7 +73,8 @@ type Paged<T> = { items: T[]; pagination: { total: number; totalPages?: number }
 const QUEUE_PAGE_SIZE = 20;
 
 // Tình trạng thanh toán của lịch khám chứa đơn. Máy chủ chỉ cho cấp khi hóa đơn đã thanh toán và mọi dòng sắp cấp đã được thu tiền.
-const paymentInfo = (invoice: QueuePrescription["appointment"]["invoice"]) => {
+const paymentInfo = ({ medicineCovered, appointment: { invoice } }: Pick<QueuePrescription, "medicineCovered" | "appointment">) => {
+  if (medicineCovered === false && invoice?.status === "PAID") return { label: "Chưa thu tiền thuốc", tone: "warn" as const, paid: false };
   if (!invoice) return { label: "Chưa có hóa đơn", tone: "warn" as const, paid: false };
   if (invoice.status === "PAID") return { label: "Đã thanh toán", tone: "good" as const, paid: true };
   if (invoice.status === "UNPAID") return { label: "Chưa thanh toán", tone: "warn" as const, paid: false };
@@ -171,7 +174,7 @@ export default function PharmacyQueuePage() {
   // Đơn đã thanh toán (cấp được ngay) lên trước đơn còn chờ thu tiền; trong mỗi nhóm giữ thứ tự phát hành.
   const queue = useMemo(() => {
     const items = [...(queueQuery.data?.items ?? [])];
-    return items.sort((left, right) => Number(paymentInfo(right.appointment.invoice).paid) - Number(paymentInfo(left.appointment.invoice).paid));
+    return items.sort((left, right) => Number(paymentInfo(right).paid) - Number(paymentInfo(left).paid));
   }, [queueQuery.data]);
   const queuePagination = queueQuery.data?.pagination;
   const queueTotalPages = queuePagination?.totalPages ?? 1;
@@ -187,7 +190,7 @@ export default function PharmacyQueuePage() {
   useActionToast({ notice: dispenseMutation.isSuccess ? "Đã cấp thuốc và trừ kho" : "", error: errorMessage });
   const queueError = queueQuery.error ? (queueQuery.error instanceof Error ? queueQuery.error.message : "Không tải được hàng đợi") : "";
 
-  const selectedPayment = selected ? paymentInfo(selected.appointment.invoice) : null;
+  const selectedPayment = selected ? paymentInfo(selected) : null;
   // Không có đường cấp khi chưa thu tiền. Tiền thuốc bổ sung chưa thu (đơn phát hành sau khi đã thanh toán) chỉ lộ ra khi
   // máy chủ từ chối; thông báo của máy chủ được hiện ngay phía trên.
   const hasPendingLine = Boolean(selected?.items.some((item) => item.fulfillmentStatus === "PENDING" && item.medicineId));
@@ -244,7 +247,7 @@ export default function PharmacyQueuePage() {
               </small>
             </span>
             <span style={{ display: "flex", gap: 6, flexWrap: "wrap", justifyContent: "flex-end" }}>
-              <DsStatusPill tone={paymentInfo(item.appointment.invoice).tone}>{paymentInfo(item.appointment.invoice).label}</DsStatusPill>
+              <DsStatusPill tone={paymentInfo(item).tone}>{paymentInfo(item).label}</DsStatusPill>
               {item.appointment.allergies ? <DsStatusPill tone="warn">Dị ứng</DsStatusPill> : null}
             </span>
           </button>

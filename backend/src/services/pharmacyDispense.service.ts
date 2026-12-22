@@ -64,6 +64,9 @@ const withAllergies = <T extends { appointment: { patientInfo: { allergies: stri
   },
 });
 
+// Trạng thái hóa đơn chính chưa đủ: tiền thuốc có thể nằm ở hóa đơn bổ sung chưa thu.
+const withCoverage = async <T extends { id: string }>(row: T) => ({ ...row, medicineCovered: (await InvoiceMedicineService.medicineCoverage(row.id)).covered });
+
 // Hàng đợi cấp thuốc: danh sách đơn đã phát hành chờ cấp và việc cấp nguyên đơn trong một transaction.
 class PharmacyDispenseService {
   async listPrescriptions(query: {
@@ -99,7 +102,7 @@ class PharmacyDispenseService {
       prisma.prescription.count({ where }),
     ]);
     return {
-      items: items.map(withAllergies),
+      items: await Promise.all(items.map((item) => withCoverage(withAllergies(item)))),
       pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
     };
   }
@@ -110,7 +113,7 @@ class PharmacyDispenseService {
       select: queueSelect,
     });
     if (!prescription) throw new AppError("Không tìm thấy đơn thuốc đã phát hành", 404);
-    return withAllergies(prescription);
+    return withCoverage(withAllergies(prescription));
   }
 
   // Cấp nguyên đơn trong MỘT transaction: hoặc trừ kho đủ mọi dòng và đánh dấu đã
@@ -140,7 +143,7 @@ class PharmacyDispenseService {
           coverage.invoiceStatus === null
             ? "Chưa có hóa đơn cho lịch khám này. Cần lập hóa đơn và thu tiền thuốc trước khi cấp."
             : coverage.invoiceStatus === "PAID"
-              ? "Tiền thuốc phát sinh sau khi thanh toán chưa được thu (hóa đơn bổ sung). Cần thu tiền trước khi cấp."
+              ? "Tiền thuốc của đơn này chưa được thu. Cần thu ở hóa đơn bổ sung trước khi cấp."
               : "Hóa đơn chưa thanh toán. Cần thu tiền trước khi cấp thuốc.",
           409,
           "PAYMENT_REQUIRED",

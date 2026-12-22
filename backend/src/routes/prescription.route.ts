@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   cancelPrescriptionHandler,
+  getPrescriptionBillingHandler,
   createPrescriptionItemHandler,
   deletePrescriptionItemHandler,
   getPrescriptionHandler,
@@ -35,6 +36,7 @@ router.get(
   requirePermission("prescription.write"),
   listMedicineOptionsHandler,
 );
+router.get("/:id/billing", requirePermission("prescription.view"), getPrescriptionBillingHandler);
 router.get(
   "/:id",
   requirePermission("prescription.view"),

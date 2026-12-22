@@ -1,11 +1,12 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
-import { DsButton, DsNotice, DsStatusPill, DsTextarea, useConfirm, useToast, type ConfirmFn } from "@/components/ds";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { DsButton, DsNotice, DsInput, DsStatusPill, DsTextarea, useConfirm, useToast, type ConfirmFn } from "@/components/ds";
 import { MedicinePicker, availabilityLabel, availabilityTone, medicineDisplayName } from "@/components/dashboard/medicine-picker";
 import { PrintButton, PrintablePrescription } from "@/components/dashboard/printable-documents";
 import { apiRequest } from "@/lib/api";
+import { formatCurrency } from "@/lib/format";
 import { fetchDashboardPrescription } from "@/lib/dashboard-prescriptions-query";
 import { queryKeys } from "@/lib/query-keys";
 import { PrescriptionItemRow, buildItemPayload, emptyItemForm, toItemForm, type ItemForm } from "./prescription-item-form";
@@ -52,6 +53,14 @@ export function PrescriptionEditor({
   const [newRows, setNewRows] = useState<{ key: number; form: ItemForm; availability?: MedicineOption["availability"] }[]>([]);
   const [dirtyRows, setDirtyRows] = useState<Record<string, boolean>>({});
   const [confirmCancel, setConfirmCancel] = useState(false);
+  const [cancelReason, setCancelReason] = useState("");
+  // Tiền của đơn này ở hóa đơn chính và hóa đơn bổ sung.
+  const billingKey = [...queryKeys.dashboardPrescription(prescription.id), "billing"];
+  const billing = useQuery({
+    queryKey: billingKey,
+    queryFn: () => apiRequest<{ collected: number; unpaid: number; refundPending: number; refunded: number; documents: string[] }>(`/dashboard/prescriptions/${prescription.id}/billing`),
+    enabled: prescription.status !== "DRAFT",
+  }).data;
   // null: ghi chú chưa sửa (hiện ghi chú đã lưu).
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
 
@@ -146,7 +155,11 @@ export function PrescriptionEditor({
   };
 
   const cancel = async () => {
-    const ok = await run(() => apiRequest<Prescription>(`/dashboard/prescriptions/${prescription.id}/cancel`, { method: "PATCH" }), "Đã huỷ đơn thuốc", "Không huỷ được đơn thuốc");
+    const ok = await run(
+      () => apiRequest<Prescription>(`/dashboard/prescriptions/${prescription.id}/cancel`, { method: "PATCH", body: cancelReason.trim() ? { reason: cancelReason.trim() } : undefined }),
+      "Đã huỷ đơn thuốc",
+      "Không huỷ được đơn thuốc",
+    );
     if (ok) setConfirmCancel(false);
   };
 
@@ -194,8 +207,13 @@ export function PrescriptionEditor({
         {canEdit && prescription.status !== "CANCELLED" ? (
           confirmCancel ? (
             <>
-              <span style={{ fontSize: 13 }}>Huỷ đơn này?</span>
-              <DsButton variant="danger" loading={busy} onClick={() => void cancel()}>
+              <span style={{ fontSize: 13 }}>
+                {billing?.collected ? `Đã thu ${formatCurrency(billing.collected)} tiền thuốc. Huỷ xong khoản này chuyển sang chờ hoàn.` : "Huỷ đơn này?"}
+              </span>
+              {billing?.collected ? (
+                <DsInput aria-label="Lý do huỷ đơn" placeholder="Lý do huỷ (bắt buộc)" value={cancelReason} onChange={(event) => setCancelReason(event.target.value)} />
+              ) : null}
+              <DsButton variant="danger" loading={busy} disabled={Boolean(billing?.collected) && !cancelReason.trim()} onClick={() => void cancel()}>
                 Huỷ đơn
               </DsButton>
               <DsButton onClick={() => setConfirmCancel(false)}>Giữ lại</DsButton>
@@ -207,6 +225,17 @@ export function PrescriptionEditor({
           )
         ) : null}
       </div>
+      {billing && billing.documents.length > 0 ? (
+        <p className="ds-hint" style={{ margin: 0, padding: "0 16px 8px" }}>
+          Tiền thuốc ({billing.documents.join(", ")}):{" "}
+          {[
+            billing.collected ? `đã thu ${formatCurrency(billing.collected)}` : "",
+            billing.unpaid ? `chờ thu ${formatCurrency(billing.unpaid)}` : "",
+            billing.refundPending ? `chờ hoàn ${formatCurrency(billing.refundPending)}` : "",
+            billing.refunded ? `đã hoàn ${formatCurrency(billing.refunded)}` : "",
+          ].filter(Boolean).join(" · ") || "không còn khoản nào"}
+        </p>
+      ) : null}
       {editable && prescription.items.length === 0 ? (
         <div style={{ padding: "0 16px" }}>
           <DsNotice tone="warn">Đơn chưa có thuốc. Thêm ít nhất 1 thuốc để phát hành.</DsNotice>

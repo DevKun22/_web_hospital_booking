@@ -2,6 +2,7 @@ import { logClinicalAction } from "./clinicalLog.service.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import type { PrescriptionStatus } from "../../generated/prisma/enums.js";
 import { prisma } from "../config/prisma.js";
+import InvoiceMedicineService from "./invoiceMedicine.service.js";
 import OutboxEventService from "./outboxEvent.service.js";
 import { AppError } from "../utils/appError.js";
 import { CODE_PREFIX, generateDatedCode } from "../utils/datedCode.js";
@@ -392,7 +393,7 @@ class PrescriptionService {
     return transition.updatedPrescription;
   }
 
-  async cancel(id: string, actor: Actor) {
+  async cancel(id: string, actor: Actor, reason?: string) {
     const prescription = await this.getById(id, actor);
 
     if (prescription.status === "CANCELLED") {
@@ -408,6 +409,13 @@ class PrescriptionService {
       throw new AppError("Đơn thuốc đã được cấp phát, không thể hủy", 409, "PRESCRIPTION_DISPENSED");
     }
 
+    // Đơn đã thu tiền vẫn huỷ được ngay (phải dừng được thuốc kê sai), nhưng phải ghi lý do; tiền chuyển sang chờ hoàn.
+    const billing = await InvoiceMedicineService.prescriptionBilling(id);
+    const cancelReason = reason?.trim();
+    if (billing.collected > 0 && !cancelReason) {
+      throw new AppError("Đơn đã thu tiền thuốc, cần ghi lý do huỷ", 400, "CANCEL_REASON_REQUIRED");
+    }
+
     const cancelled = await prisma.$transaction(async (tx) => {
       const claimed = await tx.prescription.updateMany({
         where: { id, status: { not: "CANCELLED" }, dispenseStatus: "NOT_DISPENSED" },
@@ -421,7 +429,7 @@ class PrescriptionService {
         action: "PRESCRIPTION_CANCELLED",
         actorId: actor.userId,
         prescriptionId: id,
-        note: "Hủy đơn thuốc",
+        note: cancelReason ? `Hủy đơn thuốc: ${cancelReason}` : "Hủy đơn thuốc",
       });
       const medicineSync = await OutboxEventService.enqueueMedicineSync({
         target: "PRESCRIPTION", targetId: id, actor,

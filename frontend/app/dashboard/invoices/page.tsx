@@ -84,7 +84,8 @@ export default function InvoicesPage() {
 
   const query = useMemo(
     () => ({
-      status: status || undefined,
+      status: status && status !== "REFUND" ? status : undefined,
+      refundPending: status === "REFUND" ? true : undefined,
       paymentMethod: paymentMethod || undefined,
       q: term || undefined,
       page,
@@ -307,6 +308,12 @@ export default function InvoicesPage() {
           <DsStatusPill tone={statusTone[row.status]}>
             {statusLabel[row.status]}
           </DsStatusPill>
+          {row.status === "PAID" && row.amountDue ? (
+            <div style={{ color: "var(--ds-warn)", fontSize: 12 }}>Còn thu bổ sung {formatCurrency(row.amountDue)}</div>
+          ) : null}
+          {row.refundPendingAmount ? (
+            <div style={{ color: "var(--ds-bad)", fontSize: 12 }}>Chờ hoàn {formatCurrency(row.refundPendingAmount)}</div>
+          ) : null}
           {row.paymentMethod ? (
             <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>
               {paymentLabel[row.paymentMethod] || row.paymentMethod}
@@ -400,7 +407,7 @@ export default function InvoicesPage() {
             : "Đổi bộ lọc để xem hóa đơn khác."
         }
         onRowClick={openDetail}
-        rowTone={(row) => statusTone[row.status]}
+        rowTone={(row) => (row.refundPendingAmount ? "bad" : row.amountDue ? "warn" : statusTone[row.status])}
       />
       <div className="ds-pager">
         <span>
@@ -552,6 +559,7 @@ export default function InvoicesPage() {
         tiles={[
           { id: "CREATE", label: "Chờ lập hóa đơn", count: work.pendingInvoice, tone: "warn" },
           { id: "UNPAID", label: "Chưa thanh toán", count: work.unpaid, tone: "warn" },
+          { id: "REFUND", label: "Chờ hoàn tiền thuốc", count: work.refundPending, tone: "bad" },
           { id: "PAID", label: "Đã thanh toán", count: work.paid, tone: "good" },
         ]}
       />

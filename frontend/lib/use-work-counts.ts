@@ -29,7 +29,15 @@ export function useWorkCounts(user: DashboardUser | null | undefined) {
       ...options,
     }).data?.pagination.total;
 
+  const refundPending = useQuery({
+    queryKey: [...queryKeys.dashboardInvoices, "count", "refund"],
+    queryFn: () => apiRequest<Counted>("/dashboard/invoices", { query: { refundPending: true, page: 1, limit: 1 } }),
+    enabled: seeInvoices,
+    ...options,
+  }).data?.pagination.total;
+
   return {
+    refundPending,
     pendingConfirm: useAppointmentCount("pending", { status: "PENDING_CONFIRM" }, seeAppointments),
     confirmed: useAppointmentCount("confirmed", { status: "CONFIRMED" }, seeAppointments),
     inProgress: useAppointmentCount("in-progress", { status: "IN_PROGRESS" }, seeAppointments),

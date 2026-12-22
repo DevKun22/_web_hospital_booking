@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { PrescriptionStatus, Role } from "../../generated/prisma/enums.js";
 import MedicineAvailabilityService from "../services/medicineAvailability.service.js";
+import InvoiceMedicineService from "../services/invoiceMedicine.service.js";
 import PrescriptionService from "../services/prescription.service.js";
 import { auditClinicalView } from "../utils/auditClinicalView.js";
 import { AppError } from "../utils/appError.js";
@@ -112,13 +113,30 @@ export const issuePrescriptionHandler = async (
   });
 };
 
+export const getPrescriptionBillingHandler = async (
+  req: Request,
+  res: Response,
+) => {
+  const id = getRequiredPathParam(req.params.id);
+  // Kiểm tra quyền xem đơn (bác sĩ chỉ xem đơn của mình) trước khi trả số tiền.
+  await PrescriptionService.getById(id, getActor(req));
+
+  return res.json({
+    success: true,
+    message: "Lấy tiền thuốc của đơn thành công",
+    data: await InvoiceMedicineService.prescriptionBilling(id),
+  });
+};
+
 export const cancelPrescriptionHandler = async (
   req: Request,
   res: Response,
 ) => {
+  const reason = typeof req.body?.reason === "string" ? req.body.reason.slice(0, 500) : undefined;
   const prescription = await PrescriptionService.cancel(
     getRequiredPathParam(req.params.id),
     getActor(req),
+    reason,
   );
 
   return res.json({
