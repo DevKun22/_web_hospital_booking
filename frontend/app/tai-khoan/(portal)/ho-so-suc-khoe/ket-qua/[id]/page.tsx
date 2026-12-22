@@ -94,7 +94,6 @@ export default function MedicalRecordDetailPage() {
           <h2 className="mt-3 text-base font-bold">Bác sĩ phụ trách</h2>
           <p className="mt-1 font-semibold">{record.doctor.title ? `${record.doctor.title} ` : ""}{record.doctor.user.fullName}</p>
           <p className="text-sm text-[var(--public-muted)]">{record.doctor.department?.name || record.doctor.specialization || "Chuyên khoa"}</p>
-          <p className="mt-4 rounded-lg bg-[var(--public-surface-muted)] p-3 text-xs leading-5 text-[var(--public-text-soft)]">Hồ sơ chỉ hiển thị sau khi được cơ sở khám công bố. Không tự chỉnh sửa nội dung chuyên môn.</p>
         </aside>
       </div>
     </div>

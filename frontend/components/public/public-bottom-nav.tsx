@@ -30,7 +30,7 @@ const ITEMS: NavItem[] = [
   // Mục "Dịch vụ" là nút mở tấm trượt (xử lý riêng bên dưới), giữ ở đây để thứ tự và kiểu dáng thống nhất.
   { href: "#dich-vu", label: "Dịch vụ", icon: LayoutGrid, matches: isServicePath },
   { href: "/dat-lich", label: "Đặt lịch", icon: CalendarPlus, matches: (path) => path.startsWith("/dat-lich"), highlight: true },
-  { href: "/tai-khoan/lich-hen", label: "Lịch của tôi", icon: CalendarDays, matches: (path) => path.startsWith("/tai-khoan/lich-hen") },
+  { href: "/tai-khoan/lich-hen", label: "Lịch hẹn", icon: CalendarDays, matches: (path) => path.startsWith("/tai-khoan/lich-hen") },
   {
     href: "/tai-khoan",
     label: "Tài khoản",

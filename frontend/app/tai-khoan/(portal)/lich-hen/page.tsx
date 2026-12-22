@@ -3,7 +3,7 @@
 import Link from "next/link";
 import { shouldRetryQuery } from "@/lib/query-retry";
 import { useMemo, useState } from "react";
-import { CalendarPlus } from "lucide-react";
+import { CalendarPlus, ChevronRight } from "lucide-react";
 import { PersonFilter, usePersonFilter } from "@/components/patient/person-filter";
 import { DateBlock, doctorLine, StatusChip, timeRange } from "@/components/patient/appointment-parts";
 import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading, PatientRefreshButton } from "@/components/patient/patient-page-ui";
@@ -52,9 +52,9 @@ export default function PatientAppointmentsPage() {
       <PatientPageHeader
         title="Lịch hẹn"
         action={
-          <div className="flex flex-wrap gap-2">
+          <div className="flex gap-2">
           <PatientRefreshButton refreshing={query.isFetching} onRefresh={() => query.refetch()} />
-          <Link href="/dat-lich" className="public-button-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold">
+          <Link href="/dat-lich" className="public-button-primary hidden min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold lg:inline-flex">
             <CalendarPlus className="h-4 w-4" aria-hidden="true" />
             Đặt lịch mới
           </Link>
@@ -100,13 +100,13 @@ export default function PatientAppointmentsPage() {
           {items.map((item) => {
             const own = personKey(item) === "";
             return (
-              <li key={item.id} className="p-4">
-                <div className="flex items-start gap-3">
+              <li key={item.id}>
+                <Link href={`/tai-khoan/lich-hen/${item.id}`} className="flex items-start gap-3 p-4 hover:bg-[var(--public-surface-muted)]">
                   <DateBlock date={item.appointmentDate} />
                   <div className="min-w-0 flex-1">
                     <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
-                      <p className="flex min-w-0 items-center gap-2">
-                        <span className="truncate font-bold">{item.patientName}</span>
+                      <p className="flex min-w-0 flex-wrap items-center gap-x-2 gap-y-1">
+                        <span className="min-w-0 break-words font-bold">{item.patientName}</span>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${own ? "bg-[var(--public-primary-soft)] text-[var(--public-primary-dark)]" : "bg-[var(--public-surface-muted)] text-[var(--public-text-soft)]"}`}>{own ? "Bản thân" : "Người thân"}</span>
                       </p>
                       <StatusChip status={item.status} />
@@ -116,11 +116,8 @@ export default function PatientAppointmentsPage() {
                     <p className="text-sm text-[var(--public-muted)]">{item.department.name}{item.package ? ` · ${item.package.name}` : ""}</p>
                     <p className="mt-1 text-xs text-[var(--public-muted)]">Mã {item.bookingCode}</p>
                   </div>
-                </div>
-
-                <div className="mt-3 pl-[4.25rem]">
-                  <Link href={`/tai-khoan/lich-hen/${item.id}`} className="public-button-secondary inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">Xem chi tiết</Link>
-                </div>
+                  <ChevronRight className="h-4 w-4 shrink-0 self-center text-[var(--public-muted)]" aria-hidden="true" />
+                </Link>
               </li>
             );
           })}
