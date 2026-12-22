@@ -42,7 +42,7 @@ export const buildOtpEmailTemplate = (input: OtpEmailTemplateInput) => {
       title: purpose.subject,
       lead: `Nhập mã này để ${purpose.description}.`,
       tone: "otp",
-      body: `<div style="margin:0 0 16px;padding:16px;border-radius:8px;background:#eff7fb;text-align:center;font-size:34px;font-weight:700;letter-spacing:8px;word-break:break-all">${escapeEmailHtml(input.otp)}</div>
+      body: `<div style="margin:0 0 16px;padding:16px;border-radius:8px;background:#eff7fb;text-align:center;font-size:34px;font-weight:700;letter-spacing:8px;word-break:break-all">${escapeEmailHtml(input.otp)}<br></div>
         <p style="margin:0 0 12px;font-size:14px;line-height:1.6">Mã có hiệu lực trong <strong>${escapeEmailHtml(expiry)}</strong>. Không chia sẻ mã cho bất kỳ ai.</p>
         <p style="margin:0;color:#5b7083;font-size:14px;line-height:1.6">Nếu bạn không yêu cầu mã này, vui lòng bỏ qua email.</p>`,
     }),

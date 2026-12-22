@@ -69,6 +69,9 @@ export function PatientPortalShell({ children }: { children: React.ReactNode }) 
           >
             {retrying ? "Đang thử lại…" : "Thử lại"}
           </button>
+          <Link href="/" className="mt-2 flex min-h-11 items-center justify-center text-sm font-semibold text-[var(--public-primary-dark)] underline">
+            Về trang chủ
+          </Link>
         </div>
       </main>
     );
