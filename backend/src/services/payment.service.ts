@@ -20,6 +20,7 @@ import {
   queryVnpayTransaction,
 } from "./paymentProviders/index.js";
 import InvoiceService from "./invoice.service.js";
+import StaffNotificationService from "./staffNotification.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
 import { generateUniqueCode } from "../utils/uniqueCode.js";
 import { logger } from "../observability/logger.js";
@@ -352,7 +353,7 @@ class PaymentService {
       );
     }
 
-    const result = await this.applyProviderOutcome({
+    const { transaction: result, duplicatePayment } = await this.applyProviderOutcome({
       transaction,
       outcome: callback.isSuccess ? "SUCCESS" : "FAILED",
       failureStatus: vnpayFailureStatus(callback.responseCode),
@@ -376,7 +377,8 @@ class PaymentService {
     const alreadyConfirmed = (["SUCCESS", "FAILED", "CANCELLED"] as const).includes(
       transaction.status as "SUCCESS" | "FAILED" | "CANCELLED",
     );
-    return { transaction: result, callback, alreadyConfirmed };
+    // Khoản thứ hai của một hóa đơn đã thanh toán cũng báo "đã xác nhận" để VNPAY không gửi lại.
+    return { transaction: result, callback, alreadyConfirmed: alreadyConfirmed || duplicatePayment };
   }
 
   // Áp kết quả đã xác thực từ cổng thanh toán vào giao dịch + hóa đơn.
@@ -396,6 +398,10 @@ class PaymentService {
     safeResponse: Prisma.InputJsonObject;
   }) {
     const { transaction, safeResponse } = input;
+    const done = async (duplicatePayment = false) => ({
+      transaction: await this.getById(transaction.id, transaction.invoice.patientId),
+      duplicatePayment,
+    });
     if (input.outcome === "PENDING") {
       if (transaction.status === "PENDING") {
         await prisma.paymentTransaction.update({
@@ -403,13 +409,14 @@ class PaymentService {
           data: { rawResponse: safeResponse },
         });
       }
-      return this.getById(transaction.id, transaction.invoice.patientId);
+      return done();
     }
 
     if (input.outcome === "FAILED") {
-      if (transaction.status === "PENDING") {
+      // EXPIRED cũng chốt được: cổng đã báo rõ thất bại thì giao dịch không còn chờ tiền muộn nữa.
+      if (transaction.status === "PENDING" || transaction.status === "EXPIRED") {
         await prisma.paymentTransaction.updateMany({
-          where: { id: transaction.id, status: "PENDING" },
+          where: { id: transaction.id, status: { in: ["PENDING", "EXPIRED"] } },
           data: {
             status: input.failureStatus ?? "FAILED",
             activeKey: null,
@@ -417,11 +424,11 @@ class PaymentService {
           },
         });
       }
-      return this.getById(transaction.id, transaction.invoice.patientId);
+      return done();
     }
 
     if (transaction.status === "SUCCESS") {
-      return this.getById(transaction.id, transaction.invoice.patientId);
+      return done();
     }
     if (!(["PENDING", "EXPIRED"] as const).includes(transaction.status as "PENDING" | "EXPIRED")) {
       throw new AppError(
@@ -432,7 +439,7 @@ class PaymentService {
     }
 
     const paidAt = new Date();
-    const medicineSync = await prisma.$transaction(async (tx) => {
+    const settlement = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(
         Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${transaction.invoice.id} FOR UPDATE`,
       );
@@ -450,7 +457,7 @@ class PaymentService {
           rawResponse: safeResponse,
         },
       });
-      if (claimed.count !== 1) return null;
+      if (claimed.count !== 1) return { medicineSync: null, duplicate: false };
 
       const invoiceUpdated = await tx.invoice.updateMany({
         where: {
@@ -480,7 +487,18 @@ class PaymentService {
             "INVOICE_STATE_CONFLICT",
           );
         }
-        return null;
+        // Hóa đơn đã được thanh toán bằng giao dịch khác (mã mới hơn hoặc thu tại quầy) mà khoản này cũng thành công:
+        // tiền bị trả hai lần. Giữ giao dịch ở SUCCESS vì cổng đã nhận tiền, nhưng gắn cờ trùng để nhân sự hoàn lại.
+        await tx.paymentTransaction.update({
+          where: { id: transaction.id },
+          data: { rawResponse: { ...safeResponse, duplicatePayment: true } },
+        });
+        await writeAppointmentLog(tx, {
+          appointmentId: transaction.invoice.appointment.id,
+          action: "PAYMENT_DUPLICATE",
+          note: `${input.providerLabel} nhận khoản thanh toán thứ hai cho hóa đơn đã thanh toán · giao dịch ${transaction.transactionCode} · ${input.providerReference}. Cần hoàn khoản này.`,
+        });
+        return { medicineSync: null, duplicate: true };
       }
 
       await writeAppointmentLog(tx, {
@@ -499,14 +517,25 @@ class PaymentService {
           },
           tx,
         );
-      return OutboxEventService.enqueueMedicineSync({
+      const medicineSync = await OutboxEventService.enqueueMedicineSync({
         target: "APPOINTMENT", targetId: transaction.invoice.appointment.id,
         dedupeKey: `invoice:${transaction.invoice.id}:paid:medicine-sync`,
       }, tx);
+      return { medicineSync, duplicate: false };
     });
 
-    if (medicineSync) await InvoiceService.afterPaid(transaction.invoice.appointment.id, medicineSync.id);
-    return this.getById(transaction.id, transaction.invoice.patientId);
+    if (settlement.duplicate) {
+      await StaffNotificationService.notifyRoles(["ADMIN", "STAFF"], {
+        type: "SYSTEM_ANNOUNCEMENT",
+        title: "Hóa đơn bị thanh toán trùng",
+        body: `Hóa đơn ${transaction.invoice.invoiceCode} đã thanh toán nhưng ${input.providerLabel} nhận thêm khoản thứ hai (giao dịch ${transaction.transactionCode}). Vui lòng hoàn khoản này cho người khám.`,
+        entityType: "INVOICE",
+        entityId: transaction.invoice.id,
+        eventKey: `invoice:${transaction.invoice.id}:duplicate-payment:${transaction.id}`,
+      });
+    }
+    if (settlement.medicineSync) await InvoiceService.afterPaid(transaction.invoice.appointment.id, settlement.medicineSync.id);
+    return done(settlement.duplicate);
   }
 
   private readonly lastVnpayQueryAt = new Map<string, number>();

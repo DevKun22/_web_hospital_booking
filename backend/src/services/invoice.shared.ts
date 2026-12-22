@@ -6,6 +6,22 @@ import type { PaymentMethod } from "../../generated/prisma/enums.js";
 
 export type InvoiceActor = { userId: string; role: string };
 
+// Cửa sổ chờ tiền VNPAY đến muộn sau khi giao dịch hết hạn. Trong cửa sổ này giao dịch EXPIRED vẫn chặn thu tại quầy,
+// điều chỉnh và hủy hóa đơn vì IPN thành công có thể còn về. Hết cửa sổ thì khách coi như đã bỏ ngang: quầy thu được; nếu
+// tiền vẫn về sau đó, thanh toán thứ hai được gắn cờ trùng để hoàn lại (xem PaymentService).
+export const ONLINE_PAYMENT_LATE_WINDOW_MS = 60 * 60 * 1000;
+
+export const blockingOnlinePaymentWhere = (now = new Date()): Prisma.PaymentTransactionWhereInput => ({
+  OR: [
+    { status: "PENDING" },
+    {
+      status: "EXPIRED",
+      provider: "VNPAY",
+      expiredAt: { gt: new Date(now.getTime() - ONLINE_PAYMENT_LATE_WINDOW_MS) },
+    },
+  ],
+});
+
 export type PayInvoiceInput = {
   paymentMethod: PaymentMethod;
   paymentReference?: string | null;

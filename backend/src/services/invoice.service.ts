@@ -16,7 +16,7 @@ import { generateUniqueCode } from "../utils/uniqueCode.js";
 import { logger } from "../observability/logger.js";
 
 import { buildInvoiceItems, calculateInsurance, type InsuranceInput } from "../utils/invoiceBilling.js";
-import { billableItemSelect, invoiceSelect, type InvoiceActor, type PayInvoiceInput } from "./invoice.shared.js";
+import { billableItemSelect, blockingOnlinePaymentWhere, invoiceSelect, type InvoiceActor, type PayInvoiceInput } from "./invoice.shared.js";
 
 class InvoiceService {
   async list(query: {
@@ -329,13 +329,7 @@ class InvoiceService {
       }
       if (currentInvoice.status === "UNPAID") {
         const pendingPayment = await tx.paymentTransaction.count({
-          where: {
-            invoiceId: id,
-            OR: [
-              { status: "PENDING" },
-              { status: "EXPIRED", provider: "VNPAY" },
-            ],
-          },
+          where: { invoiceId: id, ...blockingOnlinePaymentWhere() },
         });
         if (pendingPayment > 0) {
           throw new AppError(
@@ -436,13 +430,7 @@ class InvoiceService {
         data: { status: "EXPIRED", activeKey: null },
       });
       const pendingOnlinePayment = await tx.paymentTransaction.findFirst({
-        where: {
-          invoiceId: id,
-          OR: [
-            { status: "PENDING" },
-            { status: "EXPIRED", provider: "VNPAY" },
-          ],
-        },
+        where: { invoiceId: id, ...blockingOnlinePaymentWhere(now) },
         select: { provider: true, transactionCode: true, expiredAt: true },
       });
       if (pendingOnlinePayment) {
@@ -597,13 +585,7 @@ class InvoiceService {
         throw new AppError("Chỉ có thể hủy hóa đơn chưa thanh toán", 409, "INVOICE_STATE_CONFLICT");
       }
       const pending = await tx.paymentTransaction.count({
-        where: {
-          invoiceId: id,
-          OR: [
-            { status: "PENDING" },
-            { status: "EXPIRED", provider: "VNPAY" },
-          ],
-        },
+        where: { invoiceId: id, ...blockingOnlinePaymentWhere() },
       });
       if (pending > 0) {
         throw new AppError(
