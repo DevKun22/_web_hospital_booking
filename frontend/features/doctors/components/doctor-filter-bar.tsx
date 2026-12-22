@@ -42,9 +42,6 @@ export function DoctorFilterBar({ state, departments }: { state: FilterState; de
     >
       <ChipRow label="Lọc nhanh">
         <FilterChip selected={filters.availableToday} onClick={() => update({ availableToday: !filters.availableToday })}>Có lịch hôm nay</FilterChip>
-        {departments.slice(0, 3).map((item) => (
-          <FilterChip key={item.id} selected={filters.departmentId === item.id} onClick={() => update({ departmentId: filters.departmentId === item.id ? "" : item.id })}>{item.name}</FilterChip>
-        ))}
       </ChipRow>
     </PublicCatalogSearch>
   );

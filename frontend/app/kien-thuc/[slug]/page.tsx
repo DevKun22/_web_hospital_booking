@@ -115,7 +115,6 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
           {article.authorName ? <span>Biên soạn: {article.authorName}</span> : null}
           <span>Cập nhật {formatDate(article.updatedAt)}</span>
           <span>{estimateReadingMinutes(article.content)} phút đọc</span>
-          {article.reviewerName ? <span className="inline-flex items-center gap-1 font-medium text-white"><ShieldCheck className="h-4 w-4" aria-hidden="true" />Bác sĩ duyệt</span> : null}
         </div>
       </CatalogHeader>
       <ReadingProgress targetId="noi-dung-bai-viet" />

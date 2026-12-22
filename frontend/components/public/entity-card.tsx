@@ -37,7 +37,7 @@ type EntityCardProps = {
 export function EntityCard({ href, title, image, fallbackName, badges, tag, meta, metaLines = 1, subline, portrait = false, compact = false, chips, highlight, cta }: EntityCardProps) {
   return (
     <div className={`group relative flex ${compact ? "" : "h-full"} flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] transition-colors hover:border-[var(--public-primary)] motion-reduce:transition-none`}>
-      <div className={`relative overflow-hidden bg-[var(--public-primary-soft)] ${compact ? "aspect-video max-h-40" : portrait ? `${MEDIA_RATIO.person} max-h-52` : MEDIA_RATIO.wide}`}>
+      <div className={`relative overflow-hidden bg-[var(--public-primary-soft)] ${compact ? "aspect-video max-h-40" : portrait ? `${image ? MEDIA_RATIO.person : "aspect-[5/2] sm:aspect-[4/3]"} max-h-52` : MEDIA_RATIO.wide}`}>
         {image ? (
           <SmartImage src={image} widths={[320, 480, 800]} sizes="(max-width: 639px) 76vw, (max-width: 1023px) 40vw, 25vw" alt="" width={480} height={portrait ? 360 : 270} className={`h-full w-full object-cover ${portrait ? "object-top" : ""}`} />
         ) : (
