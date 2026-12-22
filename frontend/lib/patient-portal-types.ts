@@ -61,6 +61,13 @@ export type PatientAppointment = {
 };
 
 export type PatientMedicalRecord = {
+  /** Chỉ có ở màn chi tiết. */
+  prescriptions?: Array<
+    Pick<PatientPrescription, "id" | "prescriptionCode" | "items"> & {
+      status: "ISSUED" | "CANCELLED";
+      billing: { collected: number; unpaid: number; unpaidAtCounter: number; refundPending: number; refunded: number };
+    }
+  >;
   id: string;
   recordCode: string;
   diagnosis: string | null;

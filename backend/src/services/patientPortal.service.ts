@@ -9,6 +9,7 @@ import AppointmentService, { HEALTH_CONSENT_VERSION } from "./appointment.servic
 import PolicyService from "./policy.service.js";
 import PatientReschedule from "./appointment/patientReschedule.js";
 import { cancelDeadlineOf } from "../utils/cancelDeadline.js";
+import InvoiceMedicineService from "./invoiceMedicine.service.js";
 
 const medicalRecordSelect = {
   id: true,
@@ -152,23 +153,26 @@ const invoiceSelect = {
   },
 } satisfies Prisma.InvoiceSelect;
 
-const mapMedicalRecord = <T extends { id: string; resultPdfUrl: string | null; labResults: Array<{ id: string; fileUrl: string | null }> }>(record: T) => ({
-  ...record,
-  resultPdfUrl: undefined,
-  resultFile: record.resultPdfUrl
-    ? { available: true, downloadUrl: `/api/v1/me/medical-records/${record.id}/file` }
-    : { available: false, downloadUrl: null },
-  labResults: record.labResults.map((lab) => ({
-    ...lab,
-    fileUrl: undefined,
-    file: lab.fileUrl
-      ? {
-          available: true,
-          downloadUrl: `/api/v1/me/medical-records/${record.id}/lab-results/${lab.id}/file`,
-        }
+const mapMedicalRecord = <T extends { id: string; resultPdfUrl: string | null; labResults: Array<{ id: string; fileUrl: string | null }> }>(record: T) => {
+  // Tách đường dẫn tệp ra khỏi kết quả (ghi đè lên T làm kiểu trả về thành never).
+  const { resultPdfUrl, ...rest } = record;
+  return {
+    ...rest,
+    resultFile: resultPdfUrl
+      ? { available: true, downloadUrl: `/api/v1/me/medical-records/${record.id}/file` }
       : { available: false, downloadUrl: null },
-  })),
-});
+    labResults: record.labResults.map((lab) => ({
+      ...lab,
+      fileUrl: undefined,
+      file: lab.fileUrl
+        ? {
+            available: true,
+            downloadUrl: `/api/v1/me/medical-records/${record.id}/lab-results/${lab.id}/file`,
+          }
+        : { available: false, downloadUrl: null },
+    })),
+  };
+};
 
 class PatientPortalService {
   async getProfile(patientId: string) {
@@ -379,7 +383,19 @@ class PatientPortalService {
       select: medicalRecordSelect,
     });
     if (!record) throw new AppError("Không tìm thấy kết quả khám", 404);
-    return mapMedicalRecord(record);
+    // Đơn thuốc thuộc phiếu khám, kèm tiền của từng đơn. Đơn đã huỷ chỉ hiện khi từng thu tiền (đang chờ hoặc đã hoàn).
+    const prescriptions = await prisma.prescription.findMany({
+      where: { medicalRecordId: record.id, patientId, status: { in: ["ISSUED", "CANCELLED"] } },
+      select: prescriptionSelect,
+      orderBy: { issuedAt: "asc" },
+    });
+    const withBilling = await Promise.all(
+      prescriptions.map(async (item) => ({ ...item, billing: await InvoiceMedicineService.prescriptionBilling(item.id) })),
+    );
+    return {
+      ...mapMedicalRecord(record),
+      prescriptions: withBilling.filter((item) => item.status === "ISSUED" || item.billing.refundPending > 0 || item.billing.refunded > 0),
+    };
   }
 
   async listPrescriptions(patientId: string, input: { page: number; limit: number }) {

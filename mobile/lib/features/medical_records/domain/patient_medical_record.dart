@@ -55,6 +55,58 @@ class PatientLabResult {
   }
 }
 
+/// Đơn thuốc thuộc phiếu khám, kèm tiền của đơn (chỉ có ở màn chi tiết).
+class RecordPrescription {
+  const RecordPrescription({
+    required this.id,
+    required this.code,
+    required this.cancelled,
+    required this.medicines,
+    required this.collected,
+    required this.unpaid,
+    required this.unpaidAtCounter,
+    required this.refundPending,
+    required this.refunded,
+  });
+
+  factory RecordPrescription.fromJson(Map<String, dynamic> json) {
+    final billing = jsonMap(json['billing']);
+    final rawItems = json['items'];
+    return RecordPrescription(
+      id: jsonText(json['id']),
+      code: jsonText(json['prescriptionCode']),
+      cancelled: json['status'] == 'CANCELLED',
+      medicines: rawItems is List
+          ? rawItems
+                .whereType<Map>()
+                .map((item) {
+                  final line = Map<String, dynamic>.from(item);
+                  final quantity = jsonInt(line['quantity']);
+                  final unit = jsonNullableString(line['unit']) ?? '';
+                  final name = jsonText(line['medicineName']);
+                  return quantity > 0 ? '$name · $quantity $unit'.trim() : name;
+                })
+                .toList(growable: false)
+          : const [],
+      collected: jsonInt(billing['collected']),
+      unpaid: jsonInt(billing['unpaid']),
+      unpaidAtCounter: jsonInt(billing['unpaidAtCounter']),
+      refundPending: jsonInt(billing['refundPending']),
+      refunded: jsonInt(billing['refunded']),
+    );
+  }
+
+  final String id;
+  final String code;
+  final bool cancelled;
+  final List<String> medicines;
+  final int collected;
+  final int unpaid;
+  final int unpaidAtCounter;
+  final int refundPending;
+  final int refunded;
+}
+
 class PatientMedicalRecord {
   const PatientMedicalRecord({
     required this.id,
@@ -80,6 +132,7 @@ class PatientMedicalRecord {
     this.createdAt,
     this.patientName,
     this.dependentProfileId,
+    this.prescriptions = const [],
   });
 
   factory PatientMedicalRecord.fromJson(Map<String, dynamic> json) {
@@ -88,6 +141,7 @@ class PatientMedicalRecord {
     final doctorUser = jsonMap(doctor['user']);
     final department = jsonMap(doctor['department']);
     final rawLabs = json['labResults'];
+    final rawPrescriptions = json['prescriptions'];
     return PatientMedicalRecord(
       id: jsonText(json['id']),
       recordCode: jsonText(json['recordCode']),
@@ -124,6 +178,16 @@ class PatientMedicalRecord {
                 .toList(growable: false)
           : const [],
       resultFile: MedicalFileAvailability.fromJson(json['resultFile']),
+      prescriptions: rawPrescriptions is List
+          ? rawPrescriptions
+                .whereType<Map>()
+                .map(
+                  (item) => RecordPrescription.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList(growable: false)
+          : const [],
     );
   }
 
@@ -150,6 +214,7 @@ class PatientMedicalRecord {
   final String? departmentName;
   final List<PatientLabResult> labResults;
   final MedicalFileAvailability resultFile;
+  final List<RecordPrescription> prescriptions;
 
   String get careUnit => departmentName ?? specialization ?? '';
   bool get isDependentRecord => dependentProfileId != null;
