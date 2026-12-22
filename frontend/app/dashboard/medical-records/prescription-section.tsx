@@ -21,6 +21,7 @@ export function PrescriptionSection({
   onChoose,
   onCreate,
   onChanged,
+  onPendingChange,
 }: {
   record: MedicalRecord;
   prescriptions: NonNullable<MedicalRecord["prescriptions"]>;
@@ -33,11 +34,12 @@ export function PrescriptionSection({
   onChoose: (id: string) => void;
   onCreate: () => void;
   onChanged: () => void;
+  onPendingChange: (pending: boolean) => void;
 }) {
   if (!canCreate && prescriptions.length === 0 && canView) return null;
 
   return (
-    <section aria-label="Đơn thuốc" style={{ borderTop: "1px solid var(--ds-line)" }}>
+    <section aria-label="Đơn thuốc">
       <div style={{ display: "flex", alignItems: "center", gap: 10, padding: "14px 16px 0", flexWrap: "wrap" }}>
         <h3 style={{ margin: 0, fontSize: 15 }}>Đơn thuốc</h3>
         {prescription ? (
@@ -62,7 +64,7 @@ export function PrescriptionSection({
         </p>
       ) : null}
       {prescription ? (
-        <PrescriptionEditor key={prescription.id} prescription={prescription} canEdit={canCreate} onChange={onChanged} />
+        <PrescriptionEditor key={prescription.id} prescription={prescription} canEdit={canCreate} onChange={onChanged} onPendingChange={onPendingChange} />
       ) : activePrescriptionId ? (
         <DsLoading label="Đang tải đơn thuốc..." />
       ) : null}

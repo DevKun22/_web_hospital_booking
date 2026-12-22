@@ -1,15 +1,15 @@
 "use client";
 
-import { FormEvent, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { DsButton, DsNotice, DsStatusPill, DsTextarea, useConfirm, useToast, type ConfirmFn } from "@/components/ds";
-import { availabilityLabel, availabilityTone } from "@/components/dashboard/medicine-picker";
+import { MedicinePicker, availabilityLabel, availabilityTone, medicineDisplayName } from "@/components/dashboard/medicine-picker";
 import { PrintButton, PrintablePrescription } from "@/components/dashboard/printable-documents";
 import { apiRequest } from "@/lib/api";
 import { fetchDashboardPrescription } from "@/lib/dashboard-prescriptions-query";
 import { queryKeys } from "@/lib/query-keys";
-import { PrescriptionItemForm, buildItemPayload, emptyItemForm, isItemFormValid, toItemForm, type ItemForm } from "./prescription-item-form";
-import type { Prescription, PrescriptionItem } from "@/lib/types";
+import { PrescriptionItemRow, buildItemPayload, emptyItemForm, toItemForm, type ItemForm } from "./prescription-item-form";
+import type { MedicineOption, Prescription, PrescriptionItem } from "@/lib/types";
 
 // Trình soạn đơn thuốc dùng chung cho trang Đơn thuốc và phần Đơn thuốc trong hồ sơ khám: thuốc, ghi chú, phát hành,
 // huỷ, và (sau khi phát hành) đánh dấu dòng kho không cấp được. Kết quả mỗi thao tác hiện bằng thông báo nổi.
@@ -33,6 +33,7 @@ export function PrescriptionEditor({
   canEdit,
   onChange,
   extraActions,
+  onPendingChange,
 }: {
   prescription: Prescription;
   canEdit: boolean;
@@ -40,17 +41,16 @@ export function PrescriptionEditor({
   onChange: (updated: Prescription) => void;
   /** Nút bổ sung ở thanh thao tác (ví dụ "Mở hồ sơ khám"). */
   extraActions?: React.ReactNode;
+  /** true khi còn dòng thuốc hoặc ghi chú chưa lên máy chủ: nơi dùng không được phát hành hay đóng mà bỏ mất. */
+  onPendingChange?: (pending: boolean) => void;
 }) {
   const queryClient = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
-  const [itemOpen, setItemOpen] = useState(false);
-  const [editingItem, setEditingItem] = useState<PrescriptionItem | null>(null);
-  const [deleteTarget, setDeleteTarget] = useState<PrescriptionItem | null>(null);
-  const [itemForm, setItemForm] = useState<ItemForm>(emptyItemForm);
-  // Chỉ hiện lỗi từng ô sau khi bác sĩ bấm thêm thuốc lần đầu, để form mới mở không đỏ cả màn hình.
-  const [attempted, setAttempted] = useState(false);
+  // Dòng vừa chọn thuốc nhưng chưa đủ cách dùng, chưa có trên máy chủ.
+  const [newRows, setNewRows] = useState<{ key: number; form: ItemForm; availability?: MedicineOption["availability"] }[]>([]);
+  const [dirtyRows, setDirtyRows] = useState<Record<string, boolean>>({});
   const [confirmCancel, setConfirmCancel] = useState(false);
   // null: ghi chú chưa sửa (hiện ghi chú đã lưu).
   const [noteDraft, setNoteDraft] = useState<string | null>(null);
@@ -61,13 +61,15 @@ export function PrescriptionEditor({
   const dirtyNote = noteDraft !== null && noteDraft.trim() !== (prescription.note || "").trim();
   const canResolve = canEdit && prescription.status === "ISSUED" && prescription.dispenseStatus !== "DISPENSED";
 
-  const resetItemEditor = () => {
-    setItemOpen(false);
-    setEditingItem(null);
-    setDeleteTarget(null);
-    setItemForm(emptyItemForm);
-    setAttempted(false);
-  };
+  const rowsPending = editable && (newRows.length > 0 || Object.values(dirtyRows).some(Boolean));
+  const pending = rowsPending || (editable && dirtyNote);
+  useEffect(() => {
+    onPendingChange?.(pending);
+    return () => onPendingChange?.(false);
+  }, [onPendingChange, pending]);
+  const markRow = useCallback((key: string, value: boolean) => setDirtyRows((current) => (Boolean(current[key]) === value ? current : { ...current, [key]: value })), []);
+  const addRow = (form: ItemForm, availability?: MedicineOption["availability"]) =>
+    setNewRows((current) => [...current, { key: (current[current.length - 1]?.key ?? 0) + 1, form, availability }]);
 
   const refreshLists = () =>
     Promise.all([
@@ -84,7 +86,7 @@ export function PrescriptionEditor({
     try {
       const updated = await action();
       if (updated) onChange(updated);
-      toast.success(successMessage);
+      if (successMessage) toast.success(successMessage);
       await refreshLists();
       return true;
     } catch (err) {
@@ -95,43 +97,35 @@ export function PrescriptionEditor({
     }
   };
 
-  const saveItem = async (event: FormEvent<HTMLFormElement>) => {
-    event.preventDefault();
-    if (!editable) return;
-    setAttempted(true);
-    if (!isItemFormValid(itemForm)) return;
-    const editing = editingItem;
-    const ok = await run(
+  const saveItem = (form: ItemForm, existing?: PrescriptionItem) =>
+    run(
       () =>
-        apiRequest<Prescription>(editing ? `/dashboard/prescriptions/${prescription.id}/items/${editing.id}` : `/dashboard/prescriptions/${prescription.id}/items`, {
-          method: editing ? "PATCH" : "POST",
-          body: buildItemPayload(itemForm, editing ? editing.sortOrder : prescription.items.length),
+        apiRequest<Prescription>(existing ? `/dashboard/prescriptions/${prescription.id}/items/${existing.id}` : `/dashboard/prescriptions/${prescription.id}/items`, {
+          method: existing ? "PATCH" : "POST",
+          body: buildItemPayload(form, existing ? existing.sortOrder : prescription.items.length),
         }),
-      editing ? "Đã cập nhật thuốc" : "Đã thêm thuốc",
+      "",
       "Không lưu được thuốc",
     );
-    if (ok) resetItemEditor();
-  };
 
-  const deleteItem = async () => {
-    if (!editable || !deleteTarget) return;
-    const target = deleteTarget;
-    const ok = await run(
+  const deleteItem = async (target: PrescriptionItem) => {
+    const agreed = await confirm({ title: `Xóa "${target.medicineName}" khỏi đơn?`, confirmLabel: "Xóa", tone: "danger" });
+    if (!agreed) return;
+    await run(
       async () => {
         await apiRequest<PrescriptionItem>(`/dashboard/prescriptions/${prescription.id}/items/${target.id}`, { method: "DELETE" });
         return fetchDashboardPrescription(prescription.id);
       },
-      "Đã xoá thuốc",
-      "Không xoá được thuốc",
+      "Đã xóa thuốc",
+      "Không xóa được thuốc",
     );
-    if (ok) setDeleteTarget(null);
   };
 
   const saveNote = async () => {
     if (!editable) return;
     const ok = await run(
       () => apiRequest<Prescription>(`/dashboard/prescriptions/${prescription.id}`, { method: "PATCH", body: { note: note.trim() || null } }),
-      "Đã lưu ghi chú đơn",
+      "",
       "Không cập nhật được đơn thuốc",
     );
     if (ok) setNoteDraft(null);
@@ -140,7 +134,7 @@ export function PrescriptionEditor({
   const issue = async () => {
     const { proceed, acknowledgeShortage } = await confirmShortage(prescription, confirm);
     if (!proceed) return;
-    const ok = await run(
+    await run(
       () =>
         apiRequest<Prescription>(`/dashboard/prescriptions/${prescription.id}/issue`, {
           method: "PATCH",
@@ -149,21 +143,12 @@ export function PrescriptionEditor({
       "Đã phát hành đơn",
       "Không phát hành được đơn",
     );
-    if (ok) resetItemEditor();
   };
 
   const cancel = async () => {
     const ok = await run(() => apiRequest<Prescription>(`/dashboard/prescriptions/${prescription.id}/cancel`, { method: "PATCH" }), "Đã huỷ đơn thuốc", "Không huỷ được đơn thuốc");
     if (ok) setConfirmCancel(false);
   };
-
-  // Đơn nháp: bác sĩ quyết định ngay lúc kê dòng nào người khám tự mua ngoài (kho hết hoặc thuốc không cấp tại cơ sở).
-  const setBuyOutside = (item: PrescriptionItem, buyOutside: boolean) =>
-    run(
-      () => apiRequest<Prescription>(`/dashboard/prescriptions/${prescription.id}/items/${item.id}`, { method: "PATCH", body: { buyOutside } }),
-      buyOutside ? "Đã đánh dấu mua ngoài" : "Đã chuyển lại cấp từ kho",
-      "Không cập nhật được dòng thuốc",
-    );
 
   // Đơn đã phát hành mà kho không cấp được dòng này (hết hàng sau lúc kê, hoặc người khám tự mua): bác sĩ đánh dấu,
   // tiền thuốc dòng đó được gỡ khỏi hóa đơn chưa thu (hóa đơn đã thu thì chuyển sang luồng hoàn tiền thuốc).
@@ -190,9 +175,9 @@ export function PrescriptionEditor({
         {editable ? (
           <DsButton
             variant="primary"
-            disabled={prescription.items.length === 0 || dirtyNote}
+            disabled={prescription.items.length === 0 || pending}
             loading={busy}
-            title={prescription.items.length === 0 ? "Cần thêm ít nhất 1 thuốc" : dirtyNote ? "Lưu ghi chú trước khi phát hành" : undefined}
+            title={prescription.items.length === 0 ? "Cần thêm ít nhất 1 thuốc" : pending ? "Đang còn dòng thuốc hoặc ghi chú chưa lưu" : undefined}
             onClick={() => void issue()}
           >
             Phát hành đơn
@@ -228,25 +213,56 @@ export function PrescriptionEditor({
         </div>
       ) : null}
 
-      <div className="ds-editor">
-        <div className="ds-editor__col">
+      <div className="ds-rx">
+        {editable ? (
+          <>
+            <MedicinePicker
+              onPick={(option) =>
+                addRow({ ...emptyItemForm, medicineId: option.id, medicineName: medicineDisplayName(option), dosing: { ...emptyItemForm.dosing, unit: option.unit || "" } }, option.availability)
+              }
+              onCustom={(name) => addRow({ ...emptyItemForm, medicineName: name })}
+            />
+            <h4 className="ds-rx__title">Thuốc trong đơn ({prescription.items.length})</h4>
+            {prescription.items.map((item) => (
+              <PrescriptionItemRow
+                key={item.id}
+                saved={toItemForm(item)}
+                initial={toItemForm(item)}
+                availability={item.availability?.level}
+                warning={
+                  item.availability?.level === "OUT"
+                    ? "Kho hiện hết thuốc này: đổi thuốc hoặc đánh dấu mua ngoài."
+                    : item.availability?.short
+                      ? "Số lượng vượt khả năng cấp của kho: giảm số lượng, đổi thuốc hoặc đánh dấu mua ngoài."
+                      : undefined
+                }
+                note={item.fulfillmentStatus === "OUTSIDE" && item.fulfillmentNote ? item.fulfillmentNote : undefined}
+                onSave={(form) => saveItem(form, item)}
+                onRemove={() => void deleteItem(item)}
+                onPendingChange={(value) => markRow(item.id, value)}
+              />
+            ))}
+            {newRows.map((row) => (
+              <PrescriptionItemRow
+                key={`new-${row.key}`}
+                initial={row.form}
+                availability={row.availability}
+                onSave={async (form) => {
+                  const ok = await saveItem(form);
+                  if (ok) setNewRows((current) => current.filter((other) => other.key !== row.key));
+                  return ok;
+                }}
+                onRemove={() => setNewRows((current) => current.filter((other) => other.key !== row.key))}
+                onPendingChange={() => undefined}
+              />
+            ))}
+          </>
+        ) : (
           <div className="ds-card">
             <div className="ds-card__head">
               <h3>Thuốc trong đơn ({prescription.items.length})</h3>
-              {editable && !itemOpen ? (
-                <DsButton
-                  onClick={() => {
-                    setEditingItem(null);
-                    setDeleteTarget(null);
-                    setItemForm(emptyItemForm);
-                    setItemOpen(true);
-                  }}
-                >
-                  Thêm thuốc
-                </DsButton>
-              ) : null}
             </div>
-            {prescription.items.length === 0 && !itemOpen ? <p style={{ margin: 0, padding: 14, color: "var(--ds-muted)" }}>Chưa có thuốc.</p> : null}
+            {prescription.items.length === 0 ? <p style={{ margin: 0, padding: 14, color: "var(--ds-muted)" }}>Chưa có thuốc.</p> : null}
             {prescription.items.map((item) => (
               <div key={item.id} className="ds-labrow">
                 <div className="ds-labrow__main">
@@ -259,13 +275,6 @@ export function PrescriptionEditor({
                       </>
                     ) : null}
                   </strong>
-                  {editable && item.availability && (item.availability.short || item.availability.level === "OUT") ? (
-                    <small style={warnColor}>
-                      {item.availability.level === "OUT"
-                        ? "Kho hiện hết thuốc này. Cân nhắc đổi thuốc tương đương, hoặc đánh dấu mua ngoài nếu người khám tự mua."
-                        : "Số lượng kê vượt khả năng cấp của kho. Cân nhắc giảm số lượng, đổi thuốc, hoặc đánh dấu mua ngoài nếu phần thiếu do người khám tự mua."}
-                    </small>
-                  ) : null}
                   <small>
                     {[item.dosage, item.frequency, item.duration].filter(Boolean).join(" · ") || "Chưa có liều dùng"}
                     {" · "}
@@ -281,20 +290,6 @@ export function PrescriptionEditor({
                   {item.fulfillmentStatus === "OUTSIDE" && !item.medicineId ? (
                     <small style={warnColor}>Thuốc ngoài danh mục kho: người khám tự mua, không tính tiền.</small>
                   ) : null}
-                  {editable && item.medicineId && item.fulfillmentStatus === "PENDING" ? (
-                    <span style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
-                      <DsButton variant="ghost" disabled={busy} onClick={() => void setBuyOutside(item, true)}>
-                        Đánh dấu mua ngoài
-                      </DsButton>
-                    </span>
-                  ) : null}
-                  {editable && item.medicineId && item.fulfillmentStatus === "OUTSIDE" ? (
-                    <span style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
-                      <DsButton variant="ghost" disabled={busy} onClick={() => void setBuyOutside(item, false)}>
-                        Lấy từ kho
-                      </DsButton>
-                    </span>
-                  ) : null}
                   {item.fulfillmentStatus === "DISPENSED" ? <small style={{ color: "var(--ds-muted)" }}>Đã cấp tại cơ sở.</small> : null}
                   {canResolve && item.fulfillmentStatus === "PENDING" && item.medicineId ? (
                     <span style={{ display: "flex", gap: 8, marginTop: 6, flexWrap: "wrap" }}>
@@ -306,73 +301,21 @@ export function PrescriptionEditor({
                       </DsButton>
                     </span>
                   ) : null}
-                  {deleteTarget?.id === item.id ? (
-                    <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
-                      <span style={{ fontSize: 13 }}>Xoá thuốc này khỏi đơn?</span>
-                      <DsButton variant="danger" loading={busy} onClick={() => void deleteItem()}>
-                        Xoá
-                      </DsButton>
-                      <DsButton onClick={() => setDeleteTarget(null)}>Giữ lại</DsButton>
-                    </div>
-                  ) : null}
                 </div>
-                {editable && deleteTarget?.id !== item.id ? (
-                  <span style={{ display: "flex", gap: 4 }}>
-                    <DsButton
-                      variant="ghost"
-                      onClick={() => {
-                        setEditingItem(item);
-                        setDeleteTarget(null);
-                        setItemForm(toItemForm(item));
-                        setItemOpen(true);
-                      }}
-                    >
-                      Sửa
-                    </DsButton>
-                    <DsButton
-                      variant="ghost"
-                      onClick={() => {
-                        setDeleteTarget(item);
-                        setEditingItem(null);
-                        setItemOpen(false);
-                      }}
-                    >
-                      Xoá
-                    </DsButton>
-                  </span>
-                ) : null}
               </div>
             ))}
-            {itemOpen && editable ? (
-              <PrescriptionItemForm form={itemForm} setForm={setItemForm} attempted={attempted} editing={Boolean(editingItem)} busy={busy} onSubmit={saveItem} onCancel={resetItemEditor} />
-            ) : null}
           </div>
-        </div>
+        )}
 
-        <div className="ds-editor__col">
-          <div className="ds-card">
-            <div className="ds-card__head">
-              <h3>Ghi chú đơn</h3>
-            </div>
-            <div className="ds-card__body">
-              <DsTextarea aria-label="Ghi chú đơn" rows={3} value={note} disabled={!editable} onChange={(event) => setNoteDraft(event.target.value)} />
-              {editable ? (
-                <div style={{ display: "flex", gap: 8, justifyContent: "flex-end", alignItems: "center" }}>
-                  {dirtyNote ? <DsStatusPill tone="warn">Chưa lưu</DsStatusPill> : null}
-                  <DsButton disabled={!dirtyNote || busy} onClick={() => setNoteDraft(null)}>
-                    Hủy thay đổi
-                  </DsButton>
-                  <DsButton variant="primary" disabled={!dirtyNote} loading={busy} onClick={() => void saveNote()}>
-                    Lưu ghi chú
-                  </DsButton>
-                </div>
-              ) : null}
-              <p className="ds-hint" style={{ margin: 0 }}>
-                Phát hành đơn sẽ gửi cho người khám và chuyển sang hàng đợi cấp thuốc. Đơn đã phát hành không sửa được.
-              </p>
-            </div>
-          </div>
-        </div>
+        <label className="ds-rx__notewrap">
+          <span>Lời dặn cho đơn</span>
+          <DsTextarea aria-label="Ghi chú đơn" rows={2} value={note} disabled={!editable} onChange={(event) => setNoteDraft(event.target.value)} onBlur={() => (dirtyNote ? void saveNote() : undefined)} />
+        </label>
+        {editable ? (
+          <p className="ds-hint" style={{ margin: 0 }}>
+            Phát hành đơn sẽ gửi cho người khám và chuyển sang hàng đợi cấp thuốc. Đơn đã phát hành không sửa được.
+          </p>
+        ) : null}
       </div>
     </>
   );
