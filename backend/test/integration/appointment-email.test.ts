@@ -31,7 +31,8 @@ test("confirming and cancelling an appointment emails the booker", async () => {
     await mail.OutboxEventService.dispatchDue(20);
     assert.equal(mail.sent.length, 1);
     assert.equal(mail.sent[0].to, "nguoi.dat@thu-nghiem.vn");
-    assert.match(mail.sent[0].subject, /đã được xác nhận \(MAIL-1\)/);
+    assert.match(mail.sent[0].subject, /^Đã xác nhận lịch khám: /);
+    assert.match(mail.sent[0].text, /MAIL-1/);
     assert.match(mail.sent[0].text, /\/tai-khoan\/lich-hen\//);
     assert.equal(mail.sent[0].attachments, 1);
 

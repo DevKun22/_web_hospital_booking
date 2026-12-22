@@ -81,7 +81,7 @@
 .action:hover { filter: brightness(.95); }
 .secondary { color: var(--public-primary); background: var(--public-surface); border-color: var(--public-border); }
 .secondary:hover { background: var(--public-primary-soft); }
-.editorial { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; align-items: start; }
+.editorial { display: grid; grid-template-columns: 1.05fr 1fr; gap: 18px; }
 .singleArticle { max-width: 720px; }
 .leadCover { position: relative; aspect-ratio: 16 / 9; display: flex; justify-content: center; align-items: center; overflow: hidden; background: var(--public-success-soft); color: var(--public-success); }
 .leadCover > img, .articleThumb > img { width: 100%; height: 100%; object-fit: cover; }
@@ -89,7 +89,15 @@
 .leadCover > span { position: absolute; top: 20px; left: 24px; right: 24px; font-size: .75rem; font-weight: 600; letter-spacing: .08em; text-transform: uppercase; }
 .leadArticle h3 { font-size: 1.375rem; }
 .leadArticle .textLink { margin-top: 12px; }
-.articleList { display: grid; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.articleList { display: grid; grid-auto-rows: 1fr; gap: 12px; padding: 0; margin: 0; list-style: none; }
+.articleList > li { display: grid; }
+/* Hai cột cao bằng nhau: ảnh bài chính co giãn theo chiều cao cột danh sách. Một cột (điện thoại) giữ tỉ lệ 16:9. */
+@media (min-width: 768px) {
+  .editorial .leadArticle { display: flex; flex-direction: column; }
+  .editorial .leadArticle > a { display: flex; flex: 1; flex-direction: column; }
+  .editorial .leadCover { flex: 1 1 0; min-height: 200px; aspect-ratio: auto; }
+  .editorial .leadCover > img { position: absolute; inset: 0; }
+}
 .sideArticle { display: grid; grid-template-columns: 96px minmax(0, 1fr); gap: 12px; padding: 12px; align-items: start; }
 .articleThumb { display: grid; place-items: center; width: 96px; aspect-ratio: 1; background: var(--public-primary-soft); color: var(--public-primary); border-radius: 8px; overflow: hidden; }
 .articleThumb > svg { width: 40px; height: 40px; }

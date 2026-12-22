@@ -22,6 +22,8 @@ const data = {
 test("appointment email shows the visit, escapes input and attaches a Vietnam-time calendar", () => {
   const email = buildAppointmentEmailTemplate("RESCHEDULED", data);
   assert.match(email.text, /10\/12\/2026/);
+  assert.equal(email.subject, "Đã đổi lịch khám sang: 08:00, Thứ Năm 10/12");
+  assert.ok(email.html.includes("https://www.google.com/maps/search/"));
   assert.match(email.text, /Lịch cũ: 09:00.*08\/12\/2026.*BK0/);
   assert.ok(email.html.includes("Người &lt;Khám&gt;"));
   assert.ok(!email.html.includes("<Khám>"));
@@ -45,7 +47,9 @@ test("email identity stays DevKunCare even with an old sender display name", () 
 test("OTP subjects explain their purpose and the email contains no action link", () => {
   const booking = buildOtpEmailTemplate({ otp: "123456", purpose: "BOOK_APPOINTMENT", expiresInSeconds: 300 });
   const deletion = buildOtpEmailTemplate({ otp: "123456", purpose: "ACCOUNT_DELETION", expiresInSeconds: 90 });
-  assert.match(booking.subject, /^\[DevKunCare\] Mã xác thực đặt lịch khám$/);
+  assert.equal(booking.subject, "Mã xác thực đặt lịch khám");
+  // Dòng xem trước đứng riêng, mã không dính liền chữ trong thân thư.
+  assert.match(booking.html, /display:none[^>]*>123456 là mã của bạn, hiệu lực 5 phút\./);
   assert.match(booking.text, /5 phút/);
   assert.match(deletion.subject, /Mã xác nhận xóa tài khoản/);
   assert.match(deletion.text, /90 giây/);
@@ -66,7 +70,7 @@ test("account warning names the old email and never exposes a new password", () 
     changes: ["PASSWORD_RESET", "EMAIL_CHANGED"],
     at: new Date("2026-12-21T03:00:00.000Z"),
   });
-  assert.match(warning.subject, /^\[DevKunCare\]/);
+  assert.equal(warning.subject, "Thông tin tài khoản dashboard vừa thay đổi");
   assert.match(warning.text, /địa chỉ trước khi thay đổi/);
   assert.match(warning.text, /không gửi mật khẩu mới/);
 });

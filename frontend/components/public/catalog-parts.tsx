@@ -18,15 +18,15 @@ export function CatalogHeader({ current, title, description, children, brand = f
         </div>
         <div className={`ui-container relative z-10 pt-5 sm:pt-7 ${overlap ? "pb-9 sm:pb-11 lg:pb-28" : "pb-9 sm:pb-11"}`}>
           <nav aria-label="Đường dẫn trang" className="mb-3 flex items-center gap-1.5 text-sm text-white/80">
-            <Link href="/" className="-my-2 inline-block py-2 hover:text-white hover:underline">Trang chủ</Link>
+            <Link href="/" className="-my-2 inline-block shrink-0 py-2 hover:text-white hover:underline">Trang chủ</Link>
             {trail.map((crumb) => (
               <span key={crumb.href} className="contents">
-                <ChevronRight className="h-3.5 w-3.5" aria-hidden="true" />
-                <Link href={crumb.href} className="hover:text-white hover:underline">{crumb.label}</Link>
+                <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
+                <Link href={crumb.href} className="shrink-0 hover:text-white hover:underline">{crumb.label}</Link>
               </span>
             ))}
             <ChevronRight className="h-3.5 w-3.5 shrink-0" aria-hidden="true" />
-            <span className="truncate font-semibold text-white" aria-current="page">{current}</span>
+            <span className="min-w-0 truncate font-semibold text-white" aria-current="page">{current}</span>
           </nav>
           <h1 className="text-2xl font-bold text-white sm:text-3xl">{title}</h1>
           {description ? <p className="mt-2 hidden max-w-2xl text-base leading-7 text-white/90 sm:block">{description}</p> : null}
