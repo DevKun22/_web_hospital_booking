@@ -9,7 +9,7 @@ import { generateUniqueCode } from "../utils/uniqueCode.js";
 import AuditLogService from "./auditLog.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
 import StaffNotificationService from "./staffNotification.service.js";
-import { billableItemSelect, invoiceSelect, type InvoiceActor, type PayInvoiceInput } from "./invoice.shared.js";
+import { billableItemSelect, blockingOnlinePaymentWhere, invoiceSelect, type InvoiceActor, type PayInvoiceInput } from "./invoice.shared.js";
 
 // Tiền thuốc trên hóa đơn: đồng bộ từ đơn thuốc, hóa đơn bổ sung thu tại quầy, điều kiện cấp thuốc và hoàn tiền thuốc không
 // được cấp. Hóa đơn chính (lập, thu, hủy, hoàn tiền toàn phần) nằm ở invoice.service.ts.
@@ -82,7 +82,7 @@ class InvoiceMedicineService {
       }
       if (invoice.status !== "UNPAID") return { outcome: "BLOCKED" as const, delta: diff.delta };
       const pendingPayment = await tx.paymentTransaction.count({
-        where: { invoiceId: invoiceRef.id, OR: [{ status: "PENDING" }, { status: "EXPIRED", provider: "VNPAY" }] },
+        where: { invoiceId: invoiceRef.id, ...blockingOnlinePaymentWhere() },
       });
       if (pendingPayment > 0) return { outcome: "BLOCKED" as const, delta: diff.delta };
 
