@@ -1,4 +1,5 @@
 import { InvoiceMedicineService, InvoiceService, PrescriptionService, assert, authCookie, createDashboardUser, createMedicineViaApi, createStoredAppointment, dashboardHeaders, fixture, http, prisma, receiveViaApi, test } from "./support/context.js";
+import PatientPortalService from "../../src/services/patientPortal.service.js";
 
 // Đơn bổ sung: một hồ sơ khám có thể có nhiều đơn thuốc. Đơn đã phát hành là bất biến; thêm thuốc sau đó là đơn mới.
 // Mỗi hồ sơ chỉ có một đơn nháp cùng lúc; thuốc mua ngoài (bác sĩ đánh dấu hoặc ngoài danh mục) không trừ kho, không tính tiền.
@@ -197,4 +198,29 @@ test("cancelling a paid prescription needs a reason and puts the money into the 
   assert.equal(refunded.total, 5000);
   assert.equal((await InvoiceService.list({ refundPending: true })).items.some((item) => item.id === invoice.id), false);
   assert.equal((await InvoiceMedicineService.prescriptionBilling(second.id)).refunded, 3000);
+});
+
+test("the patient sees the record's prescriptions with what is owed and what will be refunded", async () => {
+  const pharmacist = await createDashboardUser("PHARMACIST", "0900000505");
+  const pharmacistCookie = await authCookie(pharmacist.id, "PHARMACIST");
+  const medicine = await createMedicineViaApi(pharmacistCookie, { code: "SUP-F", name: "Thuốc F", unitPrice: 1000 });
+  await receiveViaApi(pharmacistCookie, medicine.id, 50);
+  const { appointment, record } = await createRecord("SUP-RECORD-6", "0955700006", fixture.slotTwo.id);
+  const create = (quantity: number) =>
+    PrescriptionService.createForMedicalRecord(record.id, { items: [{ medicineName: "Thuốc F", quantity, medicineId: medicine.id }] }, doctorActor());
+
+  const first = await create(2);
+  await PrescriptionService.issue(first.id, doctorActor());
+  const invoice = await InvoiceService.createForAppointment(appointment.id, {});
+  await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "PAID", paymentMethod: "CASH", paidAt: new Date() } });
+  const second = await create(3);
+  await PrescriptionService.issue(second.id, doctorActor());
+  await InvoiceMedicineService.syncMedicineLines(second.id, doctorActor());
+  await PrescriptionService.cancel(first.id, doctorActor(), "Kê sai thuốc");
+  await prisma.medicalRecord.update({ where: { id: record.id }, data: { status: "PUBLISHED", publishedAt: new Date() } });
+
+  const detail = await PatientPortalService.getMedicalRecord(appointment.patientId!, record.id);
+  const byId = new Map(detail.prescriptions.map((item) => [item.id, item]));
+  assert.equal(byId.get(first.id)?.billing.refundPending, 2000);
+  assert.equal(byId.get(second.id)?.billing.unpaidAtCounter, 3000);
 });

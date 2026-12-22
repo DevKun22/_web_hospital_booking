@@ -49,11 +49,11 @@ export default function PatientPortalPage() {
 
   const data = query.data;
   const [upcoming, ...laterUpcoming] = findUpcoming(data.appointments.items);
-  const unpaid = data.invoices.items.find((item) => item.status === "UNPAID");
+  const unpaid = data.invoices.items.find((item) => item.status === "UNPAID" || item.supplementDue);
   const recentResult = findRecentResult(data.medicalRecords.items);
   const history = data.appointments.items.filter((item) => !ACTIVE_APPOINTMENT_STATUSES.has(item.status)).slice(0, 3);
   const todo = [
-    unpaid && { key: "invoice", href: data.invoices.total > 1 ? "/tai-khoan/hoa-don" : `/tai-khoan/hoa-don/${unpaid.id}`, icon: ReceiptText, title: data.invoices.total > 1 ? `${data.invoices.total} hóa đơn chờ thanh toán` : "Hóa đơn chờ thanh toán", note: data.invoices.total > 1 ? "Mở danh sách để xem và thanh toán" : `${unpaid.appointment.patientName ? `Của ${unpaid.appointment.patientName} · ` : ""}${unpaid.invoiceCode} · ${unpaid.appointment.department.name}`, trailing: data.invoices.total > 1 ? "" : formatMoney(unpaid.finalAmount), warn: true },
+    unpaid && { key: "invoice", href: data.invoices.total > 1 ? "/tai-khoan/hoa-don" : `/tai-khoan/hoa-don/${unpaid.id}`, icon: ReceiptText, title: data.invoices.total > 1 ? `${data.invoices.total} hóa đơn chờ thanh toán` : "Hóa đơn chờ thanh toán", note: data.invoices.total > 1 ? "Mở danh sách để xem và thanh toán" : `${unpaid.appointment.patientName ? `Của ${unpaid.appointment.patientName} · ` : ""}${unpaid.invoiceCode} · ${unpaid.appointment.department.name}`, trailing: data.invoices.total > 1 ? "" : formatMoney(unpaid.supplementDue || unpaid.finalAmount), warn: true },
     recentResult && { key: "result", href: `/tai-khoan/ho-so-suc-khoe/ket-qua/${recentResult.id}`, icon: FileHeart, title: "Có kết quả khám mới", note: `${recentResult.appointment.patientName ? `Của ${recentResult.appointment.patientName} · ` : ""}${recentResult.recordCode} · công bố ${formatShortDate(recentResult.publishedAt)}`, trailing: "", warn: false },
   ].filter(Boolean) as Array<{ key: string; href: string; icon: typeof FileHeart; title: string; note: string; trailing: string; warn: boolean }>;
 

@@ -19,7 +19,8 @@ const TABS: { key: Tab; label: string; empty: string }[] = [
   { key: "other", label: "Đã hủy hoặc hoàn", empty: "Không có hóa đơn đã hủy hoặc hoàn tiền" },
 ];
 
-const tabOf = (invoice: PatientInvoice): Tab => (invoice.status === "UNPAID" ? "pending" : invoice.status === "PAID" ? "paid" : "other");
+const dueOf = (invoice: PatientInvoice) => (invoice.status === "UNPAID" ? invoice.finalAmount : invoice.supplementDue || 0);
+const tabOf = (invoice: PatientInvoice): Tab => (invoice.status === "UNPAID" || dueOf(invoice) > 0 ? "pending" : invoice.status === "PAID" ? "paid" : "other");
 // Hóa đơn của lịch cũ chưa gắn hồ sơ người thân tính là của bản thân.
 const personKey = (invoice: PatientInvoice) => invoice.appointment.dependentProfileId || "";
 const personName = (invoice: PatientInvoice) => invoice.appointment.patientName || "";
@@ -31,7 +32,7 @@ export default function PatientInvoicesPage() {
   const invoices = useMemo(() => query.data ?? [], [query.data]);
 
   const pending = invoices.filter((invoice) => tabOf(invoice) === "pending");
-  const pendingTotal = pending.reduce((sum, invoice) => sum + invoice.finalAmount, 0);
+  const pendingTotal = pending.reduce((sum, invoice) => sum + dueOf(invoice), 0);
   const { people, active, setPerson, matches } = usePersonFilter(invoices, personKey, personName);
   const items = invoices.filter((invoice) => tabOf(invoice) === tab && matches(invoice));
   const current = TABS.find((item) => item.key === tab)!;
@@ -58,7 +59,7 @@ export default function PatientInvoicesPage() {
                 <p className="text-sm text-[var(--public-muted)]">{pending.length} hóa đơn đang chờ</p>
               </div>
               {pending.length === 1 ? (
-                <Link href={`/tai-khoan/hoa-don/${pending[0].id}`} className="public-button-primary inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">Thanh toán ngay</Link>
+                <Link href={`/tai-khoan/hoa-don/${pending[0].id}`} className="public-button-primary inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">{pending[0].status === "UNPAID" ? "Thanh toán ngay" : "Xem chi tiết"}</Link>
               ) : null}
             </section>
           ) : null}
@@ -91,7 +92,8 @@ export default function PatientInvoicesPage() {
           ) : (
             <ul className="divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
               {items.map((invoice) => {
-                const status = invoiceStatusDisplay(invoice.status);
+                const atCounter = invoice.supplementDue || 0;
+                const status = invoiceStatusDisplay(atCounter > 0 ? "UNPAID" : invoice.status);
                 const name = invoice.appointment.patientName;
                 return (
                   <li key={invoice.id}>
@@ -103,8 +105,8 @@ export default function PatientInvoicesPage() {
                         </span>
                       </span>
                       <span className="shrink-0 text-right">
-                        <span className="block text-sm font-bold tabular-nums">{formatMoney(invoice.finalAmount)}</span>
-                        <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${status.style}`}>{status.label}</span>
+                        <span className="block text-sm font-bold tabular-nums">{formatMoney(atCounter || invoice.finalAmount)}</span>
+                        <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${status.style}`}>{atCounter > 0 ? "Trả tại quầy" : status.label}</span>
                       </span>
                     </Link>
                   </li>

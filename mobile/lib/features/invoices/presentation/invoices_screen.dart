@@ -22,8 +22,9 @@ enum _InvoiceFilter {
   final String label;
 
   bool matches(PatientInvoice invoice) => switch (this) {
-    _InvoiceFilter.due => invoice.status == PatientInvoiceStatus.unpaid,
-    _InvoiceFilter.paid => invoice.status == PatientInvoiceStatus.paid,
+    _InvoiceFilter.due => invoice.isDue,
+    _InvoiceFilter.paid =>
+      invoice.status == PatientInvoiceStatus.paid && !invoice.isDue,
     _InvoiceFilter.all => true,
   };
 }
@@ -51,7 +52,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
     final state = ref.watch(invoicesControllerProvider);
     final controller = ref.read(invoicesControllerProvider.notifier);
     final unpaid = state.items
-        .where((invoice) => invoice.status == PatientInvoiceStatus.unpaid)
+        .where((invoice) => invoice.isDue)
         .toList(growable: false);
     // Mặc định xem hóa đơn cần trả nếu có, không thì xem tất cả.
     final filter =
@@ -249,7 +250,7 @@ class _DueSummary extends StatelessWidget {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final due = unpaid.isNotEmpty;
-    final total = unpaid.fold<int>(0, (sum, item) => sum + item.finalAmount);
+    final total = unpaid.fold<int>(0, (sum, item) => sum + item.amountDue);
     final background = due ? colors.warningContainer : colors.successContainer;
     final foreground = due ? colors.warning : colors.success;
     return Container(
@@ -322,8 +323,12 @@ class _InvoiceCard extends StatelessWidget {
     return AppRecordCard(
       onTap: onTap,
       badge: AppStatusBadge(
-        label: invoice.status.label,
-        tone: invoice.status.tone,
+        label: invoice.supplementDue > 0
+            ? 'Trả tại quầy'
+            : invoice.status.label,
+        tone: invoice.supplementDue > 0
+            ? PatientInvoiceStatus.unpaid.tone
+            : invoice.status.tone,
       ),
       code: invoice.invoiceCode,
       title: invoice.doctorName.isEmpty ? 'Chi phí khám' : invoice.doctorName,
@@ -337,7 +342,11 @@ class _InvoiceCard extends StatelessWidget {
       ],
       footer: AppRecordFooter(
         icon: Icons.receipt_long_outlined,
-        label: formatVnd(invoice.finalAmount),
+        label: formatVnd(
+          invoice.supplementDue > 0
+              ? invoice.supplementDue
+              : invoice.finalAmount,
+        ),
         trailing: Text(
           formatDateVi(invoice.appointmentDate),
           style: text.bodyMedium?.copyWith(color: colors.primaryDark),

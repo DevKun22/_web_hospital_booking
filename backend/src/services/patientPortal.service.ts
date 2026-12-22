@@ -9,6 +9,7 @@ import AppointmentService, { HEALTH_CONSENT_VERSION } from "./appointment.servic
 import PolicyService from "./policy.service.js";
 import PatientReschedule from "./appointment/patientReschedule.js";
 import { cancelDeadlineOf } from "../utils/cancelDeadline.js";
+import InvoiceMedicineService from "./invoiceMedicine.service.js";
 
 const medicalRecordSelect = {
   id: true,
@@ -130,6 +131,22 @@ const invoiceSelect = {
       sortOrder: true,
     },
   },
+  // Tiền thuốc phát sinh sau khi hóa đơn chính đã thanh toán; chỉ thu tại quầy.
+  supplements: {
+    where: { status: { not: "CANCELLED" } },
+    orderBy: { createdAt: "asc" },
+    select: {
+      id: true,
+      supplementCode: true,
+      amount: true,
+      status: true,
+      paidAt: true,
+      items: {
+        orderBy: { createdAt: "asc" },
+        select: { id: true, description: true, quantity: true, unitPrice: true, amount: true },
+      },
+    },
+  },
   appointment: {
     select: {
       id: true,
@@ -152,23 +169,33 @@ const invoiceSelect = {
   },
 } satisfies Prisma.InvoiceSelect;
 
-const mapMedicalRecord = <T extends { id: string; resultPdfUrl: string | null; labResults: Array<{ id: string; fileUrl: string | null }> }>(record: T) => ({
-  ...record,
-  resultPdfUrl: undefined,
-  resultFile: record.resultPdfUrl
-    ? { available: true, downloadUrl: `/api/v1/me/medical-records/${record.id}/file` }
-    : { available: false, downloadUrl: null },
-  labResults: record.labResults.map((lab) => ({
-    ...lab,
-    fileUrl: undefined,
-    file: lab.fileUrl
-      ? {
-          available: true,
-          downloadUrl: `/api/v1/me/medical-records/${record.id}/lab-results/${lab.id}/file`,
-        }
-      : { available: false, downloadUrl: null },
-  })),
+const withSupplementDue = <T extends { status: InvoiceStatus; supplements: { status: string; amount: number }[] }>(invoice: T) => ({
+  ...invoice,
+  supplementDue: invoice.status === "PAID"
+    ? invoice.supplements.filter((item) => item.status === "UNPAID").reduce((sum, item) => sum + item.amount, 0)
+    : 0,
 });
+
+const mapMedicalRecord = <T extends { id: string; resultPdfUrl: string | null; labResults: Array<{ id: string; fileUrl: string | null }> }>(record: T) => {
+  // Tách đường dẫn tệp ra khỏi kết quả (ghi đè lên T làm kiểu trả về thành never).
+  const { resultPdfUrl, ...rest } = record;
+  return {
+    ...rest,
+    resultFile: resultPdfUrl
+      ? { available: true, downloadUrl: `/api/v1/me/medical-records/${record.id}/file` }
+      : { available: false, downloadUrl: null },
+    labResults: record.labResults.map((lab) => ({
+      ...lab,
+      fileUrl: undefined,
+      file: lab.fileUrl
+        ? {
+            available: true,
+            downloadUrl: `/api/v1/me/medical-records/${record.id}/lab-results/${lab.id}/file`,
+          }
+        : { available: false, downloadUrl: null },
+    })),
+  };
+};
 
 class PatientPortalService {
   async getProfile(patientId: string) {
@@ -379,7 +406,19 @@ class PatientPortalService {
       select: medicalRecordSelect,
     });
     if (!record) throw new AppError("Không tìm thấy kết quả khám", 404);
-    return mapMedicalRecord(record);
+    // Đơn thuốc thuộc phiếu khám, kèm tiền của từng đơn. Đơn đã huỷ chỉ hiện khi từng thu tiền (đang chờ hoặc đã hoàn).
+    const prescriptions = await prisma.prescription.findMany({
+      where: { medicalRecordId: record.id, patientId, status: { in: ["ISSUED", "CANCELLED"] } },
+      select: prescriptionSelect,
+      orderBy: { issuedAt: "asc" },
+    });
+    const withBilling = await Promise.all(
+      prescriptions.map(async (item) => ({ ...item, billing: await InvoiceMedicineService.prescriptionBilling(item.id) })),
+    );
+    return {
+      ...mapMedicalRecord(record),
+      prescriptions: withBilling.filter((item) => item.status === "ISSUED" || item.billing.refundPending > 0 || item.billing.refunded > 0),
+    };
   }
 
   async listPrescriptions(patientId: string, input: { page: number; limit: number }) {
@@ -407,7 +446,10 @@ class PatientPortalService {
   }
 
   async listInvoices(patientId: string, input: { page: number; limit: number; status?: InvoiceStatus }) {
-    const where: Prisma.InvoiceWhereInput = { patientId, status: input.status };
+    // Lọc "chưa thanh toán" gồm cả hóa đơn đã trả còn hóa đơn bổ sung chưa thu.
+    const where: Prisma.InvoiceWhereInput = input.status === "UNPAID"
+      ? { patientId, OR: [{ status: "UNPAID" }, { status: "PAID", supplements: { some: { status: "UNPAID" } } }] }
+      : { patientId, status: input.status };
     const [items, total] = await Promise.all([
       prisma.invoice.findMany({
         where,
@@ -418,7 +460,7 @@ class PatientPortalService {
       }),
       prisma.invoice.count({ where }),
     ]);
-    return { items, meta: paginationMeta(input.page, input.limit, total) };
+    return { items: items.map(withSupplementDue), meta: paginationMeta(input.page, input.limit, total) };
   }
 
   async getInvoice(patientId: string, id: string) {
@@ -427,7 +469,7 @@ class PatientPortalService {
       select: invoiceSelect,
     });
     if (!item) throw new AppError("Không tìm thấy hóa đơn", 404);
-    return item;
+    return withSupplementDue(item);
   }
 
   async getMedicalFileSource(patientId: string, recordId: string, labResultId?: string) {

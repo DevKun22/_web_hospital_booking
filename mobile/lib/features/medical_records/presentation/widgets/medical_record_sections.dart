@@ -47,6 +47,17 @@ class MedicalRecordDetailContent extends StatelessWidget {
           ],
         ),
       ],
+      if (record.prescriptions.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.md),
+        RecordInfoSection(
+          title: 'Đơn thuốc',
+          icon: Icons.receipt_long_outlined,
+          children: [
+            for (final prescription in record.prescriptions)
+              RecordPrescriptionTile(prescription: prescription),
+          ],
+        ),
+      ],
       const SizedBox(height: AppSpacing.md),
       LabResultsSection(record: record),
       if (record.resultFile.available) ...[
@@ -157,6 +168,66 @@ class MedicalRecordHeader extends StatelessWidget {
       ),
     ),
   );
+}
+
+/// Một đơn thuốc của phiếu khám: tên thuốc và tiền của đơn.
+class RecordPrescriptionTile extends StatelessWidget {
+  const RecordPrescriptionTile({super.key, required this.prescription});
+
+  final RecordPrescription prescription;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final paid = prescription.collected - prescription.refundPending;
+    final money = [
+      if (prescription.unpaid > 0)
+        '${prescription.unpaidAtCounter == prescription.unpaid ? 'Cần trả tại quầy' : 'Chưa thanh toán'} ${formatVnd(prescription.unpaid)}',
+      if (prescription.refundPending > 0)
+        'Cơ sở khám sẽ hoàn ${formatVnd(prescription.refundPending)}',
+      if (prescription.refunded > 0)
+        'Đã hoàn ${formatVnd(prescription.refunded)}',
+      if (paid > 0) 'Đã thanh toán ${formatVnd(paid)}',
+    ];
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            prescription.cancelled
+                ? '${prescription.code} · đã huỷ'
+                : prescription.code,
+            style: theme.textTheme.titleSmall?.copyWith(
+              fontWeight: AppFontWeight.strong,
+            ),
+          ),
+          for (final medicine in prescription.medicines)
+            Text(
+              medicine,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                decoration: prescription.cancelled
+                    ? TextDecoration.lineThrough
+                    : null,
+              ),
+            ),
+          for (final line in money)
+            Text(
+              line,
+              style: theme.textTheme.bodyMedium?.copyWith(
+                fontWeight: AppFontWeight.strong,
+              ),
+            ),
+          if (!prescription.cancelled)
+            TextButton(
+              onPressed: () =>
+                  context.push('/prescriptions/${prescription.id}'),
+              child: const Text('Xem cách dùng'),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
 class LabResultsSection extends StatelessWidget {

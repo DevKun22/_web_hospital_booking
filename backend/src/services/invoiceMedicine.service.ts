@@ -462,10 +462,14 @@ class InvoiceMedicineService {
       ...mainLines.map((line) => ({ ...line, code: line.invoice.invoiceCode, status: line.invoice.status as string })),
       ...supplementLines.map((line) => ({ ...line, code: line.supplement.supplementCode, status: line.supplement.status as string })),
     ];
-    const result = { collected: 0, unpaid: 0, refundPending: 0, refunded: 0, documents: [...new Set(lines.map((line) => line.code))] };
+    const result = { collected: 0, unpaid: 0, unpaidAtCounter: 0, refundPending: 0, refunded: 0, documents: [...new Set(lines.map((line) => line.code))] };
     for (const line of lines) {
       if (line.refundedAt || line.status === "REFUNDED") result.refunded += line.amount;
-      else if (line.status === "UNPAID") result.unpaid += line.amount;
+      else if (line.status === "UNPAID") {
+        result.unpaid += line.amount;
+        // Hóa đơn bổ sung chỉ thu tại quầy.
+        if ("supplement" in line) result.unpaidAtCounter += line.amount;
+      }
       else if (line.status === "PAID") {
         result.collected += line.amount;
         if (line.prescriptionItemId && notDelivered.has(line.prescriptionItemId)) result.refundPending += line.amount;

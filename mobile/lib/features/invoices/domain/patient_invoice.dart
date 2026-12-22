@@ -112,6 +112,39 @@ class PatientInvoiceItem {
   final int amount;
 }
 
+/// Tiền thuốc phát sinh sau khi hóa đơn chính đã thanh toán; chỉ thu tại quầy.
+class PatientInvoiceSupplement {
+  const PatientInvoiceSupplement({
+    required this.supplementCode,
+    required this.amount,
+    required this.isUnpaid,
+    required this.items,
+  });
+
+  factory PatientInvoiceSupplement.fromJson(Map<String, dynamic> json) =>
+      PatientInvoiceSupplement(
+        supplementCode: jsonText(json['supplementCode']),
+        amount: jsonInt(json['amount']),
+        isUnpaid: jsonText(json['status']) == 'UNPAID',
+        items: _itemsFrom(json['items']),
+      );
+
+  final String supplementCode;
+  final int amount;
+  final bool isUnpaid;
+  final List<PatientInvoiceItem> items;
+}
+
+List<PatientInvoiceItem> _itemsFrom(dynamic value) => value is List
+    ? value
+          .whereType<Map>()
+          .map(
+            (item) =>
+                PatientInvoiceItem.fromJson(Map<String, dynamic>.from(item)),
+          )
+          .toList(growable: false)
+    : const <PatientInvoiceItem>[];
+
 class PatientInvoice {
   const PatientInvoice({
     required this.id,
@@ -141,6 +174,8 @@ class PatientInvoice {
     this.packageName,
     this.patientName,
     this.dependentProfileId,
+    this.supplementDue = 0,
+    this.supplements = const [],
   });
 
   factory PatientInvoice.fromJson(Map<String, dynamic> json) {
@@ -149,16 +184,6 @@ class PatientInvoice {
     final doctorUser = jsonMap(doctor['user']);
     final department = jsonMap(appointment['department']);
     final package = jsonMap(appointment['package']);
-    final items = json['items'] is List
-        ? (json['items'] as List<dynamic>)
-              .whereType<Map>()
-              .map(
-                (item) => PatientInvoiceItem.fromJson(
-                  Map<String, dynamic>.from(item),
-                ),
-              )
-              .toList(growable: false)
-        : const <PatientInvoiceItem>[];
     return PatientInvoice(
       id: jsonText(json['id']),
       invoiceCode: jsonText(json['invoiceCode']),
@@ -167,7 +192,18 @@ class PatientInvoice {
       finalAmount: jsonInt(json['finalAmount']),
       insuranceEligibleAmount: jsonInt(json['insuranceEligibleAmount']),
       insuranceCoverageRate: jsonInt(json['insuranceCoverageRate']),
-      items: items,
+      items: _itemsFrom(json['items']),
+      supplementDue: jsonInt(json['supplementDue']),
+      supplements: json['supplements'] is List
+          ? (json['supplements'] as List<dynamic>)
+                .whereType<Map>()
+                .map(
+                  (item) => PatientInvoiceSupplement.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList(growable: false)
+          : const [],
       insuranceRouteType: json['insuranceRouteType'] == null
           ? null
           : PatientInsuranceRoute.fromApi(json['insuranceRouteType']),
@@ -224,6 +260,14 @@ class PatientInvoice {
   final String doctorName;
   final String departmentName;
   final String? packageName;
+
+  final int supplementDue;
+  final List<PatientInvoiceSupplement> supplements;
+
+  /// Số tiền còn phải trả: cả hóa đơn khi chưa thanh toán, hoặc phần bổ sung.
+  int get amountDue =>
+      status == PatientInvoiceStatus.unpaid ? finalAmount : supplementDue;
+  bool get isDue => status == PatientInvoiceStatus.unpaid || supplementDue > 0;
 
   bool get hasInsuranceBenefit =>
       insuranceEligibleAmount > 0 ||

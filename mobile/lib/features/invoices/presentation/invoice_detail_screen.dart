@@ -68,6 +68,10 @@ class _DetailContent extends StatelessWidget {
       const SizedBox(height: AppSpacing.md),
       InvoicePaymentSummary(invoice: invoice),
       const SizedBox(height: AppSpacing.md),
+      for (final supplement in invoice.supplements) ...[
+        InvoiceSupplementSection(supplement: supplement),
+        const SizedBox(height: AppSpacing.md),
+      ],
       InvoiceInsuranceSection(invoice: invoice),
       const SizedBox(height: AppSpacing.md),
       InvoiceStatusGuidance(invoice: invoice),
