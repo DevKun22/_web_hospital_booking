@@ -29,7 +29,7 @@ export const buildAccountChangeEmailTemplate = (input: {
   const lines = input.changes.map((change) => changeLabel[change]);
 
   return {
-    subject: `[${brandName}] Thông tin tài khoản dashboard vừa thay đổi`,
+    subject: "Thông tin tài khoản dashboard vừa thay đổi",
     text: [
       brandName,
       "",
@@ -41,6 +41,7 @@ export const buildAccountChangeEmailTemplate = (input: {
       "Email này được gửi đến địa chỉ trước khi thay đổi. DevKunCare không gửi mật khẩu mới qua email.",
     ].join("\n"),
     html: renderEmailLayout({
+      preheader: `Thay đổi lúc ${time}. Nếu không phải bạn, hãy liên hệ quản trị viên ngay.`,
       title: "Thông tin tài khoản dashboard vừa thay đổi",
       lead: `Vào ${time} (giờ Việt Nam), tài khoản dashboard của bạn có thay đổi:`,
       tone: "security",

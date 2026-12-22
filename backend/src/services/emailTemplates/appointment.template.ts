@@ -29,11 +29,13 @@ const formatDay = (date: Date) =>
     timeZone: "UTC",
   }).format(date);
 
-const HEADINGS: Record<AppointmentEmailKind, { subject: string; lead: string }> = {
-  CONFIRMED: { subject: "Lịch khám đã được xác nhận", lead: "Lịch khám của bạn đã được xác nhận." },
-  CANCELLED: { subject: "Lịch khám đã hủy", lead: "Lịch khám dưới đây đã được hủy." },
-  RESCHEDULED: { subject: "Lịch khám đã được đổi", lead: "Lịch khám của bạn đã chuyển sang thời gian mới." },
-  REMINDER: { subject: "Nhắc lịch khám", lead: "Bạn có một lịch khám sắp tới." },
+const capitalize = (value: string) => value.charAt(0).toUpperCase() + value.slice(1);
+
+const HEADINGS: Record<AppointmentEmailKind, { subject: string; title: string; lead: string; badge: string }> = {
+  CONFIRMED: { subject: "Đã xác nhận lịch khám", title: "Lịch khám đã được xác nhận", lead: "Lịch khám của bạn đã được xác nhận.", badge: "background:#e3f6ec;color:#146c43" },
+  CANCELLED: { subject: "Đã hủy lịch khám", title: "Lịch khám đã hủy", lead: "Lịch khám dưới đây đã được hủy.", badge: "background:#fdecea;color:#b42318" },
+  RESCHEDULED: { subject: "Đã đổi lịch khám sang", title: "Lịch khám đã được đổi", lead: "Lịch khám của bạn đã chuyển sang thời gian mới.", badge: "background:#e8f1fb;color:#0b5394" },
+  REMINDER: { subject: "Nhắc lịch khám", title: "Nhắc lịch khám", lead: "Bạn có một lịch khám sắp tới.", badge: "background:#fff4dc;color:#8a5300" },
 };
 
 const calendarStamp = (value: Date) => value.toISOString().replace(/[-:]/g, "").replace(/\.\d{3}/, "");
@@ -88,8 +90,15 @@ export const buildAppointmentEmailTemplate = (kind: AppointmentEmailKind, data: 
     REMINDER: "Vui lòng đến sớm để làm thủ tục.",
   };
 
+  const time = `${data.startTime} - ${data.endTime}`;
+  const day = capitalize(formatDay(data.appointmentDate));
+  const shortDay = `${formatDay(data.appointmentDate).split(",")[0]} ${data.appointmentDate.toISOString().slice(8, 10)}/${data.appointmentDate.toISOString().slice(5, 7)}`;
+  // Thời gian đã in lớn ở đầu thư nên bảng bên dưới không lặp lại.
+  const details = rows.filter(([label]) => label !== "Thời gian");
+  const hasCalendar = kind === "CONFIRMED" || kind === "RESCHEDULED";
+
   return {
-    subject: `[${brandName}] ${heading.subject} (${data.bookingCode})`,
+    subject: `${heading.subject}: ${data.startTime}, ${shortDay}`,
     text: [
       brandName,
       "",
@@ -101,14 +110,20 @@ export const buildAppointmentEmailTemplate = (kind: AppointmentEmailKind, data: 
       `${action.label}: ${action.url}`,
     ].join("\n"),
     html: renderEmailLayout({
-      title: heading.subject,
-      lead: heading.lead,
+      preheader: `${data.doctorName}, ${data.departmentName}. Mã lịch ${data.bookingCode}.`,
+      title: heading.title,
       tone: "appointment",
-      body: `<table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5">
-        ${rows.map(([label, value]) => `<tr><td style="width:34%;padding:8px 12px 8px 0;border-bottom:1px solid #e7edf2;color:#5b7083;vertical-align:top">${escapeEmailHtml(label)}</td><td style="padding:8px 0;border-bottom:1px solid #e7edf2;font-weight:600;vertical-align:top;overflow-wrap:anywhere">${escapeEmailHtml(value)}</td></tr>`).join("")}
-      </table><p style="margin:20px 0 0;font-size:14px;line-height:1.6">${escapeEmailHtml(advice[kind])}</p>`,
+      body: `<p style="margin:0 0 16px"><span style="display:inline-block;padding:4px 10px;border-radius:999px;font-size:13px;font-weight:700;${heading.badge}">${escapeEmailHtml(heading.lead)}</span></p>
+      <p style="margin:0;font-size:26px;font-weight:700;line-height:1.3">${escapeEmailHtml(time)}</p>
+      <p style="margin:0 0 16px;font-size:16px">${escapeEmailHtml(day)}</p>
+      <table role="presentation" style="width:100%;border-collapse:collapse;font-size:14px;line-height:1.5">
+        ${details.map(([label, value]) => `<tr><td style="width:36%;padding:8px 12px 8px 0;border-top:1px solid #e7edf2;color:#5b7083;vertical-align:top">${escapeEmailHtml(label)}</td><td style="padding:8px 0;border-top:1px solid #e7edf2;font-weight:600;vertical-align:top;overflow-wrap:anywhere">${escapeEmailHtml(value)}</td></tr>`).join("")}
+      </table><p style="margin:16px 0 0;font-size:14px;line-height:1.6">${escapeEmailHtml(advice[kind])}${hasCalendar ? " Mở tệp đính kèm để thêm lịch này vào điện thoại." : ""}</p>`,
       action,
+      links: data.facility && kind !== "CANCELLED"
+        ? [{ label: "Chỉ đường", url: `https://www.google.com/maps/search/?api=1&query=${encodeURIComponent(`${data.facility.name}, ${data.facility.address}`)}` }]
+        : undefined,
     }),
-    calendar: kind === "CONFIRMED" || kind === "RESCHEDULED" ? buildAppointmentCalendar(data) : null,
+    calendar: hasCalendar ? buildAppointmentCalendar(data) : null,
   };
 };
