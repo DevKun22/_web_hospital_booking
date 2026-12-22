@@ -657,7 +657,7 @@ class PaymentService {
           logger.error(
             "[PAYMENT_RECONCILIATION]",
             candidate.id,
-            error instanceof AppError ? (error.code ?? error.message) : error,
+            error instanceof AppError ? `${error.code ?? "ERROR"}: ${error.message}` : error,
           );
           return { outcome: "UNKNOWN" as const, error: true };
         }
@@ -702,7 +702,7 @@ class PaymentService {
       logger.error(
         "[PAYMENT_RECONCILIATION]",
         id,
-        error instanceof AppError ? (error.code ?? error.message) : error,
+        error instanceof AppError ? `${error.code ?? "ERROR"}: ${error.message}` : error,
       );
     }
     return this.getById(id, patientId);

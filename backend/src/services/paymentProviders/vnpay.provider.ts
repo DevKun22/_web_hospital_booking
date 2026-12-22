@@ -281,8 +281,15 @@ export const queryVnpayTransaction = async (
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(QUERY_TIMEOUT_MS),
     });
-  } catch {
-    throw new AppError("Không kết nối được VNPAY để truy vấn giao dịch", 502, "VNPAY_QUERY_UNAVAILABLE");
+  } catch (error) {
+    // Ghi nguyên nhân (tên lỗi và mã hệ thống như ETIMEDOUT, ENOTFOUND) để phân biệt lỗi mạng với HTTP lỗi khi đối soát.
+    const cause = (error as { cause?: { code?: string } } | null)?.cause?.code;
+    const name = error instanceof Error ? error.name : "Error";
+    throw new AppError(
+      `Không kết nối được VNPAY để truy vấn giao dịch (${name}${cause ? ` ${cause}` : ""})`,
+      502,
+      "VNPAY_QUERY_UNAVAILABLE",
+    );
   }
   if (!response.ok) {
     throw new AppError(`VNPAY truy vấn trả HTTP ${response.status}`, 502, "VNPAY_QUERY_UNAVAILABLE");
