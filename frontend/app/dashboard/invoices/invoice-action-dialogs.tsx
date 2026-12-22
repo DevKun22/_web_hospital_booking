@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { DsButton, DsDialog, DsField, DsInput, DsKeyValue, DsNotice, DsSelect, DsTextarea, useConfirm } from "@/components/ds";
+import { DsButton, DsDialog, DsField, DsInput, DsKeyValue, DsNotice, DsSelect } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import type { Invoice, PaymentMethod } from "@/lib/types";
@@ -14,7 +14,7 @@ import {
   type InsuranceForm,
 } from "./invoice-model";
 
-// Các hộp thoại thao tác trên một hóa đơn: thu tại quầy, hủy, chỉnh giảm BHYT, hoàn tiền. Mỗi hộp giữ trạng thái nhập riêng và chỉ gắn khi mở,
+// Các hộp thoại thao tác trên một hóa đơn: thu tại quầy, hủy, chỉnh giảm BHYT. Hoàn tiền ở refund-dialog.tsx. Mỗi hộp giữ trạng thái nhập riêng và chỉ gắn khi mở,
 // nên luôn bắt đầu sạch. Gọi máy chủ xong thì báo cho trang qua onDone (trang cập nhật hóa đơn đang xem và làm mới danh sách).
 
 type ActionProps = {
@@ -181,99 +181,6 @@ export function AdjustInvoiceDialog({ invoice, onClose, onDone, onError }: Actio
         ]}
       />
       {tooMuch ? <DsNotice tone="bad">Giảm trừ BHYT không được lớn hơn tổng tiền.</DsNotice> : null}
-    </DsDialog>
-  );
-}
-
-export function RefundInvoiceDialog({ invoice, onClose, onDone, onError }: ActionProps) {
-  const confirm = useConfirm();
-  const [reason, setReason] = useState("");
-  const [reference, setReference] = useState("");
-  const [busy, setBusy] = useState(false);
-  const isVnpay = invoice.paymentMethod === "VNPAY";
-
-  const submit = async () => {
-    if (reason.trim().length < 5) {
-      onError("Lý do hoàn tiền phải có ít nhất 5 ký tự");
-      return;
-    }
-    if (isVnpay && reference.trim().length < 3) {
-      onError("Vui lòng nhập mã tham chiếu do cổng thanh toán trả về");
-      return;
-    }
-    setBusy(true);
-    onError("");
-    try {
-      const updated = await apiRequest<Invoice>(`/dashboard/invoices/${invoice.id}/refund`, {
-        method: "PATCH",
-        body: { refundReason: reason.trim(), refundReference: reference.trim() || null },
-      });
-      await onDone(updated, "Đã hoàn tiền hóa đơn");
-    } catch (err) {
-      onError(errorText(err, "Không hoàn tiền được hóa đơn"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  // Hoàn tiền toàn phần tự động qua API VNPay; chỉ dùng cho hóa đơn đã trả bằng VNPay.
-  const submitViaVnpay = async () => {
-    if (reason.trim().length < 5) {
-      onError("Lý do hoàn tiền phải có ít nhất 5 ký tự");
-      return;
-    }
-    const agreed = await confirm({
-      title: `Hoàn ${invoice.finalAmount.toLocaleString("vi-VN")} đ qua VNPay?`,
-      message: "Yêu cầu hoàn tiền được gửi ngay tới VNPay. Thao tác không thể hoàn tác.",
-      confirmLabel: "Gửi yêu cầu hoàn",
-      tone: "danger",
-    });
-    if (!agreed) return;
-    setBusy(true);
-    onError("");
-    try {
-      const updated = await apiRequest<Invoice>(`/dashboard/invoices/${invoice.id}/refund/vnpay`, { method: "POST", body: { refundReason: reason.trim() } });
-      await onDone(updated, "Đã gửi yêu cầu hoàn tiền tới VNPay");
-    } catch (err) {
-      onError(errorText(err, "Không hoàn tiền được qua VNPay"));
-    } finally {
-      setBusy(false);
-    }
-  };
-
-  return (
-    <DsDialog
-      open
-      onOpenChange={(open) => {
-        if (!open) onClose();
-      }}
-      title="Xác nhận hoàn tiền"
-      size="md"
-      footer={
-        <>
-          <DsButton onClick={onClose}>Đóng</DsButton>
-          {isVnpay ? (
-            <DsButton variant="danger" disabled={busy || reason.trim().length < 5} onClick={() => void submitViaVnpay()}>
-              Hoàn tự động qua VNPay
-            </DsButton>
-          ) : null}
-          <DsButton variant="primary" loading={busy} onClick={() => void submit()}>
-            Hoàn tiền
-          </DsButton>
-        </>
-      }
-    >
-      <DsField label="Lý do hoàn tiền" htmlFor="refund-reason" required hint="Ít nhất 5 ký tự">
-        <DsTextarea id="refund-reason" rows={3} value={reason} placeholder="Ví dụ: người khám yêu cầu hoàn tiền" onChange={(event) => setReason(event.target.value)} />
-      </DsField>
-      <DsField label="Mã tham chiếu hoàn tiền" htmlFor="refund-reference" required={isVnpay}>
-        <DsInput id="refund-reference" value={reference} maxLength={100} placeholder="Mã hoàn tiền từ quầy hoặc cổng thanh toán" onChange={(event) => setReference(event.target.value)} />
-      </DsField>
-      {isVnpay ? (
-        <DsNotice tone="warn">
-          Dùng nút &quot;Hoàn tự động qua VNPay&quot; để hệ thống gửi yêu cầu hoàn toàn phần tới VNPay. Nếu đã hoàn trực tiếp trên cổng VNPay (hoặc hệ thống báo chưa xác nhận được kết quả), hãy nhập mã tham chiếu rồi bấm &quot;Hoàn tiền&quot; để chỉ đồng bộ trạng thái.
-        </DsNotice>
-      ) : null}
     </DsDialog>
   );
 }

@@ -7,6 +7,7 @@ import {
   payInvoiceHandler,
   paySupplementHandler,
   listRefundableMedicineHandler,
+  offsetMedicineRefundHandler,
   recordMedicineRefundHandler,
   refundInvoiceHandler,
   refundInvoiceViaVnpayHandler,
@@ -20,6 +21,7 @@ import {
   payInvoiceSchema,
   refundInvoiceSchema,
   refundInvoiceViaVnpaySchema,
+  offsetMedicineRefundSchema,
   refundMedicineSchema,
   updateInvoiceSchema,
 } from "../validations/invoice.validation.js";
@@ -87,6 +89,14 @@ router.post(
   requirePermission("invoice.refund"),
   validate(refundMedicineSchema),
   recordMedicineRefundHandler,
+);
+
+router.post(
+  "/:id/medicine-refund/offset",
+  requirePermission("invoice.refund"),
+  requirePermission("invoice.collect"),
+  validate(offsetMedicineRefundSchema),
+  offsetMedicineRefundHandler,
 );
 
 export default router;

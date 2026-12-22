@@ -505,8 +505,10 @@ class InvoiceMedicineService {
     input: { refundReference?: string | null; note?: string | null },
     actor: { userId: string; role: string },
     ipAddress?: string,
+    // Bù trừ tại quầy: trừ tiền cần hoàn vào hóa đơn bổ sung chưa thu, chỉ thu phần chênh bằng tiền mặt.
+    offset?: { expectedCollect: number },
   ) {
-    const reference = normalizeOptionalString(input.refundReference);
+    let reference = normalizeOptionalString(input.refundReference);
     const note = normalizeOptionalString(input.note);
     const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${id} FOR UPDATE`);
@@ -516,6 +518,8 @@ class InvoiceMedicineService {
           id: true,
           status: true,
           paymentMethod: true,
+          paymentReference: true,
+          appointmentId: true,
           invoiceCode: true,
           patientId: true,
           refundedAmount: true,
@@ -530,6 +534,26 @@ class InvoiceMedicineService {
       if (lines.length === 0) {
         throw new AppError("Không có dòng tiền thuốc nào cần hoàn", 409, "NO_REFUNDABLE_MEDICINE");
       }
+      const total = lines.reduce((sum, line) => sum + line.amount, 0);
+      let collected = 0;
+      if (offset) {
+        const unpaid = await tx.invoiceSupplement.findMany({ where: { invoiceId: id, status: "UNPAID" }, select: { id: true, supplementCode: true, amount: true } });
+        const owed = unpaid.reduce((sum, supplement) => sum + supplement.amount, 0);
+        if (unpaid.length === 0 || owed < total) {
+          throw new AppError("Khoản còn phải thu không đủ để bù trừ. Hãy trả tiền cho người khám rồi ghi nhận hoàn.", 409, "OFFSET_NOT_AVAILABLE");
+        }
+        collected = owed - total;
+        if (collected !== offset.expectedCollect) {
+          throw new AppError("Số tiền vừa thay đổi. Hãy mở lại hộp thoại hoàn tiền để xem số mới.", 409, "INVOICE_STATE_CONFLICT");
+        }
+        reference = `Bù trừ ${unpaid.map((supplement) => supplement.supplementCode).join(", ")}`;
+        await tx.invoiceSupplement.updateMany({
+          where: { id: { in: unpaid.map((supplement) => supplement.id) }, status: "UNPAID" },
+          data: { status: "PAID", paymentMethod: "CASH", paidAt: new Date(), collectedById: actor.userId },
+        });
+      } else if (reference && reference === invoice.paymentReference) {
+        throw new AppError("Đây là mã giao dịch thanh toán, không phải mã hoàn tiền", 400, "REFUND_REFERENCE_INVALID");
+      }
       if (invoice.paymentMethod === "VNPAY" && !reference && lines.some((line) => line.source === "MAIN")) {
         throw new AppError(
           "Cần mã tham chiếu hoàn tiền từ cổng thanh toán trước khi ghi nhận",
@@ -537,7 +561,6 @@ class InvoiceMedicineService {
           "REFUND_REFERENCE_REQUIRED",
         );
       }
-      const total = lines.reduce((sum, line) => sum + line.amount, 0);
       const refundedAt = new Date();
       await tx.invoiceItem.updateMany({
         where: { id: { in: lines.filter((line) => line.source === "MAIN").map((line) => line.id) } },
@@ -550,9 +573,11 @@ class InvoiceMedicineService {
       const refundedAmount = invoice.refundedAmount + total;
       await tx.invoice.update({ where: { id }, data: { refundedAmount } });
       await writeAppointmentLog(tx, {
-        appointmentId: (await tx.invoice.findUniqueOrThrow({ where: { id }, select: { appointmentId: true } })).appointmentId,
+        appointmentId: invoice.appointmentId,
         action: "INVOICE_CREATED",
-        note: "Đã hoàn tiền thuốc một phần",
+        note: offset
+          ? `Đã bù trừ ${total.toLocaleString("vi-VN")} đ tiền thuốc cần hoàn, thu thêm ${collected.toLocaleString("vi-VN")} đ tiền mặt`
+          : "Đã hoàn tiền thuốc một phần",
         actorId: actor.userId,
       });
       await AuditLogService.record(
@@ -568,6 +593,7 @@ class InvoiceMedicineService {
             lines: lines.map((line) => ({ id: line.id, amount: line.amount, reason: line.reason })),
             refundReference: reference,
             note,
+            ...(offset ? { offsetCollected: collected } : {}),
             paymentMethod: invoice.paymentMethod,
           },
         },

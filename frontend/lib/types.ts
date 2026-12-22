@@ -368,6 +368,7 @@ export type InvoiceItem = {
   prescriptionCode?: string | null;
   prescriptionCancelled?: boolean;
   refundPending?: boolean;
+  refundedAt?: string | null;
 };
 export type PaymentMethod =
   | "CASH"

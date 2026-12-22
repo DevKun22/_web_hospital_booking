@@ -184,6 +184,18 @@ export const listRefundableMedicineHandler = async (
   return res.json({ success: true, data });
 };
 
+// Bù trừ: hoàn tiền thuốc và thu hóa đơn bổ sung trong một lần.
+export const offsetMedicineRefundHandler = async (req: Request, res: Response) => {
+  const data = await InvoiceMedicineService.recordMedicineRefund(
+    getRequiredPathParam(req.params.id),
+    req.body,
+    { userId: getActorId(req) as string, role: req.user!.role },
+    getClientIp(req),
+    { expectedCollect: req.body.expectedCollect },
+  );
+  return res.json({ success: true, message: "Đã bù trừ tiền thuốc", data });
+};
+
 // Ghi nhận đã hoàn tiền thuốc một phần (tiền được hoàn ở cổng thanh toán hoặc tiền mặt).
 export const recordMedicineRefundHandler = async (
   req: Request,
