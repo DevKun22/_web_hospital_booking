@@ -605,6 +605,84 @@ test("when the old and the new VNPay code both succeed, the second payment is fl
   );
 });
 
+test("the IPN and the Return URL arriving at the same moment settle a payment once", async () => {
+  const { appointment, invoice, authorization } = await createPayableInvoice({
+    bookingCode: "VNPAY-IPN-RETURN-RACE",
+  });
+  const payment = await createVnpayPayment(invoice.id, authorization, "vnpay-ipn-return-race");
+  const query = buildVnpayCallbackQuery({ transactionCode: payment.transactionCode, amount: 300000 });
+
+  const [ipn, ret] = await Promise.all([
+    vnpayIpn(query),
+    http.request(`/api/v1/payments/vnpay/return?${query}`, { redirect: "manual" }),
+  ]);
+  assert.ok(["00", "02"].includes(ipn.body.RspCode));
+  assert.equal(ret.status, 302);
+  assert.equal(new URL(ret.headers.get("location") || "").searchParams.get("status"), "success");
+
+  assert.equal(
+    (await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status,
+    "PAID",
+  );
+  assert.equal(
+    await appointmentLogs.count({ where: { appointmentId: appointment.id, action: "PAYMENT_RECORDED" } }),
+    1,
+  );
+  assert.equal(
+    await prisma.notification.count({ where: { userId: appointment.patientId, type: "PAYMENT_SUCCEEDED" } }),
+    1,
+  );
+  assert.equal(
+    await appointmentLogs.count({ where: { appointmentId: appointment.id, action: "PAYMENT_DUPLICATE" } }),
+    0,
+  );
+});
+
+test("the old and the new VNPay code succeeding at the same moment pay the invoice once and flag one duplicate", async () => {
+  const { appointment, invoice, authorization } = await createPayableInvoice({
+    bookingCode: "VNPAY-TWO-CODES-RACE",
+  });
+  const first = await createVnpayPayment(invoice.id, authorization, "vnpay-race-1");
+  await prisma.paymentTransaction.update({
+    where: { id: first.id },
+    data: { createdAt: new Date(Date.now() - 60 * 1000) },
+  });
+  const second = await createVnpayPayment(invoice.id, authorization, "vnpay-race-2");
+  assert.notEqual(second.id, first.id);
+
+  const results = await Promise.all([
+    vnpayIpn(buildVnpayCallbackQuery({ transactionCode: first.transactionCode, amount: 300000 })),
+    vnpayIpn(buildVnpayCallbackQuery({ transactionCode: second.transactionCode, amount: 300000 })),
+  ]);
+  assert.ok(results.every((response) => response.status === 200 && ["00", "02"].includes(response.body.RspCode)));
+
+  assert.equal(
+    (await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status,
+    "PAID",
+  );
+  const stored = await prisma.paymentTransaction.findMany({
+    where: { id: { in: [first.id, second.id] } },
+    select: { status: true, rawResponse: true },
+  });
+  assert.deepEqual(stored.map((row) => row.status), ["SUCCESS", "SUCCESS"]);
+  assert.equal(
+    stored.filter((row) => (row.rawResponse as { duplicatePayment?: boolean } | null)?.duplicatePayment === true).length,
+    1,
+  );
+  assert.equal(
+    await appointmentLogs.count({ where: { appointmentId: appointment.id, action: "PAYMENT_RECORDED" } }),
+    1,
+  );
+  assert.equal(
+    await appointmentLogs.count({ where: { appointmentId: appointment.id, action: "PAYMENT_DUPLICATE" } }),
+    1,
+  );
+  assert.equal(
+    await prisma.notification.count({ where: { userId: appointment.patientId, type: "PAYMENT_SUCCEEDED" } }),
+    1,
+  );
+});
+
 test("clinical and billing transitions create deep-linkable patient notifications", async () => {
   const appointment = await createStoredAppointment({
     status: "COMPLETED",
