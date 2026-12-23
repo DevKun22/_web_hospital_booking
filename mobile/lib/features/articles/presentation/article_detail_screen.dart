@@ -1,11 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/widgets/kun_floating_button.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 import 'package:hospital_booking_mobile/features/articles/application/article_providers.dart';
 import 'package:hospital_booking_mobile/features/articles/domain/article_detail.dart';
@@ -38,6 +40,9 @@ class ArticleDetailScreen extends ConsumerWidget {
             onRetry: () => ref.invalidate(articleDetailProvider(slug)),
           ),
           data: (article) => _ArticleBody(article: article),
+        ),
+        floatingActionButton: KunFloatingButton(
+          onTap: () => context.push('/chatbot'),
         ),
         bottomNavigationBar: departmentId == null
             ? null
@@ -100,7 +105,7 @@ class _ArticleBody extends StatelessWidget {
         AppSpacing.page,
         AppSpacing.xs,
         AppSpacing.page,
-        AppSpacing.xl,
+        AppSpacing.xxl * 3,
       ),
       children: [
         if (cover != null) ...[

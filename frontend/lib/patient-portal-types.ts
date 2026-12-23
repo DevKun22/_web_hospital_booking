@@ -108,6 +108,10 @@ export type PatientInvoice = {
   items?: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number }>;
   /** Tiền thuốc bổ sung còn phải trả tại quầy. */
   supplementDue?: number;
+  // Tiền thuốc không được cấp: đang chờ cơ sở khám hoàn, đã hoàn.
+  refundPending?: number;
+  refunded?: number;
+  refundLines?: Array<{ id: string; description: string; amount: number; reason: "CANCELLED" | "OUTSIDE" | "OUT_OF_STOCK" | null; refundedAt: string | null }>;
   supplements?: Array<{ id: string; supplementCode: string; amount: number; status: string; paidAt: string | null; items: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number }> }>;
 };
 

@@ -31,6 +31,12 @@ final appointmentDetailProvider = FutureProvider.autoDispose
       );
     });
 
+final appointmentReviewProvider = FutureProvider.autoDispose
+    .family<AppointmentReview?, String>((ref, appointmentId) {
+      ref.watch(authControllerProvider.select((state) => state.user?.id));
+      return ref.watch(appointmentsRepositoryProvider).getReview(appointmentId);
+    });
+
 /// Giờ trống của một bác sĩ trong một ngày, cho bảng đổi lịch.
 typedef RescheduleSlotsKey = ({String doctorId, String date});
 

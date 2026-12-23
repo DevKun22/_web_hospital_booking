@@ -2,19 +2,17 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
 
-/// Sau khi người dùng chọn "Để sau", gợi ý thiết lập được ẩn trong khoảng này.
-const setupPromptsSnoozeDuration = Duration(days: 7);
-
+/// Bảng hỏi bật thông báo và khóa vân tay chỉ hiện một lần trên mỗi máy; về sau bật trong tab Tài khoản.
 final setupPromptsControllerProvider =
     NotifierProvider<SetupPromptsController, SetupPromptsState>(
       SetupPromptsController.new,
     );
 
 class SetupPromptsState {
-  const SetupPromptsState({this.isLoaded = false, this.isSnoozed = false});
+  const SetupPromptsState({this.isLoaded = false, this.isDone = false});
 
   final bool isLoaded;
-  final bool isSnoozed;
+  final bool isDone;
 }
 
 class SetupPromptsController extends Notifier<SetupPromptsState> {
@@ -25,22 +23,19 @@ class SetupPromptsController extends Notifier<SetupPromptsState> {
   }
 
   Future<void> _load() async {
-    var snoozed = false;
+    var done = false;
     try {
-      final dismissedAt = await ref
-          .read(appPreferencesProvider)
-          .setupPromptsDismissedAt();
-      snoozed =
-          dismissedAt != null &&
-          DateTime.now().difference(dismissedAt) < setupPromptsSnoozeDuration;
+      done =
+          await ref.read(appPreferencesProvider).setupPromptsDismissedAt() !=
+          null;
     } catch (error) {
       logSwallowedError('setup_prompts_controller', error);
     }
-    state = SetupPromptsState(isLoaded: true, isSnoozed: snoozed);
+    state = SetupPromptsState(isLoaded: true, isDone: done);
   }
 
-  Future<void> snooze() async {
-    state = const SetupPromptsState(isLoaded: true, isSnoozed: true);
+  Future<void> markDone() async {
+    state = const SetupPromptsState(isLoaded: true, isDone: true);
     try {
       await ref
           .read(appPreferencesProvider)

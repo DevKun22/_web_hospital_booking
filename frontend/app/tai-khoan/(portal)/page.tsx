@@ -5,7 +5,7 @@ import { CalendarPlus, ChevronRight, FileHeart, LogOut, ReceiptText } from "luci
 import { DateBlock, doctorLine, StatusChip, timeRange } from "@/components/patient/appointment-parts";
 import { PersonName } from "@/components/patient/person-tag";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
-import { usePortalOverview, useUnreadNotificationCount } from "@/features/portal/hooks";
+import { usePatientInvoices, usePortalOverview, useUnreadNotificationCount } from "@/features/portal/hooks";
 import { appointmentStart, isUpcomingAppointment } from "@/lib/appointment-time";
 import { PORTAL_GROUPS } from "@/features/portal/nav";
 import { formatMoney, formatShortDate } from "@/lib/format";
@@ -42,6 +42,8 @@ export default function PatientPortalPage() {
   const query = usePortalOverview();
   const unread = useUnreadNotificationCount(true).data ?? 0;
 
+  const refunds = (usePatientInvoices().data ?? []).filter((item) => item.refundPending);
+
   if (query.isLoading) return <PatientPageLoading label="Đang tải tổng quan..." />;
   if (query.isError || !query.data) {
     return <PatientPageError message={query.error instanceof Error ? query.error.message : "Vui lòng thử lại."} onRetry={() => query.refetch()} />;
@@ -52,7 +54,9 @@ export default function PatientPortalPage() {
   const unpaid = data.invoices.items.find((item) => item.status === "UNPAID" || item.supplementDue);
   const recentResult = findRecentResult(data.medicalRecords.items);
   const history = data.appointments.items.filter((item) => !ACTIVE_APPOINTMENT_STATUSES.has(item.status)).slice(0, 3);
+  const refundTotal = refunds.reduce((sum, item) => sum + (item.refundPending ?? 0), 0);
   const todo = [
+    refundTotal > 0 && { key: "refund", href: refunds.length > 1 ? "/tai-khoan/hoa-don" : `/tai-khoan/hoa-don/${refunds[0].id}`, icon: ReceiptText, title: "Bạn được hoàn tiền thuốc", note: "Đến quầy thu ngân và đọc mã hóa đơn để nhận", trailing: formatMoney(refundTotal), warn: false },
     unpaid && { key: "invoice", href: data.invoices.total > 1 ? "/tai-khoan/hoa-don" : `/tai-khoan/hoa-don/${unpaid.id}`, icon: ReceiptText, title: data.invoices.total > 1 ? `${data.invoices.total} hóa đơn chờ thanh toán` : "Hóa đơn chờ thanh toán", note: data.invoices.total > 1 ? "Mở danh sách để xem và thanh toán" : `${unpaid.appointment.patientName ? `Của ${unpaid.appointment.patientName} · ` : ""}${unpaid.invoiceCode} · ${unpaid.appointment.department.name}`, trailing: data.invoices.total > 1 ? "" : formatMoney(unpaid.supplementDue || unpaid.finalAmount), warn: true },
     recentResult && { key: "result", href: `/tai-khoan/ho-so-suc-khoe/ket-qua/${recentResult.id}`, icon: FileHeart, title: "Có kết quả khám mới", note: `${recentResult.appointment.patientName ? `Của ${recentResult.appointment.patientName} · ` : ""}${recentResult.recordCode} · công bố ${formatShortDate(recentResult.publishedAt)}`, trailing: "", warn: false },
   ].filter(Boolean) as Array<{ key: string; href: string; icon: typeof FileHeart; title: string; note: string; trailing: string; warn: boolean }>;

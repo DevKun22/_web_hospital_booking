@@ -1,6 +1,8 @@
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
+import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_review_tab.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -59,123 +61,147 @@ class AppointmentDetailScreen extends ConsumerWidget {
             onRetry: () =>
                 ref.invalidate(appointmentDetailProvider(appointmentId)),
           ),
-          data: (appointment) => RefreshIndicator(
-            onRefresh: () async {
+          data: (appointment) {
+            Future<void> refresh() async {
               ref.invalidate(appointmentDetailProvider(appointmentId));
               await ref.read(appointmentDetailProvider(appointmentId).future);
-            },
-            child: ListView(
-              physics: const AlwaysScrollableScrollPhysics(),
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.xs,
-                AppSpacing.md,
-                AppSpacing.xxl,
-              ),
-              children: [
-                AppointmentStatusHeader(appointment: appointment),
-                if (_supportsVisitActions(appointment.status)) ...[
-                  const SizedBox(height: AppSpacing.sm),
-                  AppointmentVisitActions(appointment: appointment),
-                ],
-                if (notificationType != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  AppointmentNotificationHistoryNotice(
-                    type: notificationType!,
-                    publishedAt: notificationPublishedAt,
-                  ),
-                ],
-                if (listState.error != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  AppErrorBanner(
-                    error: listState.error!,
-                    onDismiss: ref
-                        .read(appointmentsControllerProvider.notifier)
-                        .dismissError,
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                AppointmentJourneyTimeline(status: appointment.status),
-                const SizedBox(height: AppSpacing.md),
-                AppointmentInformationCard(appointment: appointment),
-                if (userId != null &&
-                    AppointmentPreparationCard.supports(
-                      appointment.status,
-                    )) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  AppointmentPreparationCard(
-                    key: ValueKey('preparation-${appointment.id}'),
-                    userId: userId,
-                    appointment: appointment,
-                  ),
-                ],
-                const SizedBox(height: AppSpacing.md),
-                AppointmentPriceInformation(appointment: appointment),
-                if (appointment.reason != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  AppointmentInfoCard(
-                    title: 'Lý do khám',
-                    icon: Icons.notes_outlined,
-                    children: [Text(appointment.reason!)],
-                  ),
-                ],
-                if (appointment.cancelledReason != null) ...[
-                  const SizedBox(height: AppSpacing.md),
-                  AppointmentInfoCard(
-                    title: 'Thông tin hủy lịch',
-                    icon: Icons.cancel_outlined,
-                    children: [Text(appointment.cancelledReason!)],
-                  ),
-                ],
-                ...switch (appointment.rescheduleAt(DateTime.now())) {
-                  RescheduleAvailability.open => [
-                    const SizedBox(height: AppSpacing.lg),
-                    FilledButton.icon(
-                      key: const Key('appointment-reschedule'),
-                      onPressed: () =>
-                          unawaited(_reschedule(context, appointment)),
-                      icon: const Icon(Icons.edit_calendar_outlined),
-                      label: const Text('Đổi lịch'),
-                    ),
-                    const SizedBox(height: AppSpacing.xs),
-                    Text(
-                      'Còn đổi được ${appointment.rescheduleRemaining} lần, trước ${formatDateTimeVi(appointment.rescheduleDeadline!)}.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                  RescheduleAvailability.expired ||
-                  RescheduleAvailability.used => [
-                    const SizedBox(height: AppSpacing.lg),
-                    Text(
-                      'Không tự đổi giờ được nữa. Liên hệ cơ sở khám nếu cần đổi.',
-                      style: Theme.of(context).textTheme.bodySmall,
-                    ),
-                  ],
-                  RescheduleAvailability.none => const <Widget>[],
-                },
-                if (appointment.canCancel) ...[
-                  const SizedBox(height: AppSpacing.lg),
-                  OutlinedButton.icon(
-                    style: OutlinedButton.styleFrom(
-                      foregroundColor: Theme.of(context).colorScheme.error,
-                    ),
-                    onPressed: isCancelling
-                        ? null
-                        : () => _requestCancellation(context, ref, appointment),
-                    icon: isCancelling
-                        ? const SizedBox.square(
-                            dimension: 18,
-                            child: CircularProgressIndicator(strokeWidth: 2),
-                          )
-                        : const Icon(Icons.event_busy_outlined),
-                    label: Text(
-                      isCancelling ? 'Đang hủy lịch…' : 'Yêu cầu hủy lịch',
-                    ),
-                  ),
-                ],
+            }
+
+            final details = <Widget>[
+              AppointmentStatusHeader(appointment: appointment),
+              if (_supportsVisitActions(appointment.status)) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AppointmentVisitActions(appointment: appointment),
               ],
-            ),
-          ),
+              if (notificationType != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                AppointmentNotificationHistoryNotice(
+                  type: notificationType!,
+                  publishedAt: notificationPublishedAt,
+                ),
+              ],
+              if (listState.error != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                AppErrorBanner(
+                  error: listState.error!,
+                  onDismiss: ref
+                      .read(appointmentsControllerProvider.notifier)
+                      .dismissError,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              AppointmentJourneyTimeline(status: appointment.status),
+              const SizedBox(height: AppSpacing.md),
+              AppointmentInformationCard(appointment: appointment),
+              if (userId != null &&
+                  AppointmentPreparationCard.supports(appointment.status)) ...[
+                const SizedBox(height: AppSpacing.md),
+                AppointmentPreparationCard(
+                  key: ValueKey('preparation-${appointment.id}'),
+                  userId: userId,
+                  appointment: appointment,
+                ),
+              ],
+              const SizedBox(height: AppSpacing.md),
+              AppointmentPriceInformation(appointment: appointment),
+              if (appointment.reason != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                AppointmentInfoCard(
+                  title: 'Lý do khám',
+                  icon: Icons.notes_outlined,
+                  children: [Text(appointment.reason!)],
+                ),
+              ],
+              if (appointment.cancelledReason != null) ...[
+                const SizedBox(height: AppSpacing.md),
+                AppointmentInfoCard(
+                  title: 'Thông tin hủy lịch',
+                  icon: Icons.cancel_outlined,
+                  children: [Text(appointment.cancelledReason!)],
+                ),
+              ],
+              ...switch (appointment.rescheduleAt(DateTime.now())) {
+                RescheduleAvailability.open => [
+                  const SizedBox(height: AppSpacing.lg),
+                  FilledButton.icon(
+                    key: const Key('appointment-reschedule'),
+                    onPressed: () =>
+                        unawaited(_reschedule(context, appointment)),
+                    icon: const Icon(Icons.edit_calendar_outlined),
+                    label: const Text('Đổi lịch'),
+                  ),
+                  const SizedBox(height: AppSpacing.xs),
+                  Text(
+                    'Còn đổi được ${appointment.rescheduleRemaining} lần, trước ${formatDateTimeVi(appointment.rescheduleDeadline!)}.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                RescheduleAvailability.expired ||
+                RescheduleAvailability.used => [
+                  const SizedBox(height: AppSpacing.lg),
+                  Text(
+                    'Không tự đổi giờ được nữa. Liên hệ cơ sở khám nếu cần đổi.',
+                    style: Theme.of(context).textTheme.bodySmall,
+                  ),
+                ],
+                RescheduleAvailability.none => const <Widget>[],
+              },
+              if (appointment.canCancel) ...[
+                const SizedBox(height: AppSpacing.lg),
+                OutlinedButton.icon(
+                  style: OutlinedButton.styleFrom(
+                    foregroundColor: Theme.of(context).colorScheme.error,
+                  ),
+                  onPressed: isCancelling
+                      ? null
+                      : () => _requestCancellation(context, ref, appointment),
+                  icon: isCancelling
+                      ? const SizedBox.square(
+                          dimension: 18,
+                          child: CircularProgressIndicator(strokeWidth: 2),
+                        )
+                      : const Icon(Icons.event_busy_outlined),
+                  label: Text(
+                    isCancelling ? 'Đang hủy lịch…' : 'Yêu cầu hủy lịch',
+                  ),
+                ),
+              ],
+            ];
+            // Khám xong mới đánh giá được: khi đó màn chia hai tab.
+            if (appointment.status == PatientAppointmentStatus.completed) {
+              return AppDetailTabbedBody(
+                keyPrefix: 'appointment',
+                header: const SizedBox.shrink(),
+                tabs: [
+                  AppDetailTab(
+                    id: 'info',
+                    label: 'Thông tin',
+                    children: details,
+                  ),
+                  AppDetailTab(
+                    id: 'review',
+                    label: 'Đánh giá',
+                    children: [
+                      AppointmentReviewTab(appointmentId: appointment.id),
+                    ],
+                  ),
+                ],
+              );
+            }
+            return RefreshIndicator(
+              onRefresh: refresh,
+              child: ListView(
+                physics: const AlwaysScrollableScrollPhysics(),
+                padding: const EdgeInsets.fromLTRB(
+                  AppSpacing.md,
+                  AppSpacing.xs,
+                  AppSpacing.md,
+                  AppSpacing.xxl,
+                ),
+                children: details,
+              ),
+            );
+          },
         ),
       ),
     );

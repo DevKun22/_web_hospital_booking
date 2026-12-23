@@ -40,6 +40,39 @@ class AppointmentsRepository {
     });
   }
 
+  /// Đánh giá đã gửi của lịch; null khi chưa đánh giá.
+  Future<AppointmentReview?> getReview(String id) async {
+    return guardApi(() async {
+      final response = await _dio.get<dynamic>('/me/appointments/$id/review');
+      final body = response.data;
+      final data = body is Map ? body['data'] : null;
+      return data is Map
+          ? AppointmentReview.fromJson(Map<String, dynamic>.from(data))
+          : null;
+    });
+  }
+
+  Future<void> submitReview({
+    required String id,
+    required int doctorRating,
+    required int serviceRating,
+    required int facilityRating,
+    String? comment,
+  }) async {
+    final note = comment?.trim() ?? '';
+    return guardApi(() async {
+      await _dio.post<dynamic>(
+        '/me/appointments/$id/review',
+        data: {
+          'doctorRating': doctorRating,
+          'serviceRating': serviceRating,
+          'facilityRating': facilityRating,
+          if (note.isNotEmpty) 'comment': note,
+        },
+      );
+    });
+  }
+
   /// Người khám tự đổi giờ; trả về lịch MỚI (mã mới), lịch cũ chuyển sang đã đổi.
   Future<PatientAppointment> reschedule({
     required String id,

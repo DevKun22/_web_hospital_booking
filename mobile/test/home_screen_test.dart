@@ -204,7 +204,7 @@ void main() {
     expect(find.text('Tim mạch'), findsWidgets);
     expect(find.text('BS. CKI Nguyễn Văn An'), findsOneWidget);
     // Dòng bác sĩ gọn: sao hiện số điểm, không còn chip giờ trống.
-    expect(find.text('4,9'), findsOneWidget);
+    expect(find.textContaining('4,9'), findsOneWidget);
     expect(find.text('Khám tổng quát'), findsOneWidget);
     for (final key in [
       'home-link-departments',

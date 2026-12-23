@@ -1527,6 +1527,12 @@ test("a paid invoice records a partial refund once for medicine that was not del
   assert.equal(listed.body.data.lines[0].amount, 5000);
   assert.equal(listed.body.data.lines[0].reason, "OUT_OF_STOCK");
   assert.equal(listed.body.data.total, 5000);
+  const patientHeaders = { authorization: `Bearer ${(await loginPatient("0944000091")).accessToken}` };
+  const mine = async () => (await http.request(`/api/v1/me/invoices/${invoiceId}`, { headers: patientHeaders })).body.data;
+  const waiting = await mine();
+  assert.equal(waiting.refundPending, 5000);
+  assert.equal(waiting.refunded, 0);
+  assert.equal(waiting.refundLines[0].reason, "OUT_OF_STOCK");
 
   // Chỉ người có quyền hoàn tiền (quản trị) được xem và ghi nhận.
   assert.equal((await http.request(refundPath, { headers: dashboardHeaders(staffCookie) })).status, 403);
@@ -1540,6 +1546,10 @@ test("a paid invoice records a partial refund once for medicine that was not del
   assert.equal(recorded.status, 200);
   assert.equal(recorded.body.data.total, 5000);
   assert.equal(recorded.body.data.refundedAmount, 5000);
+  const paidBack = await mine();
+  assert.equal(paidBack.refundPending, 0);
+  assert.equal(paidBack.refunded, 5000);
+  assert.ok(paidBack.refundLines[0].refundedAt);
   const after = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { items: true } });
   assert.equal(after.status, "PAID");
   assert.equal(after.refundedAmount, 5000);
@@ -1557,6 +1567,36 @@ test("a paid invoice records a partial refund once for medicine that was not del
   assert.equal(again.status, 409);
   assert.equal(again.body.code, "NO_REFUNDABLE_MEDICINE");
   assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId } })).refundedAmount, 5000);
+});
+
+test("cancelling a paid prescription tells the patient about the money waiting to be refunded", async () => {
+  const staff = await createDashboardUser("STAFF", "0900000093");
+  const staffCookie = await authCookie(staff.id, "STAFF");
+  const doctor = await authCookie(fixture.doctorOneUser.id, "DOCTOR");
+  const medicine = await prisma.medicine.create({ data: { code: "RF-CANCEL", name: "Thuốc bị hủy", unit: "viên", unitPrice: 4000 } });
+  const { appointment, prescription } = await createIssuedPrescription({
+    code: "RX-REFUND-CANCEL",
+    phone: "0944000093",
+    timeSlotId: fixture.slotOne.id,
+    items: [{ medicineName: "Thuốc bị hủy", quantity: 2, medicineId: medicine.id }],
+  });
+  const created = await http.request(`/api/v1/dashboard/invoices/appointments/${appointment.id}`, {
+    method: "POST",
+    headers: dashboardHeaders(staffCookie),
+    body: {},
+  });
+  assert.equal(created.status, 201);
+  await prisma.invoice.update({ where: { id: created.body.data.id }, data: { status: "PAID", paymentMethod: "CASH", paidAt: new Date() } });
+
+  const cancelled = await http.request(`/api/v1/dashboard/prescriptions/${prescription.id}/cancel`, {
+    method: "PATCH",
+    headers: dashboardHeaders(doctor),
+    body: { reason: "Kê nhầm thuốc" },
+  });
+  assert.equal(cancelled.status, 200);
+  const notice = await prisma.notification.findFirstOrThrow({ where: { userId: appointment.patientId, type: "PAYMENT_REFUNDED" } });
+  assert.equal(notice.entityId, created.body.data.id);
+  assert.match(notice.body, /chờ hoàn/);
 });
 
 test("a VNPAY invoice needs a refund reference for the partial medicine refund, and then no longer refunds in full automatically", async () => {

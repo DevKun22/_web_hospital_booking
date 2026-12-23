@@ -440,6 +440,7 @@ class PrescriptionService {
     await OutboxEventService.dispatchById(cancelled.medicineSyncId).catch((error) => {
       logger.error("[INVOICE_MEDICINE] cannot remove cancelled medicines from invoice:", error);
     });
+    await this.notifyRefundPending(id);
     return cancelled.prescription;
   }
 
@@ -498,6 +499,7 @@ class PrescriptionService {
     await OutboxEventService.dispatchById(medicineSync.id).catch((error) => {
       logger.error("[INVOICE_MEDICINE] cannot sync after resolving item:", error);
     });
+    await this.notifyRefundPending(prescriptionId);
     return this.getById(prescriptionId, actor);
   }
 
@@ -589,6 +591,44 @@ class PrescriptionService {
     }
 
     return where;
+  }
+
+  // Báo người khám từng hóa đơn có tiền của đơn này đang chờ hoàn. Lỗi gửi không được làm hỏng thao tác của bác sĩ.
+  private async notifyRefundPending(prescriptionId: string) {
+    try {
+      const items = await prisma.prescriptionItem.findMany({ where: { prescriptionId }, select: { id: true } });
+      const itemIds = items.map((item) => item.id);
+      const invoices = await prisma.invoice.findMany({
+        where: {
+          status: "PAID",
+          OR: [
+            { items: { some: { prescriptionItemId: { in: itemIds } } } },
+            { supplements: { some: { items: { some: { prescriptionItemId: { in: itemIds } } } } } },
+          ],
+        },
+        select: { id: true, invoiceCode: true, patientId: true, appointment: { select: { bookingCode: true } } },
+      });
+      const lines = await InvoiceMedicineService.refundableMedicineLines(prisma, invoices.map((invoice) => invoice.id));
+      for (const invoice of invoices) {
+        const amount = lines
+          .filter((line) => line.invoiceId === invoice.id && itemIds.includes(line.prescriptionItemId))
+          .reduce((sum, line) => sum + line.amount, 0);
+        if (amount === 0 || !invoice.patientId) continue;
+        await PatientEventNotificationService.createMedicineRefundPending(
+          {
+            userId: invoice.patientId,
+            invoiceId: invoice.id,
+            invoiceCode: invoice.invoiceCode,
+            bookingCode: invoice.appointment.bookingCode,
+            finalAmount: amount,
+            prescriptionId,
+          },
+          prisma,
+        );
+      }
+    } catch (error) {
+      logger.error("[INVOICE_MEDICINE] cannot notify pending medicine refund:", error);
+    }
   }
 
   private async getRecordForWrite(recordIdOrCode: string, actor: Actor) {

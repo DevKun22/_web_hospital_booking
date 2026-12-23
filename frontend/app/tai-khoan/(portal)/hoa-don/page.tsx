@@ -107,6 +107,7 @@ export default function PatientInvoicesPage() {
                       <span className="shrink-0 text-right">
                         <span className="block text-sm font-bold tabular-nums">{formatMoney(atCounter || invoice.finalAmount)}</span>
                         <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${status.style}`}>{atCounter > 0 ? "Trả tại quầy" : status.label}</span>
+                        {invoice.refundPending ? <span className="block text-xs font-semibold text-[var(--public-success)]">Chờ hoàn {formatMoney(invoice.refundPending)}</span> : null}
                       </span>
                     </Link>
                   </li>

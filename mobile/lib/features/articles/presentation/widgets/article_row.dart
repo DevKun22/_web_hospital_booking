@@ -18,12 +18,10 @@ class ArticleRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
     final tint = colors.zone(AppZone.primary);
-    final image = resizedNetworkImage(
-      context,
-      item.coverImage,
-      logicalWidth: 64,
-      logicalHeight: 64,
-    );
+    final url = item.coverImage?.trim() ?? '';
+    final image = url.isEmpty
+        ? null
+        : widthResizedNetworkImage(context, url, logicalWidth: 128);
     final published = item.publishedAt;
     return PressScale(
       child: Material(

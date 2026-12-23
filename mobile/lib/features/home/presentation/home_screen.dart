@@ -28,7 +28,9 @@ import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_doctor_strip.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_package_strip.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_hero_carousel.dart';
+import 'package:hospital_booking_mobile/core/widgets/kun_floating_button.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_quick_links.dart';
+import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_refund_card.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_search_sheet.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_setup_prompts.dart';
 import 'package:hospital_booking_mobile/features/notifications/application/notifications_controller.dart';
@@ -77,6 +79,13 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
               .watch(invoicesControllerProvider)
               .items
               .where((invoice) => invoice.isDue)
+              .toList(growable: false)
+        : const <PatientInvoice>[];
+    final refundInvoices = isAuthenticated
+        ? ref
+              .watch(invoicesControllerProvider)
+              .items
+              .where((invoice) => invoice.refundPending > 0)
               .toList(growable: false)
         : const <PatientInvoice>[];
     // Mục mới chưa xem, tính từ các thông báo chưa đọc đã tải.
@@ -216,6 +225,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         child: HomeDueCard(invoices: dueInvoices),
                       ),
                     ),
+                  if (refundInvoices.isNotEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        0,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: HomeRefundCard(invoices: refundInvoices),
+                      ),
+                    ),
                   if (upcomingAppointment != null)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(
@@ -307,16 +328,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       ),
                     ),
                   ),
-                  if (isAuthenticated)
-                    const SliverPadding(
-                      padding: EdgeInsets.fromLTRB(
-                        AppSpacing.md,
-                        AppSpacing.xs,
-                        AppSpacing.md,
-                        0,
-                      ),
-                      sliver: SliverToBoxAdapter(child: HomeSetupPrompts()),
-                    ),
                   SliverPadding(
                     padding: const EdgeInsets.fromLTRB(
                       AppSpacing.md,
@@ -360,13 +371,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                                 items: content.departments.take(6).toList(),
                               ),
                             ),
-                          FadeSlideIn(
-                            order: order++,
-                            child: const Padding(
-                              padding: EdgeInsets.only(bottom: AppSpacing.md),
-                              child: HomeAskKunBanner(),
-                            ),
-                          ),
                           if (content.doctors.isNotEmpty)
                             _Section(
                               order: order++,
@@ -406,6 +410,20 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                 ],
               ),
             ),
+            Positioned(
+              left: AppSpacing.md,
+              right: AppSpacing.md,
+              bottom: AppSpacing.sm,
+              child: Align(
+                alignment: Alignment.bottomRight,
+                child: ValueListenableBuilder<double>(
+                  valueListenable: _offset,
+                  builder: (context, offset, _) =>
+                      KunFloatingButton(quiet: offset > 40, onTap: openAsk),
+                ),
+              ),
+            ),
+            if (isAuthenticated) const HomeSetupPrompts(),
             // Nền màu dưới thanh trạng thái để biểu tượng hệ thống luôn đọc được.
             Positioned(
               top: 0,

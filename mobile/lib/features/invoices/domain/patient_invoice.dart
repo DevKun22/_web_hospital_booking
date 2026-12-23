@@ -112,6 +112,35 @@ class PatientInvoiceItem {
   final int amount;
 }
 
+/// Một dòng tiền thuốc không được cấp: đang chờ hoàn (chưa có [refundedAt]) hoặc đã hoàn.
+class PatientInvoiceRefundLine {
+  const PatientInvoiceRefundLine({
+    required this.description,
+    required this.amount,
+    this.reason,
+    this.refundedAt,
+  });
+
+  factory PatientInvoiceRefundLine.fromJson(Map<String, dynamic> json) =>
+      PatientInvoiceRefundLine(
+        description: jsonText(json['description']),
+        amount: jsonInt(json['amount']),
+        reason: jsonNullableString(json['reason']),
+        refundedAt: jsonDateTime(json['refundedAt']),
+      );
+
+  final String description;
+  final int amount;
+  final String? reason;
+  final DateTime? refundedAt;
+
+  String get reasonLabel => switch (reason) {
+    'OUTSIDE' => 'bạn tự mua thuốc',
+    'OUT_OF_STOCK' => 'kho hết thuốc',
+    _ => 'bác sĩ hủy đơn thuốc',
+  };
+}
+
 /// Tiền thuốc phát sinh sau khi hóa đơn chính đã thanh toán; chỉ thu tại quầy.
 class PatientInvoiceSupplement {
   const PatientInvoiceSupplement({
@@ -176,6 +205,8 @@ class PatientInvoice {
     this.dependentProfileId,
     this.supplementDue = 0,
     this.supplements = const [],
+    this.refundPending = 0,
+    this.refundLines = const [],
   });
 
   factory PatientInvoice.fromJson(Map<String, dynamic> json) {
@@ -199,6 +230,17 @@ class PatientInvoice {
                 .whereType<Map>()
                 .map(
                   (item) => PatientInvoiceSupplement.fromJson(
+                    Map<String, dynamic>.from(item),
+                  ),
+                )
+                .toList(growable: false)
+          : const [],
+      refundPending: jsonInt(json['refundPending']),
+      refundLines: json['refundLines'] is List
+          ? (json['refundLines'] as List<dynamic>)
+                .whereType<Map>()
+                .map(
+                  (item) => PatientInvoiceRefundLine.fromJson(
                     Map<String, dynamic>.from(item),
                   ),
                 )
@@ -263,6 +305,10 @@ class PatientInvoice {
 
   final int supplementDue;
   final List<PatientInvoiceSupplement> supplements;
+
+  /// Tiền cơ sở khám đang phải hoàn lại cho người khám.
+  final int refundPending;
+  final List<PatientInvoiceRefundLine> refundLines;
 
   /// Số tiền còn phải trả: cả hóa đơn khi chưa thanh toán, hoặc phần bổ sung.
   int get amountDue =>

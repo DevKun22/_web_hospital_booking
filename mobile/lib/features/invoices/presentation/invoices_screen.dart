@@ -352,10 +352,15 @@ class _InvoiceCard extends StatelessWidget {
           style: text.bodyMedium?.copyWith(color: colors.primaryDark),
         ),
       ),
-      extra: invoice.bhytDiscount > 0 || unpaid
+      extra: invoice.bhytDiscount > 0 || unpaid || invoice.refundPending > 0
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (invoice.refundPending > 0)
+                  Text(
+                    'Chờ hoàn ${formatVnd(invoice.refundPending)}',
+                    style: text.labelLarge?.copyWith(color: colors.success),
+                  ),
                 if (invoice.bhytDiscount > 0)
                   Text(
                     'BHYT giảm ${formatVnd(invoice.bhytDiscount)}',

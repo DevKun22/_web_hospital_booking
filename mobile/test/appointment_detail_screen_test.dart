@@ -64,7 +64,61 @@ class _RescheduleRepository extends _DetailRepository {
   Future<PatientAppointment> getById(String id) async => item;
 }
 
+class _CompletedRepository extends _DetailRepository {
+  int? sent;
+
+  @override
+  Future<PatientAppointment> getById(String id) async =>
+      PatientAppointment.fromJson({
+        'id': id,
+        'bookingCode': 'BK-DONE',
+        'status': 'COMPLETED',
+      });
+
+  @override
+  Future<AppointmentReview?> getReview(String id) async => sent == null
+      ? null
+      : AppointmentReview(rating: sent!.toDouble(), comment: null);
+
+  @override
+  Future<void> submitReview({
+    required String id,
+    required int doctorRating,
+    required int serviceRating,
+    required int facilityRating,
+    String? comment,
+  }) async => sent = doctorRating;
+}
+
 void main() {
+  testWidgets('lịch đã khám có tab Đánh giá và gửi được', (tester) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1600));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final repository = _CompletedRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authControllerProvider.overrideWith(_AuthenticatedController.new),
+          appointmentsRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(
+          home: AppointmentDetailScreen(appointmentId: 'done'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const ValueKey('appointment-tab-review')));
+    await tester.pumpAndSettle();
+    for (final key in ['doctor', 'service', 'facility']) {
+      await tester.tap(find.byKey(Key('review-$key-4')));
+    }
+    await tester.pump();
+    await tester.tap(find.byKey(const Key('review-submit')));
+    await tester.pumpAndSettle();
+    expect(repository.sent, 4);
+    expect(find.text('Bạn đã đánh giá 4,0/5'), findsOneWidget);
+  });
+
   testWidgets(
     'closing cancellation sheet keeps its controller alive through animation',
     (tester) async {
