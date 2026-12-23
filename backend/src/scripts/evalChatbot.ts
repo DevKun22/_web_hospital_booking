@@ -12,7 +12,7 @@ import type { KnowledgeChunk, KnowledgeSourceType } from "../services/chatbot/ra
 import { parseVietnameseDateTime } from "../services/chatbot/nlu/datetime.parser.js";
 import { hasEmergencySignal } from "../services/chatbot/rules/emergency-detector.js";
 import { foldVietnamese } from "../services/chatbot/rules/text-normalizer.js";
-import { scoreSituation, type Situation, type SituationCase } from "./evalSituations.js";
+import { scoreSituation, scoreSymptoms, type Situation, type SituationCase, type SymptomSet } from "./evalSituations.js";
 
 // Đánh giá Kun V2 theo test/eval/chatbot-eval.json. CHỈ ĐỌC DB: không ghi, không đồng bộ kho tri thức (không dùng
 // KnowledgeService.retrieve vì nó có thể tự đồng bộ). Phần cần AI chỉ chạy khi có GEMINI_API_KEY và cờ --nlu; thiếu thì ghi "chưa đo".
@@ -32,6 +32,9 @@ type GenerationCase = { name: string; question: string; expect: "answer" | "no-a
 type Dataset = {
   today: string;
   situations: Situation[];
+  symptoms: SymptomSet;
+  /** Câu soạn sau khi chốt quy tắc, để biết kết quả với câu chưa từng thấy. */
+  unseen: { situations: Situation[]; symptoms: SymptomSet["groups"] };
   multiTurn: MultiTurnCase[];
   dateTimes: { message: string; expected: Record<string, string> }[];
   retrieval: RetrievalCase[];
@@ -200,7 +203,7 @@ const evaluateGeneration = async (index: KnowledgeIndex) => {
   return { status: "đã đo", passed: results.filter((item) => item.pass).length, total: results.length, results };
 };
 
-const evaluateRules = () => ({ situations: dataset.situations.map(scoreSituation), dateTime: evaluateDateTimes(), emergency: evaluateEmergency() });
+const evaluateRules = () => ({ situations: dataset.situations.map(scoreSituation), symptoms: scoreSymptoms(dataset.symptoms), unseen: { situations: dataset.unseen.situations.map(scoreSituation), symptoms: scoreSymptoms({ ...dataset.symptoms, groups: dataset.unseen.symptoms }) }, dateTime: evaluateDateTimes(), emergency: evaluateEmergency() });
 
 const report = (result: object) => {
   console.log(JSON.stringify(result, null, 2));

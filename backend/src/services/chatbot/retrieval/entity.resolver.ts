@@ -5,33 +5,31 @@ import type { ChatBookingDraft } from "../chatbot.types.js";
 
 type ResolvedEntities = { patch: Partial<ChatBookingDraft> };
 
-const scoreCandidate = (query: string, candidate: string) => {
-  const normalizedQuery = foldVietnamese(query);
-  const normalizedCandidate = foldVietnamese(candidate);
+const NAME_FILLERS = new Set(["bác", "sĩ", "bs", "ths", "ts", "pgs", "gs", "cki", "ckii", "khoa", "chuyên", "gói", "khám", "dr"].flatMap((word) => [word, foldVietnamese(word)]));
 
-  if (!normalizedQuery || !normalizedCandidate) return 0;
-  if (normalizedQuery === normalizedCandidate) return 100;
-  if (normalizedCandidate.includes(normalizedQuery)) return 80;
-  if (normalizedQuery.includes(normalizedCandidate)) return 70;
+const nameWords = (text: string) => (text.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).filter((word) => !NAME_FILLERS.has(word));
 
-  const queryTokens = new Set(normalizedQuery.split(" ").filter(Boolean));
-  const candidateTokens = normalizedCandidate.split(" ").filter(Boolean);
-  const overlap = candidateTokens.filter((token) => queryTokens.has(token)).length;
-
-  return overlap ? (overlap / Math.max(queryTokens.size, candidateTokens.length)) * 60 : 0;
-};
-
-const findBest = <T>(
-  query: string | null | undefined,
-  items: T[],
-  toSearchText: (item: T) => string,
-) => {
-  if (!query) return undefined;
-
-  return items
-    .map((item) => ({ item, score: scoreCandidate(query, toSearchText(item)) }))
-    .filter((candidate) => candidate.score >= 35)
-    .sort((a, b) => b.score - a.score)[0]?.item;
+/**
+ * Mục có đúng tên người dùng gọi: khớp trọn từ, có dấu thì phải đúng dấu ("mặt" không phải "mắt").
+ * Không khớp, hoặc nhiều mục cùng khớp ngang nhau thì trả undefined để người dùng tự chọn, không lấy bừa mục đầu tiên.
+ */
+export const findByName = <T>(query: string | null | undefined, items: T[], nameOf: (item: T) => string): T | undefined => {
+  const asked = nameWords(query ?? "");
+  if (!asked.length) return undefined;
+  const accented = asked.some((word) => foldVietnamese(word) !== word);
+  const form = (word: string) => (accented ? word : foldVietnamese(word));
+  const wanted = new Set(asked.map(form));
+  const ranked = items
+    .map((item) => {
+      const name = new Set(nameWords(nameOf(item)).map(form));
+      const nameHasAll = [...wanted].every((word) => name.has(word));
+      const queryHasAll = name.size > 0 && [...name].every((word) => wanted.has(word));
+      // Câu gõ không dấu mà còn từ thừa thì chưa đủ chắc.
+      return { item, score: nameHasAll && queryHasAll ? 3 : nameHasAll ? 2 : queryHasAll && accented ? 1 : 0 };
+    })
+    .filter((candidate) => candidate.score > 0)
+    .sort((x, y) => y.score - x.score);
+  return ranked[1]?.score === ranked[0]?.score ? undefined : ranked[0]?.item;
 };
 
 class ChatbotEntityResolver {
@@ -41,14 +39,14 @@ class ChatbotEntityResolver {
         ? prisma.department.findMany({
             where: { isActive: true },
             select: { id: true, name: true, slug: true },
-            take: 50,
+            take: 200,
           })
         : Promise.resolve([]),
       result.entities.packageName
         ? prisma.package.findMany({
             where: { isActive: true },
             select: { id: true, name: true, slug: true, departmentId: true },
-            take: 50,
+            take: 200,
           })
         : Promise.resolve([]),
       result.entities.doctorName
@@ -56,32 +54,17 @@ class ChatbotEntityResolver {
             where: { isAvailable: true, user: { isActive: true } },
             select: {
               id: true,
-              title: true,
-              specialization: true,
               departmentId: true,
               user: { select: { fullName: true } },
             },
-            take: 50,
+            take: 200,
           })
         : Promise.resolve([]),
     ]);
 
-    const department = findBest(
-      result.entities.departmentName,
-      departments,
-      (item) => `${item.name} ${item.slug || ""}`,
-    );
-    const packageItem = findBest(
-      result.entities.packageName,
-      packages,
-      (item) => `${item.name} ${item.slug || ""}`,
-    );
-    const doctor = findBest(
-      result.entities.doctorName,
-      doctors,
-      (item) =>
-        `${item.title || ""} ${item.user.fullName} ${item.specialization || ""}`,
-    );
+    const department = findByName(result.entities.departmentName, departments, (item) => item.name);
+    const packageItem = findByName(result.entities.packageName, packages, (item) => item.name);
+    const doctor = findByName(result.entities.doctorName, doctors, (item) => item.user.fullName);
 
     // Chỉ đưa ID vào draft sau khi khớp database; không tin trực tiếp tên từ AI.
     const patch: Partial<ChatBookingDraft> = {

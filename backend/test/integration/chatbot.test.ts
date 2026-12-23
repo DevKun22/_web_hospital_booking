@@ -269,3 +269,15 @@ test("xin nút: có thì đưa đúng nút, thông tin riêng thì mời đăng 
   const missing = await ask("cho tôi nút gọi video");
   assert.match(missing.body.data.reply, /không tìm thấy/);
 });
+
+test("gợi ý khoa phải có căn cứ trong dữ liệu; không có thì nói thẳng, không chọn khoa gần giống", async () => {
+  await prisma.department.update({ where: { id: fixture.department.id }, data: { symptomKeywords: ["đau lưng"] } });
+  KnowledgeService.invalidate();
+  ChatbotContextService.invalidate();
+  const matched = await ask("tôi đau lưng khi cúi");
+  assert.equal(matched.body.data.intent, "SYMPTOM_TRIAGE");
+  assert.match(matched.body.data.reply, /"đau lưng"/);
+  assert.equal(matched.body.data.sources[0].type, "DEPARTMENT");
+  const unmatched = await ask("tôi bị đau dạ dày");
+  assert.ok(!(unmatched.body.data.sources ?? []).some((item: { type: string }) => item.type === "DEPARTMENT"));
+});

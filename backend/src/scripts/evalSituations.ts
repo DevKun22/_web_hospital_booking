@@ -1,3 +1,4 @@
+import { matchSymptoms, type DepartmentScope } from "../services/chatbot/language/symptoms.js";
 import { decide, understand } from "../services/chatbot/language/understand.js";
 
 // Chấm bộ hiểu câu (chưa dùng AI) theo từng nhóm tình huống; dùng chung cho lệnh đo chỉ số và test tự động.
@@ -64,3 +65,18 @@ export const scoreSituation = (situation: Situation): SituationScore => {
   }
   return score;
 };
+
+export type SymptomSet = {
+  departments: DepartmentScope[];
+  groups: { name: string; cases: { message: string; department: string | null }[] }[];
+};
+
+/** Chọn khoa theo triệu chứng khi chưa có AI: đúng khoa có căn cứ, hoặc không chọn khoa nào khi không có căn cứ. */
+export const scoreSymptoms = ({ departments, groups }: SymptomSet) =>
+  groups.map(({ name, cases }) => {
+    const errors = cases.flatMap(({ message, department }) => {
+      const actual = matchSymptoms(departments, message)?.department.name ?? null;
+      return actual === department ? [] : [`${message} → ${actual ?? "không rõ"} (đúng: ${department ?? "không rõ"})`];
+    });
+    return { name, total: cases.length, correct: cases.length - errors.length, errors };
+  });

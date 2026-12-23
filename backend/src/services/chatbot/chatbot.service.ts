@@ -28,6 +28,7 @@ import {
   screenNotFoundOutput,
   screenOutput,
 } from "./flows/system.replies.js";
+import { matchSymptoms } from "./language/symptoms.js";
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
@@ -226,7 +227,15 @@ class ChatbotService {
       aiUnavailable = true;
     }
     if (aiUnavailable && !operation) {
-      // AI không dùng được: làm theo kết quả hiểu câu bằng từ điển, dù chưa thật chắc.
+      // AI không dùng được: triệu chứng có trong phạm vi khám của một khoa thì vẫn gợi ý được.
+      const symptomMatch = rule ? null : matchSymptoms(await ChatbotContextService.getDepartments(), input.message);
+      if (symptomMatch?.evidence.length) {
+        nlu.operation = "SEARCH_DEPARTMENT";
+        nlu.entities.symptoms = symptomMatch.evidence;
+        nlu.confidence = 0.6;
+        operationSource = "HEURISTIC";
+      }
+      // Còn lại làm theo kết quả hiểu câu bằng từ điển, dù chưa thật chắc.
       if (rule) {
         nlu.entities.accountTopics = ruleTopics;
         nlu.operation = rule.operation;
@@ -379,10 +388,13 @@ class ChatbotService {
     let draft = input.draft;
     const fromAction = input.operationSource === "ACTION";
     const wantsTriage = !fromAction && input.nlu.operation === "SEARCH_DEPARTMENT" && Boolean(draft.symptoms?.length);
-    const triage = wantsTriage ? await TriageFlow.recommend(draft) : null;
-    if (triage && !draft.departmentId) {
-      draft = ChatbotDraftReducer.reduce(draft, { departmentId: triage.departmentId, departmentSlug: triage.departmentSlug || undefined }, { clearFields: [] });
-    } else if (triage && triage.matched && draft.departmentId !== triage.departmentId && !input.nlu.entities.departmentName) {
+    // Triệu chứng của lượt này; lượt chỉ bổ sung chi tiết ("3 ngày rồi") thì dùng triệu chứng đã kể trước đó.
+    const symptoms = input.nlu.entities.symptoms.length ? input.nlu.entities.symptoms : (draft.symptoms ?? []);
+    const recommended = wantsTriage ? await TriageFlow.recommend(input.input.message, symptoms) : null;
+    // Người dùng tự gọi tên một khoa khác thì theo khoa đó, không gắn lời gợi ý của khoa này vào.
+    const choseOther = Boolean(input.nlu.entities.departmentName && draft.departmentId && draft.departmentId !== recommended?.departmentId);
+    const triage = choseOther ? null : recommended;
+    if (triage && draft.departmentId !== triage.departmentId) {
       draft = ChatbotDraftReducer.reduce(draft, { departmentId: triage.departmentId, departmentSlug: triage.departmentSlug || undefined }, { clearFields: [] });
     }
 
@@ -400,11 +412,14 @@ class ChatbotService {
     if (!output) return null;
     output.draft = { ...output.draft, focus: undefined };
 
-    const aiPhrased = intent === "SYMPTOM_TRIAGE" && !fromAction && !input.aiUnavailable;
-    if (aiPhrased && triage && output.intent === "SYMPTOM_TRIAGE" && output.state === "SUGGESTING_DEPARTMENT") {
+    const suggested = triage && output.intent === "SYMPTOM_TRIAGE" && output.state === "SUGGESTING_DEPARTMENT" ? triage : null;
+    if (suggested) output.sources = [await TriageFlow.sourceOf(suggested)];
+    // Không có căn cứ thì dùng câu soạn sẵn, không để AI diễn đạt thành một lời khẳng định.
+    const aiPhrased = intent === "SYMPTOM_TRIAGE" && !fromAction && !input.aiUnavailable && suggested?.matched !== false;
+    if (aiPhrased && suggested) {
       const startedAt = Date.now();
       const fallbackReply = output.reply;
-      output.reply = await TriageFlow.composeReply({ userMessage: input.input.message, nlu: input.nlu, recommendation: triage, fallbackReply, model: input.model });
+      output.reply = await TriageFlow.composeReply({ userMessage: input.input.message, nlu: input.nlu, recommendation: suggested, fallbackReply, model: input.model });
       input.trace.aiCalls.push({ purpose: "TRIAGE_REPLY", ok: output.reply !== fallbackReply, ms: Date.now() - startedAt });
     }
     return { output, source: aiPhrased ? "AI" : "SYSTEM" };

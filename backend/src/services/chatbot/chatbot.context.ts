@@ -151,7 +151,7 @@ class ChatbotContextService {
     };
   }
 
-  private async getDepartments() {
+  async getDepartments() {
     return loadCached("departments", () =>
       prisma.department.findMany({
         where: {

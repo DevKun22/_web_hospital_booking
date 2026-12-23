@@ -28,7 +28,7 @@ export type Understanding = {
 };
 
 /** Từ khác nhau chỉ ở dấu nên phải đổi trước khi bỏ dấu ("đợi" khác "đổi"). */
-const SYNONYMS: Record<string, string> = { đợi: "chờ" };
+const SYNONYMS: Record<string, string> = { đợi: "chờ", trờ: "chờ", đả: "đã" };
 /** Câu gõ không dấu: "doi" đứng trước các từ này là "đợi", không phải "đổi". */
 const WAIT_BEFORE = new Set(["hoan", "cap", "thanh", "kham"]);
 

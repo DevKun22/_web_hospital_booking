@@ -33,7 +33,7 @@ export const SUBJECTS = {
     phrases: ["lịch hẹn", "lịch khám", "cuộc hẹn", "lịch đã đặt"],
     statuses: {
       UPCOMING: { label: "Sắp tới", phrases: ["sắp tới", "sắp đến", "chưa khám", "chờ khám"] },
-      DONE: { label: "Đã khám", phrases: ["đã khám", "hoàn thành", "khám xong"] },
+      DONE: { label: "Đã khám", phrases: ["đã khám", "hoàn thành", "đã hoàn thành", "khám xong"] },
       CANCELLED,
     },
     screen: { kind: "appointment", web: "/tai-khoan/lich-hen", app: "/appointments" },
@@ -49,7 +49,7 @@ export const SUBJECTS = {
         label: "Chờ trả",
         phrases: ["chưa trả", "chưa thanh toán", "chưa đóng", "chờ trả", "chờ thanh toán", "còn nợ", "phải trả", "thanh toán chưa"],
       },
-      PAID: { label: "Đã thanh toán", phrases: ["đã trả", "đã thanh toán", "đã đóng"] },
+      PAID: { label: "Đã thanh toán", phrases: ["đã trả", "đã thanh toán", "đã đóng", "trả rồi", "đóng rồi", "đóng tiền rồi", "thanh toán rồi"] },
       REFUND_PENDING: { label: "Chờ hoàn", phrases: ["chờ hoàn", "chờ hoàn tiền", "được hoàn", "được hoàn tiền", "hoàn tiền", "hoàn lại", "tiền hoàn"] },
       REFUNDED: { label: "Đã hoàn", phrases: ["đã hoàn", "đã hoàn tiền"] },
       CANCELLED,
@@ -64,7 +64,7 @@ export const SUBJECTS = {
     phrases: ["đơn thuốc", "toa thuốc", "thuốc bác sĩ kê", "thuốc bác sĩ cho"],
     statuses: {
       WAITING: { label: "Chờ cấp", phrases: ["chưa cấp", "chưa lấy", "chưa nhận", "chờ cấp", "chờ lấy", "chờ nhận"] },
-      DISPENSED: { label: "Đã cấp", phrases: ["đã cấp", "đã lấy", "đã nhận"] },
+      DISPENSED: { label: "Đã cấp", phrases: ["đã cấp", "đã lấy", "đã nhận", "cấp rồi", "lấy rồi", "nhận rồi"] },
     },
     screen: { kind: "prescription", web: "/tai-khoan/ho-so-suc-khoe", app: "/prescriptions" },
     signIn: true,
@@ -73,7 +73,7 @@ export const SUBJECTS = {
     title: "Kết quả khám",
     group: "ACCOUNT",
     description: "phiếu khám, kết quả khám, xét nghiệm của chính người hỏi đã có chưa, xem ở đâu",
-    phrases: ["kết quả", "kết quả khám", "kết quả xét nghiệm", "phiếu khám", "hồ sơ khám"],
+    phrases: ["kết quả", "kết quả khám", "kết quả xét nghiệm", "phiếu khám", "hồ sơ khám", "bệnh án"],
     screen: { kind: "medical_record", web: "/tai-khoan/ho-so-suc-khoe", app: "/medical-records" },
     signIn: true,
   },
@@ -135,7 +135,7 @@ export const SUBJECTS = {
     title: "Hỗ trợ",
     group: "PAGE",
     description: "liên hệ nhân viên hỗ trợ",
-    phrases: ["liên hệ", "nhân viên hỗ trợ", "trang hỗ trợ", "gặp nhân viên", "tổng đài"],
+    phrases: ["liên hệ", "hỗ trợ", "nhân viên hỗ trợ", "trang hỗ trợ", "gặp nhân viên", "tổng đài"],
     screen: { kind: "support", web: "/ho-tro", app: "/support" },
   },
   PROFILE: {
@@ -207,9 +207,9 @@ const APPOINTMENT_NOUNS = ["lịch", "lịch hẹn", "lịch khám", "cuộc h�
 
 /** Câu dành cho chính trợ lý. "làm lại xét nghiệm" còn chữ khác nên không thành yêu cầu làm lại (xem understand.ts). */
 const TALK = {
-  GREETING: ["xin chào", "chào", "chào bác sĩ", "hello", "hi", "alo", "hey", "ê"],
+  GREETING: ["xin chào", "chào", "chào bác sĩ", "chào buổi sáng", "chào buổi chiều", "chào buổi tối", "hello", "hi", "alo", "hey", "ê"],
   ABILITY: [
-    "làm được gì", "làm được những gì", "giúp được gì", "giúp được những gì", "hỗ trợ gì", "hỗ trợ được gì", "hỗ trợ được những gì", "có thể giúp gì", "có chức năng gì", "chức năng gì",
+    "làm được gì", "làm được những gì", "giúp được gì", "giúp được những gì", "hỗ trợ gì", "hỗ trợ được gì", "hỗ trợ được những gì", "có thể giúp gì", "có chức năng gì", "chức năng gì", "có thể làm gì", "có thể làm những gì", "là ai",
   ],
   RESET: ["làm lại", "làm lại từ đầu", "bắt đầu lại", "bắt đầu lại từ đầu", "xóa hết", "xóa hết lựa chọn", "xóa lựa chọn", "đặt lại", "đặt lại từ đầu", "hủy lựa chọn", "chọn lại", "chọn lại từ đầu"],
 } as const;
@@ -217,11 +217,14 @@ export type Talk = keyof typeof TALK;
 
 const PERIODS = { TODAY: ["hôm nay"], YESTERDAY: ["hôm qua"], THIS_WEEK: ["tuần này"], THIS_MONTH: ["tháng này"], LAST_MONTH: ["tháng trước"] } as const;
 export type Period = keyof typeof PERIODS;
+export const PERIOD_KEYS = Object.keys(PERIODS) as Period[];
 
 /** Dấu hiệu đang hỏi quy định, cách làm, giá chung hoặc báo lỗi: không tra tài khoản, không đưa nút thay câu trả lời. */
 const GENERAL = [
   "bao lâu", "trước mấy", "được không", "có được", "có thể", "thế nào", "như thế nào", "ra sao", "tính sao", "quy định", "chính sách", "cách", "cách nào", "bằng gì", "gồm gì",
-  "gồm những gì", "trước khi", "giá bao nhiêu", "mất phí", "tại sao", "vì sao", "bị lỗi", "lỗi", "quên", "nếu",
+  "gồm những gì", "trước khi", "giá bao nhiêu", "mất phí", "mất tiền", "mấy lần", "tối đa", "tại sao", "vì sao", "bị lỗi", "lỗi", "quên", "nếu",
+  // Nhờ kê đơn hoặc hỏi dữ liệu của người không thuộc tài khoản: không phải tra cứu của chính mình.
+  "kê đơn", "kê đơn thuốc", "kê thuốc", "người khác",
 ];
 
 const RELATIVE = ["người thân", "con tôi", "con mình", "con em", "của con", "của bố", "của ba", "của mẹ", "của vợ", "của chồng", "của ông", "của bà"];

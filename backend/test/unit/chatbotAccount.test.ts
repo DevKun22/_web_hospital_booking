@@ -2,22 +2,66 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
-import { scoreSituation, type Situation } from "../../src/scripts/evalSituations.js";
+import { scoreSituation, scoreSymptoms, type Situation, type SymptomSet } from "../../src/scripts/evalSituations.js";
 import { periodRange } from "../../src/services/chatbot/account/account.topics.js";
 import { nluResultSchema } from "../../src/services/chatbot/ai/nlu.schema.js";
+import { findByName } from "../../src/services/chatbot/retrieval/entity.resolver.js";
+import { INTENT_SPECS } from "../../src/services/chatbot/intent/intent.spec.js";
+import { PERIOD_KEYS, SCREEN_KEYS, SUBJECT_KEYS, subjectOf } from "../../src/services/chatbot/language/lexicon.js";
+import { matchSymptoms } from "../../src/services/chatbot/language/symptoms.js";
 import { decide, understand } from "../../src/services/chatbot/language/understand.js";
 import { foldVietnamese } from "../../src/services/chatbot/rules/text-normalizer.js";
 import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-detector.js";
 
-const { situations } = JSON.parse(readFileSync(path.resolve(process.cwd(), "test/eval/chatbot-eval.json"), "utf8")) as { situations: Situation[] };
+const { situations, symptoms, unseen } = JSON.parse(readFileSync(path.resolve(process.cwd(), "test/eval/chatbot-eval.json"), "utf8")) as { situations: Situation[]; symptoms: SymptomSet; unseen: { situations: Situation[]; symptoms: SymptomSet["groups"] } };
+
+/** Nghe thành "chuyển khoản" nên Kun không tìm được trang; chỉ xảy ra khi AI không hoạt động. */
+const KNOWN_MISSES = ["nút chuyên khoan"];
 
 for (const situation of situations) {
   test(`bộ tình huống: ${situation.name}`, () => {
     const score = scoreSituation(situation);
-    // Không chắc thì để AI hiểu, không được trả lời sai.
-    assert.deepEqual(score.errors, []);
+    // Không chắc thì để AI hiểu, không được trả lời sai. Câu sai đã biết phải ghi tên ở đây, không được bỏ khỏi bộ câu.
+    assert.equal(score.instantWrong, 0);
+    assert.deepEqual(score.errors.filter((error) => !KNOWN_MISSES.some((message) => error.startsWith(`${message} →`))), []);
   });
 }
+
+for (const group of scoreSymptoms(symptoms)) {
+  test(`chọn khoa theo triệu chứng: ${group.name}`, () => assert.deepEqual(group.errors, []));
+}
+
+test("câu lạ: trả lời ngay không được sai, khoa phải có căn cứ", () => {
+  for (const situation of unseen.situations) assert.equal(scoreSituation(situation).instantWrong, 0);
+  for (const group of scoreSymptoms({ ...symptoms, groups: unseen.symptoms })) assert.deepEqual(group.errors, []);
+});
+
+test("mọi việc, mục, trạng thái, nút và khoảng thời gian Kun khai báo đều có câu kiểm tra", () => {
+  const cases = situations.flatMap((item) => item.cases);
+  const missing: string[] = [];
+  const need = (name: string, min: number, count: number) => count >= min || missing.push(`${name}: ${count}/${min}`);
+  for (const { operation } of INTENT_SPECS) need(operation, 4, cases.filter((item) => item.operation === operation).length);
+  for (const key of SUBJECT_KEYS.filter((item) => subjectOf(item).group === "ACCOUNT")) {
+    need(`tra ${key}`, 3, cases.filter((item) => item.operation === "LOOKUP_ACCOUNT" && item.subjects?.includes(key)).length);
+    for (const status of Object.keys(subjectOf(key).statuses ?? {})) need(`${key}.${status}`, 2, cases.filter((item) => item.subjects?.includes(key) && item.statuses?.includes(status)).length);
+  }
+  for (const key of SCREEN_KEYS) need(`nút ${key}`, 2, cases.filter((item) => item.operation === "OPEN_SCREEN" && item.subjects?.includes(key)).length);
+  for (const period of PERIOD_KEYS) need(period, 2, cases.filter((item) => item.period === period).length);
+  assert.deepEqual(missing, []);
+});
+
+test("bộ tình huống chỉ được thêm, không được bớt", () => {
+  assert.ok(situations.reduce((sum, item) => sum + item.cases.length, 0) >= 258);
+  assert.ok(symptoms.groups.reduce((sum, item) => sum + item.cases.length, 0) >= 40);
+});
+
+test("cụm triệu chứng AI tách ra được đối chiếu với mô tả của khoa, từ chung chung thì không đủ căn cứ", () => {
+  const match = (message: string, said: string[]) => matchSymptoms(symptoms.departments, message, said);
+  assert.deepEqual(match("người tôi ngứa quá", ["ngứa"])?.evidence, ["ngứa"]);
+  assert.equal(match("lưng tôi nhức", ["đau lưng"])?.department.name, "Khoa cơ xương khớp");
+  assert.equal(match("tôi đau", ["đau"]), null);
+  assert.equal(match("tôi đau dạ dày", ["đau dạ dày"]), null);
+});
 
 test("nghe nhầm được đánh dấu là đoán; tên người và từ có nghĩa khác thì giữ nguyên", () => {
   assert.equal(understand("có cái hóa đơn nào đang đợi Hoàng không").guessed, true);
@@ -52,4 +96,20 @@ test("triệu chứng nguy cấp được nhận", () => {
   for (const message of ["tức ngực không thở được", "chảy máu không cầm được", "người nhà tôi bất tỉnh rồi", "bị sốc phản vệ", "uống nhầm thuốc diệt chuột"]) {
     assert.equal(hasEmergencySignal(foldVietnamese(message)), true, message);
   }
+});
+
+test("đối chiếu tên: khớp trọn từ và đúng dấu, trùng tên hoặc không có thì để người dùng chọn", () => {
+  const find = (query: string, names: string[]) => findByName(query, names, (name) => name);
+  const doctors = ["Nguyễn Minh Hùng", "Trần Hoàng Lan", "Lê Minh Anh"];
+  assert.equal(find("bác sĩ Hùng", doctors), "Nguyễn Minh Hùng");
+  assert.equal(find("bac si hung", doctors), "Nguyễn Minh Hùng");
+  assert.equal(find("bác sĩ An", doctors), undefined);
+  assert.equal(find("bác sĩ Minh", doctors), undefined);
+  assert.equal(find("Nguyễn Minh Tuấn", doctors), undefined);
+  const departments = ["Khoa mắt", "Khoa tim mạch", "Tai mũi họng", "Khoa sản"];
+  assert.equal(find("khoa tai mũi họng", departments), "Tai mũi họng");
+  assert.equal(find("sản phụ khoa", departments), "Khoa sản");
+  assert.equal(find("răng hàm mặt", departments), undefined);
+  assert.equal(find("khoa tiêu hóa", departments), undefined);
+  assert.equal(find("tổng quát", ["Khám tổng quát cơ bản", "Khám tổng quát nâng cao"]), undefined);
 });

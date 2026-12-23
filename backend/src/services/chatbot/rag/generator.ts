@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { foldVietnamese } from "../rules/text-normalizer.js";
 import geminiAdapter from "../ai/gemini.adapter.js";
 import { stripArticleImages } from "../../../utils/articleImages.js";
 import type { GenerateReplyInput } from "../ai/ai.adapter.js";
@@ -108,8 +109,15 @@ const EXTRACTIVE_MIN_COVERAGE = 0.7;
 const EXTRACTIVE_MIN_SIMILARITY = 0.75;
 
 /** Đường lùi khi AI không dùng được: trả nguyên văn đoạn khớp nhất (câu trả lời của FAQ, hoặc nội dung đoạn). */
-export const extractiveAnswer = (chunks: RetrievedChunk[]): GroundedAnswer | null => {
-  const top = chunks[0];
+/** Câu hỏi có gọi tên khoa này không ("Khoa mắt khám gì"): chỉ khi đó mới trích nội dung của khoa làm câu trả lời. */
+const namesDepartment = (question: string, title: string) => {
+  const asked = ` ${foldVietnamese(question)} `;
+  return asked.includes(` ${foldVietnamese(title).replace(/^khoa\s+/, "")} `);
+};
+
+export const extractiveAnswer = (chunks: RetrievedChunk[], question?: string): GroundedAnswer | null => {
+  // Không có AI thì không lấy nội dung một khoa chỉ vì "gần giống": gợi ý khoa phải qua đối chiếu triệu chứng.
+  const top = chunks.find((item) => question === undefined || item.chunk.sourceType !== "DEPARTMENT" || namesDepartment(question, item.chunk.title));
   if (!top || (top.coverage < EXTRACTIVE_MIN_COVERAGE && (top.similarity ?? 0) < EXTRACTIVE_MIN_SIMILARITY)) return null;
   const answerMatch = top.chunk.content.match(/Trả lời:\s*([\s\S]+)$/);
   const text = (answerMatch ? answerMatch[1] : top.chunk.content).replace(/\s*\n\s*/g, " ").trim();
@@ -131,7 +139,7 @@ Quy tắc bắt buộc:
 - Không tạo thêm chuyên khoa, bác sĩ, giá hay lịch ngoài VERIFIED_DATA.
 - Không nhắc JSON, database, điểm số, từ khóa hay mô hình AI.
 - Giọng bình tĩnh, ấm áp, tôn trọng. Viết tối đa 3 câu, không dùng danh sách hay Markdown.
-- Nếu matched=true, dùng đúng tên chuyên khoa và nói đây là gợi ý để thăm khám ban đầu.
+- Nếu matched=true, dùng đúng tên chuyên khoa, nói đây là gợi ý để thăm khám ban đầu và nêu triệu chứng trong evidence làm lý do; evidence trống thì lý do là người được khám là trẻ em.
 - Nếu fallback=true, nói rõ chưa đủ dữ liệu để gợi ý chuyên khoa cụ thể và đây là nơi đánh giá ban đầu.
 - Kết thúc bằng lưu ý đây là gợi ý định hướng, không thay thế chẩn đoán của bác sĩ.
 - Chỉ trả JSON hợp lệ: {"reply":"..."}.
