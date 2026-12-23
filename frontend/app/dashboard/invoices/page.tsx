@@ -27,6 +27,7 @@ import {
   PrintableInvoice,
 } from "@/components/dashboard/printable-documents";
 import { apiRequest } from "@/lib/api";
+import { useOpenFromLink } from "@/lib/use-open-from-link";
 import { useAuth } from "@/lib/auth";
 import {
   useDashboardInvoice,
@@ -170,6 +171,8 @@ export default function InvoicesPage() {
     setSelected(invoice);
     resetActionState();
   };
+
+  useOpenFromLink<Invoice>("/dashboard/invoices", openDetail, setError);
 
   const closePane = () => {
     setSelected(null);

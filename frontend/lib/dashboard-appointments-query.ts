@@ -16,6 +16,7 @@ export type DashboardAppointmentFilters = {
   billingState?: "PENDING_INVOICE" | "HAS_INVOICE";
   /** ACTIVE: chỉ lịch còn việc phải làm, máy chủ xếp theo mức ưu tiên. */
   view?: "ACTIVE";
+  sort?: "created";
   page?: number;
   limit?: number;
 };

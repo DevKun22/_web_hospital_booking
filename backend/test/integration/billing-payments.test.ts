@@ -1608,12 +1608,37 @@ test("the active queue lists unfinished visits by priority and leaves finished o
   const staffCookie = await authCookie(staff.id, "STAFF");
   const confirmed = await createStoredAppointment({ status: "CONFIRMED", bookingCode: "BK-Q-CONFIRMED", phone: "0944000081", timeSlotId: fixture.slotOne.id });
   const checkedIn = await createStoredAppointment({ status: "CHECKED_IN", bookingCode: "BK-Q-CHECKEDIN", phone: "0944000082", timeSlotId: fixture.slotTwo.id });
+  // Người đã đến chỉ có trong ngày khám: đặt hai lịch vào hôm nay.
+  const { getVietnamToday } = await import("../../src/utils/time.js");
+  const today = getVietnamToday();
+  await prisma.appointment.updateMany({ where: { id: { in: [confirmed.id, checkedIn.id] } }, data: { appointmentDate: today } });
   const queue = await http.request("/api/v1/dashboard/appointments?view=ACTIVE", { headers: dashboardHeaders(staffCookie) });
   assert.equal(queue.status, 200);
   const codes = (queue.body.data.items as { bookingCode: string }[]).map((item) => item.bookingCode);
   // Người đã đến chờ đứng trước lịch mới xác nhận, bất kể giờ khám.
   assert.deepEqual(codes, [checkedIn.bookingCode, confirmed.bookingCode]);
   assert.equal(queue.body.data.pagination.total, 2);
+
+  // Ngày khác: hôm nay đứng trước, rồi quá hạn, rồi sắp tới; phân trang cắt đúng qua ranh giới các nhóm.
+  const day = (offset: number) => new Date(today.getTime() + offset * 86_400_000);
+  const move = (id: string, offset: number) => prisma.appointment.update({ where: { id }, data: { appointmentDate: day(offset) } });
+  const codesOf = async (query: string) => {
+    const response = await http.request(`/api/v1/dashboard/appointments?${query}`, { headers: dashboardHeaders(staffCookie) });
+    assert.equal(response.status, 200);
+    return (response.body.data.items as { bookingCode: string }[]).map((item) => item.bookingCode);
+  };
+  await move(checkedIn.id, 3);
+  assert.deepEqual(await codesOf("view=ACTIVE"), [confirmed.bookingCode, checkedIn.bookingCode]);
+  assert.deepEqual(await codesOf("view=ACTIVE&limit=1&page=2"), [checkedIn.bookingCode]);
+  await move(checkedIn.id, -3);
+  assert.deepEqual(await codesOf("view=ACTIVE"), [confirmed.bookingCode, checkedIn.bookingCode]);
+  // Không lọc ngày: hôm nay, ngày tới, rồi ngày đã qua.
+  assert.deepEqual(await codesOf(""), [confirmed.bookingCode, checkedIn.bookingCode]);
+  await move(checkedIn.id, 3);
+  assert.deepEqual(await codesOf(""), [confirmed.bookingCode, checkedIn.bookingCode]);
+  // "Mới đặt": theo giờ đặt, không theo ngày khám.
+  assert.deepEqual(await codesOf("sort=created"), [checkedIn.bookingCode, confirmed.bookingCode]);
+  await move(checkedIn.id, 0);
 
   // Lịch đã xong rời khỏi hàng đợi.
   await prisma.appointment.update({ where: { id: confirmed.id }, data: { status: "COMPLETED" } });

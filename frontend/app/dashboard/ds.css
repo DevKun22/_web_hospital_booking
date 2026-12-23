@@ -365,6 +365,7 @@
 }
 .ds .ds-table td { padding: 15px 16px; border-bottom: 1px solid var(--ds-line); vertical-align: middle; }
 .ds .ds-table tbody tr:last-child td { border-bottom: 0; }
+.ds .ds-table tbody tr.ds-table__group th { position: static; text-align: left; font-size: 12px; font-weight: 600; color: var(--ds-muted); background: var(--ds-sunken); padding: 8px 16px; }
 .ds .ds-table tbody tr[data-clickable="true"] { cursor: pointer; }
 .ds .ds-table tbody tr[data-clickable="true"]:hover td { background: var(--ds-sunken); }
 .ds .ds-table tbody tr[aria-selected="true"] td { background: var(--ds-accent-soft); }
