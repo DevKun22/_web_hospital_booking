@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -17,6 +18,11 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(
 class AuthController extends Notifier<AuthState> {
   StreamSubscription<void>? _sessionSubscription;
   bool _logoutInFlight = false;
+  Timer? _restoreRetry;
+  int _restoreAttempt = 0;
+
+  /// Khoảng chờ trước mỗi lần tự khôi phục lại khi máy chủ bận hoặc báo quá nhanh.
+  static const _restoreBackoff = [5, 15, 30];
 
   @override
   AuthState build() {
@@ -33,22 +39,39 @@ class AuthController extends Notifier<AuthState> {
       );
     });
     ref.onDispose(() => _sessionSubscription?.cancel());
+    ref.onDispose(() => _restoreRetry?.cancel());
+    // Mạng trở lại khi đang chờ khôi phục phiên: tự khôi phục, không bắt người khám bấm.
+    ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
+      if (state.status == AuthStatus.offline ||
+          state.status == AuthStatus.offlineBrowsing) {
+        unawaited(bootstrapSession());
+      }
+    });
     Future<void>.microtask(bootstrapSession);
     return const AuthState.bootstrapping();
   }
 
   Future<void> bootstrapSession() async {
+    _restoreRetry?.cancel();
+    final browsing = state.status == AuthStatus.offlineBrowsing;
     state = const AuthState.bootstrapping();
     try {
       final session = await ref.read(authRepositoryProvider).restoreSession();
+      _restoreAttempt = 0;
       state = session == null
           ? const AuthState.unauthenticated()
           : AuthState(status: AuthStatus.authenticated, user: session.user);
     } on ApiException catch (error) {
-      if (error.kind == ApiErrorKind.network ||
+      // Mất mạng, máy chủ bận hay báo quá nhanh đều không phải là đăng xuất: giữ phiên và thử lại sau.
+      final busy =
+          error.kind == ApiErrorKind.rateLimited ||
+          error.kind == ApiErrorKind.server;
+      if (busy ||
+          error.kind == ApiErrorKind.network ||
           error.kind == ApiErrorKind.timeout) {
+        if (busy) _scheduleRestore(error.retryAfterSeconds);
         state = AuthState(
-          status: AuthStatus.offline,
+          status: browsing ? AuthStatus.offlineBrowsing : AuthStatus.offline,
           error: error,
           errorOrigin: AuthErrorOrigin.sessionRestore,
         );
@@ -59,6 +82,16 @@ class AuthController extends Notifier<AuthState> {
         );
       }
     }
+  }
+
+  void _scheduleRestore(int? retryAfterSeconds) {
+    if (_restoreAttempt >= _restoreBackoff.length) return;
+    final backoff = _restoreBackoff[_restoreAttempt++];
+    final seconds = retryAfterSeconds ?? backoff;
+    _restoreRetry = Timer(
+      Duration(seconds: seconds),
+      () => unawaited(bootstrapSession()),
+    );
   }
 
   void continueOffline() {

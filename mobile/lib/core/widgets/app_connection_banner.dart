@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_status.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -20,6 +21,9 @@ class AppConnectionOverlay extends ConsumerStatefulWidget {
 
 class _AppConnectionOverlayState extends ConsumerState<AppConnectionOverlay>
     with WidgetsBindingObserver {
+  /// Đang hiện dòng "Đã kết nối lại" trong vài giây.
+  Timer? _restored;
+
   @override
   void initState() {
     super.initState();
@@ -28,6 +32,7 @@ class _AppConnectionOverlayState extends ConsumerState<AppConnectionOverlay>
 
   @override
   void dispose() {
+    _restored?.cancel();
     WidgetsBinding.instance.removeObserver(this);
     super.dispose();
   }
@@ -44,6 +49,14 @@ class _AppConnectionOverlayState extends ConsumerState<AppConnectionOverlay>
   @override
   Widget build(BuildContext context) {
     final online = ref.watch(connectionStatusProvider.select((s) => s.online));
+    ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
+      _restored?.cancel();
+      setState(() {
+        _restored = Timer(const Duration(seconds: 3), () {
+          setState(() => _restored = null);
+        });
+      });
+    });
     return Stack(
       children: [
         Positioned.fill(child: widget.child),
@@ -65,7 +78,9 @@ class _AppConnectionOverlayState extends ConsumerState<AppConnectionOverlay>
                   child: child,
                 ),
               ),
-              child: online
+              child: online && _restored != null
+                  ? const _RestoredPill(key: ValueKey('connection-restored'))
+                  : online
                   ? const SizedBox.shrink(key: ValueKey('connection-online'))
                   : _ConnectionPill(
                       key: const ValueKey('connection-offline'),
@@ -77,6 +92,39 @@ class _AppConnectionOverlayState extends ConsumerState<AppConnectionOverlay>
           ),
         ),
       ],
+    );
+  }
+}
+
+class _RestoredPill extends StatelessWidget {
+  const _RestoredPill({super.key});
+
+  @override
+  Widget build(BuildContext context) {
+    final (:foreground, :background) = AppStatusTone.success.colorsOf(context);
+    return Padding(
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Material(
+        color: background,
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: Row(
+            children: [
+              Icon(Icons.wifi_outlined, color: foreground),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Text(
+                  'Đã kết nối lại.',
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodyMedium?.copyWith(color: foreground),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
 }
