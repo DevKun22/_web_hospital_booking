@@ -7,6 +7,7 @@ import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_con
 import 'package:hospital_booking_mobile/features/chatbot/data/chatbot_repository.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/chatbot_screen.dart';
+import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_voice.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_results.dart';
 
 class _ScreenChatbotRepository extends ChatbotRepository {
@@ -71,7 +72,70 @@ class _RecordingChatbotRepository extends _ScreenChatbotRepository {
   }
 }
 
+class _FakeVoice implements KunVoice {
+  final spoken = <String>[];
+
+  @override
+  Future<bool> canSpeak() async => true;
+
+  @override
+  Future<bool> listen({
+    required void Function(String text) onText,
+    required void Function() onDone,
+  }) async {
+    onText('tôi còn phải trả gì');
+    onDone();
+    return true;
+  }
+
+  @override
+  Future<void> stopListening() async {}
+
+  @override
+  Future<void> speak(String text, {required void Function() onDone}) async =>
+      spoken.add(text);
+
+  @override
+  Future<void> stopSpeaking() async {}
+}
+
 void main() {
+  testWidgets('nói chỉ điền ô nhập; bấm Nghe mới đọc câu trả lời', (
+    tester,
+  ) async {
+    final voice = _FakeVoice();
+    final repository = _RecordingChatbotRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          fakeAuthOverride,
+          chatbotVoiceProvider.overrideWithValue(voice),
+          chatbotRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(home: ChatbotScreen(initialPrompt: ' ')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final before = repository.sent.length;
+
+    await tester.enterText(find.byType(TextField), '');
+    await tester.pump();
+    await tester.tap(find.byTooltip('Nói để nhập'));
+    await tester.pumpAndSettle();
+
+    expect(
+      find.widgetWithText(TextField, 'tôi còn phải trả gì'),
+      findsOneWidget,
+    );
+    expect(repository.sent.length, before);
+    expect(voice.spoken, isEmpty);
+
+    await tester.tap(find.byKey(const Key('chatbot-speak-welcome')).first);
+    await tester.pump();
+    expect(voice.spoken, hasLength(1));
+    expect(find.text('Dừng'), findsOneWidget);
+  });
+
   testWidgets('thẻ tài khoản bấm được và có nút xem tất cả', (tester) async {
     final opened = <ChatbotAction>[];
     await tester.pumpWidget(
@@ -232,6 +296,7 @@ void main() {
 
     expect(find.text('Đang sẵn sàng hỗ trợ'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Tìm chuyên khoa tim mạch');
+    await tester.pump();
     await tester.tap(find.byTooltip('Gửi tin nhắn'));
     await tester.pumpAndSettle();
 

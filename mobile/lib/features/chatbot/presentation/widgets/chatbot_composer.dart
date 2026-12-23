@@ -79,9 +79,15 @@ class ChatbotComposer extends StatelessWidget {
     required this.onDismissError,
     this.onRetry,
     this.signedIn = false,
+    this.listening = false,
+    this.onMic,
   });
 
   final bool signedIn;
+
+  /// Đang nghe người dùng nói; bấm micro lần nữa để dừng.
+  final bool listening;
+  final VoidCallback? onMic;
   final ChatbotState state;
   final TextEditingController inputController;
   final VoidCallback onSend;
@@ -175,16 +181,38 @@ class ChatbotComposer extends StatelessWidget {
                       hintText:
                           state.availability == ChatbotAvailability.disabled
                           ? 'Trợ lý đang tạm tắt'
+                          : listening
+                          ? 'Đang nghe…'
                           : 'Nhập câu hỏi…',
                     ),
                     onSubmitted: (_) => state.canSend ? onSend() : null,
                   ),
                 ),
                 const SizedBox(width: AppSpacing.xs),
-                IconButton.filled(
-                  tooltip: 'Gửi tin nhắn',
-                  onPressed: state.canSend ? onSend : null,
-                  icon: const Icon(Icons.send_outlined),
+                // Ô còn trống thì là micro, có chữ thì là nút gửi.
+                ValueListenableBuilder(
+                  valueListenable: inputController,
+                  builder: (context, value, _) {
+                    final mic =
+                        onMic != null &&
+                        (listening || value.text.trim().isEmpty);
+                    if (!mic) {
+                      return IconButton.filled(
+                        tooltip: 'Gửi tin nhắn',
+                        onPressed: state.canSend ? onSend : null,
+                        icon: const Icon(Icons.send_outlined),
+                      );
+                    }
+                    return IconButton.filled(
+                      tooltip: listening ? 'Dừng nghe' : 'Nói để nhập',
+                      onPressed: state.canSend ? onMic : null,
+                      icon: Icon(
+                        listening
+                            ? Icons.stop_circle_outlined
+                            : Icons.mic_none_outlined,
+                      ),
+                    );
+                  },
                 ),
               ],
             ),
