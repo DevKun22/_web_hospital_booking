@@ -11,6 +11,8 @@ abstract interface class AppPreferences {
   /// Lần gần nhất người dùng chọn "Để sau" ở gợi ý thiết lập trên trang chủ.
   Future<DateTime?> setupPromptsDismissedAt();
   Future<void> dismissSetupPrompts(DateTime at);
+  Future<int> setupPromptAsks(String step);
+  Future<void> setSetupPromptAsks(String step, int count);
 }
 
 class SharedAppPreferences implements AppPreferences {
@@ -57,6 +59,14 @@ class SharedAppPreferences implements AppPreferences {
     _setupPromptsDismissedKey,
     at.toUtc().toIso8601String(),
   );
+
+  @override
+  Future<int> setupPromptAsks(String step) async =>
+      await _preferences.getInt('setup_prompt_asks_v1_$step') ?? 0;
+
+  @override
+  Future<void> setSetupPromptAsks(String step, int count) =>
+      _preferences.setInt('setup_prompt_asks_v1_$step', count);
 }
 
 class MemoryAppPreferences implements AppPreferences {
@@ -99,4 +109,13 @@ class MemoryAppPreferences implements AppPreferences {
   @override
   Future<void> dismissSetupPrompts(DateTime at) async =>
       setupPromptsDismissed = at;
+
+  final Map<String, int> setupAsks = {};
+
+  @override
+  Future<int> setupPromptAsks(String step) async => setupAsks[step] ?? 0;
+
+  @override
+  Future<void> setSetupPromptAsks(String step, int count) async =>
+      setupAsks[step] = count;
 }
