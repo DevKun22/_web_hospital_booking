@@ -1,5 +1,4 @@
 import { appointmentGroupOf, OPEN_APPOINTMENT_STATUSES } from "../utils/appointmentValidity.js";
-import type { AppointmentStatus } from "../../generated/prisma/enums.js";
 import { prisma } from "../config/prisma.js";
 import { maskEmail } from "../config/otpChannels.js";
 import { AppError } from "../utils/appError.js";
