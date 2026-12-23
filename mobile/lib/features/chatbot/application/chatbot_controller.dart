@@ -82,16 +82,21 @@ class ChatMessage {
   );
 }
 
-/// Gợi ý ban đầu: các tình huống người khám hay gặp, mỗi nút dẫn tới một hướng khác nhau.
-const _starterActions = [
-  ChatbotAction(type: 'VIEW_DEPARTMENTS', label: 'Tìm khoa theo triệu chứng'),
-  ChatbotAction(type: 'VIEW_PACKAGES', label: 'Khám sức khỏe định kỳ'),
+/// Hàng chip phía trên ô nhập: các tình huống người khám hay gặp, mỗi chip dẫn tới một hướng khác nhau.
+const chatbotStarterActions = [
   ChatbotAction(
     type: 'ASK_QUESTION',
-    label: 'Khám cho trẻ em',
+    label: 'Bạn làm được gì?',
+    payload: {'question': 'Bạn làm được gì?'},
+  ),
+  ChatbotAction(type: 'VIEW_DEPARTMENTS', label: 'Tìm khoa'),
+  ChatbotAction(type: 'VIEW_PACKAGES', label: 'Khám định kỳ'),
+  ChatbotAction(
+    type: 'ASK_QUESTION',
+    label: 'Khám trẻ em',
     payload: {'question': 'Khám cho trẻ em thì nên chọn chuyên khoa nào?'},
   ),
-  ChatbotAction(type: 'LOOKUP_APPOINTMENT', label: 'Tra cứu lịch hẹn'),
+  ChatbotAction(type: 'LOOKUP_APPOINTMENT', label: 'Tra cứu lịch'),
 ];
 
 class ChatbotState {
@@ -104,7 +109,6 @@ class ChatbotState {
         source: ChatbotSource.system,
         content:
             'Chào Quý khách, Kun là trợ lý ảo của DevKunCare. Kun giúp tìm chuyên khoa, bác sĩ, gói khám, xem lịch trống và đặt lịch. Quý khách muốn bắt đầu từ đâu?',
-        actions: _starterActions,
       ),
     ],
     this.actions = const [],

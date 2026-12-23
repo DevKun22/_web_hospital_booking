@@ -49,7 +49,7 @@ test("OTP subjects explain their purpose and the email contains no action link",
   const deletion = buildOtpEmailTemplate({ otp: "123456", purpose: "ACCOUNT_DELETION", expiresInSeconds: 90 });
   assert.equal(booking.subject, "Mã xác thực đặt lịch khám");
   // Dòng xem trước đứng riêng, mã không dính liền chữ trong thân thư.
-  assert.match(booking.html, /display:none[^>]*>123456 là mã của bạn, hiệu lực 5 phút\./);
+  assert.match(booking.html, /display:none[^>]*>Mã: 123456\. Hết hạn sau 5 phút\./);
   assert.match(booking.text, /5 phút/);
   assert.match(deletion.subject, /Mã xác nhận xóa tài khoản/);
   assert.match(deletion.text, /90 giây/);

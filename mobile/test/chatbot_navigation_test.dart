@@ -94,13 +94,15 @@ Future<_CountingRepository> _openChatbot(
 
 void main() {
   testWidgets(
-    '"Tra cứu lịch hẹn" chuyển sang tab lịch hẹn (không màn trắng), không gửi về máy chủ',
+    '"Tra cứu lịch" chuyển sang tab lịch hẹn (không màn trắng), không gửi về máy chủ',
     (tester) async {
       // Lỗi thấy trên máy thật: push nhánh /appointments chồng lên màn trợ lý dựng vỏ tab thứ hai, thân trắng.
       final router = _router();
       final repository = await _openChatbot(tester, router);
 
-      await tester.tap(find.text('Tra cứu lịch hẹn'));
+      await tester.ensureVisible(find.text('Tra cứu lịch'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Tra cứu lịch'));
       await tester.pumpAndSettle();
 
       expect(

@@ -44,10 +44,9 @@ export const buildAccountChangeEmailTemplate = (input: {
       preheader: `Thay đổi lúc ${time}. Nếu không phải bạn, hãy liên hệ quản trị viên ngay.`,
       title: "Thông tin tài khoản dashboard vừa thay đổi",
       lead: `Vào ${time} (giờ Việt Nam), tài khoản dashboard của bạn có thay đổi:`,
-      tone: "security",
-      body: `<ul style="margin:0 0 20px;padding-left:20px;font-size:14px;line-height:1.6">${lines.map((line) => `<li style="margin-bottom:6px">${escapeEmailHtml(line)}</li>`).join("")}</ul>
-        <p style="margin:0 0 12px;font-size:14px;line-height:1.6">Nếu bạn nhận ra thay đổi này, bạn không cần làm gì thêm. Nếu không nhận ra, hãy liên hệ quản trị viên ngay.</p>
-        <p style="margin:0;color:#5b7083;font-size:13px;line-height:1.6">Email này được gửi đến địa chỉ trước khi thay đổi. DevKunCare không gửi mật khẩu mới qua email.</p>`,
+      body: `${lines.map((line) => `<p style="margin:0 0 8px;font-size:15px;font-weight:700;line-height:1.5">${escapeEmailHtml(line)}<br></p>`).join("")}
+        <p style="margin:16px 0 12px;font-size:14px;line-height:1.6">Nếu bạn nhận ra thay đổi này, bạn không cần làm gì thêm. Nếu không nhận ra, hãy liên hệ quản trị viên ngay.</p>
+        <p style="margin:0;color:#666;font-size:13px;line-height:1.6">Email này được gửi đến địa chỉ trước khi thay đổi. DevKunCare không gửi mật khẩu mới qua email.</p>`,
     }),
   };
 };

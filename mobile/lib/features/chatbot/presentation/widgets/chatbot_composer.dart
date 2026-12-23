@@ -89,7 +89,7 @@ class ChatbotComposer extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // Gợi ý bước tiếp theo nằm ngay dưới câu trả lời (ChatbotFollowUps), không còn hàng chip sát ô nhập.
+    // Hàng chip chỉ chứa gợi ý chung; gợi ý bước tiếp theo nằm ngay dưới câu trả lời (ChatbotFollowUps).
     return Material(
       color: Theme.of(context).colorScheme.surface,
       elevation: 8,
@@ -126,6 +126,26 @@ class ChatbotComposer extends StatelessWidget {
                 ],
               ),
             ],
+            SingleChildScrollView(
+              key: const Key('chatbot-starter-chips'),
+              scrollDirection: Axis.horizontal,
+              child: Row(
+                children: [
+                  for (final action in chatbotStarterActions)
+                    Padding(
+                      padding: const EdgeInsets.only(right: AppSpacing.xs),
+                      child: ActionChip(
+                        shape: const StadiumBorder(),
+                        label: Text(action.label),
+                        onPressed: state.canSend
+                            ? () => onAction(action)
+                            : null,
+                      ),
+                    ),
+                ],
+              ),
+            ),
+            const SizedBox(height: AppSpacing.xs),
             Row(
               crossAxisAlignment: CrossAxisAlignment.end,
               children: [
