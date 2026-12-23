@@ -16,6 +16,8 @@ class ChatbotMessageBubble extends StatelessWidget {
     required this.onAction,
     this.onRate,
     this.isLatest = false,
+    this.onSpeak,
+    this.speaking = false,
   });
 
   final ChatMessage message;
@@ -27,6 +29,10 @@ class ChatbotMessageBubble extends StatelessWidget {
 
   /// Tin mới nhất: chỉ tin này hiện gợi ý bước tiếp theo, tin cũ để lại như lịch sử.
   final bool isLatest;
+
+  /// Đọc hoặc dừng đọc câu trả lời; null thì máy không có giọng đọc.
+  final VoidCallback? onSpeak;
+  final bool speaking;
 
   @override
   Widget build(BuildContext context) {
@@ -98,6 +104,17 @@ class ChatbotMessageBubble extends StatelessWidget {
                     onAction: onAction,
                   ),
                 ],
+                if (!isUser && onSpeak != null)
+                  TextButton.icon(
+                    key: Key('chatbot-speak-${message.id}'),
+                    onPressed: onSpeak,
+                    icon: Icon(
+                      speaking
+                          ? Icons.stop_circle_outlined
+                          : Icons.volume_up_outlined,
+                    ),
+                    label: Text(speaking ? 'Dừng' : 'Nghe'),
+                  ),
                 if (!isUser && isLatest && message.pendingExpiresAt != null)
                   ChatbotConfirmDeadline(expiresAt: message.pendingExpiresAt!),
                 if (!isUser) ChatbotSourceChips(sources: message.sources),

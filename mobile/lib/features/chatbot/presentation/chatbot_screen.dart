@@ -10,6 +10,7 @@ import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'package:hospital_booking_mobile/features/support/application/support_action_launcher.dart';
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
+import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_voice.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
 
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_composer.dart';
@@ -34,10 +35,23 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
   final _latestMessageKey = GlobalKey();
   late bool _showPrefillNotice;
   bool _summaryRequested = false;
+  late final KunVoice _voice;
+  late final AppLifecycleListener _lifecycle;
+  bool _canSpeak = false;
+  bool _listening = false;
+  String? _speakingId;
 
   @override
   void initState() {
     super.initState();
+    _voice = ref.read(chatbotVoiceProvider);
+    // Ra khỏi app thì tắt micro và ngừng đọc.
+    _lifecycle = AppLifecycleListener(onPause: _stopVoice);
+    unawaited(
+      _voice.canSpeak().then((value) {
+        if (mounted && value) setState(() => _canSpeak = true);
+      }),
+    );
     final prompt = widget.initialPrompt?.trim();
     _inputController = TextEditingController(
       text: prompt?.isNotEmpty == true ? prompt : null,
@@ -86,6 +100,9 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
 
   @override
   void dispose() {
+    _lifecycle.dispose();
+    unawaited(_voice.stopListening());
+    unawaited(_voice.stopSpeaking());
     _inputController.dispose();
     _scrollController.dispose();
     super.dispose();
@@ -172,6 +189,10 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
                           !state.isSending,
                       onAction: _sendAction,
                       onRate: _rate,
+                      speaking: _speakingId == message.id,
+                      onSpeak: _canSpeak && message.role != ChatMessageRole.user
+                          ? () => _toggleSpeak(message)
+                          : null,
                     ),
                   );
                 },
@@ -215,6 +236,8 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
               signedIn: ref.watch(
                 authControllerProvider.select((auth) => auth.user != null),
               ),
+              listening: _listening,
+              onMic: _toggleMic,
               state: state,
               inputController: _inputController,
               onSend: _sendText,
@@ -230,7 +253,65 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     );
   }
 
+  void _stopVoice() {
+    unawaited(_voice.stopListening());
+    unawaited(_voice.stopSpeaking());
+    if (mounted) {
+      setState(() {
+        _listening = false;
+        _speakingId = null;
+      });
+    }
+  }
+
+  Future<void> _toggleMic() async {
+    if (_listening) {
+      _stopVoice();
+      return;
+    }
+    _stopVoice();
+    setState(() => _listening = true);
+    final started = await _voice.listen(
+      // Chỉ điền vào ô nhập: người dùng xem lại rồi tự bấm gửi.
+      onText: (text) {
+        if (!mounted || !_listening) return;
+        _inputController.value = TextEditingValue(
+          text: text,
+          selection: TextSelection.collapsed(offset: text.length),
+        );
+      },
+      onDone: () {
+        if (mounted) setState(() => _listening = false);
+      },
+    );
+    if (!started && mounted) {
+      setState(() => _listening = false);
+      showAppToast(
+        context,
+        'Chưa nghe được. Quý khách cấp quyền micro trong Cài đặt hoặc gõ câu hỏi nhé.',
+        tone: AppStatusTone.warning,
+      );
+    }
+  }
+
+  Future<void> _toggleSpeak(ChatMessage message) async {
+    final stop = _speakingId == message.id;
+    _stopVoice();
+    if (stop) return;
+    setState(() => _speakingId = message.id);
+    // Chỉ đọc phần chữ trả lời, không đọc các thẻ có mã, số tiền từng khoản hay tên bác sĩ.
+    await _voice.speak(
+      message.content.replaceAll('•', ''),
+      onDone: () {
+        if (mounted && _speakingId == message.id) {
+          setState(() => _speakingId = null);
+        }
+      },
+    );
+  }
+
   Future<void> _sendText() async {
+    _stopVoice();
     final value = _inputController.text.trim();
     final state = ref.read(chatbotControllerProvider);
     if (value.isEmpty ||
