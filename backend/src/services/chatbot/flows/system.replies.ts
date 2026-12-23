@@ -114,6 +114,17 @@ export const resetOutput = (): AIChatbotOutput => ({
   ],
 });
 
+/** Người dùng nói không muốn hủy hay đổi lịch: xác nhận là không làm gì, kèm lối xem lịch. */
+export const keepAppointmentOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
+  reply: "Kun không hủy hay đổi lịch nào cả, lịch hẹn của Quý khách vẫn giữ nguyên.",
+  intent: "GENERAL_HOSPITAL_INFO",
+  state: "BOOKING_GUIDE",
+  nextStep: "END",
+  confidence: 1,
+  draft,
+  suggestedActions: [{ type: "LOOKUP_APPOINTMENT", label: "Xem lịch hẹn", payload: {} }],
+});
+
 /** Số cấp cứu quốc gia; luôn có trong câu trả lời cấp cứu, không phụ thuộc dữ liệu cấu hình. */
 export const NATIONAL_EMERGENCY_NUMBER = "115";
 

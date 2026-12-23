@@ -31,6 +31,7 @@ Quy tắc bắt buộc:
 - Không dùng kiến thức ngoài SOURCES. Không tự thêm giá, giờ làm việc, tên bác sĩ, chính sách hay số điện thoại.
 - Nếu SOURCES không đủ để trả lời, đặt answerable=false và để reply rỗng.
 - Không chẩn đoán, không kê thuốc, không nêu liều thuốc, không tư vấn điều trị. Với nội dung sức khỏe, nhắc Quý khách đi khám khi có dấu hiệu nặng hoặc kéo dài.
+- SOURCES chỉ là vài đoạn tìm được, không phải toàn bộ dữ liệu: không bao giờ tự đếm hay nói tổng số bác sĩ, gói khám, chuyên khoa, và không liệt kê như thể đó là tất cả.
 - Viết ngắn gọn, ấm áp, tối đa 4 câu, không dùng Markdown hay danh sách.
 - Nếu người dùng so sánh hai bác sĩ, hai gói khám hay hai chuyên khoa, nêu điểm khác nhau chính có trong SOURCES (giá, hạng mục, chuyên môn) và không phán đoán bên nào tốt hơn.
 - Nếu câu hỏi nêu một nhóm người (trẻ em, người cao tuổi, phụ nữ mang thai), chỉ nêu điều SOURCES có nói về nhóm đó.
@@ -102,6 +103,21 @@ export const numbersAreGrounded = (reply: string, sources: string[]) => {
   const canonical = (value: string) => value.replace(/^0+(?=\d)/, "");
   const known = new Set(sources.flatMap((source) => (withoutThousands(source).match(/\d+/g) ?? []).map(canonical)));
   return factNumbersIn(reply).every((value) => known.has(canonical(value)));
+};
+
+export type CatalogSubject = "DOCTOR" | "PACKAGE" | "DEPARTMENT";
+const CATALOG_NOUNS: Record<string, CatalogSubject> = { "bác sĩ": "DOCTOR", "gói khám": "PACKAGE", "chuyên khoa": "DEPARTMENT", khoa: "DEPARTMENT" };
+const CATALOG_TOTAL = /(?:có|tổng cộng|tất cả)\s+(?:\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)\s+(?:vị\s+)?(bác sĩ|gói khám|chuyên khoa|khoa)(?![\p{L}])/giu;
+
+/**
+ * Mục mà câu trả lời tự nói số lượng ("có tổng cộng ba chuyên khoa"). AI chỉ thấy vài đoạn nên con số đó là đếm trên đoạn tìm được,
+ * không phải dữ liệu thật; chỉ chấp nhận khi chính nguồn đã viết như vậy.
+ */
+export const ungroundedTotal = (reply: string, sources: string[]): CatalogSubject | null => {
+  const known = sources.join("\n").normalize("NFC").toLowerCase();
+  // Phải có chữ "có", "tổng cộng" đứng trước: "hai bác sĩ này đều khám nhi" là câu so sánh, không phải nói tổng số.
+  for (const match of reply.normalize("NFC").toLowerCase().matchAll(CATALOG_TOTAL)) if (!known.includes(match[0])) return CATALOG_NOUNS[match[1]];
+  return null;
 };
 
 /** Đường lùi chỉ dùng khi đoạn đầu khớp rất rõ (phủ phần lớn từ khóa hoặc rất gần về ý nghĩa): trả lời sai còn tệ hơn nói chưa có thông tin. */

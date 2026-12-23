@@ -14,7 +14,7 @@ import { createTrace, type ChatbotTrace, type OperationSource } from "./chatbot.
 import AccountFlow from "./account/account.flow.js";
 import { isAccountTopic, type AccountTopic } from "./account/account.topics.js";
 import AppointmentFlow from "./flows/appointment.flow.js";
-import CountFlow from "./flows/count.flow.js";
+import CountFlow, { countedSubject, soundsLikeCounting } from "./flows/count.flow.js";
 import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
 import { applyFocus, withFocusName } from "./flows/follow-up.js";
@@ -23,7 +23,7 @@ import {
   capabilitiesOutput,
   emergencyOutput,
   fallbackOutput,
-  greetingOutput,
+  greetingOutput, keepAppointmentOutput,
   resetOutput,
   resumeBookingAction,
   screenNotFoundOutput,
@@ -33,7 +33,7 @@ import { isSymptomOnly, saidSymptoms } from "./language/symptoms.js";
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
-import { decide, understand } from "./language/understand.js";
+import { decide, isKeepingAppointment, understand } from "./language/understand.js";
 import { parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import ChatbotEntityResolver from "./retrieval/entity.resolver.js";
 import { hasEmergencySignal } from "./rules/emergency-detector.js";
@@ -173,6 +173,12 @@ class ChatbotService {
     if (!operation && rule?.sure) {
       operation = rule.operation;
       operationSource = "RULE";
+    }
+
+    if (!input.action && isKeepingAppointment(heard)) {
+      trace.operationSource = "RULE";
+      trace.handler = "SYSTEM";
+      return finish({ output: this.withResume(keepAppointmentOutput(baseDraft), baseDraft), source: "SYSTEM", pendingAction: null });
     }
 
     const counted = input.action ? null : await CountFlow.answer(heard, baseDraft);
@@ -350,6 +356,9 @@ class ChatbotService {
     // 8c. Thông tin → RAG. UNKNOWN cũng thử kho tri thức trước khi trả lời dự phòng.
     const wantsInfo =
       operationSource !== "ACTION" && settings.faqEnabled && (spec.handler === "INFO" || spec.handler === "FALLBACK" || asksMissingScreen || isCombinable(operation, nlu.secondaryOperation));
+    // Số lượng bác sĩ, gói khám, khoa chỉ lấy từ danh mục, không để AI đếm trên vài đoạn tài liệu tìm được.
+    const asksCount = input.action ? null : countedSubject(heard);
+    if (wantsInfo && asksCount) return finish({ output: this.withResume(await CountFlow.fallback(asksCount, nlu.entities.departmentName, draft), draft), source: "SYSTEM" });
     let infoOutcome: Outcome | null = null;
     let nearby: SuggestedAction[] = [];
     if (wantsInfo) {
@@ -361,6 +370,7 @@ class ChatbotService {
         trace.numericRejected = info.numericRejected;
         if (info.ai) trace.aiCalls.push({ purpose: "RAG_ANSWER", ok: info.ai.ok, ms: info.ai.ms });
         nearby = info.nearby;
+        if (info.countSubject && soundsLikeCounting(input.message)) return finish({ output: this.withResume(await CountFlow.fallback(info.countSubject, nlu.entities.departmentName, draft), draft), source: "SYSTEM" });
       } else if (info) {
         trace.retrieval = info.retrieval;
         trace.numericRejected = Boolean(info.numericRejected);

@@ -10,7 +10,9 @@ import { findByName } from "../../src/services/chatbot/retrieval/entity.resolver
 import { INTENT_SPECS } from "../../src/services/chatbot/intent/intent.spec.js";
 import { PERIOD_KEYS, SCREEN_KEYS, SUBJECT_KEYS, subjectOf } from "../../src/services/chatbot/language/lexicon.js";
 import { isSymptomOnly, matchSymptoms, saidSymptoms } from "../../src/services/chatbot/language/symptoms.js";
-import { decide, understand } from "../../src/services/chatbot/language/understand.js";
+import { countedSubject, soundsLikeCounting } from "../../src/services/chatbot/flows/count.flow.js";
+import { ungroundedTotal } from "../../src/services/chatbot/rag/generator.js";
+import { decide, isKeepingAppointment, understand } from "../../src/services/chatbot/language/understand.js";
 import { foldVietnamese } from "../../src/services/chatbot/rules/text-normalizer.js";
 import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-detector.js";
 
@@ -157,4 +159,30 @@ test("AI bận thì vẫn đọc được lời than; câu hỏi, lời phủ đ
   // AI vẫn chạy thì chỉ thêm triệu chứng có căn cứ trong dữ liệu của khoa.
   assert.deepEqual(hear("tôi bị đau dạ dày", false), []);
   assert.deepEqual(hear("dạo này hay chóng mặt", false), ["chóng mặt"]);
+});
+
+test("số lượng bác sĩ, gói khám, khoa: nhận ra câu hỏi và chặn con số AI tự đếm", () => {
+  const counted = (message: string) => countedSubject(understand(message));
+  assert.equal(counted("cho hỏi có bao nhiêu khoa tất cả"), "DEPARTMENT");
+  assert.equal(counted("tổng cộng bao nhiêu gói khám vậy"), "PACKAGE");
+  assert.equal(counted("ở đây có tất cả bao nhiêu bác sĩ"), "DOCTOR");
+  assert.equal(counted("bên mình có đông bác sĩ không"), "DOCTOR");
+  assert.equal(counted("Bác Sĩ khoa này có bao nhiêu người"), "DOCTOR");
+  assert.equal(counted("gói khám mắt bao nhiêu"), null);
+  assert.equal(counted("mấy giờ đóng cửa"), null);
+  assert.equal(soundsLikeCounting("khoa nhi được mấy bác"), true);
+  assert.equal(soundsLikeCounting("so sánh hai bác sĩ này"), false);
+
+  const sources = ["Khoa mắt: khám tật khúc xạ.", "Cơ sở khám có 41 bác sĩ."];
+  assert.equal(ungroundedTotal("Cơ sở khám có tổng cộng ba chuyên khoa ạ.", sources), "DEPARTMENT");
+  assert.equal(ungroundedTotal("Tại khoa nhi hiện có hai bác sĩ.", sources), "DOCTOR");
+  assert.equal(ungroundedTotal("Hiện có 5 gói khám.", sources), "PACKAGE");
+  assert.equal(ungroundedTotal("Cơ sở khám có 41 bác sĩ.", sources), null);
+  assert.equal(ungroundedTotal("Hai bác sĩ này đều khám nhi, phí khám khác nhau.", sources), null);
+});
+
+test("nói không muốn hủy thì không hủy; than không hủy được hay muốn đổi thì vẫn xử lý", () => {
+  const keeps = (message: string) => isKeepingAppointment(understand(message));
+  for (const message of ["đừng hủy lịch của tôi", "tôi không muốn hủy lịch khám", "dung huy lich hen cua toi"]) assert.equal(keeps(message), true, message);
+  for (const message of ["hủy lịch của tôi", "tôi không hủy được lịch", "tôi không muốn hủy mà muốn đổi lịch"]) assert.equal(keeps(message), false, message);
 });

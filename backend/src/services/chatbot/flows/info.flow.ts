@@ -1,6 +1,6 @@
 import type { AIChatbotOutput, ChatBookingDraft, ChatbotResponseSource } from "../chatbot.types.js";
 import KnowledgeService from "../rag/knowledge.service.js";
-import { answerFromSources, extractiveAnswer, numbersAreGrounded, type GroundedAnswer } from "../rag/generator.js";
+import { answerFromSources, extractiveAnswer, numbersAreGrounded, ungroundedTotal, type CatalogSubject, type GroundedAnswer } from "../rag/generator.js";
 import { logger } from "../../../observability/logger.js";
 import { foldVietnamese } from "../rules/text-normalizer.js";
 import { TtlCache } from "../../../utils/ttlCache.js";
@@ -24,6 +24,8 @@ export type InfoNoAnswer = {
   nearby: AIChatbotOutput["suggestedActions"];
   ai: { called: boolean; ok: boolean; ms: number } | null;
   numericRejected: boolean;
+  /** AI tự đếm bác sĩ, gói khám, khoa trên vài đoạn tìm được: bỏ câu đó, để flows/count.flow.ts đếm từ danh mục. */
+  countSubject: CatalogSubject | null;
 };
 
 type InfoResult = {
@@ -190,6 +192,7 @@ class InfoFlow {
     let aiFailed = !input.aiEnabled;
     let ai: InfoResult["ai"] = null;
     let numericRejected = false;
+    let countSubject: CatalogSubject | null = null;
     if (input.aiEnabled) {
       const startedAt = Date.now();
       try {
@@ -203,7 +206,9 @@ class InfoFlow {
       // Kiểm số liệu: câu trả lời có con số không nằm trong đoạn nguồn đã dẫn thì bỏ, chuyển sang trích nguyên văn.
       if (grounded) {
         const cited = chunks.filter((item) => grounded!.sourceIds.includes(item.chunk.id)).map((item) => `${item.chunk.title} ${item.chunk.content}`);
-        if (!numbersAreGrounded(grounded.reply, cited)) {
+        countSubject = ungroundedTotal(grounded.reply, cited);
+        if (countSubject) grounded = null;
+        else if (!numbersAreGrounded(grounded.reply, cited)) {
           logger.warn("[CHATBOT_RAG] Câu trả lời của AI có số liệu không có trong nguồn, bỏ.");
           grounded = null;
           aiFailed = true;
@@ -212,7 +217,7 @@ class InfoFlow {
       }
     }
     const answer = grounded ?? (aiFailed ? extractiveAnswer(chunks, input.message) : null);
-    if (!answer) return { noAnswer: true, retrieval, nearby: nearbyQuestionActions(chunks), ai, numericRejected };
+    if (!answer) return { noAnswer: true, retrieval, nearby: nearbyQuestionActions(chunks), ai, numericRejected, countSubject };
 
     const usedChunks = chunks.filter((item) => answer.sourceIds.includes(item.chunk.id)).map((item) => item.chunk);
     const followUp = await FollowUp.forChunks(usedChunks, input.message);

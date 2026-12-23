@@ -163,6 +163,14 @@ export const understand = (message: string): Understanding => {
   };
 };
 
+/** Cả câu chỉ để nói không muốn hủy hay đổi lịch ("đừng hủy lịch của tôi"): không việc nào được làm. */
+export const isKeepingAppointment = (u: Understanding) =>
+  u.refused.length > 0 &&
+  !u.general &&
+  u.acts.every((act) => (act === "CANCEL" || act === "RESCHEDULE") && u.refused.includes(act)) &&
+  u.subjects.every((key) => key === "APPOINTMENT") &&
+  u.unknown.every((word) => NEGATIVE_WORDS.has(word));
+
 export type Decision = {
   operation: ChatOperation;
   /** Mục liên quan: dữ liệu tài khoản cần đọc hoặc màn cần mở. */
