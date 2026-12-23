@@ -24,7 +24,16 @@ export type PatientUser = {
   } | null;
 };
 
+export type RelatedRecords = {
+  appointmentId: string;
+  invoiceId: string | null;
+  invoiceStatus: string | null;
+  recordId: string | null;
+};
+
 export type PatientAppointment = {
+  /** Chỉ có ở màn chi tiết. */
+  related?: RelatedRecords;
   id: string;
   bookingCode: string;
   appointmentDate: string;
@@ -62,6 +71,8 @@ export type PatientAppointment = {
 
 export type PatientMedicalRecord = {
   /** Chỉ có ở màn chi tiết. */
+  related?: RelatedRecords;
+  /** Chỉ có ở màn chi tiết. */
   prescriptions?: Array<
     Pick<PatientPrescription, "id" | "prescriptionCode" | "items"> & {
       status: "ISSUED" | "CANCELLED";
@@ -84,6 +95,8 @@ export type PatientMedicalRecord = {
 };
 
 export type PatientPrescription = {
+  /** Chỉ có ở màn chi tiết. */
+  related?: RelatedRecords;
   id: string;
   prescriptionCode: string;
   issuedAt: string | null;
@@ -95,6 +108,8 @@ export type PatientPrescription = {
 };
 
 export type PatientInvoice = {
+  /** Chỉ có ở màn chi tiết. */
+  related?: RelatedRecords;
   id: string;
   invoiceCode: string;
   finalAmount: number;

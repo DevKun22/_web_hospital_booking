@@ -7,7 +7,10 @@ import {
 const UUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
 
 function resolveBackendPath(parts: string[]) {
-  const [resource, id, action] = parts;
+  const [resource, id, action, sub, verb] = parts;
+  if (resource === "hoa-don" && id && UUID.test(id) && action === "bo-sung" && sub && UUID.test(sub) && verb === "khong-lay" && parts.length === 5) {
+    return `/me/invoices/${id}/supplements/${sub}/decline`;
+  }
   if (resource === "ho-so" && parts.length === 1) return "/me";
   if (resource === "lich-hen" && !id) return "/me/appointments";
   if (resource === "lich-hen" && id && UUID.test(id) && !action) return `/me/appointments/${id}`;

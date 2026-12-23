@@ -7,6 +7,7 @@ import {
   downloadPatientMedicalFileHandler,
   getPatientAppointmentHandler,
   getPatientInvoiceHandler,
+  declinePatientSupplementHandler,
   getPatientMedicalRecordHandler,
   getPatientPrescriptionHandler,
   getPatientProfileHandler,
@@ -97,6 +98,7 @@ router.post(
   validate(createPaymentTransactionSchema),
   createPatientPaymentHandler,
 );
+router.post("/invoices/:invoiceId/supplements/:supplementId/decline", declinePatientSupplementHandler);
 router.get("/payments/:paymentId", getPatientPaymentHandler);
 
 export default router;

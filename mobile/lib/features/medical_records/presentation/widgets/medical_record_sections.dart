@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -97,6 +98,11 @@ class MedicalRecordDetailContent extends StatelessWidget {
           ),
         ),
       ],
+      const SizedBox(height: AppSpacing.md),
+      RelatedLinksSection(
+        related: record.related,
+        current: RelatedScreen.record,
+      ),
     ],
   );
 }

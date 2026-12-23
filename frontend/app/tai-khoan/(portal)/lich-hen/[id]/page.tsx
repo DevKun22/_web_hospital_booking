@@ -7,6 +7,7 @@ import { ArrowLeft, CalendarClock, CalendarDays, CheckCircle2, Clock3, CreditCar
 import { AppointmentReviewCard } from "@/components/patient/appointment-review-card";
 import { CancelAppointment } from "@/components/patient/cancel-appointment";
 import { RescheduleDialog } from "@/components/patient/reschedule-dialog";
+import { RelatedLinks } from "@/components/patient/related-links";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 
 import { formatVietnamDateTime } from "@/lib/date";
@@ -69,6 +70,7 @@ export default function AppointmentDetailPage() {
     {moving === "open" && rescheduling === item.id ? <RescheduleDialog appointment={item} onClose={() => setRescheduling("")} /> : null}
     {cancellation === "open" ? <CancelAppointment id={item.id} /> : null}
     {cancellation === "expired" ? <p className="rounded-lg bg-[var(--public-surface-muted)] p-4 text-sm text-[var(--public-text-soft)]">Đã quá hạn tự hủy lịch này. Liên hệ cơ sở khám nếu bạn không đến được.</p> : null}
+    <RelatedLinks related={item.related} current="appointment" />
     {item.status === "COMPLETED" ? <AppointmentReviewCard appointmentId={item.id} /> : null}
   </div>;
 }

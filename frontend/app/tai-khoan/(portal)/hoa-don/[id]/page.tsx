@@ -4,6 +4,8 @@ import Link from "next/link";
 import { useParams } from "next/navigation";
 import { useState } from "react";
 import { ArrowLeft, CheckCircle2, Loader2, ShieldCheck } from "lucide-react";
+import { RelatedLinks } from "@/components/patient/related-links";
+import { DeclineSupplement } from "@/components/patient/decline-supplement";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { useMutationToast } from "@/components/patient/patient-toast";
 import { usePatientInvoice, usePayInvoice, usePaymentProviders } from "@/features/portal/hooks";
@@ -107,8 +109,9 @@ export default function InvoiceDetailPage() {
                 <span className="tabular-nums">{formatMoney(supplement.amount)}</span>
               </p>
               {supplement.status === "UNPAID" ? (
-                <p className="mt-2 text-sm text-[var(--public-muted)]">Khoản này chưa thanh toán. Nếu lấy thuốc, bạn trả tại quầy. Nếu không lấy, hãy báo cơ sở khám để bác sĩ hủy đơn bổ sung.</p>
+                <p className="mt-2 text-sm text-[var(--public-muted)]">Khoản này chưa thanh toán. Nếu lấy thuốc, bạn trả tại quầy. Nếu không lấy, bạn bấm nút bên dưới để bỏ khoản này.</p>
               ) : null}
+              {supplement.status === "UNPAID" && invoice.status === "PAID" ? <DeclineSupplement invoiceId={id} supplementId={supplement.id} amount={supplement.amount} /> : null}
             </div>
           ))}
         </section>
@@ -126,7 +129,7 @@ export default function InvoiceDetailPage() {
 
           {invoice.supplementDue ? (
             <p className={`mt-4 rounded-lg p-4 text-sm font-semibold ${invoiceStatusDisplay("UNPAID").style}`}>
-              Chưa thanh toán {formatMoney(invoice.supplementDue)} tiền thuốc bổ sung. Lấy thuốc thì trả tại quầy; không lấy thì báo cơ sở khám để hủy.
+              Chưa thanh toán {formatMoney(invoice.supplementDue)} tiền thuốc bổ sung. Lấy thuốc thì trả tại quầy; không lấy thì bấm “Tôi không lấy thuốc này”.
             </p>
           ) : null}
 
@@ -168,6 +171,7 @@ export default function InvoiceDetailPage() {
           )}
         </aside>
       </div>
+      <RelatedLinks related={invoice.related} current="invoice" />
     </div>
   );
 }

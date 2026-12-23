@@ -63,6 +63,20 @@ export const usePatientInvoices = () =>
 export const usePaymentProviders = (enabled: boolean) =>
   useQuery({ queryKey: portalKeys.paymentProviders, queryFn: portalApi.paymentProviders, enabled, staleTime: 10 * 60_000 });
 
+export function useDeclineSupplement(invoiceId: string) {
+  const client = useQueryClient();
+  return useMutation({
+    mutationFn: (supplementId: string) => portalApi.declineSupplement(invoiceId, supplementId),
+    onSuccess: async () => {
+      await Promise.all([
+        client.invalidateQueries({ queryKey: portalKeys.invoice(invoiceId) }),
+        client.invalidateQueries({ queryKey: portalKeys.invoices }),
+        client.invalidateQueries({ queryKey: portalKeys.overview }),
+      ]);
+    },
+  });
+}
+
 export const usePatientInvoice = (id: string) =>
   useQuery({ queryKey: portalKeys.invoice(id), queryFn: () => portalApi.invoice(id), enabled: Boolean(id), staleTime: 20_000 });
 

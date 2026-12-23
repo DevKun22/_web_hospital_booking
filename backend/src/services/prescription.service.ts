@@ -503,6 +503,71 @@ class PrescriptionService {
     return this.getById(prescriptionId, actor);
   }
 
+  /**
+   * Người khám không lấy thuốc ở hóa đơn bổ sung chưa thu: các dòng đó chuyển sang tự mua, khoản phải trả được gỡ.
+   * Đơn thuốc giữ nguyên để người khám vẫn xem và mua ngoài.
+   */
+  async declineSupplement(patientId: string, invoiceId: string, supplementId: string) {
+    const supplement = await prisma.invoiceSupplement.findFirst({
+      where: { id: supplementId, invoiceId, invoice: { patientId } },
+      select: { status: true, supplementCode: true, items: { select: { prescriptionItemId: true } } },
+    });
+    if (!supplement) throw new AppError("Không tìm thấy khoản tiền thuốc bổ sung", 404);
+    if (supplement.status !== "UNPAID") {
+      throw new AppError("Khoản này đã được xử lý, vui lòng tải lại.", 409, "SUPPLEMENT_STATE_CONFLICT");
+    }
+    const itemIds = supplement.items.map((item) => item.prescriptionItemId);
+    const rows = await prisma.prescriptionItem.findMany({
+      where: { id: { in: itemIds } },
+      select: { prescriptionId: true, prescription: { select: { prescriptionCode: true, doctor: { select: { userId: true } } } } },
+    });
+    const prescriptions = new Map(rows.map((row) => [row.prescriptionId, row.prescription]));
+    const actor: Actor = { userId: patientId, role: "PATIENT" };
+    const syncs = await prisma.$transaction(async (tx) => {
+      const events = [];
+      for (const prescriptionId of prescriptions.keys()) {
+        // Khóa đơn trước dòng thuốc, cùng thứ tự với thao tác cấp thuốc.
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Prescription" WHERE "id" = ${prescriptionId} FOR UPDATE`);
+        const current = await tx.prescription.findUniqueOrThrow({ where: { id: prescriptionId }, select: { dispenseStatus: true } });
+        if (current.dispenseStatus === "DISPENSED") {
+          throw new AppError("Thuốc đã được cấp, không thể bỏ khoản này.", 409, "PRESCRIPTION_DISPENSED");
+        }
+        await tx.prescriptionItem.updateMany({
+          where: { id: { in: itemIds }, prescriptionId, fulfillmentStatus: "PENDING" },
+          data: { fulfillmentStatus: "OUTSIDE", fulfillmentNote: "Người khám không lấy, tự mua bên ngoài" },
+        });
+        await logClinicalAction(tx, {
+          action: "PRESCRIPTION_ISSUED",
+          actorId: patientId,
+          prescriptionId,
+          note: "Người khám chọn không lấy thuốc bổ sung",
+        });
+        events.push(await OutboxEventService.enqueueMedicineSync({
+          target: "PRESCRIPTION", targetId: prescriptionId, actor,
+          dedupeKey: `supplement:${supplementId}:declined:${prescriptionId}`,
+        }, tx));
+      }
+      return events;
+    });
+    for (const sync of syncs) {
+      await OutboxEventService.dispatchById(sync.id).catch((error) => {
+        logger.error("[INVOICE_MEDICINE] cannot sync after patient declined medicine:", error);
+      });
+    }
+    for (const [prescriptionId, prescription] of prescriptions) {
+      const event = {
+        type: "INVOICE_CREATED" as const,
+        title: "Người khám không lấy thuốc bổ sung",
+        body: `Đơn ${prescription.prescriptionCode}: người khám chọn tự mua, khoản bổ sung ${supplement.supplementCode} đã được gỡ.`,
+        entityType: "PRESCRIPTION" as const,
+        entityId: prescriptionId,
+        eventKey: `supplement:${supplementId}:declined:${prescriptionId}`,
+      };
+      await StaffNotificationService.notifyRoles(["STAFF", "ADMIN"], event);
+      await StaffNotificationService.notifyUsers([prescription.doctor.userId], event);
+    }
+  }
+
   async createItem(
     prescriptionId: string,
     input: PrescriptionItemInput,

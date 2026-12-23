@@ -193,7 +193,14 @@ class InvoicePaymentSummary extends StatelessWidget {
 }
 
 class InvoiceSupplementSection extends StatelessWidget {
-  const InvoiceSupplementSection({super.key, required this.supplement});
+  const InvoiceSupplementSection({
+    super.key,
+    required this.supplement,
+    this.onDecline,
+  });
+
+  /// Người khám bỏ khoản chưa thu; null khi không được bỏ.
+  final VoidCallback? onDecline;
 
   final PatientInvoiceSupplement supplement;
 
@@ -226,9 +233,17 @@ class InvoiceSupplementSection extends StatelessWidget {
             if (supplement.isUnpaid) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Khoản này chưa thanh toán. Nếu lấy thuốc, bạn trả tại quầy. Nếu không lấy, hãy báo cơ sở khám để bác sĩ hủy đơn bổ sung.',
+                'Khoản này chưa thanh toán. Nếu lấy thuốc, bạn trả tại quầy.',
                 style: theme.textTheme.bodySmall,
               ),
+              if (onDecline != null) ...[
+                const SizedBox(height: AppSpacing.xs),
+                OutlinedButton(
+                  key: const Key('invoice-decline-supplement'),
+                  onPressed: onDecline,
+                  child: const Text('Tôi không lấy thuốc này'),
+                ),
+              ],
             ],
           ],
         ),

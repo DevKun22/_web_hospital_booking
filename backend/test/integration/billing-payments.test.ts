@@ -1438,6 +1438,40 @@ test("a prescription issued after the invoice was paid becomes a supplement coll
   assert.equal((await prisma.prescriptionItem.findUniqueOrThrow({ where: { id: itemB.id } })).fulfillmentStatus, "OUTSIDE");
 });
 
+test("a patient can decline unpaid supplement medicine, which removes the amount owed", async () => {
+  const staff = await createDashboardUser("STAFF", "0900000097");
+  const staffCookie = await authCookie(staff.id, "STAFF");
+  const pharmacist = await createDashboardUser("PHARMACIST", "0900000098");
+  const pharmacistCookie = await authCookie(pharmacist.id, "PHARMACIST");
+  const medicine = await createMedicineViaApi(pharmacistCookie, { code: "SUP-DECLINE", name: "Thuốc không lấy", unitPrice: 3000 });
+  await receiveViaApi(pharmacistCookie, medicine.id, 10);
+  const { appointment, prescription } = await createIssuedPrescription({
+    code: "RX-DECLINE",
+    phone: "0944000097",
+    timeSlotId: fixture.slotOne.id,
+    items: [{ medicineName: "Thuốc không lấy", quantity: 2, medicineId: medicine.id }],
+  });
+  await prisma.prescription.update({ where: { id: prescription.id }, data: { status: "DRAFT", issuedAt: null } });
+  const created = await http.request(`/api/v1/dashboard/invoices/appointments/${appointment.id}`, {
+    method: "POST",
+    headers: dashboardHeaders(staffCookie),
+    body: {},
+  });
+  const invoiceId = created.body.data.id as string;
+  await prisma.invoice.update({ where: { id: invoiceId }, data: { status: "PAID", paymentMethod: "CASH", paidAt: new Date() } });
+  await PrescriptionService.issue(prescription.id, { userId: fixture.doctorOneUser.id, role: "DOCTOR" });
+  const supplement = await prisma.invoiceSupplement.findFirstOrThrow({ where: { invoiceId } });
+
+  const headers = { authorization: `Bearer ${(await loginPatient("0944000097")).accessToken}` };
+  const path = `/api/v1/me/invoices/${invoiceId}/supplements/${supplement.id}/decline`;
+  const declined = await http.request(path, { method: "POST", headers });
+  assert.equal(declined.status, 200);
+  assert.equal(declined.body.data.supplementDue, 0);
+  const item = await prisma.prescriptionItem.findFirstOrThrow({ where: { prescriptionId: prescription.id } });
+  assert.equal(item.fulfillmentStatus, "OUTSIDE");
+  assert.notEqual((await http.request(path, { method: "POST", headers })).status, 200);
+});
+
 test("issuing a prescription adds its medicine to an unpaid invoice, and an out-of-stock line takes it off again", async () => {
   const pharmacist = await createDashboardUser("PHARMACIST", "0900000087");
   const staff = await createDashboardUser("STAFF", "0900000088");
@@ -1597,6 +1631,12 @@ test("cancelling a paid prescription tells the patient about the money waiting t
   const notice = await prisma.notification.findFirstOrThrow({ where: { userId: appointment.patientId, type: "PAYMENT_REFUNDED" } });
   assert.equal(notice.entityId, created.body.data.id);
   assert.match(notice.body, /chờ hoàn/);
+  // Màn chi tiết của người khám dẫn được giữa lịch hẹn và hóa đơn cùng lần khám.
+  const patientHeaders = { authorization: `Bearer ${(await loginPatient("0944000093")).accessToken}` };
+  const invoiceDetail = await http.request(`/api/v1/me/invoices/${created.body.data.id}`, { headers: patientHeaders });
+  assert.equal(invoiceDetail.body.data.related.appointmentId, appointment.id);
+  const appointmentDetail = await http.request(`/api/v1/me/appointments/${appointment.id}`, { headers: patientHeaders });
+  assert.equal(appointmentDetail.body.data.related.invoiceId, created.body.data.id);
 });
 
 test("a VNPAY invoice needs a refund reference for the partial medicine refund, and then no longer refunds in full automatically", async () => {

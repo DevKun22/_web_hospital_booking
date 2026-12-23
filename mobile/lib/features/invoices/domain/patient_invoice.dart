@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/state/related_records.dart';
 import 'package:hospital_booking_mobile/core/formatters/professional_name_formatter.dart';
 
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
@@ -144,6 +145,7 @@ class PatientInvoiceRefundLine {
 /// Tiền thuốc phát sinh sau khi hóa đơn chính đã thanh toán; chỉ thu tại quầy.
 class PatientInvoiceSupplement {
   const PatientInvoiceSupplement({
+    this.id = '',
     required this.supplementCode,
     required this.amount,
     required this.isUnpaid,
@@ -152,12 +154,14 @@ class PatientInvoiceSupplement {
 
   factory PatientInvoiceSupplement.fromJson(Map<String, dynamic> json) =>
       PatientInvoiceSupplement(
+        id: jsonText(json['id']),
         supplementCode: jsonText(json['supplementCode']),
         amount: jsonInt(json['amount']),
         isUnpaid: jsonText(json['status']) == 'UNPAID',
         items: _itemsFrom(json['items']),
       );
 
+  final String id;
   final String supplementCode;
   final int amount;
   final bool isUnpaid;
@@ -176,6 +180,7 @@ List<PatientInvoiceItem> _itemsFrom(dynamic value) => value is List
 
 class PatientInvoice {
   const PatientInvoice({
+    this.related,
     required this.id,
     required this.invoiceCode,
     required this.totalAmount,
@@ -209,6 +214,8 @@ class PatientInvoice {
     this.refundLines = const [],
   });
 
+  final RelatedRecords? related;
+
   factory PatientInvoice.fromJson(Map<String, dynamic> json) {
     final appointment = jsonMap(json['appointment']);
     final doctor = jsonMap(appointment['doctor']);
@@ -216,6 +223,7 @@ class PatientInvoice {
     final department = jsonMap(appointment['department']);
     final package = jsonMap(appointment['package']);
     return PatientInvoice(
+      related: RelatedRecords.fromJson(json['related']),
       id: jsonText(json['id']),
       invoiceCode: jsonText(json['invoiceCode']),
       totalAmount: jsonInt(json['totalAmount']),

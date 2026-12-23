@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/state/related_records.dart';
 import 'package:hospital_booking_mobile/core/formatters/professional_name_formatter.dart';
 
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
@@ -72,6 +73,7 @@ class PrescriptionMedicine {
 
 class PatientPrescription {
   const PatientPrescription({
+    this.related,
     required this.id,
     required this.prescriptionCode,
     required this.status,
@@ -92,12 +94,15 @@ class PatientPrescription {
     this.dependentProfileId,
   });
 
+  final RelatedRecords? related;
+
   factory PatientPrescription.fromJson(Map<String, dynamic> json) {
     final appointment = jsonMap(json['appointment']);
     final doctor = jsonMap(json['doctor']);
     final doctorUser = jsonMap(doctor['user']);
     final rawItems = json['items'];
     return PatientPrescription(
+      related: RelatedRecords.fromJson(json['related']),
       id: jsonText(json['id']),
       prescriptionCode: jsonText(json['prescriptionCode']),
       status: jsonText(json['status']),

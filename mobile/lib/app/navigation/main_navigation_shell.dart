@@ -1,4 +1,6 @@
 import 'package:hospital_booking_mobile/app/navigation/main_navigation_bar.dart';
+import 'package:hospital_booking_mobile/app/navigation/main_navigation_destination.dart';
+import 'package:hospital_booking_mobile/app/navigation/swipe_between_tabs.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -152,18 +154,25 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
   Widget build(BuildContext context) {
     widget.historyController.attach(widget.navigationShell);
 
+    void select(int index) {
+      widget.historyController.selectBranch(index);
+      unawaited(
+        ref
+            .read(patientDataSyncCoordinatorProvider)
+            .handleMainBranchSelected(index),
+      );
+    }
+
     return Scaffold(
-      body: widget.navigationShell,
+      body: SwipeBetweenTabs(
+        index: widget.navigationShell.currentIndex,
+        count: MainNavigationBranch.values.length,
+        onSelected: select,
+        child: widget.navigationShell,
+      ),
       bottomNavigationBar: MainBottomNavigationBar(
         currentIndex: widget.navigationShell.currentIndex,
-        onDestinationSelected: (index) {
-          widget.historyController.selectBranch(index);
-          unawaited(
-            ref
-                .read(patientDataSyncCoordinatorProvider)
-                .handleMainBranchSelected(index),
-          );
-        },
+        onDestinationSelected: select,
       ),
     );
   }

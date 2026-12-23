@@ -50,6 +50,8 @@ export const portalApi = {
 
   invoices: () => list<PatientInvoice>("hoa-don"),
   invoice: (id: string) => data(patientPortalRequest<PatientInvoice>(`/hoa-don/${id}`)),
+  declineSupplement: (invoiceId: string, supplementId: string) =>
+    data(patientPortalRequest<PatientInvoice>(`/hoa-don/${invoiceId}/bo-sung/${supplementId}/khong-lay`, { method: "POST" })),
   // Cổng thanh toán ít đổi và chỉ cần khi hóa đơn chưa thanh toán; tách riêng để dùng chung giữa các hóa đơn.
   paymentProviders: async () => (await patientPortalRequest<{ providers: PaymentProvider[] }>("/kha-nang-thanh-toan")).data.providers,
   // Idempotency-Key mới cho mỗi lần bấm: bấm lại sau khi lỗi mạng không tạo hai giao dịch.

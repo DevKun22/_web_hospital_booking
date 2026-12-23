@@ -1,3 +1,9 @@
+import 'package:hospital_booking_mobile/core/widgets/app_status.dart';
+import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
+import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
+import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
+import 'dart:async';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
@@ -55,6 +61,45 @@ class _DetailContent extends StatelessWidget {
 
   final PatientInvoice invoice;
 
+  Future<void> _decline(
+    BuildContext context,
+    WidgetRef ref,
+    PatientInvoiceSupplement supplement,
+  ) async {
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (context) => AlertDialog(
+        title: const Text('Không lấy thuốc này?'),
+        content: Text(
+          'Bạn sẽ tự mua thuốc bên ngoài và không trả ${formatVnd(supplement.amount)} tại quầy.',
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(context).pop(false),
+            child: const Text('Giữ lại'),
+          ),
+          FilledButton(
+            key: const Key('invoice-decline-confirm'),
+            onPressed: () => Navigator.of(context).pop(true),
+            child: const Text('Đúng, tôi không lấy'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !context.mounted) return;
+    try {
+      await ref
+          .read(invoicesRepositoryProvider)
+          .declineSupplement(invoice.id, supplement.id);
+      ref.invalidate(invoiceDetailProvider(invoice.id));
+      ref.invalidate(invoicesControllerProvider);
+    } on ApiException catch (error) {
+      if (context.mounted) {
+        showAppToast(context, error.message, tone: AppStatusTone.warning);
+      }
+    }
+  }
+
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(
@@ -73,12 +118,26 @@ class _DetailContent extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
       ],
       for (final supplement in invoice.supplements) ...[
-        InvoiceSupplementSection(supplement: supplement),
+        Consumer(
+          builder: (context, ref, _) => InvoiceSupplementSection(
+            supplement: supplement,
+            onDecline:
+                supplement.isUnpaid &&
+                    invoice.status == PatientInvoiceStatus.paid
+                ? () => unawaited(_decline(context, ref, supplement))
+                : null,
+          ),
+        ),
         const SizedBox(height: AppSpacing.md),
       ],
       InvoiceInsuranceSection(invoice: invoice),
       const SizedBox(height: AppSpacing.md),
       InvoiceStatusGuidance(invoice: invoice),
+      const SizedBox(height: AppSpacing.md),
+      RelatedLinksSection(
+        related: invoice.related,
+        current: RelatedScreen.invoice,
+      ),
     ],
   );
 }
