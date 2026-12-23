@@ -170,20 +170,22 @@ class _MenuRow extends StatelessWidget {
                 ),
               ),
               if (chip != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xxs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: chip!.$3,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    chip!.$1,
-                    style: text.labelMedium?.copyWith(
-                      color: chip!.$2,
-                      fontWeight: AppFontWeight.strong,
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xxs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: chip!.$3,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      chip!.$1,
+                      style: text.labelMedium?.copyWith(
+                        color: chip!.$2,
+                        fontWeight: AppFontWeight.strong,
+                      ),
                     ),
                   ),
                 ),
