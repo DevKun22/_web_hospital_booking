@@ -121,7 +121,7 @@ export function ChatbotLauncher({
         <span className="kun-label text-sm font-semibold text-[var(--public-primary)]" aria-hidden="true">Hỏi Kun</span>
         {showUnread ? (
           <span
-            className="absolute -right-0.5 -top-0.5 flex h-4 min-w-4 items-center justify-center rounded-full bg-[var(--public-danger)] px-1 text-[10px] font-bold leading-none text-white ring-2 ring-white"
+            className="absolute -right-0.5 -top-0.5 flex h-5 min-w-5 items-center justify-center rounded-full bg-[var(--public-danger)] px-1 text-[11px] font-bold leading-none text-white ring-2 ring-white"
             aria-hidden="true"
           >
             1

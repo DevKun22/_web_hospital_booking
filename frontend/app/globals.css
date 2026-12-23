@@ -1611,7 +1611,7 @@ button:disabled {
 /* Điện thoại và trang có thẻ dính bên phải: chỉ giữ hình tròn để không che nội dung. */
 @media (max-width: 639px) { .kun-label { display: none; } }
 .public-site:has(.public-float-gutter) .kun-label { display: none; }
-.kun-ping::after { content: ""; position: absolute; inset: -2px; border-radius: 9999px; border: 2px solid var(--dk-teal); pointer-events: none; animation: kun-ping 1.8s ease-out 4; }
+.kun-ping::before { content: ""; position: absolute; inset: -2px; border-radius: 9999px; border: 2px solid var(--dk-teal); pointer-events: none; animation: kun-ping 1.8s ease-out 4; }
 .kun-panel { transform-origin: bottom right; animation: kun-panel-in 0.22s cubic-bezier(0.2, 0.8, 0.2, 1) both; }
 .kun-enter { animation: kun-fade-up 0.22s ease-out both; }
 .header-menu-in { animation: kun-fade-up 0.18s ease-out both; }
@@ -1643,7 +1643,7 @@ button:disabled {
 @keyframes kun-pop-in { from { opacity: 0; transform: scale(0.85); } to { opacity: 1; transform: scale(1); } }
 @keyframes kun-panel-in { from { opacity: 0; transform: translateY(10px) scale(0.97); } to { opacity: 1; transform: none; } }
 @media (prefers-reduced-motion: reduce) {
-  .kun--alert, .kun__spark, .kun--thinking .kun__star, .kun-launcher, .kun-launcher:hover .kun__star, .kun-ping::after, .kun-panel, .kun-enter, .header-menu-in, .search-fade, .search-drop, .kun-rise, .kun-pop { animation: none; }
+  .kun--alert, .kun__spark, .kun--thinking .kun__star, .kun-launcher, .kun-launcher:hover .kun__star, .kun-ping::before, .kun-panel, .kun-enter, .header-menu-in, .search-fade, .search-drop, .kun-rise, .kun-pop { animation: none; }
   .kun-label { transition: none; }
   .kun-dots i { animation: none; opacity: 0.7; }
   .kun-wave i { animation: none; transform: scaleY(0.6); }
