@@ -5,6 +5,7 @@ import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart'
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_catalog_card.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_record_card.dart';
 
 class ChatbotResultGroups extends StatelessWidget {
@@ -74,13 +75,25 @@ class ChatbotResultGroups extends StatelessWidget {
                     spacing: AppSpacing.xs,
                     children: [
                       for (final item in group.items)
-                        item.type == ChatbotResultType.record
-                            ? ChatbotRecordCard(item: item, onAction: onAction)
-                            : ChatbotResultCard(
-                                item: item,
-                                disabled: disabled,
-                                onAction: onAction,
-                              ),
+                        switch (item.type) {
+                          ChatbotResultType.record => ChatbotRecordCard(
+                            item: item,
+                            onAction: onAction,
+                          ),
+                          ChatbotResultType.doctor ||
+                          ChatbotResultType.package ||
+                          ChatbotResultType.department ||
+                          ChatbotResultType.article => ChatbotCatalogCard(
+                            item: item,
+                            disabled: disabled,
+                            onAction: onAction,
+                          ),
+                          _ => ChatbotResultCard(
+                            item: item,
+                            disabled: disabled,
+                            onAction: onAction,
+                          ),
+                        },
                     ],
                   ),
                   if (group.total > group.items.length &&
@@ -105,6 +118,7 @@ ChatbotAction? _listAction(ChatbotResultGroup group) {
     'departments' => ('department', 'chuyên khoa'),
     'packages' => ('package', 'gói khám'),
     'doctors' => ('doctor', 'bác sĩ'),
+    'articles' => ('article', 'bài viết'),
     'records' => (group.items.first.kind, 'mục'),
     _ => (null, ''),
   };
@@ -216,6 +230,7 @@ class _SlotResults extends StatelessWidget {
   }
 }
 
+/// Thẻ lịch hẹn và các loại chưa có thẻ riêng.
 class ChatbotResultCard extends StatelessWidget {
   const ChatbotResultCard({
     super.key,
@@ -232,8 +247,6 @@ class ChatbotResultCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final action = item.action;
     final subtitle = switch (item.type) {
-      ChatbotResultType.doctor => item.departmentName,
-      ChatbotResultType.package => item.departmentName ?? item.summary,
       ChatbotResultType.slot => [
         item.departmentName,
         item.date == null ? null : formatDateVi(item.date!),
@@ -249,11 +262,6 @@ class ChatbotResultCard extends StatelessWidget {
         ).labelAt(item.activeUntil, DateTime.now()),
       ].whereType<String>().where((value) => value.isNotEmpty).join(' · '),
       _ => item.description,
-    };
-    final price = switch (item.type) {
-      ChatbotResultType.doctor => item.consultationFee,
-      ChatbotResultType.package => item.finalPrice,
-      _ => 0,
     };
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
@@ -291,17 +299,6 @@ class ChatbotResultCard extends StatelessWidget {
                         ),
                       ),
                     ],
-                    if (price > 0) ...[
-                      const SizedBox(height: AppSpacing.xxs),
-                      Text(
-                        formatVnd(price),
-                        style: Theme.of(context).textTheme.labelMedium
-                            ?.copyWith(
-                              color: context.colors.primary,
-                              fontWeight: AppFontWeight.strong,
-                            ),
-                      ),
-                    ],
                   ],
                 ),
               ),
@@ -327,23 +324,15 @@ class ChatbotResultCard extends StatelessWidget {
 }
 
 IconData chatbotResultIcon(ChatbotResultType type) => switch (type) {
-  ChatbotResultType.department => Icons.local_hospital_outlined,
-  ChatbotResultType.package => Icons.health_and_safety_outlined,
-  ChatbotResultType.doctor => Icons.person_outline_outlined,
   ChatbotResultType.slot => Icons.schedule_outlined,
   ChatbotResultType.appointment => Icons.event_note_outlined,
-  ChatbotResultType.record => Icons.description_outlined,
-  ChatbotResultType.unknown => Icons.info_outline,
+  _ => Icons.info_outline,
 };
 
 String chatbotResultActionLabel(ChatbotResultType type) => switch (type) {
-  ChatbotResultType.department => 'Chọn chuyên khoa',
-  ChatbotResultType.package => 'Chọn gói khám',
-  ChatbotResultType.doctor => 'Chọn bác sĩ',
   ChatbotResultType.slot => 'Chọn khung giờ',
   ChatbotResultType.appointment => 'Xem chi tiết lịch',
-  ChatbotResultType.record => 'Mở',
-  ChatbotResultType.unknown => 'Xem thêm',
+  _ => 'Xem thêm',
 };
 
 /// Thẻ thông tin có cấu trúc: tiêu đề, các dòng nhãn-giá trị và một ghi chú. Chữ lớn thì giá trị xuống dòng, không tràn.

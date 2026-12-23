@@ -287,7 +287,13 @@ class ChatbotService {
 
     if (screens.length) {
       // Nút người dùng vừa xin đứng trước, nút quay lại đặt lịch đứng sau.
-      const output = this.withResume(screenOutput(baseDraft, screens, Boolean(actor)), baseDraft);
+      const opened = screenOutput(baseDraft, screens, Boolean(actor));
+      // Hỏi bài viết thì cho xem luôn vài bài mới nhất, không chỉ đưa nút.
+      const articles = screens.includes("ARTICLE") ? await ChatbotContextService.getLatestArticles() : [];
+      const output = this.withResume(
+        articles.length ? { ...opened, reply: screens.length === 1 ? "Đây là các bài viết mới nhất, Quý khách đọc bài hoặc nhờ Kun tóm tắt nhé." : opened.reply, results: articles } : opened,
+        baseDraft,
+      );
       const asked = output.suggestedActions.filter((action) => action.type !== "RESUME_BOOKING");
       return finish({ output: { ...output, suggestedActions: [...asked, ...output.suggestedActions.filter((action) => action.type === "RESUME_BOOKING")] }, source: "SYSTEM" });
     }

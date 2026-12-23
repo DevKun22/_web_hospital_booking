@@ -3,11 +3,10 @@ import { appointmentStatusDisplay } from "@/lib/patient-status";
 import {
   CalendarDays,
   Clock,
-  CreditCard,
   Stethoscope,
-  UserRound,
 } from "lucide-react";
 import Link from "next/link";
+import { CatalogCard, type CatalogItem } from "@/components/chatbot/catalog-card";
 import { RECORD_PAGES, RecordCard, type RecordItem } from "@/components/chatbot/record-card";
 import { buildBrowseBookingHref, formatChatbotDate } from "@/lib/chatbot-ui";
 import type {
@@ -17,7 +16,6 @@ import type {
   ChatbotSuggestedAction,
 } from "@/lib/types";
 
-import { formatCurrency } from "@/lib/format";
 type ChatbotResultCardsProps = {
   groups?: ChatbotResultGroup[];
   actions?: ChatbotSuggestedAction[];
@@ -29,13 +27,13 @@ type ChatbotResultCardsProps = {
 
 type SlotItem = Extract<ChatbotResultItem, { type: "slot" }>;
 type AppointmentItem = Extract<ChatbotResultItem, { type: "appointment" }>;
-type RegularItem = Exclude<ChatbotResultItem, { type: "slot" } | { type: "appointment" } | { type: "record" }>;
 
 /** Trang danh sách đầy đủ của nhóm đang xem. */
 const listPageOf = (group: ChatbotResultGroup) => {
   if (group.type === "departments") return { href: "/chuyen-khoa", noun: "chuyên khoa" };
   if (group.type === "packages") return { href: "/goi-kham", noun: "gói khám" };
   if (group.type === "doctors") return { href: "/bac-si", noun: "bác sĩ" };
+  if (group.type === "articles") return { href: "/kien-thuc", noun: "bài viết" };
   const first = group.items[0];
   return first?.type === "record" ? { href: RECORD_PAGES[first.kind].list, noun: "mục" } : null;
 };
@@ -70,158 +68,11 @@ function AppointmentCard({ item }: { item: AppointmentItem }) {
 }
 
 
-const buildAction = (
-  item: ChatbotResultItem,
-): ChatbotSuggestedAction | null => {
-  if (item.type === "department") {
-    return {
-      type: "VIEW_DEPARTMENT",
-      label: item.name,
-      payload: {
-        departmentId: item.id,
-        departmentSlug: item.slug,
-      },
-    };
-  }
-
-  if (item.type === "package") {
-    return {
-      type: "VIEW_PACKAGE",
-      label: item.name,
-      payload: {
-        packageId: item.id,
-        packageSlug: item.slug,
-        departmentId: item.departmentId,
-      },
-    };
-  }
-
-  if (item.type === "doctor") {
-    return {
-      type: "VIEW_DOCTOR",
-      label: `${item.title || ""} ${item.fullName}`.trim(),
-      payload: {
-        doctorId: item.id,
-        departmentId: item.departmentId,
-      },
-    };
-  }
-
-  if (item.type === "slot") {
-    return {
-      type: "VIEW_AVAILABLE_SLOTS",
-      label: `${formatChatbotDate(item.date)} ${item.startTime}-${item.endTime}`,
-      payload: {
-        doctorId: item.doctorId,
-        date: item.date,
-        timeSlotId: item.id,
-      },
-    };
-  }
-
-  return null;
-};
-
-const getActionLabel = (item: ChatbotResultItem) => {
-  if (item.type === "department") return "Xem chuyên khoa";
-  if (item.type === "package") return "Chọn gói khám";
-  return "Chọn bác sĩ";
-};
-
-function ResultCard({
-  item,
-  disabled,
-  onAction,
-}: {
-  item: RegularItem;
-  disabled?: boolean;
-  onAction: (action: ChatbotSuggestedAction) => void;
-}) {
-  const action = buildAction(item);
-
-  return (
-    <article className="kun-pop flex min-h-[112px] flex-col overflow-hidden rounded-md border border-[var(--border)] bg-[var(--surface-soft)] p-2">
-      {item.type === "department" ? (
-        <div className="flex gap-2">
-          <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--primary-soft)] text-[var(--primary)]">
-            <Stethoscope className="h-3.5 w-3.5" aria-hidden="true" />
-          </span>
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-[var(--foreground)]">
-              {item.name}
-            </p>
-            {item.description ? (
-              <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-[var(--text-muted)]">
-                {item.description}
-              </p>
-            ) : null}
-          </div>
-        </div>
-      ) : null}
-
-      {item.type === "package" ? (
-        <>
-          <div className="min-w-0">
-            <p className="truncate text-xs font-semibold text-[var(--foreground)]">
-              {item.name}
-            </p>
-            {item.departmentName ? (
-              <p className="text-[11px] text-[var(--text-muted)]">
-                {item.departmentName}
-              </p>
-            ) : null}
-            {item.summary ? (
-              <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-[var(--text-muted)]">
-                {item.summary}
-              </p>
-            ) : null}
-          </div>
-          <div className="mt-2 inline-flex items-center gap-1 text-[11px] font-semibold text-[var(--primary)]">
-            <CreditCard className="h-3.5 w-3.5" aria-hidden="true" />
-            {formatCurrency(item.finalPrice)}
-          </div>
-        </>
-      ) : null}
-
-      {item.type === "doctor" ? (
-        <>
-          <div className="flex gap-2">
-            <span className="mt-0.5 flex h-7 w-7 shrink-0 items-center justify-center rounded-md bg-[var(--primary-soft)] text-[var(--primary)]">
-              <UserRound className="h-3.5 w-3.5" aria-hidden="true" />
-            </span>
-            <div className="min-w-0">
-              <p className="truncate text-xs font-semibold text-[var(--foreground)]">
-                {`${item.title || ""} ${item.fullName}`.trim()}
-              </p>
-              <p className="truncate text-[11px] text-[var(--text-muted)]">
-                {item.departmentName}
-              </p>
-              {item.specialization ? (
-                <p className="mt-1 line-clamp-2 text-[11px] leading-4 text-[var(--text-muted)]">
-                  {item.specialization}
-                </p>
-              ) : null}
-            </div>
-          </div>
-          <p className="mt-2 text-[11px] font-semibold text-[var(--primary)]">
-            Phí khám {formatCurrency(item.consultationFee)}
-          </p>
-        </>
-      ) : null}
-
-      {action ? (
-        <button
-          type="button"
-          disabled={disabled}
-          onClick={() => onAction(action)}
-          className="mt-auto w-full rounded-md bg-[var(--primary)] px-3 py-1.5 text-xs font-semibold text-white transition hover:brightness-95 disabled:opacity-60"
-        >
-          {getActionLabel(item)}
-        </button>
-      ) : null}
-    </article>
-  );
-}
+const slotAction = (item: SlotItem): ChatbotSuggestedAction => ({
+  type: "VIEW_AVAILABLE_SLOTS",
+  label: `${formatChatbotDate(item.date)} ${item.startTime}-${item.endTime}`,
+  payload: { doctorId: item.doctorId, date: item.date, timeSlotId: item.id },
+});
 
 const groupSlots = (items: SlotItem[]) => {
   const groups = new Map<
@@ -293,16 +144,16 @@ function SlotResults({
 
           <div className="mt-2 flex flex-wrap items-center gap-1.5">
             {group.slots.map((slot) => {
-              const action = buildAction(slot);
+              const action = slotAction(slot);
               const selected = slot.id === selectedSlotId;
 
               return (
                 <button
                   key={slot.id}
                   type="button"
-                  disabled={disabled || !action}
+                  disabled={disabled}
                   aria-pressed={selected}
-                  onClick={() => action && onAction(action)}
+                  onClick={() => onAction(action)}
                   className={`kun-pop inline-flex min-h-11 items-center justify-center gap-1 whitespace-nowrap rounded-md border px-2.5 text-xs font-semibold transition disabled:opacity-60 ${
                     selected
                       ? "border-[var(--primary)] bg-[var(--primary-soft)] text-[var(--primary)] ring-1 ring-[var(--primary)]"
@@ -356,7 +207,7 @@ export function ChatbotResultCards({
         );
         const appointmentItems = group.items.filter((item): item is AppointmentItem => item.type === "appointment");
         const regularItems = group.items.filter(
-          (item): item is RegularItem => item.type !== "slot" && item.type !== "appointment" && item.type !== "record",
+          (item): item is CatalogItem => item.type !== "slot" && item.type !== "appointment" && item.type !== "record",
         );
         const recordItems = group.items.filter((item): item is RecordItem => item.type === "record");
         const listPage = group.type !== "slots" && group.total > group.items.length ? listPageOf(group) : null;
@@ -408,7 +259,7 @@ export function ChatbotResultCards({
             {regularItems.length ? (
               <div className="space-y-2">
                 {regularItems.map((item) => (
-                  <ResultCard
+                  <CatalogCard
                     key={`${item.type}-${item.id}`}
                     item={item}
                     disabled={disabled}

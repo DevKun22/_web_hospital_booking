@@ -8,6 +8,7 @@ import 'package:hospital_booking_mobile/features/chatbot/data/chatbot_repository
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/chatbot_screen.dart';
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_voice.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_catalog_card.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_results.dart';
 
 class _ScreenChatbotRepository extends ChatbotRepository {
@@ -445,11 +446,68 @@ void main() {
     expect(find.text('Tìm chuyên khoa tim mạch'), findsOneWidget);
     expect(find.text('Tôi đã tìm thấy chuyên khoa phù hợp.'), findsOneWidget);
     expect(find.text('Tim mạch'), findsOneWidget);
-    expect(find.text('Chọn chuyên khoa'), findsOneWidget);
+    expect(find.text('Chọn khoa'), findsOneWidget);
     expect(
       find.text('Không nhập OTP, mật khẩu hoặc thông tin quá nhạy cảm.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('thẻ hiện đủ thông tin có thật và bỏ dòng thiếu', (tester) async {
+    final actions = <ChatbotAction>[];
+    Widget card(Map<String, dynamic> json) => MaterialApp(
+      home: MediaQuery(
+        data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+        child: Scaffold(
+          body: SingleChildScrollView(
+            child: ChatbotCatalogCard(
+              item: ChatbotResultItem.fromJson(json),
+              disabled: false,
+              onAction: actions.add,
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await tester.pumpWidget(
+      card({
+        'type': 'doctor',
+        'id': 'd1',
+        'fullName': 'Nguyễn Văn An',
+        'departmentName': 'Khoa Tim mạch',
+        'experience': 12,
+        'expertise': ['Tăng huyết áp'],
+        'consultationFee': 200000,
+        'rating': {'average': 4.8, 'count': 25},
+      }),
+    );
+    expect(find.textContaining('12 năm kinh nghiệm'), findsOneWidget);
+    expect(find.textContaining('25 đánh giá'), findsOneWidget);
+    expect(find.text('Tăng huyết áp'), findsOneWidget);
+    expect(tester.takeException(), isNull);
+    await tester.tap(find.text('Xem hồ sơ'));
+    expect(actions.last.type, 'OPEN_RECORD');
+    expect(actions.last.payload, {'kind': 'doctor', 'id': 'd1'});
+
+    await tester.pumpWidget(
+      card({'type': 'doctor', 'id': 'd2', 'fullName': 'Trần Bình'}),
+    );
+    expect(find.textContaining('đánh giá'), findsNothing);
+    expect(find.textContaining('kinh nghiệm'), findsNothing);
+    expect(find.textContaining('Phí khám'), findsNothing);
+
+    await tester.pumpWidget(
+      card({
+        'type': 'article',
+        'id': 'a1',
+        'name': 'Ngủ đủ giấc',
+        'slug': 'ngu-du-giac',
+      }),
+    );
+    await tester.tap(find.text('Tóm tắt'));
+    expect(actions.last.type, 'SUMMARIZE_ARTICLE');
+    expect(actions.last.payload, {'articleSlug': 'ngu-du-giac'});
   });
 
   testWidgets('mở từ bài viết thì gửi yêu cầu tóm tắt đúng bài, một lần', (

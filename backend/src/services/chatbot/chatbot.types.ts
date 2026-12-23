@@ -158,6 +158,9 @@ export type SuggestedAction = {
   payload: Record<string, unknown>;
 };
 
+/** Điểm đánh giá đang hiển thị công khai; chưa có đánh giá thì không gửi. */
+export type ChatbotRating = { average: number; count: number };
+
 type ChatbotResultItem =
   | {
       type: "department";
@@ -165,6 +168,12 @@ type ChatbotResultItem =
       name: string;
       slug?: string | null;
       description?: string | null;
+      image?: string | null;
+      doctorCount?: number;
+      packageCount?: number;
+      /** Phí khám thấp nhất trong các bác sĩ đang nhận lịch. */
+      minFee?: number | null;
+      rating?: ChatbotRating | null;
     }
   | {
       type: "package";
@@ -174,6 +183,10 @@ type ChatbotResultItem =
       departmentId?: string | null;
       departmentName?: string | null;
       summary?: string | null;
+      image?: string | null;
+      itemCount?: number;
+      resultTime?: string | null;
+      supportsInsurance?: boolean;
       finalPrice: number;
     }
   | {
@@ -182,9 +195,25 @@ type ChatbotResultItem =
       fullName: string;
       title?: string | null;
       specialization?: string | null;
+      slug?: string | null;
+      avatar?: string | null;
+      experience?: number | null;
+      expertise?: string[];
+      rating?: ChatbotRating | null;
       departmentId: string;
       departmentName: string;
       consultationFee: number;
+    }
+  | {
+      type: "article";
+      id: string;
+      name: string;
+      slug: string;
+      category?: string | null;
+      publishedAt?: string | null;
+      reviewerName?: string | null;
+      departmentName?: string | null;
+      image?: string | null;
     }
   | {
       // Lịch hẹn của chính người đang đăng nhập; chỉ các trường cần hiển thị, không có thông tin hồ sơ người khám.
@@ -226,7 +255,7 @@ type ChatbotResultItem =
     };
 
 export type ChatbotResultGroup = {
-  type: "departments" | "packages" | "doctors" | "slots" | "appointments" | "records";
+  type: "departments" | "packages" | "doctors" | "slots" | "appointments" | "records" | "articles";
   title: string;
   description?: string;
   scopeLabel?: string;

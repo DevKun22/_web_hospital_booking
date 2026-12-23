@@ -169,6 +169,7 @@ const RESULT_ACTION: Record<ChatbotResultGroup["type"], string> = {
   // Thẻ lịch hẹn không có nút chọn: nút chọn lịch cần hủy luôn nằm ở gợi ý nhanh.
   appointments: "",
   records: "",
+  articles: "SUMMARIZE_ARTICLE",
 };
 
 export const getQuickReplies = (actions: ChatbotSuggestedAction[], latestResults?: ChatbotResultGroup[]) => {
