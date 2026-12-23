@@ -11,14 +11,15 @@ class ArticlesRepository {
 
   final Dio _dio;
 
-  Future<List<ArticleSummary>> fetchLatest({int limit = 3}) async {
-    final response = await _dio.get<dynamic>(
-      '/articles',
-      queryParameters: {'limit': limit},
-    );
-    final data = requireDataMap(response.data);
-    return _usable(data['items']);
-  }
+  Future<List<ArticleSummary>> fetchLatest({int limit = 3}) =>
+      guardApi(() async {
+        final response = await _dio.get<dynamic>(
+          '/articles',
+          queryParameters: {'limit': limit},
+        );
+        final data = requireDataMap(response.data);
+        return _usable(data['items']);
+      });
 
   /// Danh sách công khai theo trang, có lọc danh mục và tìm theo từ khóa (cùng API với website).
   Future<CatalogPage<ArticleSummary>> fetchPage({
