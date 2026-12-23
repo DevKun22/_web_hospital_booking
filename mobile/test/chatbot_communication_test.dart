@@ -318,8 +318,8 @@ void main() {
     expect(error.kind, ApiErrorKind.rateLimited);
   });
 
-  test('ô soạn và controller cùng giới hạn 2000 ký tự như máy chủ', () {
-    expect(chatbotMaxMessageLength, 2000);
+  test('ô soạn và controller cùng giới hạn 500 ký tự như web', () {
+    expect(chatbotMaxMessageLength, 500);
   });
 
   testWidgets(
@@ -497,7 +497,7 @@ void main() {
           .sendMessage('giá gói khám tổng quát');
       await tester.pumpAndSettle();
 
-      expect(find.text('Câu trả lời này thế nào?'), findsOneWidget);
+      expect(find.byKey(const Key('chatbot-feedback-helpful')), findsOneWidget);
       await tester.ensureVisible(
         find.byKey(const Key('chatbot-feedback-helpful')),
       );
@@ -552,7 +552,7 @@ void main() {
     (tester) async {
       final router = _router();
       await _pump(tester, router, _Repository());
-      expect(find.text('Câu trả lời này thế nào?'), findsNothing);
+      expect(find.byKey(const Key('chatbot-feedback-helpful')), findsNothing);
       final container = ProviderScope.containerOf(
         tester.element(find.byType(ChatbotScreen)),
       );
@@ -560,7 +560,7 @@ void main() {
           .read(chatbotControllerProvider.notifier)
           .sendMessage('lịch hẹn của tôi');
       await tester.pumpAndSettle();
-      expect(find.text('Câu trả lời này thế nào?'), findsOneWidget);
+      expect(find.byKey(const Key('chatbot-feedback-helpful')), findsOneWidget);
     },
   );
 }

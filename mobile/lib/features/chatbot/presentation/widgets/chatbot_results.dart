@@ -70,7 +70,12 @@ class ChatbotResultGroups extends StatelessWidget {
                     (item) => Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.xs),
                       child: item.type == ChatbotResultType.record
-                          ? _RecordCard(item: item, onAction: onAction)
+                          ? _RecordCard(
+                              item: item,
+                              // Khoản chờ trả nổi bật hơn các việc khác.
+                              due: group.title.startsWith('Chờ trả'),
+                              onAction: onAction,
+                            )
                           : ChatbotResultCard(
                               item: item,
                               disabled: disabled,
@@ -118,9 +123,14 @@ ChatbotAction? _listAction(ChatbotResultGroup group) {
 
 /// Một mục trong tài khoản: cả thẻ bấm được để mở đúng màn chi tiết, kể cả khi trợ lý đang bận.
 class _RecordCard extends StatelessWidget {
-  const _RecordCard({required this.item, required this.onAction});
+  const _RecordCard({
+    required this.item,
+    required this.onAction,
+    this.due = false,
+  });
 
   final ChatbotResultItem item;
+  final bool due;
   final ValueChanged<ChatbotAction> onAction;
 
   @override
@@ -129,10 +139,14 @@ class _RecordCard extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final action = item.action;
     return Material(
-      color: scheme.surfaceContainerLowest,
+      color: due
+          ? context.colors.warningContainer
+          : scheme.surfaceContainerLowest,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.circular(AppRadius.md),
-        side: BorderSide(color: scheme.outlineVariant),
+        side: BorderSide(
+          color: due ? context.colors.warning : scheme.outlineVariant,
+        ),
       ),
       clipBehavior: Clip.antiAlias,
       child: InkWell(
@@ -490,49 +504,30 @@ class ChatbotFeedbackRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final label = Theme.of(
-      context,
-    ).textTheme.labelSmall?.copyWith(color: scheme.onSurfaceVariant);
     if (feedback != null) {
-      return Padding(
-        padding: const EdgeInsets.only(top: AppSpacing.xs),
-        child: Text('Cảm ơn Quý khách đã phản hồi.', style: label),
+      return Text(
+        'Cảm ơn Quý khách đã phản hồi.',
+        style: Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: Theme.of(context).colorScheme.onSurfaceVariant,
+        ),
       );
     }
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.xs),
-      child: Wrap(
-        spacing: AppSpacing.xs,
-        runSpacing: AppSpacing.xxs,
-        crossAxisAlignment: WrapCrossAlignment.center,
-        children: [
-          Text('Câu trả lời này thế nào?', style: label),
-          OutlinedButton.icon(
-            key: const Key('chatbot-feedback-helpful'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              visualDensity: VisualDensity.compact,
-            ),
-            onPressed: disabled ? null : () => onRate(ChatbotFeedback.helpful),
-            icon: const Icon(Icons.thumb_up_outlined, size: 16),
-            label: const Text('Hữu ích'),
-          ),
-          OutlinedButton.icon(
-            key: const Key('chatbot-feedback-not-helpful'),
-            style: OutlinedButton.styleFrom(
-              minimumSize: const Size(0, 40),
-              visualDensity: VisualDensity.compact,
-              foregroundColor: scheme.onSurfaceVariant,
-            ),
-            onPressed: disabled
-                ? null
-                : () => onRate(ChatbotFeedback.notHelpful),
-            icon: const Icon(Icons.thumb_down_outlined, size: 16),
-            label: const Text('Chưa đúng'),
-          ),
-        ],
-      ),
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        IconButton(
+          key: const Key('chatbot-feedback-helpful'),
+          tooltip: 'Câu trả lời hữu ích',
+          onPressed: disabled ? null : () => onRate(ChatbotFeedback.helpful),
+          icon: const Icon(Icons.thumb_up_outlined, size: AppIconSize.md),
+        ),
+        IconButton(
+          key: const Key('chatbot-feedback-not-helpful'),
+          tooltip: 'Câu trả lời chưa đúng',
+          onPressed: disabled ? null : () => onRate(ChatbotFeedback.notHelpful),
+          icon: const Icon(Icons.thumb_down_outlined, size: AppIconSize.md),
+        ),
+      ],
     );
   }
 }

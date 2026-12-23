@@ -25,9 +25,50 @@ export type ChatWidgetMessage = {
   /** Mã câu trả lời phía máy chủ; có thì người dùng gửi được phản hồi hữu ích / chưa đúng. */
   messageId?: string;
   feedback?: "HELPFUL" | "NOT_HELPFUL";
+  /** Lời nhắc việc đang chờ Kun tự gửi lúc mở khung; khi chưa trò chuyện thì nằm trong màn mở. */
+  isOverview?: boolean;
   /** Tin lỗi gửi: hiện nút "Thử lại". */
   retryable?: boolean;
 };
+
+// ---- Màn mở: khi chưa trò chuyện ----
+
+type HomeTile = ChatbotSuggestedAction & { icon: "department" | "doctor" | "package" | "slot" | "invoice" | "prescription" | "record" };
+
+const ask = (label: string, question = label): ChatbotSuggestedAction => ({ type: "ASK_QUESTION", label, payload: { question } });
+const CAPABILITIES = ask("Bạn làm được gì?");
+
+/** Lối vào nhanh ở màn mở: khách tìm nơi khám, người đã đăng nhập xem việc của mình trước. */
+export const HOME_ACTIONS: Record<"guest" | "account", { tiles: HomeTile[]; chips: ChatbotSuggestedAction[] }> = {
+  guest: {
+    tiles: [
+      { type: "VIEW_DEPARTMENTS", label: "Tìm khoa theo triệu chứng", payload: {}, icon: "department" },
+      { type: "VIEW_DOCTORS", label: "Tìm bác sĩ", payload: {}, icon: "doctor" },
+      { type: "VIEW_PACKAGES", label: "Gói khám và giá", payload: {}, icon: "package" },
+      { type: "START_BOOKING", label: "Xem giờ trống", payload: { browseSlots: true }, icon: "slot" },
+    ],
+    chips: [CAPABILITIES, ask("Khám cho trẻ em", "Khám cho trẻ em thì nên chọn chuyên khoa nào?")],
+  },
+  account: {
+    tiles: [
+      { ...ask("Hóa đơn"), icon: "invoice" },
+      { ...ask("Đơn thuốc"), icon: "prescription" },
+      { ...ask("Kết quả khám"), icon: "record" },
+      { type: "VIEW_DEPARTMENTS", label: "Tìm khoa", payload: {}, icon: "department" },
+    ],
+    chips: [CAPABILITIES, ask("Lịch hẹn")],
+  },
+};
+
+/** Tiêu đề màn mở: nói ngay có bao nhiêu việc đang chờ. */
+export const getHomeTitle = (overview?: ChatWidgetMessage) => {
+  const waiting = (overview?.results ?? []).reduce((sum, group) => sum + group.total, 0);
+  return waiting ? `Chào Quý khách, có ${waiting} việc đang chờ` : "Kun giúp gì cho Quý khách?";
+};
+
+/** Chưa trò chuyện: mới có lời chào, thêm nhiều nhất là lời nhắc việc lúc mở khung. */
+export const isChatHome = (messages: ChatWidgetMessage[]) =>
+  messages[0]?.id === "welcome" && (messages.length === 1 || (messages.length === 2 && Boolean(messages[1].isOverview)));
 
 // ---- Chờ phản hồi: lời nhắn thân thiện theo việc Kun đang làm ----
 
@@ -61,7 +102,7 @@ export const SLOW_LOADING_TEXT = "Kun vẫn đang tìm, Quý khách chờ thêm 
 export const getInputPlaceholder = (action?: ChatbotSuggestedAction) => {
   if (action?.type === "CHANGE_DATE") return "Nhập ngày khám";
   if (action?.type === "CHANGE_DOCTOR") return "Nhập tên bác sĩ hoặc chuyên khoa";
-  return "Hỏi Kun về bác sĩ, gói khám, lịch khám…";
+  return "Hỏi Kun…";
 };
 
 // ---- Tiến trình đặt lịch ----

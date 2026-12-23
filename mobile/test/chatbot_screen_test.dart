@@ -84,7 +84,6 @@ class _FakeVoice implements KunVoice {
     required void Function() onDone,
   }) async {
     onText('tôi còn phải trả gì');
-    onDone();
     return true;
   }
 
@@ -118,19 +117,36 @@ void main() {
     await tester.pumpAndSettle();
     final before = repository.sent.length;
 
-    await tester.enterText(find.byType(TextField), '');
+    await tester.enterText(find.byType(TextField), 'cho hỏi');
     await tester.pump();
+    // Có chữ rồi thì micro và nút gửi cùng có mặt.
+    expect(find.byTooltip('Gửi tin nhắn'), findsOneWidget);
     await tester.tap(find.byTooltip('Nói để nhập'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TextField), findsNothing);
+    expect(find.text('cho hỏi tôi còn phải trả gì'), findsOneWidget);
+
+    await tester.tap(find.text('Hủy'));
+    await tester.pumpAndSettle();
+    expect(find.widgetWithText(TextField, 'cho hỏi'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Nói để nhập'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Xong'));
     await tester.pumpAndSettle();
 
     expect(
-      find.widgetWithText(TextField, 'tôi còn phải trả gì'),
+      find.widgetWithText(TextField, 'cho hỏi tôi còn phải trả gì'),
       findsOneWidget,
     );
     expect(repository.sent.length, before);
     expect(voice.spoken, isEmpty);
 
-    await tester.tap(find.byKey(const Key('chatbot-speak-welcome')).first);
+    await tester.tap(find.byTooltip('Gửi tin nhắn'));
+    await tester.pumpAndSettle();
+    expect(repository.sent.length, before + 1);
+    expect(voice.spoken, isEmpty);
+    await tester.tap(find.text('Nghe'));
     await tester.pump();
     expect(voice.spoken, hasLength(1));
     expect(find.text('Dừng'), findsOneWidget);
@@ -294,7 +310,16 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    expect(find.text('Đang sẵn sàng hỗ trợ'), findsOneWidget);
+    expect(find.byKey(const Key('chatbot-ready-dot')), findsOneWidget);
+    expect(find.text('Kun giúp gì cho Quý khách?'), findsOneWidget);
+    expect(find.text('Tìm khoa theo triệu chứng'), findsOneWidget);
+    expect(find.byTooltip('Gửi tin nhắn'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'a' * 399);
+    await tester.pump();
+    expect(find.text('399/500'), findsNothing);
+    await tester.enterText(find.byType(TextField), 'a' * 400);
+    await tester.pump();
+    expect(find.text('400/500'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Tìm chuyên khoa tim mạch');
     await tester.pump();
     await tester.tap(find.byTooltip('Gửi tin nhắn'));
