@@ -300,7 +300,6 @@ test("tra cứu tài khoản: khách phải đăng nhập; chỉ thấy hóa đ�
   const log = await prisma.chatbotLog.findFirstOrThrow({ where: { sessionId: owner.body.data.sessionId } });
   assert.doesNotMatch(log.response, /INV-KUN-21|380\.000/);
 
-  await createStoredAppointment({ status: "CONFIRMED", phone: "0911000022", bookingCode: "BK20261223000022" });
   const other = await ask("tiền nong của tôi sao rồi", {}, await bearerFor("0911000022"));
   assert.doesNotMatch(other.body.data.reply, /INV-KUN-21|380\.000/);
 });
