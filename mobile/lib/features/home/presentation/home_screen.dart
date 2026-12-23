@@ -1,3 +1,6 @@
+import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_due_card.dart';
+import 'package:hospital_booking_mobile/features/invoices/application/invoices_controller.dart';
+import 'package:hospital_booking_mobile/features/invoices/domain/patient_invoice.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -69,6 +72,31 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
     final upcomingAppointment = dashboard.nextAppointment;
     final unreadNotificationCount = dashboard.unreadNotificationCount;
     final articles = ref.watch(latestArticlesProvider).value ?? const [];
+    final dueInvoices = isAuthenticated
+        ? ref
+              .watch(invoicesControllerProvider)
+              .items
+              .where((invoice) => invoice.isDue)
+              .toList(growable: false)
+        : const <PatientInvoice>[];
+    // Mục mới chưa xem, tính từ các thông báo chưa đọc đã tải.
+    final unreadByEntity = <String, int>{};
+    if (isAuthenticated) {
+      for (final item in ref.watch(notificationsControllerProvider).items) {
+        final type = item.entityType;
+        if (!item.isRead && type != null) {
+          unreadByEntity[type] = (unreadByEntity[type] ?? 0) + 1;
+        }
+      }
+    }
+    void openCare(String route, String entityType) {
+      unawaited(
+        ref
+            .read(notificationsControllerProvider.notifier)
+            .markEntityRead(entityType),
+      );
+      unawaited(context.push<void>(route));
+    }
 
     final openSearch = content == null
         ? ref.read(homeContentControllerProvider.notifier).refresh
@@ -106,6 +134,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ref.read(notificationsControllerProvider.notifier).refresh(),
                 if (isAuthenticated)
                   ref.read(appointmentsControllerProvider.notifier).refresh(),
+                if (isAuthenticated)
+                  ref.read(invoicesControllerProvider.notifier).refresh(),
                 ref.refresh(latestArticlesProvider.future),
               ]),
               child: CustomScrollView(
@@ -119,33 +149,6 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                       onSearch: openSearch,
                       onAsk: openAsk,
                       onNotifications: openNotifications,
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.xxs,
-                      AppSpacing.md,
-                      0,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: HomeHeroCarousel(
-                        banners: content?.banners ?? const [],
-                      ),
-                    ),
-                  ),
-                  SliverPadding(
-                    padding: const EdgeInsets.fromLTRB(
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      AppSpacing.md,
-                      0,
-                    ),
-                    sliver: SliverToBoxAdapter(
-                      child: FadeSlideIn(
-                        order: order++,
-                        child: const HomeServiceCard(),
-                      ),
                     ),
                   ),
                   if (sessionError != null && restoreError == null)
@@ -201,6 +204,18 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     ),
+                  if (dueInvoices.isNotEmpty)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        0,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: HomeDueCard(invoices: dueInvoices),
+                      ),
+                    ),
                   if (upcomingAppointment != null)
                     SliverPadding(
                       padding: const EdgeInsets.fromLTRB(
@@ -228,6 +243,70 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                         ),
                       ),
                     ),
+                  if (isAuthenticated)
+                    SliverPadding(
+                      padding: const EdgeInsets.fromLTRB(
+                        AppSpacing.md,
+                        AppSpacing.xs,
+                        AppSpacing.md,
+                        0,
+                      ),
+                      sliver: SliverToBoxAdapter(
+                        child: FadeSlideIn(
+                          order: order++,
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              Text(
+                                'Y tế của tôi',
+                                style: Theme.of(context).textTheme.titleMedium,
+                              ),
+                              const SizedBox(height: AppSpacing.xs),
+                              HomeCareRow(
+                                dueInvoices: dueInvoices.length,
+                                newRecords:
+                                    unreadByEntity['MEDICAL_RECORD'] ?? 0,
+                                newPrescriptions:
+                                    unreadByEntity['PRESCRIPTION'] ?? 0,
+                                onOpenRecords: () => openCare(
+                                  '/medical-records',
+                                  'MEDICAL_RECORD',
+                                ),
+                                onOpenPrescriptions: () =>
+                                    openCare('/prescriptions', 'PRESCRIPTION'),
+                              ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: FadeSlideIn(
+                        order: order++,
+                        child: const HomeServiceCard(),
+                      ),
+                    ),
+                  ),
+                  SliverPadding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      AppSpacing.md,
+                      0,
+                    ),
+                    sliver: SliverToBoxAdapter(
+                      child: HomeHeroCarousel(
+                        banners: content?.banners ?? const [],
+                      ),
+                    ),
+                  ),
                   if (isAuthenticated)
                     const SliverPadding(
                       padding: EdgeInsets.fromLTRB(
