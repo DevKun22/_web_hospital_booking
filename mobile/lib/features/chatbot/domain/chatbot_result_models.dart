@@ -12,21 +12,6 @@ enum ChatbotResultType {
   unknown,
 }
 
-/// Trạng thái lịch hẹn hiển thị trong thẻ của Kun.
-const chatbotAppointmentStatusLabels = {
-  'PENDING_OTP': 'Chờ xác thực OTP',
-  'PENDING_CONFIRM': 'Chờ xác nhận',
-  'CONFIRMED': 'Đã xác nhận',
-  'CHECKED_IN': 'Đã tiếp đón',
-  'IN_PROGRESS': 'Đang khám',
-  'COMPLETED': 'Đã khám xong',
-  'RESCHEDULED': 'Đã dời lịch',
-  'CANCELLED_BY_PATIENT': 'Quý khách đã hủy',
-  'CANCELLED_BY_DOCTOR': 'Bác sĩ đã hủy',
-  'CANCELLED_BY_ADMIN': 'Cơ sở đã hủy',
-  'NO_SHOW': 'Không đến khám',
-};
-
 class ChatbotResultItem {
   const ChatbotResultItem({
     required this.type,
@@ -53,6 +38,7 @@ class ChatbotResultItem {
     this.kind,
     this.subtitle,
     this.statusLabel,
+    this.activeUntil,
     this.tone,
   });
 
@@ -90,6 +76,7 @@ class ChatbotResultItem {
         kind: jsonNullableString(json['kind']),
         subtitle: jsonNullableString(json['subtitle']),
         statusLabel: jsonNullableString(json['statusLabel']),
+        activeUntil: jsonDateTime(json['activeUntil']),
         tone: jsonNullableString(json['tone']),
       );
 
@@ -123,6 +110,9 @@ class ChatbotResultItem {
 
   /// Nhãn trạng thái và nhóm màu do máy chủ khai báo: TODO, UPCOMING, DONE, CANCELLED.
   final String? statusLabel;
+
+  /// Mốc cuối lịch hẹn còn là "sắp tới", do máy chủ tính.
+  final DateTime? activeUntil;
   final String? tone;
 
   String get displayName => switch (type) {

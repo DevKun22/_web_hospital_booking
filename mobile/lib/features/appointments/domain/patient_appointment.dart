@@ -31,13 +31,14 @@ enum PatientAppointmentStatus {
 
   final String apiValue;
 
+  /// Bảng nhãn duy nhất của app cho người khám và Kun; web dùng cùng từ.
   String get label => switch (this) {
     PatientAppointmentStatus.pendingOtp => 'Chờ xác thực OTP',
-    PatientAppointmentStatus.pendingConfirm => 'Chờ cơ sở khám xác nhận',
+    PatientAppointmentStatus.pendingConfirm => 'Chờ xác nhận',
     PatientAppointmentStatus.confirmed => 'Đã xác nhận',
-    PatientAppointmentStatus.checkedIn => 'Đã check-in',
+    PatientAppointmentStatus.checkedIn => 'Đã tiếp nhận',
     PatientAppointmentStatus.inProgress => 'Đang khám',
-    PatientAppointmentStatus.completed => 'Hoàn tất',
+    PatientAppointmentStatus.completed => 'Đã khám xong',
     PatientAppointmentStatus.rescheduled => 'Đã đổi lịch',
     PatientAppointmentStatus.cancelledByPatient => 'Bạn đã hủy',
     PatientAppointmentStatus.cancelledByDoctor => 'Bác sĩ đã hủy',
@@ -46,6 +47,20 @@ enum PatientAppointmentStatus {
     PatientAppointmentStatus.unknown => 'Đang cập nhật',
   };
 
+  /// Quá giờ mà chưa được ghi nhận. Mốc [activeUntil] do máy chủ tính một lần cho web, app và Kun;
+  /// ở đây chỉ so với giờ hiện tại.
+  bool isOverdueAt(DateTime? activeUntil, DateTime now) =>
+      !isHistory && activeUntil != null && !now.isBefore(activeUntil);
+
+  /// Nhãn để hiển thị: lịch quá giờ nói đúng tình trạng thay vì "Đã xác nhận".
+  String labelAt(DateTime? activeUntil, DateTime now) =>
+      !isOverdueAt(activeUntil, now)
+      ? label
+      : this == PatientAppointmentStatus.checkedIn ||
+            this == PatientAppointmentStatus.inProgress
+      ? 'Đã đến, chưa ghi nhận khám xong'
+      : 'Chưa ghi nhận đến khám';
+
   String get guidance => switch (this) {
     PatientAppointmentStatus.pendingOtp =>
       'Lịch chưa hoàn tất xác thực OTP và có thể tự hết hạn.',
@@ -53,10 +68,10 @@ enum PatientAppointmentStatus {
       'Cơ sở khám đang kiểm tra và sẽ xác nhận lịch của bạn.',
     PatientAppointmentStatus.confirmed => 'Vui lòng đến sớm để làm thủ tục.',
     PatientAppointmentStatus.checkedIn =>
-      'Bạn đã check-in. Vui lòng chờ hướng dẫn tại cơ sở khám.',
+      'Bạn đã được tiếp nhận. Vui lòng chờ hướng dẫn tại cơ sở khám.',
     PatientAppointmentStatus.inProgress => 'Buổi khám đang được thực hiện.',
     PatientAppointmentStatus.completed =>
-      'Buổi khám đã hoàn tất. Kết quả sẽ xuất hiện khi được công bố.',
+      'Buổi khám đã xong. Kết quả sẽ xuất hiện khi được công bố.',
     PatientAppointmentStatus.rescheduled =>
       'Lịch này đã được đổi sang lịch mới. Xem lịch mới trong danh sách.',
     PatientAppointmentStatus.cancelledByPatient =>
@@ -239,12 +254,7 @@ class PatientAppointment {
     return scheduledStart != null && scheduledStart.isAfter(now);
   }
 
-  /// Quá giờ mà chưa được ghi nhận. Mốc [activeUntil] do máy chủ tính một lần cho web, app và Kun;
-  /// ở đây chỉ so với giờ hiện tại.
-  bool isOverdueAt(DateTime now) {
-    final until = activeUntil;
-    return !status.isHistory && until != null && !now.isBefore(until);
-  }
+  bool isOverdueAt(DateTime now) => status.isOverdueAt(activeUntil, now);
 
   bool get isOverdue => isOverdueAt(DateTime.now());
 
@@ -252,16 +262,7 @@ class PatientAppointment {
 
   bool get isHistory => isHistoryAt(DateTime.now());
 
-  bool get _hasArrived =>
-      status == PatientAppointmentStatus.checkedIn ||
-      status == PatientAppointmentStatus.inProgress;
-
-  /// Nhãn trạng thái để hiển thị: lịch quá giờ nói đúng tình trạng thay vì "Đã xác nhận".
-  String get statusLabel => !isOverdue
-      ? status.label
-      : _hasArrived
-      ? 'Đã đến, chưa ghi nhận khám xong'
-      : 'Chưa ghi nhận đến khám';
+  String get statusLabel => status.labelAt(activeUntil, DateTime.now());
 
   String get statusGuidance => isOverdue
       ? 'Lịch đã qua giờ khám. Nếu bạn đã đến khám, vui lòng liên hệ cơ sở khám để được ghi nhận.'

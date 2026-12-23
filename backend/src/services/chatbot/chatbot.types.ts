@@ -198,6 +198,8 @@ type ChatbotResultItem =
       doctorName: string | null;
       departmentName: string | null;
       canCancel: boolean;
+      /** Mốc cuối lịch còn là "sắp tới"; qua mốc thì thẻ hiện "Chưa ghi nhận đến khám". */
+      activeUntil: string | null;
       cancelDeadline: string | null;
     }
   | {

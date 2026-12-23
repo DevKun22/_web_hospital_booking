@@ -90,6 +90,7 @@ const appointmentCards = (items: PortalAppointment[], now: Date, title: string):
             doctorName: doctorNameOf(item),
             departmentName: item.department?.name ?? null,
             canCancel: canCancel(item, now),
+            activeUntil: item.activeUntil,
             cancelDeadline: item.cancelDeadline,
           })),
           total: items.length,
@@ -136,7 +137,7 @@ const blockedReason = (item: PortalAppointment, now: Date) => {
   const group = appointmentGroupOf(item, now);
   if (group === "DONE") return "đã khám xong";
   if (group === "CANCELLED") return "đã được hủy trước đó";
-  if (group === "MOVED") return "đã được dời sang lịch khác";
+  if (group === "MOVED") return "đã được đổi sang lịch khác";
   if (group === "NO_SHOW") return "được ghi nhận là không đến khám";
   if (group === "OVERDUE" || group === "UNCLOSED") return "đã qua giờ khám";
   return PATIENT_CANCEL_ALLOWED_STATUSES.includes(item.status) ? "đã qua mốc tự hủy theo chính sách" : "không còn ở trạng thái tự hủy được";

@@ -35,7 +35,7 @@ enum PatientNotificationType {
     PatientNotificationType.appointmentCancelled => 'Hủy lịch khám',
     PatientNotificationType.appointmentReminder => 'Nhắc lịch khám',
     PatientNotificationType.appointmentNoShow => 'Ghi nhận không đến khám',
-    PatientNotificationType.appointmentCheckedIn => 'Đã check-in',
+    PatientNotificationType.appointmentCheckedIn => 'Đã tiếp nhận',
     PatientNotificationType.appointmentInProgress => 'Đang khám',
     PatientNotificationType.appointmentCompleted => 'Hoàn thành khám',
     _ => 'Cập nhật lịch khám',

@@ -38,9 +38,9 @@ class AppointmentJourneyTimeline extends StatelessWidget {
     const steps = [
       ('Đặt lịch', Icons.event_available_outlined),
       ('Xác nhận', Icons.verified_outlined),
-      ('Check-in', Icons.qr_code_scanner_outlined),
+      ('Tiếp nhận', Icons.qr_code_scanner_outlined),
       ('Khám', Icons.medical_services_outlined),
-      ('Hoàn tất', Icons.task_alt_outlined),
+      ('Khám xong', Icons.task_alt_outlined),
     ];
     return Card(
       margin: EdgeInsets.zero,

@@ -160,7 +160,7 @@ class StaffNotificationService {
         CHECKED_IN: {
           type: "APPOINTMENT_CHECKED_IN",
           title: "Người khám đã đến",
-          body: `Người khám ${label} đã check-in, sẵn sàng cho buổi khám lúc ${appointment.startTime}.`,
+          body: `Người khám ${label} đã được tiếp nhận, sẵn sàng cho buổi khám lúc ${appointment.startTime}.`,
         },
       };
       const base = {

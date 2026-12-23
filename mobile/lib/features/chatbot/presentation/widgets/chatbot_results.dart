@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -243,7 +244,9 @@ class ChatbotResultCard extends StatelessWidget {
         '${item.startTime ?? ''}-${item.endTime ?? ''}',
         item.doctorName,
         item.departmentName,
-        chatbotAppointmentStatusLabels[item.status] ?? item.status,
+        PatientAppointmentStatus.fromApi(
+          item.status,
+        ).labelAt(item.activeUntil, DateTime.now()),
       ].whereType<String>().where((value) => value.isNotEmpty).join(' · '),
       _ => item.description,
     };

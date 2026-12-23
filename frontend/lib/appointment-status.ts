@@ -1,20 +1,12 @@
 import type { DsTone } from "@/components/ds";
+import { APPOINTMENT_STATUS } from "@/lib/patient-status";
 import type { AppointmentStatus } from "@/lib/types";
 
-// Nhãn và màu trạng thái lịch hẹn dùng chung cho các màn hình mới.
-export const appointmentStatusLabel: Record<AppointmentStatus, string> = {
-  PENDING_OTP: "Chờ OTP",
-  PENDING_CONFIRM: "Chờ xác nhận",
-  CONFIRMED: "Đã xác nhận",
-  CHECKED_IN: "Đã check-in",
-  IN_PROGRESS: "Đang khám",
-  COMPLETED: "Hoàn tất",
-  RESCHEDULED: "Đổi lịch",
-  CANCELLED_BY_PATIENT: "Người khám hủy",
-  CANCELLED_BY_DOCTOR: "Bác sĩ hủy",
-  CANCELLED_BY_ADMIN: "Quản trị hủy",
-  NO_SHOW: "Vắng mặt",
-};
+// Trang quản trị dùng chung nhãn với cổng người khám, chỉ khác cách gọi người đã hủy.
+export const appointmentStatusLabel = {
+  ...Object.fromEntries(Object.entries(APPOINTMENT_STATUS).map(([status, { label }]) => [status, label])),
+  CANCELLED_BY_PATIENT: "Người khám đã hủy",
+} as Record<AppointmentStatus, string>;
 
 export const appointmentStatusTone = (status: AppointmentStatus): DsTone => {
   if (status === "IN_PROGRESS" || status === "CONFIRMED") return "info";

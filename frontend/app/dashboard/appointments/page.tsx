@@ -465,8 +465,8 @@ export default function AppointmentsPage() {
             </DsButton>
           ) : null}
           {canStaffActions && ["CONFIRMED", "CHECKED_IN"].includes(selected.status) ? (
-            <DsButton loading={busy} onClick={() => void runAction(selected, "/no-show", "Đã đánh dấu người khám vắng mặt")}>
-              Vắng mặt
+            <DsButton loading={busy} onClick={() => void runAction(selected, "/no-show", "Đã ghi nhận không đến khám")}>
+              Không đến khám
             </DsButton>
           ) : null}
           <span style={{ flex: 1 }} />

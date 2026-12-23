@@ -92,12 +92,14 @@ class DoctorAppointment {
 String doctorAppointmentStatusLabel(String status) => switch (status) {
   'PENDING_CONFIRM' => 'Chờ xác nhận',
   'CONFIRMED' => 'Đã xác nhận',
-  'CHECKED_IN' => 'Đã đến',
+  'CHECKED_IN' => 'Đã tiếp nhận',
   'IN_PROGRESS' => 'Đang khám',
-  'COMPLETED' => 'Hoàn tất',
-  'NO_SHOW' => 'Vắng mặt',
+  'COMPLETED' => 'Đã khám xong',
+  'NO_SHOW' => 'Không đến khám',
   'RESCHEDULED' => 'Đã đổi lịch',
-  final value when value.startsWith('CANCELLED') => 'Đã hủy',
+  'CANCELLED_BY_PATIENT' => 'Người khám đã hủy',
+  'CANCELLED_BY_DOCTOR' => 'Bác sĩ đã hủy',
+  'CANCELLED_BY_ADMIN' => 'Cơ sở khám đã hủy',
   _ => 'Không rõ',
 };
 

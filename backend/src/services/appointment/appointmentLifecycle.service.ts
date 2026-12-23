@@ -46,7 +46,7 @@ export class AppointmentLifecycleUseCases extends AppointmentServiceSupport {
           await this.transitions.markNoShow(
             item.id,
             undefined,
-            `Tự động đánh dấu vắng mặt: quá ${noShowGraceMinutes} phút chưa check-in`,
+            `Tự động ghi nhận không đến khám: quá ${noShowGraceMinutes} phút chưa tiếp nhận`,
           );
           return "MARKED" as const;
         } catch (error) {

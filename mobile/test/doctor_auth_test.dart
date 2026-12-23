@@ -397,7 +397,7 @@ void main() {
     expect(find.text('8/20'), findsOneWidget);
     expect(find.text('Nguyễn Văn An'), findsOneWidget);
     expect(find.text('Đã xác nhận'), findsOneWidget);
-    expect(find.text('Hoàn tất'), findsOneWidget);
+    expect(find.text('Đã khám xong'), findsOneWidget);
     expect(find.text('Còn phải khám'), findsOneWidget);
   });
 }
