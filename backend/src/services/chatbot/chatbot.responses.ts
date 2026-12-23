@@ -83,7 +83,7 @@ export const chatbotReplies = {
 
   triageFallback: (departmentName: string, triageDescription?: string | null) =>
     [
-      "Kun chưa tìm thấy căn cứ rõ ràng để chọn một chuyên khoa cho dấu hiệu Quý khách kể, nên không đoán.",
+      "Với dấu hiệu Quý khách kể, Kun chưa đủ căn cứ để chọn một chuyên khoa cụ thể.",
       `Quý khách có thể bắt đầu tại ${departmentName} để được đánh giá ban đầu.`,
       triageDescription || undefined,
       "Đây chỉ là gợi ý định hướng, không thay thế chẩn đoán của bác sĩ.",

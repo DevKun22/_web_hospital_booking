@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
@@ -146,12 +147,39 @@ class ChatbotComposer extends StatelessWidget {
                   : _field(context, hasText: value.text.trim().isNotEmpty),
             ),
             const SizedBox(height: AppSpacing.xxs),
-            Text(
-              starting
-                  ? 'Đang mở micro. Điện thoại hỏi quyền thì Quý khách chọn Cho phép.'
-                  : 'Không nhập OTP, mật khẩu hoặc thông tin quá nhạy cảm.',
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
+            Padding(
+              padding: const EdgeInsets.symmetric(horizontal: AppSpacing.xs),
+              child: DefaultTextStyle.merge(
+                style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                  color: Theme.of(context).colorScheme.onSurfaceVariant,
+                ),
+                child: Row(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Expanded(
+                      child: Text(
+                        starting
+                            ? 'Đang mở micro. Điện thoại hỏi quyền thì Quý khách chọn Cho phép.'
+                            : 'Không nhập OTP, mật khẩu hoặc thông tin quá nhạy cảm.',
+                      ),
+                    ),
+                    // Số đếm nằm ngoài ô nhập và chỉ hiện khi gần chạm mức, để chữ trong ô luôn ngang hàng với hai nút.
+                    ValueListenableBuilder(
+                      valueListenable: inputController,
+                      builder: (context, value, _) =>
+                          value.text.characters.length >= _counterFrom
+                          ? Padding(
+                              padding: const EdgeInsets.only(
+                                left: AppSpacing.xs,
+                              ),
+                              child: Text(
+                                '${value.text.characters.length}/$chatbotMaxMessageLength',
+                              ),
+                            )
+                          : const SizedBox.shrink(),
+                    ),
+                  ],
+                ),
               ),
             ),
           ],
@@ -182,17 +210,9 @@ class ChatbotComposer extends StatelessWidget {
               enabled: state.availability == ChatbotAvailability.ready,
               minLines: 1,
               maxLines: 4,
-              maxLength: chatbotMaxMessageLength,
-              // Số đếm chỉ hiện khi gần chạm mức để ô nhập không rối.
-              buildCounter:
-                  (
-                    _, {
-                    required currentLength,
-                    required isFocused,
-                    maxLength,
-                  }) => currentLength >= _counterFrom
-                  ? Text('$currentLength/$maxLength')
-                  : null,
+              inputFormatters: [
+                LengthLimitingTextInputFormatter(chatbotMaxMessageLength),
+              ],
               textCapitalization: TextCapitalization.sentences,
               decoration: InputDecoration(
                 filled: false,
@@ -200,6 +220,9 @@ class ChatbotComposer extends StatelessWidget {
                 enabledBorder: InputBorder.none,
                 focusedBorder: InputBorder.none,
                 disabledBorder: InputBorder.none,
+                // Cao đúng bằng nút 48 để một dòng chữ nằm giữa, ngang micro và nút gửi.
+                isDense: true,
+                constraints: const BoxConstraints(minHeight: 48),
                 contentPadding: const EdgeInsets.symmetric(
                   vertical: AppSpacing.sm,
                 ),

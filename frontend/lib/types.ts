@@ -830,6 +830,8 @@ export type ChatbotResultItem =
       kind: "appointment" | "invoice" | "prescription" | "medical_record" | "notification";
       title: string;
       subtitle: string;
+      statusLabel?: string;
+      tone?: "TODO" | "UPCOMING" | "DONE" | "CANCELLED";
     }
   | {
       type: "slot";

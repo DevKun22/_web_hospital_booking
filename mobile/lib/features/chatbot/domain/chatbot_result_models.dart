@@ -52,6 +52,8 @@ class ChatbotResultItem {
     this.canCancel = false,
     this.kind,
     this.subtitle,
+    this.statusLabel,
+    this.tone,
   });
 
   factory ChatbotResultItem.fromJson(Map<String, dynamic> json) =>
@@ -87,6 +89,8 @@ class ChatbotResultItem {
         canCancel: json['canCancel'] == true,
         kind: jsonNullableString(json['kind']),
         subtitle: jsonNullableString(json['subtitle']),
+        statusLabel: jsonNullableString(json['statusLabel']),
+        tone: jsonNullableString(json['tone']),
       );
 
   final ChatbotResultType type;
@@ -116,6 +120,10 @@ class ChatbotResultItem {
   /// Thẻ một mục trong tài khoản: loại (hóa đơn, đơn thuốc...) và dòng phụ.
   final String? kind;
   final String? subtitle;
+
+  /// Nhãn trạng thái và nhóm màu do máy chủ khai báo: TODO, UPCOMING, DONE, CANCELLED.
+  final String? statusLabel;
+  final String? tone;
 
   String get displayName => switch (type) {
     ChatbotResultType.doctor => formatProfessionalName(

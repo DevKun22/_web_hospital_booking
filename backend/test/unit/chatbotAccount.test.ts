@@ -3,12 +3,13 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { scoreSituation, scoreSymptoms, type Situation, type SymptomSet } from "../../src/scripts/evalSituations.js";
+import { countOf } from "../../src/services/chatbot/account/account.flow.js";
 import { periodRange } from "../../src/services/chatbot/account/account.topics.js";
 import { nluResultSchema } from "../../src/services/chatbot/ai/nlu.schema.js";
 import { findByName } from "../../src/services/chatbot/retrieval/entity.resolver.js";
 import { INTENT_SPECS } from "../../src/services/chatbot/intent/intent.spec.js";
 import { PERIOD_KEYS, SCREEN_KEYS, SUBJECT_KEYS, subjectOf } from "../../src/services/chatbot/language/lexicon.js";
-import { matchSymptoms } from "../../src/services/chatbot/language/symptoms.js";
+import { isSymptomOnly, matchSymptoms } from "../../src/services/chatbot/language/symptoms.js";
 import { decide, understand } from "../../src/services/chatbot/language/understand.js";
 import { foldVietnamese } from "../../src/services/chatbot/rules/text-normalizer.js";
 import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-detector.js";
@@ -33,7 +34,8 @@ for (const group of scoreSymptoms(symptoms)) {
 
 test("câu lạ: trả lời ngay không được sai, khoa phải có căn cứ", () => {
   for (const situation of unseen.situations) assert.equal(scoreSituation(situation).instantWrong, 0);
-  for (const group of scoreSymptoms({ ...symptoms, groups: unseen.symptoms })) assert.deepEqual(group.errors, []);
+  // Câu lạ được phép "không rõ" (Kun đưa về khoa khám ban đầu), không được chọn nhầm khoa.
+  for (const group of scoreSymptoms({ ...symptoms, groups: unseen.symptoms })) assert.deepEqual(group.errors.filter((error) => !error.includes("→ không rõ")), []);
 });
 
 test("mọi việc, mục, trạng thái, nút và khoảng thời gian Kun khai báo đều có câu kiểm tra", () => {
@@ -51,7 +53,7 @@ test("mọi việc, mục, trạng thái, nút và khoảng thời gian Kun khai
 });
 
 test("bộ tình huống chỉ được thêm, không được bớt", () => {
-  assert.ok(situations.reduce((sum, item) => sum + item.cases.length, 0) >= 258);
+  assert.ok(situations.reduce((sum, item) => sum + item.cases.length, 0) >= 279);
   assert.ok(symptoms.groups.reduce((sum, item) => sum + item.cases.length, 0) >= 40);
 });
 
@@ -84,6 +86,36 @@ test("câu nghe gần giống không bao giờ thành hủy hay đổi lịch", 
 test("nguồn lạ do AI trả về bị bỏ, không làm hỏng kết quả phân tích", () => {
   const parsed = nluResultSchema.parse({ operation: "LOOKUP_ACCOUNT", entities: { accountTopics: ["INVOICE", "PASSWORD", "DOCTOR", 5] }, confidence: 0.9 });
   assert.deepEqual(parsed.entities.accountTopics, ["INVOICE"]);
+});
+
+test("hóa đơn vừa đã thanh toán vừa chờ hoàn chỉ đếm một lần", () => {
+  assert.equal(countOf([{ id: "a" }, { id: "b" }, { id: "a" }]), 2);
+});
+
+test("kể triệu chứng thì chỉ một lời gợi ý khoa; có hỏi thêm giá thì vẫn trả lời cả hai ý", () => {
+  const nlu = { operation: "ASK_INFORMATION" as const, secondaryOperation: "SEARCH_DEPARTMENT" as const, entities: { symptoms: ["đau đầu"] } };
+  assert.equal(isSymptomOnly(nlu, understand("tôi hơi đau đầu").general), true);
+  assert.equal(isSymptomOnly(nlu, understand("tôi đau đầu, khám giá bao nhiêu").general), false);
+  assert.equal(isSymptomOnly({ ...nlu, secondaryOperation: null }, false), false);
+  assert.equal(matchSymptoms(symptoms.departments, "tôi hơi đau đầu", ["đau đầu"])?.department.name, "Khoa tổng quát");
+});
+
+test("nói đừng hủy, không muốn đổi thì không bao giờ thành lệnh; vướng việc riêng thì vẫn hủy được", () => {
+  for (const message of ["đừng hủy lịch của tôi", "tôi không muốn đổi lịch nữa", "dung huy lich hen cua toi"]) assert.equal(decide(understand(message)), null, message);
+  assert.equal(decide(understand("tôi không đi được, hủy lịch hẹn của tôi"))?.operation, "CANCEL_APPOINTMENT");
+});
+
+test("AI trả sai dạng ở một mục thì chỉ bỏ mục đó", () => {
+  const parsed = nluResultSchema.parse({ operation: "SEARCH_DEPARTMENT", entities: { symptoms: [{ name: "đau lưng" }, "đau vai"], departmentName: { id: 1 }, duration: 3 }, triage: { summary: 5 }, confidence: 0.9 });
+  assert.equal(parsed.operation, "SEARCH_DEPARTMENT");
+  assert.deepEqual(parsed.entities.symptoms, ["đau vai"]);
+  assert.equal(parsed.entities.departmentName, null);
+});
+
+test("hỏi số lượng: bao nhiêu đi với giá thì không phải đếm", () => {
+  assert.equal(understand("Bác Sĩ khoa này có bao nhiêu người").count, true);
+  assert.deepEqual(understand("có bao nhiêu bác sĩ khoa cơ xương khớp").unknown, ["khoa", "co", "xuong", "khop"]);
+  for (const message of ["gói khám mắt bao nhiêu", "gói khám tổng quát giá bao nhiêu", "khám bao nhiêu tiền"]) assert.equal(understand(message).count, false, message);
 });
 
 test("khoảng thời gian tính theo ngày Việt Nam", () => {

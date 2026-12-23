@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_record_card.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_results.dart';
 
 ChatbotAction _ask(String label, [String? question]) => ChatbotAction(
@@ -69,7 +70,7 @@ String chatbotHomeTitle(ChatMessage? overview) {
 }
 
 /// Màn mở của Kun khi chưa trò chuyện. Đã đăng nhập thì việc đang chờ đứng đầu; khách thì có lời mời đăng nhập và số cấp cứu.
-class ChatbotHome extends StatelessWidget {
+class ChatbotHome extends StatefulWidget {
   const ChatbotHome({
     super.key,
     required this.signedIn,
@@ -88,9 +89,58 @@ class ChatbotHome extends StatelessWidget {
   final ValueChanged<ChatbotAction> onAction;
 
   @override
+  State<ChatbotHome> createState() => _ChatbotHomeState();
+}
+
+class _ChatbotHomeState extends State<ChatbotHome> {
+  bool _expanded = false;
+
+  bool get signedIn => widget.signedIn;
+  bool get disabled => widget.disabled;
+  ChatMessage? get overview => widget.overview;
+  ValueChanged<ChatbotAction> get onAction => widget.onAction;
+
+  /// Mỗi nhóm một thẻ đầu để mục hỏi nhanh không bị đẩy khỏi màn; bấm "Xem thêm" thì hiện đủ các nhóm.
+  List<Widget> _waiting(List<ChatbotResultGroup> groups) {
+    final shown = groups.where((group) => group.items.isNotEmpty).toList();
+    final more =
+        shown.fold(0, (sum, group) => sum + group.total) - shown.length;
+    if (_expanded) {
+      return [
+        ChatbotResultGroups(
+          groups: shown,
+          disabled: disabled,
+          onAction: onAction,
+        ),
+      ];
+    }
+    return [
+      for (final group in shown)
+        Padding(
+          padding: const EdgeInsets.only(bottom: AppSpacing.xs),
+          child: ChatbotRecordCard(item: group.items.first, onAction: onAction),
+        ),
+      if (more > 0)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: TextButton(
+            key: const Key('chatbot-home-more'),
+            onPressed: () => setState(() => _expanded = true),
+            child: Text('Xem thêm $more việc'),
+          ),
+        ),
+      if (shown.isNotEmpty) const SizedBox(height: AppSpacing.xs),
+    ];
+  }
+
+  @override
   Widget build(BuildContext context) {
     final scheme = Theme.of(context).colorScheme;
     final text = Theme.of(context).textTheme;
+    // Tiêu đề đã nói có việc đang chờ nên bỏ câu mở đầu trùng ý, giữ phần còn lại như số thông báo chưa đọc.
+    final note = overview?.content
+        .replaceFirst('Đây là việc đang chờ Quý khách.', '')
+        .trim();
     final muted = text.bodyMedium?.copyWith(color: scheme.onSurfaceVariant);
     final tiles = signedIn ? chatbotAccountTiles : chatbotGuestTiles;
     return Column(
@@ -102,20 +152,22 @@ class ChatbotHome extends StatelessWidget {
           style: text.titleLarge?.copyWith(fontWeight: AppFontWeight.strong),
         ),
         const SizedBox(height: AppSpacing.xxs),
-        Text(
-          loading
-              ? 'Kun đang xem việc đang chờ…'
-              : overview?.content ??
-                    'Chọn một mục hoặc nhập câu hỏi ở ô bên dưới.',
-          style: muted,
-        ),
-        const SizedBox(height: AppSpacing.md),
-        if (overview != null)
-          ChatbotResultGroups(
-            groups: overview!.results,
-            disabled: disabled,
-            onAction: onAction,
+        if (widget.loading || note == null || note.isNotEmpty)
+          Text(
+            widget.loading
+                ? 'Kun đang xem việc đang chờ…'
+                : note ?? 'Chọn một mục hoặc nhập câu hỏi ở ô bên dưới.',
+            style: muted,
           ),
+        const SizedBox(height: AppSpacing.md),
+        if (overview != null) ..._waiting(overview!.results),
+        if (overview != null) ...[
+          Text(
+            'Hỏi nhanh',
+            style: text.labelLarge?.copyWith(fontWeight: AppFontWeight.strong),
+          ),
+          const SizedBox(height: AppSpacing.xs),
+        ],
         for (var i = 0; i < tiles.length; i += 2)
           Padding(
             padding: const EdgeInsets.only(bottom: AppSpacing.xs),

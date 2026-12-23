@@ -4,6 +4,7 @@ import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart'
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_record_card.dart';
 
 class ChatbotResultGroups extends StatelessWidget {
   const ChatbotResultGroups({
@@ -22,11 +23,13 @@ class ChatbotResultGroups extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Column(
     crossAxisAlignment: CrossAxisAlignment.start,
+    // Khoảng cách nằm giữa các nhóm và các thẻ, không chừa khoảng trống dưới cùng.
+    spacing: AppSpacing.sm,
     children: groups
         .where((group) => group.items.isNotEmpty)
         .map(
-          (group) => Padding(
-            padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+          (group) => SizedBox(
+            width: double.infinity,
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
@@ -66,22 +69,18 @@ class ChatbotResultGroups extends StatelessWidget {
                     ),
                   ],
                   const SizedBox(height: AppSpacing.xs),
-                  ...group.items.map(
-                    (item) => Padding(
-                      padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                      child: item.type == ChatbotResultType.record
-                          ? _RecordCard(
-                              item: item,
-                              // Khoản chờ trả nổi bật hơn các việc khác.
-                              due: group.title.startsWith('Chờ trả'),
-                              onAction: onAction,
-                            )
-                          : ChatbotResultCard(
-                              item: item,
-                              disabled: disabled,
-                              onAction: onAction,
-                            ),
-                    ),
+                  Column(
+                    spacing: AppSpacing.xs,
+                    children: [
+                      for (final item in group.items)
+                        item.type == ChatbotResultType.record
+                            ? ChatbotRecordCard(item: item, onAction: onAction)
+                            : ChatbotResultCard(
+                                item: item,
+                                disabled: disabled,
+                                onAction: onAction,
+                              ),
+                    ],
                   ),
                   if (group.total > group.items.length &&
                       _listAction(group) != null)
@@ -119,66 +118,6 @@ ChatbotAction? _listAction(ChatbotResultGroup group) {
         'departmentId': departments.first,
     },
   );
-}
-
-/// Một mục trong tài khoản: cả thẻ bấm được để mở đúng màn chi tiết, kể cả khi trợ lý đang bận.
-class _RecordCard extends StatelessWidget {
-  const _RecordCard({
-    required this.item,
-    required this.onAction,
-    this.due = false,
-  });
-
-  final ChatbotResultItem item;
-  final bool due;
-  final ValueChanged<ChatbotAction> onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final scheme = Theme.of(context).colorScheme;
-    final text = Theme.of(context).textTheme;
-    final action = item.action;
-    return Material(
-      color: due
-          ? context.colors.warningContainer
-          : scheme.surfaceContainerLowest,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(AppRadius.md),
-        side: BorderSide(
-          color: due ? context.colors.warning : scheme.outlineVariant,
-        ),
-      ),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: Key('chatbot-record-${item.id}'),
-        onTap: action == null ? null : () => onAction(action),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.sm),
-          child: Row(
-            children: [
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(item.displayName, style: text.labelLarge),
-                    if (item.subtitle != null)
-                      Text(
-                        item.subtitle!,
-                        style: text.bodySmall?.copyWith(
-                          color: scheme.onSurfaceVariant,
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(width: AppSpacing.xs),
-              Icon(Icons.chevron_right_outlined, color: context.colors.primary),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }
 
 class _SlotResults extends StatelessWidget {

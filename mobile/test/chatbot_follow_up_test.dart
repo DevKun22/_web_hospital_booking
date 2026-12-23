@@ -173,7 +173,27 @@ void main() {
               'kind': 'invoice',
               'title': '100.000 đ',
               'subtitle': 'INV1 · 23/12/2026',
+              'statusLabel': 'Chờ trả',
+              'tone': 'TODO',
             },
+          ],
+        }),
+        ChatbotResultGroup.fromJson({
+          'type': 'records',
+          'title': 'Đơn thuốc chờ cấp (2)',
+          'total': 2,
+          'limit': 3,
+          'items': [
+            for (final id in ['don-1', 'don-2'])
+              {
+                'type': 'record',
+                'id': id,
+                'kind': 'prescription',
+                'title': 'Đơn thuốc ngày 23/12/2026',
+                'subtitle': 'MÃ-$id',
+                'statusLabel': 'Chờ cấp',
+                'tone': 'TODO',
+              },
           ],
         }),
       ],
@@ -202,7 +222,19 @@ void main() {
       );
       expect(tester.takeException(), isNull);
       if (signedIn) {
-        expect(find.text('Chào Quý khách, có 1 việc đang chờ'), findsOneWidget);
+        expect(find.text('Chào Quý khách, có 3 việc đang chờ'), findsOneWidget);
+        expect(find.text('Đây là việc đang chờ Quý khách.'), findsNothing);
+        // Mỗi nhóm một thẻ, phần còn lại nằm sau "Xem thêm".
+        expect(find.text('Chờ cấp'), findsOneWidget);
+        expect(find.text('MÃ-don-2'), findsNothing);
+        await tester.ensureVisible(find.text('Xem thêm 1 việc'));
+        await tester.tap(find.text('Xem thêm 1 việc'));
+        await tester.pump();
+        expect(tester.takeException(), isNull);
+        expect(find.text('MÃ-don-2'), findsOneWidget);
+        await tester.ensureVisible(
+          find.byKey(const Key('chatbot-record-inv-1')),
+        );
         await tester.tap(find.byKey(const Key('chatbot-record-inv-1')));
         expect(picked.single.type, 'OPEN_RECORD');
       }

@@ -8,7 +8,10 @@ import { foldVietnamese } from "../rules/text-normalizer.js";
 /** Màn hình của một mục. `kind` cho app bản cũ; `web`, `app` là đường dẫn nội bộ. */
 export type Screen = { kind: string; web: string; app: string };
 
-type StatusDef = { label: string; phrases: readonly string[] };
+/** Màu của thẻ trên web và app: việc cần làm, sắp tới, đã xong hoặc được nhận tiền, đã hủy. */
+export type StatusTone = "TODO" | "UPCOMING" | "DONE" | "CANCELLED";
+
+type StatusDef = { label: string; tone: StatusTone; phrases: readonly string[] };
 
 export type SubjectDef = {
   title: string;
@@ -23,7 +26,7 @@ export type SubjectDef = {
   signIn?: boolean;
 };
 
-const CANCELLED: StatusDef = { label: "Đã hủy", phrases: ["đã hủy", "bị hủy"] };
+const CANCELLED: StatusDef = { label: "Đã hủy", tone: "CANCELLED", phrases: ["đã hủy", "bị hủy"] };
 
 export const SUBJECTS = {
   APPOINTMENT: {
@@ -32,8 +35,8 @@ export const SUBJECTS = {
     description: "lịch khám đã đặt của chính người hỏi: sắp tới, đã khám, đã hủy",
     phrases: ["lịch hẹn", "lịch khám", "cuộc hẹn", "lịch đã đặt"],
     statuses: {
-      UPCOMING: { label: "Sắp tới", phrases: ["sắp tới", "sắp đến", "chưa khám", "chờ khám"] },
-      DONE: { label: "Đã khám", phrases: ["đã khám", "hoàn thành", "đã hoàn thành", "khám xong"] },
+      UPCOMING: { label: "Sắp tới", tone: "UPCOMING", phrases: ["sắp tới", "sắp đến", "chưa khám", "chờ khám"] },
+      DONE: { label: "Đã khám", tone: "DONE", phrases: ["đã khám", "hoàn thành", "đã hoàn thành", "khám xong"] },
       CANCELLED,
     },
     screen: { kind: "appointment", web: "/tai-khoan/lich-hen", app: "/appointments" },
@@ -47,11 +50,12 @@ export const SUBJECTS = {
     statuses: {
       UNPAID: {
         label: "Chờ trả",
+        tone: "TODO",
         phrases: ["chưa trả", "chưa thanh toán", "chưa đóng", "chờ trả", "chờ thanh toán", "còn nợ", "phải trả", "thanh toán chưa"],
       },
-      PAID: { label: "Đã thanh toán", phrases: ["đã trả", "đã thanh toán", "đã đóng", "trả rồi", "đóng rồi", "đóng tiền rồi", "thanh toán rồi"] },
-      REFUND_PENDING: { label: "Chờ hoàn", phrases: ["chờ hoàn", "chờ hoàn tiền", "được hoàn", "được hoàn tiền", "hoàn tiền", "hoàn lại", "tiền hoàn"] },
-      REFUNDED: { label: "Đã hoàn", phrases: ["đã hoàn", "đã hoàn tiền"] },
+      PAID: { label: "Đã thanh toán", tone: "DONE", phrases: ["đã trả", "đã thanh toán", "đã đóng", "trả rồi", "đóng rồi", "đóng tiền rồi", "thanh toán rồi"] },
+      REFUND_PENDING: { label: "Chờ hoàn", tone: "DONE", phrases: ["chờ hoàn", "chờ hoàn tiền", "được hoàn", "được hoàn tiền", "hoàn tiền", "hoàn lại", "tiền hoàn"] },
+      REFUNDED: { label: "Đã hoàn", tone: "DONE", phrases: ["đã hoàn", "đã hoàn tiền"] },
       CANCELLED,
     },
     screen: { kind: "invoice", web: "/tai-khoan/hoa-don", app: "/invoices" },
@@ -63,8 +67,8 @@ export const SUBJECTS = {
     description: "đơn thuốc bác sĩ đã kê cho chính người hỏi, đã cấp hay chưa (không phải xin tư vấn uống thuốc gì)",
     phrases: ["đơn thuốc", "toa thuốc", "thuốc bác sĩ kê", "thuốc bác sĩ cho"],
     statuses: {
-      WAITING: { label: "Chờ cấp", phrases: ["chưa cấp", "chưa lấy", "chưa nhận", "chờ cấp", "chờ lấy", "chờ nhận"] },
-      DISPENSED: { label: "Đã cấp", phrases: ["đã cấp", "đã lấy", "đã nhận", "cấp rồi", "lấy rồi", "nhận rồi"] },
+      WAITING: { label: "Chờ cấp", tone: "TODO", phrases: ["chưa cấp", "chưa lấy", "chưa nhận", "chờ cấp", "chờ lấy", "chờ nhận"] },
+      DISPENSED: { label: "Đã cấp", tone: "DONE", phrases: ["đã cấp", "đã lấy", "đã nhận", "cấp rồi", "lấy rồi", "nhận rồi"] },
     },
     screen: { kind: "prescription", web: "/tai-khoan/ho-so-suc-khoe", app: "/prescriptions" },
     signIn: true,
@@ -82,7 +86,7 @@ export const SUBJECTS = {
     group: "ACCOUNT",
     description: "thông báo gửi cho tài khoản, có gì mới",
     phrases: ["thông báo"],
-    statuses: { UNREAD: { label: "Chưa đọc", phrases: ["chưa đọc", "chưa xem"] } },
+    statuses: { UNREAD: { label: "Chưa đọc", tone: "UPCOMING", phrases: ["chưa đọc", "chưa xem"] } },
     screen: { kind: "notification", web: "/tai-khoan/thong-bao", app: "/notifications" },
     signIn: true,
   },
@@ -222,7 +226,7 @@ export const PERIOD_KEYS = Object.keys(PERIODS) as Period[];
 /** Dấu hiệu đang hỏi quy định, cách làm, giá chung hoặc báo lỗi: không tra tài khoản, không đưa nút thay câu trả lời. */
 const GENERAL = [
   "bao lâu", "trước mấy", "được không", "có được", "có thể", "thế nào", "như thế nào", "ra sao", "tính sao", "quy định", "chính sách", "cách", "cách nào", "bằng gì", "gồm gì",
-  "gồm những gì", "trước khi", "giá bao nhiêu", "mất phí", "mất tiền", "mấy lần", "tối đa", "tại sao", "vì sao", "bị lỗi", "lỗi", "quên", "nếu",
+  "gồm những gì", "hạng mục", "trước khi", "giá bao nhiêu", "mất phí", "mất tiền", "mấy lần", "tối đa", "tại sao", "vì sao", "bị lỗi", "lỗi", "quên", "nếu",
   // Nhờ kê đơn hoặc hỏi dữ liệu của người không thuộc tài khoản: không phải tra cứu của chính mình.
   "kê đơn", "kê đơn thuốc", "kê thuốc", "người khác",
 ];
@@ -230,7 +234,20 @@ const GENERAL = [
 const RELATIVE = ["người thân", "con tôi", "con mình", "con em", "của con", "của bố", "của ba", "của mẹ", "của vợ", "của chồng", "của ông", "của bà"];
 const ME = ["tôi", "mình", "em", "của tôi", "của mình", "của em"];
 const BOT = ["kun", "bạn", "chatbot", "trợ lý", "bot"];
-const REFERENCE = ["này", "đó", "kia", "ấy", "vừa rồi", "trên"];
+const REFERENCE = ["khoa này", "khoa đó", "khoa ấy", "này", "đó", "kia", "ấy", "vừa rồi", "trên"];
+
+/** Hỏi số lượng. "Bao nhiêu" đứng một mình thường là hỏi giá nên phải đi liền thứ cần đếm. */
+const COUNT = ["bao nhiêu người", "mấy người", "bao nhiêu cái", "mấy cái", "số lượng", "tổng số"];
+const COUNT_WORDS = ["bao nhiêu", "mấy", "số lượng", "tổng số", "số"];
+const COUNT_NOUNS: { key: SubjectKey; nouns: string[] }[] = [
+  { key: "DOCTOR", nouns: ["bác sĩ"] },
+  { key: "DEPARTMENT", nouns: ["chuyên khoa", "khoa"] },
+  { key: "PACKAGE", nouns: ["gói khám", "gói"] },
+  { key: "APPOINTMENT", nouns: ["lịch hẹn", "lịch khám"] },
+  { key: "INVOICE", nouns: ["hóa đơn"] },
+  { key: "PRESCRIPTION", nouns: ["đơn thuốc"] },
+  { key: "NOTIFICATION", nouns: ["thông báo"] },
+];
 
 /** Từ đệm: có hay không cũng không đổi ý câu. */
 const FILLERS = [
@@ -244,7 +261,7 @@ export type Tag =
   | { type: "act"; key: Act }
   | { type: "talk"; key: Talk }
   | { type: "period"; key: Period }
-  | { type: "general" | "relative" | "me" | "bot" | "reference" | "filler" };
+  | { type: "count" | "general" | "relative" | "me" | "bot" | "reference" | "filler" };
 
 /** `spoken`: cách viết có dấu, dùng khi câu có dấu để "tim" (tim mạch) không thành "tìm", "già" không thành "giá". */
 export type Phrase = { words: string[]; tags: Tag[]; spoken?: Set<string> };
@@ -276,6 +293,10 @@ const build = (): Phrase[] => {
   }
   for (const [key, phrases] of Object.entries(TALK)) add(phrases, { type: "talk", key: key as Talk });
   for (const [key, phrases] of Object.entries(PERIODS)) add(phrases, { type: "period", key: key as Period });
+  for (const { key, nouns } of COUNT_NOUNS) {
+    add(COUNT_WORDS.flatMap((word) => nouns.map((noun) => `${word} ${noun}`)), { type: "count" }, { type: "subject", key });
+  }
+  add(COUNT, { type: "count" });
   add(GENERAL, { type: "general" });
   add(RELATIVE, { type: "relative" });
   add(ME, { type: "me" });
