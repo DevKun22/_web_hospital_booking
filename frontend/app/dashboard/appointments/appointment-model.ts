@@ -1,3 +1,4 @@
+import { appointmentStatusLabel } from "@/lib/appointment-status";
 import { getVietnamDateInput } from "@/lib/date";
 import type { Appointment, AppointmentStatus, DoctorProfile } from "@/lib/types";
 
@@ -77,14 +78,9 @@ export const canEditPatientInfoStatus = (status: AppointmentStatus) =>
   ["PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "COMPLETED"].includes(status);
 
 // Các trạng thái hiếm gặp gom vào một ô chọn để dãy tab gọn.
-export const otherStatuses: { value: AppointmentStatus; label: string }[] = [
-  { value: "PENDING_OTP", label: "Chờ mã xác thực" },
-  { value: "RESCHEDULED", label: "Đã đổi lịch" },
-  { value: "NO_SHOW", label: "Không đến" },
-  { value: "CANCELLED_BY_PATIENT", label: "Người khám hủy" },
-  { value: "CANCELLED_BY_DOCTOR", label: "Bác sĩ hủy" },
-  { value: "CANCELLED_BY_ADMIN", label: "Quản trị hủy" },
-];
+export const otherStatuses = (["PENDING_OTP", "RESCHEDULED", "NO_SHOW", "CANCELLED_BY_PATIENT", "CANCELLED_BY_DOCTOR", "CANCELLED_BY_ADMIN"] as const).map(
+  (value) => ({ value: value as AppointmentStatus, label: appointmentStatusLabel[value] }),
+);
 
 // "Cần xử lý" là hàng đợi mặc định: ca đang khám, người đã đến chờ, lịch đã xác nhận, lịch chờ xác nhận theo thứ tự ưu tiên.
 export const ACTIVE_TAB = "ACTIVE";
@@ -96,8 +92,8 @@ export const mainStatusTabs = [
   { id: ACTIVE_TAB, label: "Cần xử lý" },
   { id: NEW_TAB, label: "Mới đặt" },
   { id: "all", label: "Tất cả" },
-  { id: "CHECKED_IN", label: "Đã tiếp nhận" },
-  { id: "COMPLETED", label: "Hoàn thành" },
+  { id: "CHECKED_IN", label: appointmentStatusLabel.CHECKED_IN },
+  { id: "COMPLETED", label: appointmentStatusLabel.COMPLETED },
 ];
 
 /** "Mới đặt 10 phút" cho lịch đặt trong 24 giờ qua còn chờ tiếp đón. */

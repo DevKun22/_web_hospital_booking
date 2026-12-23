@@ -1,3 +1,5 @@
+import { isOverdueAppointment } from "@/lib/appointment-time";
+import { appointmentStatusDisplay } from "@/lib/patient-status";
 import {
   CalendarDays,
   Clock,
@@ -38,20 +40,6 @@ const listPageOf = (group: ChatbotResultGroup) => {
   return first?.type === "record" ? { href: RECORD_PAGES[first.kind].list, noun: "mục" } : null;
 };
 
-const APPOINTMENT_STATUS: Record<string, string> = {
-  PENDING_OTP: "Chờ xác thực OTP",
-  PENDING_CONFIRM: "Chờ xác nhận",
-  CONFIRMED: "Đã xác nhận",
-  CHECKED_IN: "Đã tiếp đón",
-  IN_PROGRESS: "Đang khám",
-  COMPLETED: "Đã khám xong",
-  RESCHEDULED: "Đã dời lịch",
-  CANCELLED_BY_PATIENT: "Quý khách đã hủy",
-  CANCELLED_BY_DOCTOR: "Bác sĩ đã hủy",
-  CANCELLED_BY_ADMIN: "Cơ sở đã hủy",
-  NO_SHOW: "Không đến khám",
-};
-
 /** Thẻ lịch hẹn của chính người dùng: chỉ để nhận ra lịch; hủy hay xem chi tiết đi qua nút gợi ý và trang lịch hẹn. */
 function AppointmentCard({ item }: { item: AppointmentItem }) {
   const cancelled = item.status.startsWith("CANCELLED");
@@ -64,7 +52,7 @@ function AppointmentCard({ item }: { item: AppointmentItem }) {
             cancelled ? "bg-[var(--danger-soft)] text-[var(--destructive)]" : "bg-[var(--primary-soft)] text-[var(--primary)]"
           }`}
         >
-          {APPOINTMENT_STATUS[item.status] || item.status}
+          {appointmentStatusDisplay(item.status, isOverdueAppointment(item)).label}
         </span>
       </div>
       <p className="mt-1 flex items-center gap-1 text-[11px] text-[var(--text-muted)]">

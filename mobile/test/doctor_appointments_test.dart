@@ -124,7 +124,7 @@ void main() {
     expect(_appointment('IN_PROGRESS').canComplete, isTrue);
     expect(_appointment('IN_PROGRESS').canCancel, isFalse);
     expect(_appointment('COMPLETED').canStart, isFalse);
-    expect(_appointment('CANCELLED_BY_PATIENT').statusLabel, 'Đã hủy');
+    expect(_appointment('CANCELLED_BY_PATIENT').statusLabel, 'Người khám đã hủy');
   });
 
   test('đọc lịch hẹn kèm thông tin người khám', () {
@@ -219,7 +219,7 @@ void main() {
       ),
     );
     await tester.pumpAndSettle();
-    expect(find.textContaining('Chờ lễ tân check-in'), findsOneWidget);
+    expect(find.textContaining('Chờ lễ tân tiếp nhận'), findsOneWidget);
     expect(find.text('Bắt đầu khám'), findsNothing);
 
     await tester.tap(find.byKey(const Key('doctor-appointment-cancel')));

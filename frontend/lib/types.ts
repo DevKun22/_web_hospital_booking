@@ -821,6 +821,7 @@ export type ChatbotResultItem =
       doctorName: string | null;
       departmentName: string | null;
       canCancel: boolean;
+      activeUntil?: string | null;
       cancelDeadline: string | null;
     }
   | {

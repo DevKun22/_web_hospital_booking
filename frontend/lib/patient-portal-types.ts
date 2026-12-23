@@ -53,6 +53,8 @@ export type PatientAppointment = {
   cancelledAt?: string | null;
   cancelledReason?: string | null;
   completedAt?: string | null;
+  /** Mốc cuối lịch còn được coi là "sắp tới", do máy chủ tính; null khi lịch đã đóng. */
+  activeUntil?: string | null;
   // Mốc cuối để tự hủy do máy chủ tính theo chính sách.
   cancelDeadline?: string | null;
   // Người khám tự đổi giờ: còn mấy lượt và đến lúc nào; null khi lịch không đổi được hoặc đã tắt.

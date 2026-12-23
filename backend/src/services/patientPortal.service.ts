@@ -8,6 +8,7 @@ import PatientAppointmentReadRepository from "../repositories/patientAppointment
 import AppointmentService, { HEALTH_CONSENT_VERSION } from "./appointment.service.js";
 import PolicyService from "./policy.service.js";
 import PatientReschedule from "./appointment/patientReschedule.js";
+import { activeUntilOf } from "../utils/appointmentValidity.js";
 import { cancelDeadlineOf } from "../utils/cancelDeadline.js";
 import InvoiceMedicineService from "./invoiceMedicine.service.js";
 
@@ -399,6 +400,7 @@ class PatientPortalService {
     return {
       items: items.map((item) => ({
         ...item,
+        activeUntil: activeUntilOf(item),
         cancelDeadline: cancelDeadlineOf(item, patientCancelCutoffHours),
       })),
       meta: paginationMeta(input.page, input.limit, total),
@@ -411,6 +413,7 @@ class PatientPortalService {
     const { patientCancelCutoffHours } = await PolicyService.get();
     return {
       ...item,
+      activeUntil: activeUntilOf(item),
       cancelDeadline: cancelDeadlineOf(item, patientCancelCutoffHours),
       reschedule: await PatientReschedule.stateOf(item),
     };

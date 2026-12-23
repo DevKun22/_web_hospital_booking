@@ -62,6 +62,15 @@ test("còn lịch chưa khám thì không cho xóa", async () => {
   assert.equal(requested.body.code, "ACCOUNT_HAS_ACTIVE_APPOINTMENTS");
 });
 
+test("lịch quá giờ chưa ai ghi nhận không chặn xóa tài khoản", async () => {
+  const phone = "0911000777";
+  const stored = await createStoredAppointment({ status: "CONFIRMED", phone, bookingCode: "DEL-OVERDUE" });
+  await prisma.appointment.update({ where: { id: stored.id }, data: { appointmentDate: new Date("2026-01-05T00:00:00Z") } });
+  const auth = await loginPatient(phone);
+  const requested = await call("/account-deletion/otp", `Bearer ${auth.accessToken}`, {});
+  assert.equal(requested.status, 200, JSON.stringify(requested.body));
+});
+
 test("mã đăng nhập không dùng thay mã xác nhận xóa tài khoản", async () => {
   const phone = "0911000333";
   await createStoredAppointment({ status: "COMPLETED", phone, bookingCode: "DEL-LOGIN-CODE" });

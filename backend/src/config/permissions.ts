@@ -28,7 +28,7 @@ const P = "PHARMACIST" as const;
 export const PERMISSIONS = {
   // Lịch hẹn
   "appointment.view": { group: "Lịch hẹn", label: "Xem lịch hẹn", eligibleRoles: [A, S, D], fixedRoles: [], defaultRoles: [A, S, D] },
-  "appointment.front_desk": { group: "Lịch hẹn", label: "Tiếp đón: xác nhận, check-in, vắng mặt, đổi lịch, sửa thông tin", eligibleRoles: [A, S], fixedRoles: [], defaultRoles: [A, S] },
+  "appointment.front_desk": { group: "Lịch hẹn", label: "Tiếp nhận: xác nhận, tiếp nhận, không đến khám, đổi lịch, sửa thông tin", eligibleRoles: [A, S], fixedRoles: [], defaultRoles: [A, S] },
   "appointment.cancel": { group: "Lịch hẹn", label: "Hủy lịch hẹn", eligibleRoles: [A, S, D], fixedRoles: [], defaultRoles: [A, S, D] },
   "appointment.exam_start": { group: "Lịch hẹn", label: "Bắt đầu buổi khám", eligibleRoles: [S, D], fixedRoles: [D], defaultRoles: [S, D] },
   // Kết thúc buổi khám đánh dấu lịch COMPLETED và mở khâu hóa đơn, nên mặc định chỉ bác sĩ.

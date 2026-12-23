@@ -262,7 +262,7 @@ class _HomeAppointmentCopy {
         );
       case PatientAppointmentStatus.checkedIn:
         return _HomeAppointmentCopy(
-          title: (_) => 'Đã check-in',
+          title: (_) => 'Đã tiếp nhận',
           primaryLabel: 'Theo dõi tiến trình',
           showQr: false,
           zone: AppZone.success,

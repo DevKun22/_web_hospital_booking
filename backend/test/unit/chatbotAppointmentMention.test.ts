@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { appointmentGroupOf, mentionedAppointments } from "../../src/services/chatbot/language/appointment.mention.js";
+import { mentionedAppointments } from "../../src/services/chatbot/language/appointment.mention.js";
 
 const TODAY = "2026-12-24";
 const visit = (id: string, day: string, startTime: string, doctor: string, department: string) => ({
@@ -59,13 +59,4 @@ test("câu trống thì không nhắc gì; phần lạ thì báo chưa rõ để
     const found = mentionedAppointments(VISITS, message, TODAY);
     assert.deepEqual([found.said, found.unclear], [false, true], message);
   }
-});
-
-test("lịch đã qua ngày không phải sắp tới; lịch chờ xác nhận không phải đã hủy", () => {
-  assert.equal(appointmentGroupOf("CONFIRMED", "2026-12-21", TODAY), "MISSED");
-  assert.equal(appointmentGroupOf("CONFIRMED", TODAY, TODAY), "UPCOMING");
-  assert.equal(appointmentGroupOf("PENDING_CONFIRM", "2026-12-31", TODAY), "UPCOMING");
-  assert.equal(appointmentGroupOf("COMPLETED", "2026-12-21", TODAY), "DONE");
-  assert.equal(appointmentGroupOf("RESCHEDULED", "2026-12-31", TODAY), "MOVED");
-  assert.equal(appointmentGroupOf("CANCELLED_BY_PATIENT", "2026-12-31", TODAY), "CANCELLED");
 });

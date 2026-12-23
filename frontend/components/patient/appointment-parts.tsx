@@ -1,12 +1,13 @@
+import { isOverdueAppointment } from "@/lib/appointment-time";
 import { appointmentStatusDisplay } from "@/lib/patient-status";
 import type { PatientAppointment } from "@/lib/patient-portal-types";
 
 const MONTH = ["", "Th1", "Th2", "Th3", "Th4", "Th5", "Th6", "Th7", "Th8", "Th9", "Th10", "Th11", "Th12"];
 
 // Trạng thái lịch hẹn: màu nền nhạt, chữ đậm cùng họ màu; nhãn chữ luôn có, không chỉ dựa vào màu.
-export function StatusChip({ status }: { status: string }) {
-  const { label, style } = appointmentStatusDisplay(status);
-  return <span className={`inline-flex shrink-0 items-center rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>{label}</span>;
+export function StatusChip({ item }: { item: Pick<PatientAppointment, "status" | "activeUntil"> }) {
+  const { label, style } = appointmentStatusDisplay(item.status, isOverdueAppointment(item));
+  return <span className={`inline-flex max-w-full items-center rounded-full px-2.5 py-1 text-xs font-semibold ${style}`}>{label}</span>;
 }
 
 // Khối ngày bên trái hàng lịch hẹn: tháng, ngày to, nhìn lướt biết ngay lịch vào lúc nào.

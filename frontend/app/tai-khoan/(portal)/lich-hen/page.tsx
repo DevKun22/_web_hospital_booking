@@ -8,16 +8,16 @@ import { PersonFilter, usePersonFilter } from "@/components/patient/person-filte
 import { DateBlock, doctorLine, StatusChip, timeRange } from "@/components/patient/appointment-parts";
 import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading, PatientRefreshButton } from "@/components/patient/patient-page-ui";
 import { usePatientAppointments } from "@/features/portal/hooks";
-import { appointmentStart, isUpcomingAppointment } from "@/lib/appointment-time";
+import { appointmentStart, isOverdueAppointment, isUpcomingAppointment } from "@/lib/appointment-time";
 import { formatWeekdayDate } from "@/lib/format";
 import type { PatientAppointment } from "@/lib/patient-portal-types";
-import { ACTIVE_APPOINTMENT_STATUSES, CANCELLED_APPOINTMENT_STATUSES } from "@/lib/patient-status";
+import { CANCELLED_APPOINTMENT_STATUSES } from "@/lib/patient-status";
 
 type Filter = "upcoming" | "history" | "cancelled";
 
 const TABS: { key: Filter; label: string; empty: string }[] = [
   { key: "upcoming", label: "Sắp tới", empty: "Chưa có lịch khám sắp tới" },
-  { key: "history", label: "Đã khám", empty: "Chưa có lịch đã khám" },
+  { key: "history", label: "Đã qua", empty: "Chưa có lịch đã qua" },
   { key: "cancelled", label: "Đã hủy, đổi", empty: "Không có lịch đã hủy hoặc đã đổi" },
 ];
 
@@ -30,9 +30,8 @@ function applyFilter(items: PatientAppointment[], filter: Filter) {
   const now = new Date();
   const matches = items.filter((item) => {
     if (filter === "cancelled") return CANCELLED_APPOINTMENT_STATUSES.has(item.status);
-    const upcoming = isUpcomingAppointment(item, now);
-    if (filter === "upcoming") return upcoming;
-    return item.status === "COMPLETED" || (ACTIVE_APPOINTMENT_STATUSES.has(item.status) && !upcoming);
+    if (filter === "upcoming") return isUpcomingAppointment(item, now);
+    return item.status === "COMPLETED" || item.status === "NO_SHOW" || isOverdueAppointment(item, now);
   });
   // Sắp tới: gần nhất trước. Còn lại: mới nhất trước.
   return matches.sort((a, b) => (filter === "upcoming" ? 1 : -1) * (appointmentStart(a).getTime() - appointmentStart(b).getTime()));
@@ -109,7 +108,7 @@ export default function PatientAppointmentsPage() {
                         <span className="min-w-0 break-words font-bold">{item.patientName}</span>
                         <span className={`shrink-0 rounded-full px-2 py-0.5 text-xs font-semibold ${own ? "bg-[var(--public-primary-soft)] text-[var(--public-primary-dark)]" : "bg-[var(--public-surface-muted)] text-[var(--public-text-soft)]"}`}>{own ? "Bản thân" : "Người thân"}</span>
                       </p>
-                      <StatusChip status={item.status} />
+                      <StatusChip item={item} />
                     </div>
                     <p className="mt-0.5 text-sm font-semibold tabular-nums">{timeRange(item)} · {formatWeekdayDate(item.appointmentDate)}</p>
                     <p className="mt-1.5 text-sm">{doctorLine(item)}</p>

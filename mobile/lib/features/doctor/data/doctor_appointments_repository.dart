@@ -61,7 +61,7 @@ class DoctorAppointmentsRepository {
     return DoctorAppointment.fromJson(requireDataMap(response.data));
   });
 
-  /// Bắt đầu khám: lịch phải đang ở "Đã đến"; máy chủ tạo sẵn hồ sơ khám nháp.
+  /// Bắt đầu khám: lịch phải đang ở "Đã tiếp nhận"; máy chủ tạo sẵn hồ sơ khám nháp.
   Future<DoctorAppointment> start(String id) => _transition(id, 'start');
 
   /// Hoàn tất khám: lịch phải đang ở "Đang khám"; máy chủ tự lập hóa đơn.

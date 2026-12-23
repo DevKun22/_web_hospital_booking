@@ -13,8 +13,8 @@ import { PatientPageError, PatientPageLoading } from "@/components/patient/patie
 import { formatVietnamDateTime } from "@/lib/date";
 import { formatWeekdayDate, formatMoney } from "@/lib/format";
 
-import { cancelState, rescheduleState } from "@/lib/appointment-time";
-import { APPOINTMENT_PROGRESS, APPOINTMENT_STATUS_DETAIL } from "@/lib/patient-status";
+import { cancelState, rescheduleState, isOverdueAppointment } from "@/lib/appointment-time";
+import { APPOINTMENT_PROGRESS, appointmentStatusDisplay } from "@/lib/patient-status";
 import { usePatientAppointment } from "@/features/portal/hooks";
 export default function AppointmentDetailPage() {
   const id = String(useParams<{ id: string }>().id || "");
@@ -26,14 +26,16 @@ export default function AppointmentDetailPage() {
   const item = query.data;
   const currentIndex = APPOINTMENT_PROGRESS.indexOf(item.status);
   const isCancelled = item.status.startsWith("CANCELLED") || item.status === "NO_SHOW" || item.status === "RESCHEDULED";
+  const overdue = isOverdueAppointment(item);
   const cancellation = cancelState(item);
   const moving = rescheduleState(item);
   return <div className="space-y-5">
     <Link href="/tai-khoan/lich-hen" className="inline-flex min-h-11 items-center gap-2 rounded-xl text-sm font-bold text-[var(--public-text-soft)] hover:text-[var(--public-primary)]"><ArrowLeft className="h-4 w-4" /> Quay lại lịch hẹn</Link>
-    <section className="rounded-xl border border-[var(--public-border)] bg-white p-5 sm:p-7"><div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--public-primary)]">Chi tiết lịch hẹn</p><h1 className="mt-2 text-2xl font-bold">#{item.bookingCode}</h1><p className="mt-2 text-sm text-[var(--public-muted)]">Đặt cho {item.patientName}</p></div><span className={`w-fit rounded-full px-3 py-1.5 text-xs font-bold ${isCancelled ? "bg-red-100 text-[var(--public-danger)]" : item.status === "COMPLETED" ? "bg-slate-200 text-slate-700" : "bg-[var(--public-success-soft)] text-[var(--public-success)]"}`}>{APPOINTMENT_STATUS_DETAIL[item.status] || item.status}</span></div>
-      {!isCancelled ? <ol className="mt-7 grid gap-2 sm:grid-cols-5" aria-label="Tiến trình lịch hẹn">{APPOINTMENT_PROGRESS.map((status, index) => <li key={status} className={`rounded-xl border p-3 text-xs font-semibold ${index <= currentIndex ? "border-blue-200 bg-blue-50 text-blue-800" : "border-[var(--public-border)] text-[var(--public-muted)]"}`}><CheckCircle2 className={`mb-2 h-4 w-4 ${index <= currentIndex ? "text-[var(--public-primary)]" : "text-slate-300"}`} />{APPOINTMENT_STATUS_DETAIL[status]}</li>)}</ol> : <div className="mt-6 rounded-lg border border-[var(--public-danger)] bg-[var(--public-danger-soft)] p-4 text-sm text-[var(--public-danger)]"><strong className="block">Lịch hẹn không còn hiệu lực</strong><span className="mt-1 block">{item.status === "RESCHEDULED" ? "Lịch này đã được đổi sang lịch mới. Xem lịch mới trong mục Lịch hẹn." : item.cancelledReason || APPOINTMENT_STATUS_DETAIL[item.status]}</span></div>}
+    <section className="rounded-xl border border-[var(--public-border)] bg-white p-5 sm:p-7"><div className="flex flex-col gap-4 sm:flex-row sm:items-start sm:justify-between"><div><p className="text-xs font-bold uppercase tracking-[0.14em] text-[var(--public-primary)]">Chi tiết lịch hẹn</p><h1 className="mt-2 text-2xl font-bold">#{item.bookingCode}</h1><p className="mt-2 text-sm text-[var(--public-muted)]">Đặt cho {item.patientName}</p></div><span className={`w-fit rounded-full px-3 py-1.5 text-xs font-bold ${isCancelled ? "bg-red-100 text-[var(--public-danger)]" : overdue ? "bg-amber-100 text-amber-800" : item.status === "COMPLETED" ? "bg-slate-200 text-slate-700" : "bg-[var(--public-success-soft)] text-[var(--public-success)]"}`}>{appointmentStatusDisplay(item.status, overdue).label}</span></div>
+      {!isCancelled ? <ol className="mt-7 grid gap-2 sm:grid-cols-5" aria-label="Tiến trình lịch hẹn">{APPOINTMENT_PROGRESS.map((status, index) => <li key={status} className={`rounded-xl border p-3 text-xs font-semibold ${index <= currentIndex ? "border-blue-200 bg-blue-50 text-blue-800" : "border-[var(--public-border)] text-[var(--public-muted)]"}`}><CheckCircle2 className={`mb-2 h-4 w-4 ${index <= currentIndex ? "text-[var(--public-primary)]" : "text-slate-300"}`} />{appointmentStatusDisplay(status).label}</li>)}</ol> : <div className="mt-6 rounded-lg border border-[var(--public-danger)] bg-[var(--public-danger-soft)] p-4 text-sm text-[var(--public-danger)]"><strong className="block">Lịch hẹn không còn hiệu lực</strong><span className="mt-1 block">{item.status === "RESCHEDULED" ? "Lịch này đã được đổi sang lịch mới. Xem lịch mới trong mục Lịch hẹn." : item.cancelledReason || appointmentStatusDisplay(item.status).label}</span></div>}
+      {overdue ? <p className="mt-5 text-sm text-[var(--public-text-soft)]">Lịch đã qua giờ khám. Nếu bạn đã đến khám, vui lòng liên hệ cơ sở khám để được ghi nhận.</p> : null}
     </section>
-    {!isCancelled && item.status === "CONFIRMED" ? (
+    {!isCancelled && !overdue && item.status === "CONFIRMED" ? (
       <section id="doi-lich" aria-labelledby="doi-lich-title" className="scroll-mt-28 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5">
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>

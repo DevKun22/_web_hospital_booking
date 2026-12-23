@@ -306,20 +306,20 @@ export class AppointmentServiceSupport {
     const content = {
       CHECKED_IN: {
         type: "APPOINTMENT_CHECKED_IN" as const,
-        title: "Bạn đã check-in",
+        title: "Bạn đã được tiếp nhận",
         body: `Lịch ${appointment.bookingCode} đã được cơ sở khám tiếp nhận. Vui lòng chờ đến lượt khám.`,
         dedupeSuffix: "checked-in",
       },
       IN_PROGRESS: {
         type: "APPOINTMENT_IN_PROGRESS" as const,
-        title: "Bác sĩ đang tiếp nhận khám",
+        title: "Buổi khám đã bắt đầu",
         body: `Lịch ${appointment.bookingCode} đã bắt đầu khám. Thông tin chuyên môn sẽ được cập nhật sau khi phát hành.`,
         dedupeSuffix: "in-progress",
       },
       COMPLETED: {
         type: "APPOINTMENT_COMPLETED" as const,
-        title: "Buổi khám đã hoàn thành",
-        body: `Lịch ${appointment.bookingCode} đã hoàn thành. Bạn có thể theo dõi kết quả, đơn thuốc và hóa đơn trên ứng dụng khi được phát hành.`,
+        title: "Bạn đã khám xong",
+        body: `Lịch ${appointment.bookingCode} đã khám xong. Bạn có thể theo dõi kết quả, đơn thuốc và hóa đơn trên ứng dụng khi được phát hành.`,
         dedupeSuffix: "completed",
       },
     }[status];

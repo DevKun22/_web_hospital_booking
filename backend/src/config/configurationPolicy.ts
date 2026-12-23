@@ -5,7 +5,7 @@ export const POLICY_LIMITS = {
   bookingHoldMinutes: { min: 1, max: 60, group: "booking", label: "Giữ chỗ chờ OTP", unit: "phút", hint: "Thời gian giữ khung giờ sau khi tạo lịch cần xác thực. Gửi lại mã không gia hạn giữ chỗ." },
   reminderLeadMinutes: { min: 15, max: 1440, group: "booking", label: "Nhắc lịch trước giờ khám", unit: "phút", hint: "Thời điểm gửi nhắc lịch." },
   patientCancelCutoffHours: { min: 0, max: 72, group: "booking", label: "Hạn tự hủy hoặc đổi lịch", unit: "giờ trước giờ khám", hint: "Đặt 0 để áp dụng đến giờ bắt đầu khám." },
-  noShowGraceMinutes: { min: 0, max: 240, group: "booking", label: "Tự đánh dấu vắng mặt sau giờ hẹn", unit: "phút", hint: "Đặt 0 để tắt tự động. Lễ tân vẫn có thể xử lý thủ công." },
+  noShowGraceMinutes: { min: 0, max: 240, group: "booking", label: "Tự ghi nhận không đến khám sau giờ hẹn", unit: "phút", hint: "Đặt 0 để tắt tự động. Lễ tân vẫn có thể xử lý thủ công." },
   maxActiveAppointments: { min: 1, max: 20, group: "booking", label: "Trần số lịch mỗi tài khoản", unit: "lịch", hint: "Tính cả lượt giữ chỗ chờ OTP còn hiệu lực." },
   maxActiveWithDependents: { min: 1, max: 50, group: "booking", label: "Trần số lịch khi có hồ sơ người thân", unit: "lịch", hint: "Áp dụng cho tài khoản có hồ sơ người thân." },
   cancelBurstLimit: { min: 1, max: 20, group: "booking", label: "Ngưỡng hủy lịch đã xác nhận", unit: "lần", hint: "Khi chạm ngưỡng trong khoảng đếm, tạm khóa đặt mới." },

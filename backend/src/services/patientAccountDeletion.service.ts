@@ -1,4 +1,4 @@
-import type { AppointmentStatus } from "../../generated/prisma/enums.js";
+import { appointmentGroupOf, OPEN_APPOINTMENT_STATUSES } from "../utils/appointmentValidity.js";
 import { prisma } from "../config/prisma.js";
 import { maskEmail } from "../config/otpChannels.js";
 import { AppError } from "../utils/appError.js";
@@ -16,9 +16,6 @@ const PURPOSE = "ACCOUNT_DELETION" as const;
 const ANONYMOUS_NAME = "Người khám đã xóa tài khoản";
 const ANONYMOUS_DEPENDENT_NAME = "Người thân (tài khoản đã xóa)";
 
-// Lịch còn hiệu lực: phải hủy (hoặc khám xong) trước khi xóa, để cơ sở khám không giữ chỗ cho tài khoản không còn liên lạc được.
-const ACTIVE_APPOINTMENT_STATUSES: AppointmentStatus[] = ["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"];
-
 const anonymousEmail = (userId: string) => `deleted-${userId}@deleted.invalid`;
 
 // Endpoint này đã đăng nhập sẵn: ứng dụng coi 401 là "phiên hết hạn" nên tự làm mới phiên rồi gửi lại đúng yêu cầu đó. Mã xác nhận sai
@@ -32,11 +29,16 @@ const asInputError = (error: unknown) =>
 type RequestMeta = { ipAddress: string; sessionId?: string };
 
 async function assertDeletable(userId: string) {
-  const [activeAppointments, unpaidInvoices] = await Promise.all([
-    prisma.appointment.count({ where: { patientId: userId, status: { in: ACTIVE_APPOINTMENT_STATUSES } } }),
+  const [openAppointments, unpaidInvoices] = await Promise.all([
+    prisma.appointment.findMany({
+      where: { patientId: userId, status: { in: OPEN_APPOINTMENT_STATUSES } },
+      select: { status: true, appointmentDate: true, endTime: true },
+    }),
     prisma.invoice.count({ where: { patientId: userId, status: "UNPAID" } }),
   ]);
-  if (activeAppointments > 0) {
+  // Lịch sắp tới phải hủy (hoặc khám xong) trước, để cơ sở khám không giữ chỗ cho tài khoản không còn liên lạc được.
+  // Lịch đã quá giờ mà chưa ai ghi nhận thì không chặn: người khám không tự đóng được lịch đó.
+  if (openAppointments.some((item) => appointmentGroupOf(item) === "UPCOMING")) {
     throw new AppError(
       "Bạn còn lịch hẹn chưa khám. Vui lòng hủy lịch (hoặc chờ khám xong) trước khi xóa tài khoản.",
       409,

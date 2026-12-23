@@ -14,7 +14,7 @@ class AppointmentStatusHeader extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final tone = appointment.status.tone;
+    final tone = appointment.statusTone;
     final background = switch (tone) {
       AppStatusTone.success => colors.successContainer,
       AppStatusTone.warning => colors.warningContainer,
@@ -43,7 +43,7 @@ class AppointmentStatusHeader extends StatelessWidget {
               color: colors.surface,
               shape: BoxShape.circle,
             ),
-            child: Icon(appointment.status.icon, color: foreground),
+            child: Icon(appointment.statusIcon, color: foreground),
           ),
           const SizedBox(width: AppSpacing.sm),
           Expanded(
@@ -51,12 +51,12 @@ class AppointmentStatusHeader extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  appointment.status.label,
+                  appointment.statusLabel,
                   style: text.titleSmall?.copyWith(color: foreground),
                 ),
                 const SizedBox(height: AppSpacing.hair),
                 Text(
-                  appointment.status.guidance,
+                  appointment.statusGuidance,
                   style: text.bodySmall?.copyWith(color: colors.ink),
                 ),
               ],

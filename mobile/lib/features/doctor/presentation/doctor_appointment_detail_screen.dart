@@ -155,7 +155,7 @@ class _Body extends StatelessWidget {
         if (item.awaitsCheckIn) ...[
           const SizedBox(height: AppSpacing.md),
           Text(
-            'Chờ lễ tân check-in khi người khám đến, sau đó mới bắt đầu khám được.',
+            'Chờ lễ tân tiếp nhận khi người khám đến, sau đó mới bắt đầu khám được.',
             style: text.bodySmall?.copyWith(color: colors.muted),
           ),
         ],
@@ -274,7 +274,7 @@ class _ActionsState extends ConsumerState<_Actions> {
       context,
       title: 'Hoàn tất khám?',
       message:
-          'Lịch chuyển sang Hoàn tất và hóa đơn được lập cho lễ tân thu tiền. Không hoàn tác được.',
+          'Lịch chuyển sang Đã khám xong và hóa đơn được lập cho lễ tân thu tiền. Không hoàn tác được.',
       confirmLabel: 'Hoàn tất',
     );
     if (ok && mounted) {

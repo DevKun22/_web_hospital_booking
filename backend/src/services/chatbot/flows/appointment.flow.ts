@@ -6,7 +6,8 @@ import { AppError } from "../../../utils/appError.js";
 import { getVietnamNowParts } from "../../../utils/time.js";
 import { claimPendingAction, type ChatSessionState, type PendingAction } from "../chatbot.session.js";
 import { formatDateLabel } from "./booking.builders.js";
-import { appointmentGroupOf, mentionedAppointments } from "../language/appointment.mention.js";
+import { mentionedAppointments } from "../language/appointment.mention.js";
+import { appointmentGroupOf } from "../../../utils/appointmentValidity.js";
 import type {
   AIChatbotOutput,
   ChatAction,
@@ -89,6 +90,7 @@ const appointmentCards = (items: PortalAppointment[], now: Date, title: string):
             doctorName: doctorNameOf(item),
             departmentName: item.department?.name ?? null,
             canCancel: canCancel(item, now),
+            activeUntil: item.activeUntil,
             cancelDeadline: item.cancelDeadline,
           })),
           total: items.length,
@@ -132,11 +134,12 @@ const mentionOf = (items: PortalAppointment[], input: FlowInput, now: Date) => {
 
 /** Vì sao lịch này không tự hủy được, nói theo đúng tình trạng của lịch. */
 const blockedReason = (item: PortalAppointment, now: Date) => {
-  const group = appointmentGroupOf(item.status, dateOf(item), getVietnamNowParts(now).date);
+  const group = appointmentGroupOf(item, now);
   if (group === "DONE") return "đã khám xong";
   if (group === "CANCELLED") return "đã được hủy trước đó";
-  if (group === "MOVED") return "đã được dời sang lịch khác";
-  if (group === "MISSED") return "đã qua ngày khám";
+  if (group === "MOVED") return "đã được đổi sang lịch khác";
+  if (group === "NO_SHOW") return "được ghi nhận là không đến khám";
+  if (group === "OVERDUE" || group === "UNCLOSED") return "đã qua giờ khám";
   return PATIENT_CANCEL_ALLOWED_STATUSES.includes(item.status) ? "đã qua mốc tự hủy theo chính sách" : "không còn ở trạng thái tự hủy được";
 };
 

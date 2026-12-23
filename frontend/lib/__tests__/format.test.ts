@@ -1,3 +1,5 @@
+import { appointmentStatusLabel } from "@/lib/appointment-status";
+import type { AppointmentStatus } from "@/lib/types";
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import {
@@ -13,7 +15,6 @@ import {
   CANCELLABLE_APPOINTMENT_STATUSES,
   CANCELLED_APPOINTMENT_STATUSES,
   APPOINTMENT_STATUS,
-  APPOINTMENT_STATUS_DETAIL,
   invoiceStatusDisplay,
 } from "@/lib/patient-status";
 
@@ -44,7 +45,10 @@ describe("format", () => {
 
 describe("patient-status", () => {
   it("mọi trạng thái đều có nhãn chi tiết và nhãn ngắn", () => {
-    assert.deepEqual(Object.keys(APPOINTMENT_STATUS_DETAIL).sort(), Object.keys(APPOINTMENT_STATUS).sort());
+    // Quản trị và người khám đọc cùng một nhãn, chỉ khác cách gọi người đã hủy.
+    for (const [status, { label }] of Object.entries(APPOINTMENT_STATUS)) {
+      if (status !== "CANCELLED_BY_PATIENT") assert.equal(appointmentStatusLabel[status as AppointmentStatus], label);
+    }
   });
 
   it("các nhóm trạng thái không giao nhau và đều là trạng thái đã biết", () => {
