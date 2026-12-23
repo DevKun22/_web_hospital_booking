@@ -5,7 +5,7 @@ import type { ChatOperation } from "../chatbot.types.js";
 // nên thêm hoặc sửa một ý định chỉ cần sửa tệp này và handler tương ứng.
 
 /** Nhóm xử lý: SYSTEM câu cố định; INFO trả lời từ kho tri thức (RAG); BOOKING luồng đặt lịch từ DB; APPOINTMENT lịch hẹn cá nhân. */
-export type IntentHandler = "SYSTEM" | "INFO" | "BOOKING" | "APPOINTMENT" | "FALLBACK";
+export type IntentHandler = "SYSTEM" | "INFO" | "BOOKING" | "APPOINTMENT" | "ACCOUNT" | "FALLBACK";
 
 export type IntentSpec = {
   operation: ChatOperation;
@@ -131,6 +131,15 @@ export const INTENT_SPECS: readonly IntentSpec[] = [
     requiresAuth: true,
     mutates: true,
     examples: ["đổi lịch hẹn sang thứ năm", "dời lịch khám sang chiều"],
+  },
+  {
+    operation: "LOOKUP_ACCOUNT",
+    handler: "ACCOUNT",
+    description:
+      "Hỏi về dữ liệu trong tài khoản của chính mình ngoài lịch hẹn: tiền phải trả hoặc được hoàn, đơn thuốc, kết quả khám, thông báo, việc cần làm. Hỏi giá hay quy định nói chung thì không phải ý định này.",
+    requiresAuth: true,
+    mutates: false,
+    examples: ["tôi còn phải trả gì không", "đơn thuốc hôm trước lấy chưa", "kết quả của mình có chưa", "mình có việc gì cần làm"],
   },
   {
     operation: "UNKNOWN",

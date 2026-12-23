@@ -11,6 +11,8 @@ import { buildDraftSummary } from "./chatbot.summary.js";
 import ChatbotSettingsService from "./chatbot.settings.js";
 import { appendHistory, openChatSession, saveChatSession, type ChatSessionState, type PendingAction } from "./chatbot.session.js";
 import { createTrace, type ChatbotTrace, type OperationSource } from "./chatbot.trace.js";
+import AccountFlow from "./account/account.flow.js";
+import { matchAccountTopics } from "./account/account.topics.js";
 import AppointmentFlow from "./flows/appointment.flow.js";
 import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
@@ -62,6 +64,7 @@ const emptyNLUResult = (): NLUResult => ({
     departmentName: null,
     packageName: null,
     doctorName: null,
+    accountTopics: [],
     date: null,
     timePeriod: null,
     preferredTime: null,
@@ -217,8 +220,10 @@ class ChatbotService {
     }
     if (aiUnavailable && !operation) {
       // AI không dùng được: vài dấu hiệu rõ ràng (hủy/đổi/xem lịch của tôi, mã đặt lịch) vẫn định tuyến đúng bằng quy tắc.
-      const heuristic = routeByHeuristics(input.message);
+      const topics = matchAccountTopics(foldVietnamese(input.message));
+      const heuristic = routeByHeuristics(input.message) ?? (topics.length ? "LOOKUP_ACCOUNT" : null);
       if (heuristic) {
+        nlu.entities.accountTopics = topics;
         nlu.operation = heuristic;
         nlu.confidence = 0.6;
         operationSource = "HEURISTIC";
@@ -258,6 +263,13 @@ class ChatbotService {
       trace.mutated = Boolean(result.mutated);
       mark("appointment");
       return finish({ output: result.output, source: "SYSTEM", pendingAction: result.pendingAction, personal: result.personal });
+    }
+
+    // Dữ liệu tài khoản: AI chỉ chọn nguồn, máy chủ đọc theo danh tính trong token; câu trả lời không qua AI.
+    if (spec.handler === "ACCOUNT") {
+      const result = await AccountFlow.handle({ actor, topics: nlu.entities.accountTopics, draft: baseDraft });
+      mark("account");
+      return finish({ output: result.output, source: "SYSTEM", personal: result.personal });
     }
 
     // 7. Thực thể AI trích ra được đối chiếu với DB, chỉ giữ phần xác minh được.

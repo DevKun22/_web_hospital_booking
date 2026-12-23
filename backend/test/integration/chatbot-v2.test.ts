@@ -283,3 +283,23 @@ test("kịch bản 17: đổi tài khoản hoặc đăng xuất thì thao tác c
   assert.equal(stored.userId, null);
   assert.equal(stored.pendingAction, null);
 });
+
+test("tra cứu tài khoản: khách phải đăng nhập; chỉ thấy hóa đơn của chính mình; nhật ký không lưu số tiền hay mã", async () => {
+  fakeNlu("LOOKUP_ACCOUNT", { accountTopics: ["INVOICE"] });
+  const guest = await ask("tiền nong của tôi sao rồi");
+  assert.equal(guest.body.data.state, "LOGIN_REQUIRED");
+
+  const appointment = await createStoredAppointment({ status: "COMPLETED", phone: "0911000021", bookingCode: "BK20261223000021" });
+  await prisma.invoice.create({
+    data: { invoiceCode: "INV-KUN-21", barcode: "KUN000000021", appointmentId: appointment.id, patientId: appointment.patientId, totalAmount: 380000, finalAmount: 380000 },
+  });
+
+  const owner = await ask("tiền nong của tôi sao rồi", {}, await bearerFor("0911000021"));
+  assert.match(owner.body.data.reply, /INV-KUN-21/);
+  assert.match(owner.body.data.reply, /380\.000 đ/);
+  const log = await prisma.chatbotLog.findFirstOrThrow({ where: { sessionId: owner.body.data.sessionId } });
+  assert.doesNotMatch(log.response, /INV-KUN-21|380\.000/);
+
+  const other = await ask("tiền nong của tôi sao rồi", {}, await bearerFor("0911000022"));
+  assert.doesNotMatch(other.body.data.reply, /INV-KUN-21|380\.000/);
+});

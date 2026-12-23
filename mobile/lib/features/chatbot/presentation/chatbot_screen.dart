@@ -16,9 +16,12 @@ import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/ch
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_selection_strip.dart';
 
 class ChatbotScreen extends ConsumerStatefulWidget {
-  const ChatbotScreen({super.key, this.initialPrompt});
+  const ChatbotScreen({super.key, this.initialPrompt, this.summarizeSlug});
 
   final String? initialPrompt;
+
+  /// Mở từ một bài viết: nhờ Kun tóm tắt đúng bài đó ngay khi trợ lý sẵn sàng.
+  final String? summarizeSlug;
 
   @override
   ConsumerState<ChatbotScreen> createState() => _ChatbotScreenState();
@@ -29,6 +32,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
   final _scrollController = ScrollController();
   final _latestMessageKey = GlobalKey();
   late bool _showPrefillNotice;
+  bool _summaryRequested = false;
 
   @override
   void initState() {
@@ -38,6 +42,30 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
       text: prompt?.isNotEmpty == true ? prompt : null,
     );
     _showPrefillNotice = prompt?.isNotEmpty == true;
+    final slug = widget.summarizeSlug?.trim();
+    if (slug != null && slug.isNotEmpty) {
+      ref.listenManual(
+        chatbotControllerProvider.select((value) => value.canSend),
+        (_, canSend) {
+          if (!canSend || _summaryRequested) return;
+          _summaryRequested = true;
+          // Gửi sau khi dựng xong khung hình: không đổi trạng thái giữa lúc đang build.
+          Future<void>.microtask(() {
+            if (!mounted) return;
+            ref
+                .read(chatbotControllerProvider.notifier)
+                .sendAction(
+                  ChatbotAction(
+                    type: 'SUMMARIZE_ARTICLE',
+                    label: 'Tóm tắt bài viết này giúp mình',
+                    payload: {'articleSlug': slug},
+                  ),
+                );
+          });
+        },
+        fireImmediately: true,
+      );
+    }
   }
 
   @override

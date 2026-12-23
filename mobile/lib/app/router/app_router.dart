@@ -420,8 +420,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/chatbot',
-        builder: (_, state) =>
-            ChatbotScreen(initialPrompt: state.uri.queryParameters['prompt']),
+        builder: (_, state) => ChatbotScreen(
+          initialPrompt: state.uri.queryParameters['prompt'],
+          summarizeSlug: state.uri.queryParameters['article'],
+        ),
       ),
       GoRoute(
         path: '/notification-appointments',

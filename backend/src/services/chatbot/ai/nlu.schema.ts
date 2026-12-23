@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { CHAT_OPERATIONS, CHAT_TIME_PERIODS } from "../chatbot.types.js";
+import { ACCOUNT_TOPIC_KEYS, type AccountTopic } from "../account/account.topics.js";
 
 const MISSING_DETAILS = ["DURATION", "SEVERITY", "BODY_PART", "ONSET", "SKIN_CHANGES", "ASSOCIATED_SYMPTOMS"] as const;
 type MissingDetail = (typeof MISSING_DETAILS)[number];
@@ -23,6 +24,8 @@ export const nluResultSchema = z.object({
     // Cách người dùng nhắc tới một lịch hẹn đã đặt: mã đặt lịch hoặc mô tả ("lịch ngày mai", "lịch gần nhất"). Chỉ là gợi ý,
     // máy chủ luôn đối chiếu với lịch của chính tài khoản đang đăng nhập.
     appointmentRef: optionalText.catch(null),
+    // Nguồn dữ liệu tài khoản được hỏi (LOOKUP_ACCOUNT); giá trị lạ thì bỏ từng phần tử.
+    accountTopics: z.array(z.unknown()).max(12).default([]).catch([]).transform((items) => items.filter((item): item is AccountTopic => (ACCOUNT_TOPIC_KEYS as readonly unknown[]).includes(item))),
     symptoms: z.array(z.string().trim().min(1).max(120)).max(10).default([]),
     bodyParts: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
     duration: z.string().trim().min(1).max(80).optional().nullable(),
@@ -36,6 +39,7 @@ export const nluResultSchema = z.object({
       .default([]),
     reason: optionalText,
   }).default({
+    accountTopics: [],
     symptoms: [],
     bodyParts: [],
     associatedSymptoms: [],
