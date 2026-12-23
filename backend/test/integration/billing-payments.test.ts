@@ -1629,10 +1629,10 @@ test("cancelling a paid prescription tells the patient about the money waiting t
   assert.equal(notice.entityId, created.body.data.id);
   assert.match(notice.body, /chờ hoàn/);
   // Màn chi tiết của người khám dẫn được giữa lịch hẹn và hóa đơn cùng lần khám.
-  const patient = await patientCookie(appointment.patientId);
-  const invoiceDetail = await http.request(`/api/v1/me/invoices/${created.body.data.id}`, { headers: patientHeaders(patient) });
+  const patientHeaders = { authorization: `Bearer ${(await loginPatient("0944000093")).accessToken}` };
+  const invoiceDetail = await http.request(`/api/v1/me/invoices/${created.body.data.id}`, { headers: patientHeaders });
   assert.equal(invoiceDetail.body.data.related.appointmentId, appointment.id);
-  const appointmentDetail = await http.request(`/api/v1/me/appointments/${appointment.id}`, { headers: patientHeaders(patient) });
+  const appointmentDetail = await http.request(`/api/v1/me/appointments/${appointment.id}`, { headers: patientHeaders });
   assert.equal(appointmentDetail.body.data.related.invoiceId, created.body.data.id);
 });
 
