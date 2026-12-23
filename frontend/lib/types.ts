@@ -781,6 +781,9 @@ export type ChatbotSuggestedAction = {
   payload: Record<string, unknown>;
 };
 
+/** Điểm đánh giá công khai; chưa có đánh giá thì máy chủ không gửi. */
+export type ChatbotRating = { average: number; count: number };
+
 export type ChatbotResultItem =
   | {
       type: "department";
@@ -788,6 +791,11 @@ export type ChatbotResultItem =
       name: string;
       slug?: string | null;
       description?: string | null;
+      image?: string | null;
+      doctorCount?: number;
+      packageCount?: number;
+      minFee?: number | null;
+      rating?: ChatbotRating | null;
     }
   | {
       type: "package";
@@ -797,6 +805,10 @@ export type ChatbotResultItem =
       departmentId?: string | null;
       departmentName?: string | null;
       summary?: string | null;
+      image?: string | null;
+      itemCount?: number;
+      resultTime?: string | null;
+      supportsInsurance?: boolean;
       finalPrice: number;
     }
   | {
@@ -805,9 +817,25 @@ export type ChatbotResultItem =
       fullName: string;
       title?: string | null;
       specialization?: string | null;
+      slug?: string | null;
+      avatar?: string | null;
+      experience?: number | null;
+      expertise?: string[];
+      rating?: ChatbotRating | null;
       departmentId: string;
       departmentName: string;
       consultationFee: number;
+    }
+  | {
+      type: "article";
+      id: string;
+      name: string;
+      slug: string;
+      category?: string | null;
+      publishedAt?: string | null;
+      reviewerName?: string | null;
+      departmentName?: string | null;
+      image?: string | null;
     }
   | {
       /** Lịch hẹn của chính người đang đăng nhập (chỉ trường cần để nhận ra lịch). */
@@ -847,7 +875,7 @@ export type ChatbotResultItem =
     };
 
 export type ChatbotResultGroup = {
-  type: "departments" | "packages" | "doctors" | "slots" | "appointments" | "records";
+  type: "departments" | "packages" | "doctors" | "slots" | "appointments" | "records" | "articles";
   title: string;
   description?: string;
   scopeLabel?: string;

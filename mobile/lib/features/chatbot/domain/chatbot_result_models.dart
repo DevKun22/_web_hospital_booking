@@ -9,6 +9,7 @@ enum ChatbotResultType {
   slot,
   appointment,
   record,
+  article,
   unknown,
 }
 
@@ -40,6 +41,20 @@ class ChatbotResultItem {
     this.statusLabel,
     this.activeUntil,
     this.tone,
+    this.image,
+    this.ratingAverage = 0,
+    this.ratingCount = 0,
+    this.experience = 0,
+    this.expertise = const [],
+    this.itemCount = 0,
+    this.resultTime,
+    this.supportsInsurance = false,
+    this.doctorCount = 0,
+    this.packageCount = 0,
+    this.minFee = 0,
+    this.category,
+    this.publishedAt,
+    this.reviewerName,
   });
 
   factory ChatbotResultItem.fromJson(Map<String, dynamic> json) =>
@@ -51,6 +66,7 @@ class ChatbotResultItem {
           'slot' => ChatbotResultType.slot,
           'appointment' => ChatbotResultType.appointment,
           'record' => ChatbotResultType.record,
+          'article' => ChatbotResultType.article,
           _ => ChatbotResultType.unknown,
         },
         id: json['id']?.toString() ?? '',
@@ -78,6 +94,22 @@ class ChatbotResultItem {
         statusLabel: jsonNullableString(json['statusLabel']),
         activeUntil: jsonDateTime(json['activeUntil']),
         tone: jsonNullableString(json['tone']),
+        image: jsonNullableString(json['image'] ?? json['avatar']),
+        ratingAverage: jsonNumber(jsonMap(json['rating'])['average']),
+        ratingCount: jsonInt(jsonMap(json['rating'])['count']),
+        experience: jsonInt(json['experience']),
+        expertise: json['expertise'] is List
+            ? (json['expertise'] as List).whereType<String>().toList()
+            : const [],
+        itemCount: jsonInt(json['itemCount']),
+        resultTime: jsonNullableString(json['resultTime']),
+        supportsInsurance: json['supportsInsurance'] == true,
+        doctorCount: jsonInt(json['doctorCount']),
+        packageCount: jsonInt(json['packageCount']),
+        minFee: jsonNumber(json['minFee']),
+        category: jsonNullableString(json['category']),
+        publishedAt: jsonNullableString(json['publishedAt']),
+        reviewerName: jsonNullableString(json['reviewerName']),
       );
 
   final ChatbotResultType type;
@@ -115,6 +147,39 @@ class ChatbotResultItem {
   final DateTime? activeUntil;
   final String? tone;
 
+  /// Thông tin thêm của thẻ bác sĩ, gói khám, chuyên khoa và bài viết; thiếu thì thẻ bỏ dòng đó.
+  final String? image;
+  final double ratingAverage;
+  final int ratingCount;
+  final int experience;
+  final List<String> expertise;
+  final int itemCount;
+  final String? resultTime;
+  final bool supportsInsurance;
+  final int doctorCount;
+  final int packageCount;
+  final double minFee;
+  final String? category;
+  final String? publishedAt;
+  final String? reviewerName;
+
+  /// Mở trang chi tiết trong app; gói khám và bài viết dùng đường dẫn chữ.
+  ChatbotAction? get viewAction {
+    final (kind, target) = switch (type) {
+      ChatbotResultType.doctor => ('doctor', id),
+      ChatbotResultType.department => ('department', id),
+      ChatbotResultType.package => ('package', slug ?? ''),
+      ChatbotResultType.article => ('article', slug ?? ''),
+      _ => ('', ''),
+    };
+    if (target.isEmpty) return null;
+    return ChatbotAction(
+      type: 'OPEN_RECORD',
+      label: displayName,
+      payload: {'kind': kind, 'id': target},
+    );
+  }
+
   String get displayName => switch (type) {
     ChatbotResultType.doctor => formatProfessionalName(
       title: title,
@@ -141,6 +206,11 @@ class ChatbotResultItem {
       type: 'VIEW_APPOINTMENT',
       label: bookingCode ?? 'Xem lịch hẹn',
       payload: {'appointmentId': id},
+    ),
+    ChatbotResultType.article when slug != null => ChatbotAction(
+      type: 'SUMMARIZE_ARTICLE',
+      label: 'Tóm tắt bài "${name ?? ''}"',
+      payload: {'articleSlug': slug},
     ),
     ChatbotResultType.department when id.isNotEmpty => ChatbotAction(
       type: 'VIEW_DEPARTMENT',

@@ -2,7 +2,7 @@ import { TtlCache } from "../../utils/ttlCache.js";
 import { prisma } from "../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { getVietnamNowParts, parseDateOnly } from "../../utils/time.js";
-import type { ChatBookingDraft, ChatIntent } from "./chatbot.types.js";
+import type { ChatBookingDraft, ChatbotRating, ChatbotResultGroup, ChatIntent } from "./chatbot.types.js";
 import type { NLUCatalog } from "./ai/nlu.service.js";
 import { getRuntimeConfig } from "../../config/runtimeConfig.js";
 import BookingWindowService from "../bookingWindow.service.js";
@@ -16,6 +16,11 @@ export type ChatbotContext = {
     symptomKeywords: string[];
     triageDescription: string | null;
     isTriageFallback: boolean;
+    image?: string | null;
+    doctorCount?: number;
+    packageCount?: number;
+    minFee?: number | null;
+    rating?: ChatbotRating | null;
   }[];
   packages: {
     id: string;
@@ -24,6 +29,10 @@ export type ChatbotContext = {
     departmentId: string | null;
     departmentName: string | null;
     summary: string | null;
+    image?: string | null;
+    itemCount?: number;
+    resultTime?: string | null;
+    supportsInsurance?: boolean;
     finalPrice: number;
   }[];
   doctors: {
@@ -31,6 +40,11 @@ export type ChatbotContext = {
     fullName: string;
     title: string | null;
     specialization: string | null;
+    slug?: string | null;
+    avatar?: string | null;
+    experience?: number | null;
+    expertise?: string[];
+    rating?: ChatbotRating | null;
     departmentId: string;
     departmentName: string;
     consultationFee: number;
@@ -61,6 +75,18 @@ const loadCached = <T>(key: string, loader: () => Promise<T>) =>
   contextCacheTtlMs
     ? (contextCache.getOrLoad(key, loader) as Promise<T>)
     : loader();
+
+const DOCTOR_OPEN = { isAvailable: true, user: { isActive: true } } satisfies Prisma.DoctorProfileWhereInput;
+const ARTICLE_CARDS = 3;
+
+type RatingRow = { doctorId: string; count: number; total: number };
+
+/** Gộp điểm của một hay nhiều bác sĩ; chưa có đánh giá thì trả null để thẻ không hiện sao. */
+export const ratingOf = (rows: RatingRow[], doctorIds: string[]): ChatbotRating | null => {
+  const own = rows.filter((row) => doctorIds.includes(row.doctorId));
+  const count = own.reduce((sum, row) => sum + row.count, 0);
+  return count ? { average: Math.round((own.reduce((sum, row) => sum + row.total, 0) / count) * 10) / 10, count } : null;
+};
 
 class ChatbotContextService {
   /** Xóa bộ nhớ đệm danh mục (khoa, gói, bác sĩ, lịch trống) để lần sau đọc lại từ DB. */
@@ -151,7 +177,65 @@ class ChatbotContextService {
     };
   }
 
+  /** Điểm đánh giá theo bác sĩ, chỉ tính đánh giá đang hiển thị công khai (cùng điều kiện với trang bác sĩ). */
+  private getRatings(): Promise<RatingRow[]> {
+    return loadCached("ratings", async () =>
+      (await prisma.review.groupBy({ by: ["doctorId"], where: { isVisible: true }, _count: { _all: true }, _sum: { rating: true } })).map((row) => ({
+        doctorId: row.doctorId,
+        count: row._count._all,
+        total: row._sum.rating ?? 0,
+      })),
+    );
+  }
+
+  /** Vài bài kiến thức mới đăng nhất để hiện thành thẻ. */
+  getLatestArticles(): Promise<ChatbotResultGroup[]> {
+    return loadCached("articles", async () => {
+      const where = { status: "PUBLISHED" } satisfies Prisma.ArticleWhereInput;
+      const [articles, total] = await Promise.all([
+        prisma.article.findMany({
+          where,
+          select: { id: true, title: true, slug: true, category: true, publishedAt: true, reviewerName: true, coverImage: true, department: { select: { name: true } } },
+          orderBy: { publishedAt: "desc" },
+          take: ARTICLE_CARDS,
+        }),
+        prisma.article.count({ where }),
+      ]);
+      if (!articles.length) return [];
+      return [
+        {
+          type: "articles",
+          title: "Bài viết mới nhất",
+          items: articles.map((item) => ({
+            type: "article" as const,
+            id: item.id,
+            name: item.title,
+            slug: item.slug,
+            category: item.category,
+            publishedAt: item.publishedAt ? getVietnamNowParts(item.publishedAt).date : null,
+            reviewerName: item.reviewerName,
+            departmentName: item.department?.name ?? null,
+            image: item.coverImage,
+          })),
+          total,
+          limit: ARTICLE_CARDS,
+        },
+      ];
+    });
+  }
+
   async getDepartments() {
+    const [departments, ratings] = await Promise.all([this.getDepartmentRows(), this.getRatings()]);
+    return departments.map(({ doctors, _count, ...item }) => ({
+      ...item,
+      doctorCount: doctors.length,
+      packageCount: _count.packages,
+      minFee: doctors.length ? Math.min(...doctors.map((doctor) => doctor.consultationFee)) : null,
+      rating: ratingOf(ratings, doctors.map((doctor) => doctor.id)),
+    }));
+  }
+
+  private getDepartmentRows() {
     return loadCached("departments", () =>
       prisma.department.findMany({
         where: {
@@ -165,6 +249,9 @@ class ChatbotContextService {
           symptomKeywords: true,
           triageDescription: true,
           isTriageFallback: true,
+          image: true,
+          doctors: { where: DOCTOR_OPEN, select: { id: true, consultationFee: true } },
+          _count: { select: { packages: { where: { isActive: true } } } },
         },
         orderBy: {
           name: "asc",
@@ -190,6 +277,9 @@ class ChatbotContextService {
           basePrice: true,
           serviceFee: true,
           summary: true,
+          image: true,
+          resultTime: true,
+          isBHYTSupport: true,
           items: {
             select: {
               price: true,
@@ -214,6 +304,10 @@ class ChatbotContextService {
       departmentId: item.departmentId,
       departmentName: item.department?.name || null,
       summary: item.summary,
+      image: item.image,
+      itemCount: item.items.filter((packageItem) => packageItem.included).length,
+      resultTime: item.resultTime,
+      supportsInsurance: item.isBHYTSupport,
       finalPrice:
         (item.items
           .filter((packageItem) => packageItem.included)
@@ -224,6 +318,7 @@ class ChatbotContextService {
 
   private async getDoctors(draft: ChatBookingDraft) {
     const cacheKey = `doctors:${draft.departmentId || "all"}`;
+    const ratings = await this.getRatings();
     const doctors = await loadCached(cacheKey, () =>
       prisma.doctorProfile.findMany({
         where: {
@@ -240,10 +335,14 @@ class ChatbotContextService {
           id: true,
           title: true,
           specialization: true,
+          slug: true,
+          experience: true,
+          expertise: true,
           departmentId: true,
           consultationFee: true,
           user: {
             select: {
+              avatar: true,
               fullName: true,
             },
           },
@@ -265,6 +364,11 @@ class ChatbotContextService {
       fullName: doctor.user.fullName,
       title: doctor.title,
       specialization: doctor.specialization,
+      slug: doctor.slug,
+      avatar: doctor.user.avatar,
+      experience: doctor.experience,
+      expertise: Array.isArray(doctor.expertise) ? doctor.expertise.filter((item): item is string => typeof item === "string") : [],
+      rating: ratingOf(ratings, [doctor.id]),
       departmentId: doctor.departmentId,
       departmentName: doctor.department.name,
       consultationFee: doctor.consultationFee,
