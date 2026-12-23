@@ -145,7 +145,10 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                   ref.read(appointmentsControllerProvider.notifier).refresh(),
                 if (isAuthenticated)
                   ref.read(invoicesControllerProvider.notifier).refresh(),
-                ref.refresh(latestArticlesProvider.future),
+                // Lỗi bài viết không làm hỏng thao tác kéo để làm mới.
+                ref
+                    .refresh(latestArticlesProvider.future)
+                    .then<void>((_) {}, onError: (_) {}),
               ]),
               child: CustomScrollView(
                 controller: _scroll,
