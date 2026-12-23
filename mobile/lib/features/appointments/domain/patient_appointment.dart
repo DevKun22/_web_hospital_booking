@@ -273,3 +273,17 @@ class PatientAppointment {
 }
 
 typedef AppointmentPage = PatientListPage<PatientAppointment>;
+
+/// Đánh giá người khám đã gửi cho một lịch.
+class AppointmentReview {
+  const AppointmentReview({required this.rating, this.comment});
+
+  factory AppointmentReview.fromJson(Map<String, dynamic> json) =>
+      AppointmentReview(
+        rating: (json['rating'] as num?)?.toDouble() ?? 0,
+        comment: jsonNullableString(json['comment']),
+      );
+
+  final double rating;
+  final String? comment;
+}

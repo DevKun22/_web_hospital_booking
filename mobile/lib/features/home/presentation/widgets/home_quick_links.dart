@@ -139,90 +139,46 @@ class _QuickAction extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Expanded(
     child: PressScale(
-      child: AppSurfaceCard(
+      // Biểu tượng tròn, không khung thẻ.
+      child: Semantics(
+        button: true,
+        label: badge > 0 ? '$label, $badge mục cần xem' : label,
+        excludeSemantics: true,
         onTap: onTap,
-        semanticLabel: badge > 0 ? '$label, $badge mục cần xem' : label,
-        padding: const EdgeInsets.symmetric(
-          vertical: AppSpacing.sm,
-          horizontal: AppSpacing.xxs,
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Badge(
-              isLabelVisible: badge > 0,
-              label: Text(badge > 9 ? '9+' : '$badge'),
-              child: AppIconTile(
-                glyph: glyph,
-                tint: tint,
-                size: AppTileSize.md,
-              ),
+        child: InkWell(
+          borderRadius: BorderRadius.circular(AppRadius.card),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Badge(
+                  isLabelVisible: badge > 0,
+                  label: Text(badge > 9 ? '9+' : '$badge'),
+                  child: AppIconTile(
+                    glyph: glyph,
+                    tint: tint,
+                    size: AppTileSize.lg,
+                    circle: true,
+                  ),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+                Text(
+                  label,
+                  maxLines: 2,
+                  textAlign: TextAlign.center,
+                  overflow: TextOverflow.ellipsis,
+                  style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                    color: context.colors.ink,
+                    height: 1.2,
+                  ),
+                ),
+              ],
             ),
-            const SizedBox(height: AppSpacing.xs),
-            Text(
-              label,
-              maxLines: 2,
-              textAlign: TextAlign.center,
-              overflow: TextOverflow.ellipsis,
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: context.colors.ink,
-                height: 1.2,
-              ),
-            ),
-          ],
+          ),
         ),
       ),
     ),
   );
-}
-
-/// Dải mời hỏi trợ lý Kun: nền tông tím nhạt, mở màn trò chuyện.
-class HomeAskKunBanner extends StatelessWidget {
-  const HomeAskKunBanner({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final text = Theme.of(context).textTheme;
-    final tint = colors.zone(AppZone.violet);
-    return Material(
-      color: tint.background,
-      borderRadius: BorderRadius.circular(AppRadius.card),
-      clipBehavior: Clip.antiAlias,
-      child: InkWell(
-        key: const Key('home-ask-kun-banner'),
-        onTap: () => unawaited(context.push<void>('/chatbot')),
-        child: Padding(
-          padding: const EdgeInsets.all(AppSpacing.md),
-          child: Row(
-            children: [
-              AppIconTile(
-                glyph: const KunMark(twoTone: false),
-                tint: (background: colors.surface, foreground: tint.foreground),
-                size: AppTileSize.lg,
-                circle: true,
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      'Hỏi Kun',
-                      style: text.titleMedium?.copyWith(color: colors.ink),
-                    ),
-                    Text(
-                      'Trợ lý sức khỏe: hỏi đáp, gợi ý chuyên khoa và đặt lịch nhanh.',
-                      style: text.bodySmall?.copyWith(color: colors.textSoft),
-                    ),
-                  ],
-                ),
-              ),
-              Icon(Icons.chevron_right_outlined, color: tint.foreground),
-            ],
-          ),
-        ),
-      ),
-    );
-  }
 }

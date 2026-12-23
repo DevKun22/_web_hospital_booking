@@ -8,6 +8,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/core/widgets/kun_floating_button.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_entry_context.dart';
@@ -96,86 +97,100 @@ class DepartmentDetailScreen extends ConsumerWidget {
     return AppRouteBackScope(
       fallbackLocation: '/departments',
       child: Scaffold(
-        body: ListView(
-          padding: EdgeInsets.only(bottom: AppSpacing.xl),
-          children: [
-            AppDetailHero(
-              placeholderIcon: Icons.local_hospital_outlined,
-              onBack: () => AppDetailHero.popOrGo(context, '/departments'),
-              onAssistant: () => context.push(
-                chatbotLocationForContext(
-                  kind: ChatbotEntryKind.department,
-                  displayName: department.name,
+        body: AppDetailTabbedBody(
+          keyPrefix: 'department',
+          header: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              AppDetailHero(
+                placeholderIcon: Icons.local_hospital_outlined,
+                onBack: () => AppDetailHero.popOrGo(context, '/departments'),
+                image: resizedNetworkImage(
+                  context,
+                  department.image,
+                  logicalWidth: 360,
+                  logicalHeight: 225,
                 ),
               ),
-              image: resizedNetworkImage(
-                context,
-                department.image,
-                logicalWidth: 360,
-                logicalHeight: 225,
-              ),
-            ),
-            Padding(
-              padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md,
-                AppSpacing.md,
-                AppSpacing.md,
-                0,
-              ),
-              child: Column(
-                crossAxisAlignment: CrossAxisAlignment.stretch,
-                children: [
-                  AppDetailOverview(
-                    title: department.name,
-                    subtitle: department.description,
-                    chips: [
-                      AppDetailChip(
-                        label: doctors.isEmpty
-                            ? 'Chưa có bác sĩ nhận lịch'
-                            : '${doctors.length} bác sĩ nhận lịch',
-                      ),
-                    ],
-                  ),
-                  const SizedBox(height: AppSpacing.md),
-                  AppDetailSection(
-                    title: 'Bác sĩ (${doctors.length})',
-                    actionLabel: doctors.isEmpty ? null : 'Xem tất cả',
-                    onAction: () => context.push(
-                      Uri(
-                        path: '/doctors',
-                        queryParameters: {'departmentId': department.id},
-                      ).toString(),
-                    ),
-                    child: doctors.isEmpty
-                        ? Text(
-                            'Vui lòng quay lại sau hoặc chọn chuyên khoa khác.',
-                            style: text.bodyMedium?.copyWith(
-                              color: colors.muted,
-                            ),
-                          )
-                        : Column(
-                            children: [
-                              for (final doctor in doctors)
-                                _DepartmentDoctorRow(doctor: doctor),
-                            ],
-                          ),
-                  ),
-                  if (packages.isNotEmpty) ...[
-                    const SizedBox(height: AppSpacing.sm),
-                    AppDetailSection(
-                      title: 'Gói khám của khoa',
-                      child: Column(
-                        children: [
-                          for (final item in packages)
-                            _DepartmentPackageRow(item: item),
-                        ],
-                      ),
+              Padding(
+                padding: const EdgeInsets.all(AppSpacing.md),
+                child: AppDetailOverview(
+                  title: department.name,
+                  chips: [
+                    AppDetailChip(
+                      label: doctors.isEmpty
+                          ? 'Chưa có bác sĩ nhận lịch'
+                          : '${doctors.length} bác sĩ nhận lịch',
                     ),
                   ],
+                ),
+              ),
+            ],
+          ),
+          tabs: [
+            AppDetailTab(
+              id: 'intro',
+              label: 'Giới thiệu',
+              children: [
+                Text(
+                  department.description ??
+                      'Cơ sở khám đang cập nhật giới thiệu cho chuyên khoa này.',
+                  style: text.bodyMedium?.copyWith(color: colors.textSoft),
+                ),
+              ],
+            ),
+            AppDetailTab(
+              id: 'doctors',
+              label: 'Bác sĩ',
+              children: [
+                AppDetailSection(
+                  title: 'Bác sĩ (${doctors.length})',
+                  actionLabel: doctors.isEmpty ? null : 'Xem tất cả',
+                  onAction: () => context.push(
+                    Uri(
+                      path: '/doctors',
+                      queryParameters: {'departmentId': department.id},
+                    ).toString(),
+                  ),
+                  child: doctors.isEmpty
+                      ? Text(
+                          'Vui lòng quay lại sau hoặc chọn chuyên khoa khác.',
+                          style: text.bodyMedium?.copyWith(color: colors.muted),
+                        )
+                      : Column(
+                          children: [
+                            for (final doctor in doctors)
+                              _DepartmentDoctorRow(doctor: doctor),
+                          ],
+                        ),
+                ),
+              ],
+            ),
+            if (packages.isNotEmpty)
+              AppDetailTab(
+                id: 'packages',
+                label: 'Gói khám',
+                children: [
+                  AppDetailSection(
+                    title: 'Gói khám của khoa',
+                    child: Column(
+                      children: [
+                        for (final item in packages)
+                          _DepartmentPackageRow(item: item),
+                      ],
+                    ),
+                  ),
                 ],
               ),
-            ),
           ],
+        ),
+        floatingActionButton: KunFloatingButton(
+          onTap: () => context.push(
+            chatbotLocationForContext(
+              kind: ChatbotEntryKind.department,
+              displayName: department.name,
+            ),
+          ),
         ),
         bottomNavigationBar: AppDetailBar(
           primaryLabel: 'Đặt lịch chuyên khoa',

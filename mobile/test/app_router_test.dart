@@ -376,21 +376,21 @@ void main() {
     );
     await tester.pumpAndSettle();
 
-    await tester.tap(find.byTooltip('Dịch vụ'));
+    await tester.tap(find.byKey(const ValueKey('main-navigation-item-1')));
     await tester.pumpAndSettle();
     expect(
       container.read(appRouterProvider).routeInformationProvider.value.uri.path,
       '/services',
     );
 
-    await tester.tap(find.byTooltip('Lịch hẹn'));
+    await tester.tap(find.byKey(const ValueKey('main-navigation-item-3')));
     await tester.pumpAndSettle();
     expect(
       container.read(appRouterProvider).routeInformationProvider.value.uri.path,
       '/appointments',
     );
 
-    await tester.tap(find.byTooltip('Trang chủ'));
+    await tester.tap(find.byKey(const ValueKey('main-navigation-item-0')));
     await tester.pumpAndSettle();
     expect(
       container.read(appRouterProvider).routeInformationProvider.value.uri.path,
@@ -460,6 +460,8 @@ void main() {
   testWidgets('public department routes remain available to guests', (
     tester,
   ) async {
+    await tester.binding.setSurfaceSize(const Size(430, 900));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
     final container = ProviderContainer(
       overrides: [
         appConfigProvider.overrideWithValue(
@@ -500,6 +502,8 @@ void main() {
     container.read(appRouterProvider).go('/departments/department-1');
     await tester.pumpAndSettle();
     expect(find.text('Đặt lịch chuyên khoa'), findsOneWidget);
+    await tester.tap(find.byKey(const ValueKey('department-tab-doctors')));
+    await tester.pumpAndSettle();
     expect(find.text('Nguyễn Văn An'), findsOneWidget);
   });
 

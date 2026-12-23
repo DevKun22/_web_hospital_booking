@@ -7,17 +7,16 @@ import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart'
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_strip_parts.dart';
 
-/// Bác sĩ nổi bật: dải thẻ vuốt ngang, mỗi thẻ có ảnh lớn, tên, khoa và kinh nghiệm, sao đánh giá cùng phí khám.
+/// Bác sĩ nổi bật: thẻ dọc nhỏ có ảnh tròn, tên, khoa, sao đánh giá và phí khám.
 class HomeDoctorStrip extends StatelessWidget {
   const HomeDoctorStrip({super.key, required this.items});
 
   final List<CatalogDoctor> items;
 
   @override
-  Widget build(BuildContext context) => HomeCardCarousel(
-    mediaRatio: AppMediaRatio.person,
+  Widget build(BuildContext context) => HomeCardStrip(
     cards: [
-      for (final doctor in items.take(homeCarouselMaxCards))
+      for (final doctor in items.take(homeStripMaxCards))
         _DoctorCard(doctor: doctor),
     ],
   );
@@ -32,78 +31,71 @@ class _DoctorCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
-    final details = [
-      doctor.departmentName,
-      if (doctor.experience != null) '${doctor.experience} năm',
-    ].join(' · ');
-    final avatar = resizedNetworkImage(
-      context,
-      doctor.avatar,
-      logicalWidth: 320,
-      logicalHeight: 180,
-    );
+    final url = doctor.avatar?.trim() ?? '';
+    final avatar = url.isEmpty
+        ? null
+        : widthResizedNetworkImage(context, url, logicalWidth: 128);
     final rating = doctor.reviewCount > 0
-        ? doctor.averageRating.toStringAsFixed(1).replaceAll('.', ',')
+        ? '★ ${doctor.averageRating.toStringAsFixed(1).replaceAll('.', ',')}'
         : null;
-    return HomeMediaCard(
-      mediaRatio: AppMediaRatio.person,
+    final meta = [
+      ?rating,
+      if (doctor.consultationFee > 0) formatVnd(doctor.consultationFee),
+    ].join(' · ');
+    return HomeSmallCard(
+      width: 136,
+      semanticLabel: '${doctor.displayName}, ${doctor.departmentName}',
       onTap: () => context.push('/doctors/${Uri.encodeComponent(doctor.id)}'),
-      semanticLabel: '${doctor.displayName}, $details',
-      title: doctor.displayName,
-      image: avatar == null
-          ? ColoredBox(
-              color: colors.primarySoft,
-              child: Center(
-                child: Text(
-                  homeInitials(doctor.fullName),
-                  style: text.headlineSmall?.copyWith(
-                    color: colors.primaryDark,
-                  ),
-                ),
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.xs),
+        child: Column(
+          children: [
+            ClipOval(
+              child: SizedBox.square(
+                dimension: 64,
+                child: avatar == null
+                    ? ColoredBox(
+                        color: colors.primarySoft,
+                        child: Center(
+                          child: Text(
+                            homeInitials(doctor.fullName),
+                            style: text.titleMedium?.copyWith(
+                              color: colors.primaryDark,
+                            ),
+                          ),
+                        ),
+                      )
+                    : Image(
+                        image: avatar,
+                        fit: BoxFit.cover,
+                        alignment: Alignment.topCenter,
+                      ),
               ),
-            )
-          : Image(
-              image: avatar,
-              fit: BoxFit.cover,
-              alignment: Alignment.topCenter,
             ),
-      lines: [
-        Text(
-          details,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: text.bodySmall?.copyWith(color: colors.muted),
+            const SizedBox(height: AppSpacing.xs),
+            Text(
+              doctor.displayName,
+              maxLines: 2,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: text.labelLarge?.copyWith(color: colors.ink),
+            ),
+            Text(
+              doctor.departmentName,
+              maxLines: 1,
+              textAlign: TextAlign.center,
+              overflow: TextOverflow.ellipsis,
+              style: text.bodySmall?.copyWith(color: colors.muted),
+            ),
+            if (meta.isNotEmpty)
+              Text(
+                meta,
+                textAlign: TextAlign.center,
+                style: text.labelMedium?.copyWith(color: colors.primaryDark),
+              ),
+          ],
         ),
-        if (rating != null || doctor.consultationFee > 0)
-          Row(
-            children: [
-              if (rating != null) ...[
-                Icon(
-                  Icons.star_outlined,
-                  size: AppIconSize.sm,
-                  color: AppPalette.star,
-                ),
-                const SizedBox(width: AppSpacing.hair),
-                Text(
-                  rating,
-                  style: text.labelMedium?.copyWith(color: colors.textSoft),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-              ],
-              if (doctor.consultationFee > 0)
-                Flexible(
-                  child: Text(
-                    formatVnd(doctor.consultationFee),
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.labelMedium?.copyWith(
-                      color: colors.primaryDark,
-                    ),
-                  ),
-                ),
-            ],
-          ),
-      ],
+      ),
     );
   }
 }

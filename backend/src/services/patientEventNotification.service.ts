@@ -164,6 +164,31 @@ class PatientEventNotificationService {
     );
   }
 
+  // Tiền thuốc đã thu mà không được cấp: báo ngay cho người khám biết sẽ được hoàn.
+  createMedicineRefundPending(
+    input: InvoiceEventInput & { prescriptionId: string },
+    client: DatabaseClient,
+  ) {
+    return NotificationService.create(
+      {
+        userId: input.userId,
+        type: "PAYMENT_REFUNDED",
+        title: "Bạn được hoàn tiền thuốc",
+        body: `Hóa đơn ${input.invoiceCode} có ${formatCurrency(input.finalAmount)} tiền thuốc chờ hoàn. Đến quầy thu ngân và đọc mã hóa đơn để nhận lại.`,
+        entityType: "INVOICE",
+        entityId: input.invoiceId,
+        payload: {
+          invoiceCode: input.invoiceCode,
+          bookingCode: input.bookingCode,
+          refundPendingAmount: input.finalAmount,
+          status: "PAID",
+        },
+        dedupeKey: `invoice:${input.invoiceId}:refund-pending:${input.prescriptionId}:${input.finalAmount}`,
+      },
+      client,
+    );
+  }
+
   // Hoàn một phần tiền thuốc không được cấp; hóa đơn vẫn là đã thanh toán.
   createMedicineRefunded(
     input: InvoiceEventInput & { refundedTotal: number },

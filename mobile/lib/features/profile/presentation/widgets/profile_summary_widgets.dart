@@ -1,8 +1,5 @@
-import 'package:hospital_booking_mobile/core/widgets/app_zone.dart';
 import 'package:flutter/material.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/profile/domain/patient_profile.dart';
 
@@ -108,80 +105,6 @@ class ProfileHeader extends StatelessWidget {
           ),
         ],
       ),
-    );
-  }
-}
-
-/// Bốn lối tắt tròn màu: kết quả khám, đơn thuốc, hóa đơn, người thân.
-class ProfileQuickTiles extends StatelessWidget {
-  const ProfileQuickTiles({super.key});
-
-  @override
-  Widget build(BuildContext context) {
-    final colors = context.colors;
-    final tiles = [
-      (
-        const Key('profile-medical-records'),
-        Icons.folder_shared_outlined,
-        'Kết quả',
-        '/medical-records',
-        colors.zone(AppZone.primary),
-      ),
-      (
-        const Key('profile-prescriptions'),
-        Icons.medication_outlined,
-        'Đơn thuốc',
-        '/prescriptions',
-        colors.zone(AppZone.violet),
-      ),
-      (
-        const Key('profile-invoices'),
-        Icons.receipt_long_outlined,
-        'Hóa đơn',
-        '/invoices',
-        colors.zone(AppZone.warning),
-      ),
-      (
-        const Key('profile-dependents'),
-        Icons.family_restroom_outlined,
-        'Người thân',
-        '/dependents',
-        colors.zone(AppZone.care),
-      ),
-    ];
-    return Row(
-      children: [
-        for (final tile in tiles)
-          Expanded(
-            child: PressScale(
-              child: InkWell(
-                key: tile.$1,
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                onTap: () => context.push(tile.$4),
-                child: Padding(
-                  padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
-                  child: Column(
-                    children: [
-                      AppIconTile(
-                        icon: tile.$2,
-                        tint: tile.$5,
-                        size: AppTileSize.lg,
-                        circle: true,
-                      ),
-                      const SizedBox(height: AppSpacing.xs),
-                      Text(
-                        tile.$3,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: Theme.of(context).textTheme.labelMedium,
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-      ],
     );
   }
 }

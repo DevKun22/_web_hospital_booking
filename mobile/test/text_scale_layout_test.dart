@@ -244,7 +244,6 @@ void main() {
             padding: const EdgeInsets.all(16),
             children: [
               ProfileHeader(profile: profile, onComplete: () {}),
-              const ProfileQuickTiles(),
               ProfileMenuGroups(
                 profile: profile,
                 pushState: const PushNotificationsState(

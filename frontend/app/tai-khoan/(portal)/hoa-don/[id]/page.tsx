@@ -10,6 +10,8 @@ import { usePatientInvoice, usePayInvoice, usePaymentProviders } from "@/feature
 import { formatMoney, formatShortDate } from "@/lib/format";
 import { invoiceStatusDisplay } from "@/lib/patient-status";
 
+const refundReasonText = { CANCELLED: "bác sĩ hủy đơn thuốc", OUTSIDE: "bạn tự mua thuốc", OUT_OF_STOCK: "kho hết thuốc" } as const;
+
 export default function InvoiceDetailPage() {
   const id = String(useParams<{ id: string }>().id || "");
   const [selected, setSelected] = useState<string | null>(null);
@@ -65,6 +67,24 @@ export default function InvoiceDetailPage() {
             <p className="mt-3 text-sm text-[var(--public-muted)]">Hóa đơn chưa có chi tiết hạng mục.</p>
           )}
 
+          {invoice.refundLines?.length ? (
+            <div className="mt-4 rounded-lg bg-[var(--public-success-soft)] p-4">
+              <h3 className="text-sm font-bold">Tiền hoàn cho bạn</h3>
+              <ul className="mt-2 space-y-2">
+                {invoice.refundLines.map((line) => (
+                  <li key={line.id} className="flex items-start justify-between gap-4 text-sm">
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{line.description}</span>
+                      <span className="block text-xs text-[var(--public-muted)]">{line.refundedAt ? `Đã hoàn ngày ${formatShortDate(line.refundedAt)}` : `Chờ hoàn · ${refundReasonText[line.reason ?? "CANCELLED"]}`}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">{formatMoney(line.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+              {invoice.refundPending ? <p className="mt-2 text-sm font-semibold">Đến quầy thu ngân và đọc mã hóa đơn để nhận lại {formatMoney(invoice.refundPending)}.</p> : null}
+            </div>
+          ) : null}
+
           {invoice.supplements?.map((supplement) => (
             <div key={supplement.id} className="mt-4 rounded-lg border border-[var(--public-border)] p-4">
               <div className="flex flex-wrap items-center justify-between gap-2">
@@ -86,6 +106,9 @@ export default function InvoiceDetailPage() {
                 <span>{supplement.status === "UNPAID" ? "Cần trả tại quầy" : "Đã thu"}</span>
                 <span className="tabular-nums">{formatMoney(supplement.amount)}</span>
               </p>
+              {supplement.status === "UNPAID" ? (
+                <p className="mt-2 text-sm text-[var(--public-muted)]">Khoản này chưa thanh toán. Nếu lấy thuốc, bạn trả tại quầy. Nếu không lấy, hãy báo cơ sở khám để bác sĩ hủy đơn bổ sung.</p>
+              ) : null}
             </div>
           ))}
         </section>
@@ -103,14 +126,14 @@ export default function InvoiceDetailPage() {
 
           {invoice.supplementDue ? (
             <p className={`mt-4 rounded-lg p-4 text-sm font-semibold ${invoiceStatusDisplay("UNPAID").style}`}>
-              Còn {formatMoney(invoice.supplementDue)} tiền thuốc bổ sung, vui lòng trả tại quầy trước khi nhận thuốc.
+              Chưa thanh toán {formatMoney(invoice.supplementDue)} tiền thuốc bổ sung. Lấy thuốc thì trả tại quầy; không lấy thì báo cơ sở khám để hủy.
             </p>
           ) : null}
 
           {invoice.status === "PAID" ? (
             <div className="mt-4 flex items-start gap-3 rounded-lg bg-[var(--public-success-soft)] p-4 text-sm text-[var(--public-success)]">
               <CheckCircle2 className="h-5 w-5 shrink-0" aria-hidden="true" />
-              <span><strong className="block">Đã thanh toán</strong>{formatShortDate(invoice.paidAt)} · {invoice.paymentMethod || "Đã ghi nhận"}</span>
+              <span><strong className="block">{invoice.supplementDue ? "Đã thanh toán hóa đơn chính" : "Đã thanh toán"}</strong>{formatShortDate(invoice.paidAt)} · {invoice.paymentMethod || "Đã ghi nhận"}</span>
             </div>
           ) : invoice.status === "UNPAID" ? (
             <div className="mt-4 space-y-2">

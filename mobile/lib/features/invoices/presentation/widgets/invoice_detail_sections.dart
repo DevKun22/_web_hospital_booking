@@ -223,6 +223,63 @@ class InvoiceSupplementSection extends StatelessWidget {
               label: supplement.isUnpaid ? 'Cần trả tại quầy' : 'Đã thu',
               value: formatVnd(supplement.amount),
             ),
+            if (supplement.isUnpaid) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Khoản này chưa thanh toán. Nếu lấy thuốc, bạn trả tại quầy. Nếu không lấy, hãy báo cơ sở khám để bác sĩ hủy đơn bổ sung.',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Tiền thuốc đã thu mà không được cấp: còn chờ hoàn hay đã hoàn, và cách nhận.
+class InvoiceRefundSection extends StatelessWidget {
+  const InvoiceRefundSection({super.key, required this.invoice});
+
+  final PatientInvoice invoice;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Card(
+      margin: EdgeInsets.zero,
+      color: theme.colorScheme.primaryContainer,
+      child: Padding(
+        padding: const EdgeInsets.all(AppSpacing.md),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              'Tiền hoàn cho bạn',
+              style: theme.textTheme.titleMedium?.copyWith(
+                fontWeight: AppFontWeight.strong,
+              ),
+            ),
+            for (final line in invoice.refundLines) ...[
+              const SizedBox(height: AppSpacing.sm),
+              InvoiceTextRow(
+                label: line.description,
+                value: formatVnd(line.amount),
+              ),
+              Text(
+                line.refundedAt == null
+                    ? 'Chờ hoàn · ${line.reasonLabel}'
+                    : 'Đã hoàn ${formatDateTimeVi(line.refundedAt!)}',
+                style: theme.textTheme.bodySmall,
+              ),
+            ],
+            if (invoice.refundPending > 0) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Đến quầy thu ngân và đọc mã hóa đơn để nhận lại ${formatVnd(invoice.refundPending)}.',
+                style: const TextStyle(fontWeight: AppFontWeight.strong),
+              ),
+            ],
           ],
         ),
       ),
@@ -317,7 +374,9 @@ class InvoiceStatusGuidance extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  invoice.status.guidance,
+                  invoice.supplementDue > 0
+                      ? 'Hóa đơn chính đã thanh toán. Còn ${formatVnd(invoice.supplementDue)} tiền thuốc bổ sung chưa trả.'
+                      : invoice.status.guidance,
                   style: const TextStyle(fontWeight: AppFontWeight.strong),
                 ),
               ],

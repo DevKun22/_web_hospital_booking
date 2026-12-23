@@ -180,7 +180,9 @@ void main() {
         ProviderScope(
           overrides: [
             authControllerProvider.overrideWith(_GuestAuthController.new),
-            bookingSubmissionControllerProvider.overrideWith(_ReadyBookingSubmissionController.new),
+            bookingSubmissionControllerProvider.overrideWith(
+              _ReadyBookingSubmissionController.new,
+            ),
             bookingFlowControllerProvider.overrideWith(
               () => _RecordingBookingFlowController(kunResult: result),
             ),

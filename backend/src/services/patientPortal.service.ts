@@ -178,6 +178,32 @@ const withSupplementDue = <T extends { status: InvoiceStatus; supplements: { sta
     : 0,
 });
 
+// Tiền thuốc không được cấp của từng hóa đơn: đang chờ cơ sở khám hoàn và đã hoàn.
+const withRefunds = async <T extends { id: string }>(invoices: T[]) => {
+  const ids = invoices.map((invoice) => invoice.id);
+  const select = { id: true, description: true, amount: true, refundedAt: true } as const;
+  const [pending, mainDone, supplementDone] = await Promise.all([
+    InvoiceMedicineService.refundableMedicineLines(prisma, ids),
+    prisma.invoiceItem.findMany({ where: { invoiceId: { in: ids }, type: "MEDICINE", refundedAt: { not: null } }, select: { ...select, invoiceId: true } }),
+    prisma.invoiceSupplementItem.findMany({ where: { refundedAt: { not: null }, supplement: { invoiceId: { in: ids } } }, select: { ...select, supplement: { select: { invoiceId: true } } } }),
+  ]);
+  const done = [...mainDone, ...supplementDone.map(({ supplement, ...line }) => ({ ...line, invoiceId: supplement.invoiceId }))];
+  return invoices.map((invoice) => {
+    const waiting = pending.filter((line) => line.invoiceId === invoice.id);
+    const paidBack = done.filter((line) => line.invoiceId === invoice.id);
+    const sum = (lines: { amount: number }[]) => lines.reduce((total, line) => total + line.amount, 0);
+    return {
+      ...invoice,
+      refundPending: sum(waiting),
+      refunded: sum(paidBack),
+      refundLines: [
+        ...waiting.map(({ id, description, amount, reason }) => ({ id, description, amount, reason, refundedAt: null })),
+        ...paidBack.map(({ id, description, amount, refundedAt }) => ({ id, description, amount, reason: null, refundedAt })),
+      ],
+    };
+  });
+};
+
 const mapMedicalRecord = <T extends { id: string; resultPdfUrl: string | null; labResults: Array<{ id: string; fileUrl: string | null }> }>(record: T) => {
   // Tách đường dẫn tệp ra khỏi kết quả (ghi đè lên T làm kiểu trả về thành never).
   const { resultPdfUrl, ...rest } = record;
@@ -462,7 +488,7 @@ class PatientPortalService {
       }),
       prisma.invoice.count({ where }),
     ]);
-    return { items: items.map(withSupplementDue), meta: paginationMeta(input.page, input.limit, total) };
+    return { items: await withRefunds(items.map(withSupplementDue)), meta: paginationMeta(input.page, input.limit, total) };
   }
 
   async getInvoice(patientId: string, id: string) {
@@ -471,7 +497,8 @@ class PatientPortalService {
       select: invoiceSelect,
     });
     if (!item) throw new AppError("Không tìm thấy hóa đơn", 404);
-    return withSupplementDue(item);
+    const [invoice] = await withRefunds([withSupplementDue(item)]);
+    return invoice;
   }
 
   async getMedicalFileSource(patientId: string, recordId: string, labResultId?: string) {

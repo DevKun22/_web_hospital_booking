@@ -15,35 +15,30 @@ Future<SetupPromptsState> _loaded(ProviderContainer container) async {
 }
 
 void main() {
-  test('prompts show by default and hide after "Để sau"', () async {
+  test('chưa hỏi thì isDone = false, hỏi rồi thì nhớ mãi', () async {
     final preferences = MemoryAppPreferences();
     final container = ProviderContainer(
       overrides: [appPreferencesProvider.overrideWithValue(preferences)],
     );
     addTearDown(container.dispose);
 
-    expect((await _loaded(container)).isSnoozed, isFalse);
+    expect((await _loaded(container)).isDone, isFalse);
 
-    await container.read(setupPromptsControllerProvider.notifier).snooze();
-    expect(container.read(setupPromptsControllerProvider).isSnoozed, isTrue);
+    await container.read(setupPromptsControllerProvider.notifier).markDone();
+    expect(container.read(setupPromptsControllerProvider).isDone, isTrue);
     expect(preferences.setupPromptsDismissed, isNotNull);
   });
 
-  test(
-    'a recent dismissal keeps prompts hidden, an old one lets them return',
-    () async {
-      for (final (age, snoozed) in [
-        (const Duration(days: 2), true),
-        (const Duration(days: 8), false),
-      ]) {
-        final preferences = MemoryAppPreferences()
-          ..setupPromptsDismissed = DateTime.now().subtract(age);
-        final container = ProviderContainer(
-          overrides: [appPreferencesProvider.overrideWithValue(preferences)],
-        );
-        addTearDown(container.dispose);
-        expect((await _loaded(container)).isSnoozed, snoozed, reason: '$age');
-      }
-    },
-  );
+  test('lần bỏ qua từ lâu cũng không hỏi lại', () async {
+    final preferences = MemoryAppPreferences()
+      ..setupPromptsDismissed = DateTime.now().subtract(
+        const Duration(days: 90),
+      );
+    final container = ProviderContainer(
+      overrides: [appPreferencesProvider.overrideWithValue(preferences)],
+    );
+    addTearDown(container.dispose);
+
+    expect((await _loaded(container)).isDone, isTrue);
+  });
 }

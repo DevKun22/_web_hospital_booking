@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/doctor_detail_screen.dart';
@@ -123,7 +124,7 @@ void main() {
   testWidgets('thanh tab đổi tab khi chạm và không vỡ ở chữ 2.0', (
     tester,
   ) async {
-    var selected = DoctorDetailTab.info;
+    var selected = 0;
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -135,7 +136,13 @@ void main() {
         ),
         home: Scaffold(
           body: StatefulBuilder(
-            builder: (context, setState) => DoctorTabStrip(
+            builder: (context, setState) => AppDetailTabStrip(
+              labels: const ['Thông tin', 'Lịch làm việc', 'Đánh giá'],
+              keys: const [
+                ValueKey('doctor-tab-info'),
+                ValueKey('doctor-tab-schedule'),
+                ValueKey('doctor-tab-reviews'),
+              ],
               selected: selected,
               onChanged: (tab) => setState(() => selected = tab),
             ),
@@ -145,7 +152,7 @@ void main() {
     );
     await tester.tap(find.byKey(const ValueKey('doctor-tab-reviews')));
     await tester.pump();
-    expect(selected, DoctorDetailTab.reviews);
+    expect(selected, 2);
     expect(tester.takeException(), isNull);
   });
 
