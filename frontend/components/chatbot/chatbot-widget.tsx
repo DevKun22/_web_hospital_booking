@@ -154,6 +154,11 @@ export function ChatbotWidget() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="kun-title"
+          onClick={(event) => {
+            // Thẻ dẫn tới đúng trang đang mở thì đường dẫn không đổi, nên phải tự đóng khung chat để thấy trang.
+            const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
+            if (link && !link.target && link.origin === window.location.origin && link.pathname === pathname) close();
+          }}
           className={`kun-panel transition-[width,height] duration-200 motion-reduce:transition-none ${expanded ? "h-[calc(100dvh-3rem)] w-[min(720px,calc(100vw-3rem))]" : "h-[min(640px,calc(100dvh-2rem-env(safe-area-inset-bottom)))] w-[min(400px,calc(100vw-1.5rem))]"} flex flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-white shadow-2xl ring-1 ring-[var(--public-primary-soft)] max-sm:fixed max-sm:inset-0 max-sm:h-dvh max-sm:w-screen max-sm:rounded-none`}
         >
           <header className="relative flex items-center justify-between gap-2 overflow-hidden bg-[var(--public-solid)] px-4 pb-5 pt-2.5 text-white">
