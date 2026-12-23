@@ -174,6 +174,21 @@ class _ArticleBody extends StatelessWidget {
             ),
           ),
         ],
+        const SizedBox(height: AppSpacing.md),
+        Align(
+          alignment: Alignment.centerLeft,
+          child: OutlinedButton.icon(
+            key: const ValueKey('article-summarize'),
+            onPressed: () => context.push(
+              Uri(
+                path: '/chatbot',
+                queryParameters: {'article': item.slug},
+              ).toString(),
+            ),
+            icon: const Icon(Icons.auto_awesome_outlined),
+            label: const Text('Tóm tắt bài này với Kun'),
+          ),
+        ),
         const SizedBox(height: AppSpacing.lg),
         ArticleContent(blocks: article.blocks),
         const SizedBox(height: AppSpacing.sm),

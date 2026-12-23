@@ -27,7 +27,7 @@ export const greetingOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
 
 export const capabilitiesOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
   reply:
-    "Kun có thể gợi ý chuyên khoa từ triệu chứng, tìm bác sĩ và gói khám, xem lịch trống rồi giúp Quý khách đặt lịch. Kun cũng trả lời về giá, giờ làm việc và chính sách kèm nguồn để Quý khách kiểm tra lại; khi Quý khách đã đăng nhập, Kun xem và hủy lịch hẹn giúp Quý khách (luôn hỏi xác nhận trước khi hủy). Kun không chẩn đoán bệnh hay kê đơn thay bác sĩ nhé. Quý khách muốn bắt đầu từ đâu?",
+    "Kun có thể gợi ý chuyên khoa từ triệu chứng, tìm bác sĩ và gói khám, xem lịch trống rồi giúp Quý khách đặt lịch. Kun cũng trả lời về giá, giờ làm việc và chính sách kèm nguồn để Quý khách kiểm tra lại; khi Quý khách đã đăng nhập, Kun xem và hủy lịch hẹn (luôn hỏi xác nhận trước khi hủy), tra khoản phải trả hay được hoàn, đơn thuốc, kết quả khám và thông báo. Kun không chẩn đoán bệnh hay kê đơn thay bác sĩ nhé. Quý khách muốn bắt đầu từ đâu?",
   intent: "GENERAL_HOSPITAL_INFO",
   state: "BOOKING_GUIDE",
   nextStep: "SHOW_BOOKING_GUIDE",

@@ -3,6 +3,7 @@ import { nluResultSchema, type NLUResult } from "./nlu.schema.js";
 import type { ChatBookingDraft } from "../chatbot.types.js";
 import { CHAT_OPERATIONS } from "../chatbot.types.js";
 import { intentPromptSection } from "../intent/intent.spec.js";
+import { accountTopicPrompt } from "../account/account.topics.js";
 
 export type NLUCatalog = {
   departments: string[];
@@ -37,6 +38,8 @@ ${intentPromptSection()}
 Nếu câu có hai yêu cầu khác nhau, operation là yêu cầu chính, secondaryOperation là yêu cầu còn lại; chỉ có một thì để null.
 Hủy hoặc đổi lịch hẹn ĐÃ ĐẶT là CANCEL_APPOINTMENT hoặc RESCHEDULE_APPOINTMENT; hỏi quy định hủy/đổi lịch nói chung là ASK_POLICY.
 Nếu người dùng nhắc tới một lịch hẹn cụ thể (mã đặt lịch, "lịch ngày mai"), ghi nguyên cách nói vào entities.appointmentRef.
+Với LOOKUP_ACCOUNT, ghi vào entities.accountTopics mọi nguồn dữ liệu được hỏi (hiểu theo nghĩa, không cần đúng từ):
+${accountTopicPrompt()}
 Nếu người dùng mô tả triệu chứng, trích xuất triệu chứng, vị trí cơ thể, thời gian, mức độ và triệu chứng đi kèm.
 Không chẩn đoán. Không tự chọn chuyên khoa bằng kiến thức riêng; chỉ nhận departmentName khi người dùng nhắc rõ tên khoa.
 Với triệu chứng còn thiếu thông tin, tạo đúng một clarificationQuestion ngắn, tự nhiên và không lặp CURRENT_DRAFT.triageLastQuestion.
@@ -95,6 +98,7 @@ class ChatbotNLUService {
           timePeriod: null,
           preferredTime: null,
           appointmentRef: null,
+          accountTopics: [],
           symptoms: [],
           bodyParts: [],
           duration: null,

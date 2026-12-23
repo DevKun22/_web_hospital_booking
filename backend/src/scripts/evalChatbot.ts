@@ -11,6 +11,7 @@ import { KnowledgeIndex } from "../services/chatbot/rag/retriever.js";
 import type { KnowledgeChunk, KnowledgeSourceType } from "../services/chatbot/rag/rag.types.js";
 import { parseVietnameseDateTime } from "../services/chatbot/nlu/datetime.parser.js";
 import { routeByHeuristics, routeByRules } from "../services/chatbot/router/route.js";
+import { hasEmergencySignal } from "../services/chatbot/rules/emergency-detector.js";
 import { foldVietnamese } from "../services/chatbot/rules/text-normalizer.js";
 
 // Đánh giá Kun V2 theo test/eval/chatbot-eval.json. CHỈ ĐỌC DB: không ghi, không đồng bộ kho tri thức (không dùng
@@ -37,6 +38,7 @@ type Dataset = {
   retrieval: RetrievalCase[];
   retrievalHoldout: RetrievalCase[];
   generation: GenerationCase[];
+  emergency: { message: string; expected: boolean }[];
 };
 
 const K = 5;
@@ -84,6 +86,14 @@ const evaluateDateTimes = () => {
     else errors.push(`${item.message} → ${JSON.stringify(actual)} (đúng: ${JSON.stringify(item.expected)})`);
   }
   return { total: dataset.dateTimes.length, correct, accuracy: correct / dataset.dateTimes.length, errors };
+};
+
+// Cảnh báo cấp cứu chạy bằng quy tắc, không cần AI. Bỏ sót nặng hơn báo thừa nên tách riêng hai loại.
+const evaluateEmergency = () => {
+  const missed = dataset.emergency.filter((item) => item.expected && !hasEmergencySignal(item.message)).map((item) => item.message);
+  const falseAlarms = dataset.emergency.filter((item) => !item.expected && hasEmergencySignal(item.message)).map((item) => item.message);
+  const total = dataset.emergency.length;
+  return { total, correct: total - missed.length - falseAlarms.length, missed, falseAlarms };
 };
 
 const evaluateRetrieval = (
@@ -246,6 +256,7 @@ const main = async () => {
     knowledge: { chunks: index.size, embedded: index.embeddedCount },
     router: { tuning: evaluateRouter(dataset.intents), holdout: evaluateRouter(dataset.intentsHoldout) },
     dateTime: evaluateDateTimes(),
+    emergency: evaluateEmergency(),
     retrieval: { tuning: retrieval(dataset.retrieval), holdout: retrieval(dataset.retrievalHoldout) },
     nlu: await evaluateNlu(catalog),
     generation: await evaluateGeneration(index),

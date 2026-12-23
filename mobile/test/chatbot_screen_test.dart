@@ -53,6 +53,24 @@ class _ScreenChatbotRepository extends ChatbotRepository {
   );
 }
 
+class _RecordingChatbotRepository extends _ScreenChatbotRepository {
+  final sent = <ChatbotAction?>[];
+
+  @override
+  Future<ChatbotResponse> sendMessage({
+    required String message,
+    String? sessionId,
+    ChatbotAction? action,
+  }) {
+    sent.add(action);
+    return super.sendMessage(
+      message: message,
+      sessionId: sessionId,
+      action: action,
+    );
+  }
+}
+
 void main() {
   testWidgets('gộp giờ cùng bác sĩ và ngày, giữ bộ lọc khi xem lịch', (
     tester,
@@ -187,5 +205,27 @@ void main() {
       find.text('Không nhập OTP, mật khẩu hoặc thông tin quá nhạy cảm.'),
       findsOneWidget,
     );
+  });
+
+  testWidgets('mở từ bài viết thì gửi yêu cầu tóm tắt đúng bài, một lần', (
+    tester,
+  ) async {
+    final repository = _RecordingChatbotRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          fakeAuthOverride,
+          chatbotRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(
+          home: ChatbotScreen(summarizeSlug: 'bao-ve-tim-mach'),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(repository.sent, hasLength(1));
+    expect(repository.sent.single?.type, 'SUMMARIZE_ARTICLE');
+    expect(repository.sent.single?.payload['articleSlug'], 'bao-ve-tim-mach');
   });
 }
