@@ -420,6 +420,20 @@
       ]
     },
     {
+      "name": "Nhắc đúng một lịch, lịch đã qua",
+      "needsAI": true,
+      "cases": [
+        { "message": "lịch hẹn đã qua", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["MISSED"] },
+        { "message": "lịch hẹn lỡ hẹn", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["MISSED"] },
+        { "message": "lịch hẹn đã dời", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["MOVED"] },
+        { "message": "lich hen da doi", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["MOVED"] },
+        { "message": "Hủy lịch 21 đi", "operation": "CANCEL_APPOINTMENT" },
+        { "message": "hủy lịch ngày 21 tháng 12", "operation": "CANCEL_APPOINTMENT" },
+        { "message": "hủy lịch bác sĩ Huy", "operation": "CANCEL_APPOINTMENT" },
+        { "message": "hủy lịch khoa da liễu", "operation": "CANCEL_APPOINTMENT" }
+      ]
+    },
+    {
       "name": "Nói không muốn làm",
       "needsAI": true,
       "cases": [

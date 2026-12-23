@@ -11,7 +11,7 @@ export type Screen = { kind: string; web: string; app: string };
 /** Màu của thẻ trên web và app: việc cần làm, sắp tới, đã xong hoặc được nhận tiền, đã hủy. */
 export type StatusTone = "TODO" | "UPCOMING" | "DONE" | "CANCELLED";
 
-type StatusDef = { label: string; tone: StatusTone; phrases: readonly string[] };
+type StatusDef = { label: string; tone?: StatusTone; phrases: readonly string[] };
 
 export type SubjectDef = {
   title: string;
@@ -36,7 +36,9 @@ export const SUBJECTS = {
     phrases: ["lịch hẹn", "lịch khám", "cuộc hẹn", "lịch đã đặt"],
     statuses: {
       UPCOMING: { label: "Sắp tới", tone: "UPCOMING", phrases: ["sắp tới", "sắp đến", "chưa khám", "chờ khám"] },
+      MISSED: { label: "Đã qua ngày hẹn", phrases: ["đã qua", "đã qua ngày", "lỡ hẹn", "vắng mặt"] },
       DONE: { label: "Đã khám", tone: "DONE", phrases: ["đã khám", "hoàn thành", "đã hoàn thành", "khám xong"] },
+      MOVED: { label: "Đã dời lịch", phrases: ["đã dời"] },
       CANCELLED,
     },
     screen: { kind: "appointment", web: "/tai-khoan/lich-hen", app: "/appointments" },

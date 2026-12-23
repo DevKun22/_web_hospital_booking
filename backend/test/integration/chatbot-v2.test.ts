@@ -225,6 +225,20 @@ test("kịch bản 10: nhiều lịch hủy được thì hỏi chọn lịch, c
   assert.equal(byCode.body.data.results[0].items[0].bookingCode, BOOKING_CODE);
 });
 
+test("hủy lịch: nhắc một lịch không khớp thì không lấy đại lịch duy nhất còn lại", async () => {
+  const appointment = await createStoredAppointment({ status: "CONFIRMED", phone: "0911000017", bookingCode: BOOKING_CODE });
+  const authorization = await bearerFor("0911000017");
+  for (const message of ["hủy lịch ngày 21/11/2020", "hủy lịch BK20200101000009"]) {
+    const response = await ask(message, {}, authorization);
+    assert.equal(response.status, 200, message);
+    assert.equal(response.body.data.pendingAction, null, message);
+    assert.notEqual(response.body.data.state, "AWAITING_CONFIRMATION", message);
+    assert.match(response.body.data.reply, /Kun chưa hủy gì/, message);
+    assert.ok(response.body.data.suggestedActions.some((action: { type: string }) => action.type === "SELECT_APPOINTMENT"), message);
+  }
+  assert.equal((await prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } })).status, "CONFIRMED");
+});
+
 test("kịch bản 11: quá mốc tự hủy thì không cho hủy và hướng tới nhân viên", async () => {
   const appointment = await createStoredAppointment({ status: "CONFIRMED", phone: "0911000007", bookingCode: BOOKING_CODE });
   // Còn 30 phút là tới giờ khám, mốc tự hủy mặc định 2 giờ.
