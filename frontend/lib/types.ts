@@ -824,6 +824,14 @@ export type ChatbotResultItem =
       cancelDeadline: string | null;
     }
   | {
+      /** Một mục trong tài khoản (hóa đơn, đơn thuốc...); mở đúng trang chi tiết theo kind và id. */
+      type: "record";
+      id: string;
+      kind: "appointment" | "invoice" | "prescription" | "medical_record" | "notification";
+      title: string;
+      subtitle: string;
+    }
+  | {
       type: "slot";
       id: string;
       doctorId: string;
@@ -836,7 +844,7 @@ export type ChatbotResultItem =
     };
 
 export type ChatbotResultGroup = {
-  type: "departments" | "packages" | "doctors" | "slots" | "appointments";
+  type: "departments" | "packages" | "doctors" | "slots" | "appointments" | "records";
   title: string;
   description?: string;
   scopeLabel?: string;

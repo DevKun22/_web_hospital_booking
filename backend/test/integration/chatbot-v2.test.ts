@@ -295,11 +295,13 @@ test("tra cứu tài khoản: khách phải đăng nhập; chỉ thấy hóa đ�
   });
 
   const owner = await ask("tiền nong của tôi sao rồi", {}, await bearerFor("0911000021"));
-  assert.match(owner.body.data.reply, /INV-KUN-21/);
-  assert.match(owner.body.data.reply, /380\.000 đ/);
+  const cards = JSON.stringify(owner.body.data.results);
+  assert.match(cards, /INV-KUN-21/);
+  assert.match(cards, /380\.000 đ/);
+  assert.equal(owner.body.data.results[0].items[0].kind, "invoice");
   const log = await prisma.chatbotLog.findFirstOrThrow({ where: { sessionId: owner.body.data.sessionId } });
   assert.doesNotMatch(log.response, /INV-KUN-21|380\.000/);
 
   const other = await ask("tiền nong của tôi sao rồi", {}, await bearerFor("0911000022"));
-  assert.doesNotMatch(other.body.data.reply, /INV-KUN-21|380\.000/);
+  assert.doesNotMatch(JSON.stringify(other.body.data), /INV-KUN-21|380\.000/);
 });

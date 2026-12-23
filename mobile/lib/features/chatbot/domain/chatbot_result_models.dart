@@ -8,6 +8,7 @@ enum ChatbotResultType {
   doctor,
   slot,
   appointment,
+  record,
   unknown,
 }
 
@@ -49,6 +50,8 @@ class ChatbotResultItem {
     this.bookingCode,
     this.status,
     this.canCancel = false,
+    this.kind,
+    this.subtitle,
   });
 
   factory ChatbotResultItem.fromJson(Map<String, dynamic> json) =>
@@ -59,6 +62,7 @@ class ChatbotResultItem {
           'doctor' => ChatbotResultType.doctor,
           'slot' => ChatbotResultType.slot,
           'appointment' => ChatbotResultType.appointment,
+          'record' => ChatbotResultType.record,
           _ => ChatbotResultType.unknown,
         },
         id: json['id']?.toString() ?? '',
@@ -81,6 +85,8 @@ class ChatbotResultItem {
         bookingCode: jsonNullableString(json['bookingCode']),
         status: jsonNullableString(json['status']),
         canCancel: json['canCancel'] == true,
+        kind: jsonNullableString(json['kind']),
+        subtitle: jsonNullableString(json['subtitle']),
       );
 
   final ChatbotResultType type;
@@ -107,6 +113,10 @@ class ChatbotResultItem {
   final String? status;
   final bool canCancel;
 
+  /// Thẻ một mục trong tài khoản: loại (hóa đơn, đơn thuốc...) và dòng phụ.
+  final String? kind;
+  final String? subtitle;
+
   String get displayName => switch (type) {
     ChatbotResultType.doctor => formatProfessionalName(
       title: title,
@@ -117,10 +127,17 @@ class ChatbotResultItem {
           ? 'Bác sĩ phù hợp'
           : normalizeProfessionalName(doctorName!),
     ChatbotResultType.appointment => bookingCode ?? 'Lịch hẹn',
+    ChatbotResultType.record => title ?? '',
     _ => name ?? '',
   };
 
   ChatbotAction? get action => switch (type) {
+    ChatbotResultType.record when id.isNotEmpty && kind != null =>
+      ChatbotAction(
+        type: 'OPEN_RECORD',
+        label: title ?? 'Mở',
+        payload: {'kind': kind, 'id': id},
+      ),
     // Thẻ lịch hẹn mở thẳng chi tiết lịch trong app (không gửi vòng qua máy chủ).
     ChatbotResultType.appointment when id.isNotEmpty => ChatbotAction(
       type: 'VIEW_APPOINTMENT',

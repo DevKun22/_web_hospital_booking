@@ -78,8 +78,10 @@ class ChatbotComposer extends StatelessWidget {
     required this.onAction,
     required this.onDismissError,
     this.onRetry,
+    this.signedIn = false,
   });
 
+  final bool signedIn;
   final ChatbotState state;
   final TextEditingController inputController;
   final VoidCallback onSend;
@@ -131,7 +133,10 @@ class ChatbotComposer extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: Row(
                 children: [
-                  for (final action in chatbotStarterActions)
+                  for (final action
+                      in signedIn
+                          ? chatbotAccountActions
+                          : chatbotStarterActions)
                     Padding(
                       padding: const EdgeInsets.only(right: AppSpacing.xs),
                       child: ActionChip(

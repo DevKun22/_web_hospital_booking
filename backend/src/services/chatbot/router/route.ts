@@ -7,8 +7,10 @@ import { foldVietnamese } from "../rules/text-normalizer.js";
 type RuleRoute = "GREETING" | "CAPABILITIES" | "RESET" | "NEEDS_NLU";
 
 const GREETING = /^(xin chao|chao|chao ban|chao bac si|hello|hi|alo|hey)( ban| ad| admin| nhe| a)?[!. ]*$/;
-const CAPABILITIES = /(ban|chatbot|tro ly|he thong|bot).{0,24}(lam duoc gi|giup duoc gi|ho tro (duoc )?gi|co the giup gi|co chuc nang)|(lam duoc gi|giup duoc gi|ho tro gi)$/;
-const RESET = /(lam lai|bat dau lai|xoa (het|lua chon)|dat lai tu dau|huy lua chon|chon lai tu dau)/;
+// Phải hỏi về chính trợ lý; "bảo hiểm hỗ trợ gì" là câu hỏi thông tin.
+const CAPABILITIES = /\b(ban|kun|chatbot|tro ly|bot)\b.{0,24}(lam duoc gi|giup duoc gi|ho tro (duoc )?gi|co the giup gi|co chuc nang)|^(co the )?(lam|giup) duoc gi( cho (toi|minh))?$/;
+// Cả câu phải là yêu cầu làm lại: "làm lại xét nghiệm có mất phí không" không được xóa lựa chọn đang đặt.
+const RESET = /^((cho )?(toi |minh |em )?(muon )?)(lam lai|bat dau lai|xoa het|xoa lua chon|dat lai|huy lua chon|chon lai)( tu dau)?( di| nhe| giup toi)?$/;
 
 export const routeByRules = (message: string): RuleRoute => {
   const folded = foldVietnamese(message).replace(/[?!.,]+$/g, "").trim();

@@ -32,7 +32,18 @@ type GenerateContentResponse = {
 };
 
 class GeminiAdapter implements AIAdapter {
+  /** Máy chủ AI quá tải (503) hoặc hết lượt (429) thường hết sau giây lát: thử lại đúng một lần. */
   async generateReply(input: GenerateReplyInput) {
+    try {
+      return await this.generateOnce(input);
+    } catch (error) {
+      if (!(error instanceof AppError) || !/HTTP (429|503)/.test(error.message)) throw error;
+      await new Promise((resolve) => setTimeout(resolve, 800));
+      return this.generateOnce(input);
+    }
+  }
+
+  private async generateOnce(input: GenerateReplyInput) {
     const endpoint = resolveGeminiEndpoint(getModel(input.model));
 
     try {

@@ -2,121 +2,213 @@ import PatientPortalService from "../../patientPortal.service.js";
 import NotificationService from "../../notification.service.js";
 import { getVietnamNowParts } from "../../../utils/time.js";
 import { formatDateLabel } from "../flows/booking.builders.js";
-import type { AIChatbotOutput, ChatbotActor, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
-import { ACCOUNT_TOPICS, type AccountTopic } from "./account.topics.js";
+import { foldVietnamese } from "../rules/text-normalizer.js";
+import type { AIChatbotOutput, ChatbotActor, ChatbotResultGroup, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
+import { ACCOUNT_TOPICS, asksForRelative, matchPeriod, matchStatuses, statusesOf, type AccountPeriod, type AccountTopic } from "./account.topics.js";
 
 // Tra cứu dữ liệu tài khoản trong khung chat. Danh tính CHỈ lấy từ token (actor), mọi đọc đi qua PatientPortalService như cổng
-// người khám. Chỉ đọc, không gọi AI, không gửi dữ liệu cho AI. Câu trả lời chỉ có mã, ngày, số tiền, trạng thái: không có
+// người khám. Chỉ đọc, không gọi AI, không gửi dữ liệu cho AI. Thẻ chỉ có mã, ngày giờ, số tiền, bác sĩ, trạng thái: không có
 // chẩn đoán, chỉ số xét nghiệm hay tên thuốc.
 
-const MAX_LINES = 3;
+const MAX_CARDS = 3;
 const MAX_TOPICS = 3;
-const UPCOMING_STATUSES = new Set(["PENDING", "CONFIRMED", "CHECKED_IN"]);
+const FETCH_LIMIT = 100;
+const UPCOMING_STATUSES = new Set(["PENDING", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"]);
+const PAY_FOR_ME = /\b(tra|thanh toan) (giup|ho|dum|luon)\b/;
+
+export type RecordKind = "appointment" | "invoice" | "prescription" | "medical_record" | "notification";
+type Row = { id: string; kind: RecordKind; title: string; subtitle: string; day: string; status?: string; relative?: boolean; amount?: number };
 
 const money = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
-const day = (value: Date | null | undefined) => (value ? formatDateLabel(getVietnamNowParts(value).date) : "chưa rõ ngày");
-const doctorOf = (doctor: { title: string | null; user: { fullName: string | null } | null } | null) =>
-  doctor?.user?.fullName ? `${doctor.title || ""} ${doctor.user.fullName}`.trim() : "bác sĩ";
+const dayOf = (value: Date | string | null | undefined) => (value ? getVietnamNowParts(new Date(value)).date : "");
+const label = (day: string) => (day ? formatDateLabel(day) : "chưa rõ ngày");
+const doctorOf = (doctor: { title: string | null; user: { fullName: string | null } | null } | null | undefined) =>
+  doctor?.user?.fullName ? `${doctor.title || ""} ${doctor.user.fullName}`.trim() : "Bác sĩ";
+type Visit = { appointmentDate: Date; startTime: string; dependentProfileId: string | null } | null | undefined;
+const visitOf = (visit: Visit) => (visit ? `khám ${visit.startTime} ngày ${label(visit.appointmentDate.toISOString().slice(0, 10))}` : "");
 
-const invoiceSummary = async (patientId: string) => {
-  const { items } = await PatientPortalService.listInvoices(patientId, { page: 1, limit: 100 });
-  const due = items
-    .map((item) => ({ code: item.invoiceCode, amount: item.status === "UNPAID" ? item.finalAmount : item.supplementDue, atCounter: item.status !== "UNPAID" }))
-    .filter((item) => item.amount > 0);
-  const refunds = items.filter((item) => (item.refundPending ?? 0) > 0);
-  if (!due.length && !refunds.length) return "Hóa đơn: Quý khách không còn khoản nào chờ trả hay chờ hoàn.";
-  const lines: string[] = [];
-  if (due.length) {
-    lines.push(`Còn phải trả ${money(due.reduce((sum, item) => sum + item.amount, 0))}:`);
-    lines.push(...due.slice(0, MAX_LINES).map((item) => `• ${item.code}: ${money(item.amount)}${item.atCounter ? " (trả tại quầy)" : ""}`));
-    if (due.length > MAX_LINES) lines.push(`• và ${due.length - MAX_LINES} hóa đơn khác`);
-  }
-  if (refunds.length) {
-    lines.push(`Đang chờ hoàn cho Quý khách ${money(refunds.reduce((sum, item) => sum + (item.refundPending ?? 0), 0))}, nhận tại quầy thu ngân:`);
-    lines.push(...refunds.slice(0, MAX_LINES).map((item) => `• ${item.invoiceCode}: ${money(item.refundPending ?? 0)}`));
-  }
-  return lines.join("\n");
+const invoiceRows = async (patientId: string): Promise<Row[]> => {
+  const { items } = await PatientPortalService.listInvoices(patientId, { page: 1, limit: FETCH_LIMIT });
+  return items.flatMap((item) => {
+    const base = { id: item.id, kind: "invoice" as const, day: dayOf(item.createdAt), relative: Boolean(item.appointment?.dependentProfileId) };
+    const row = (status: string, amount: number, note: string): Row => ({
+      ...base,
+      status,
+      amount,
+      title: money(amount),
+      subtitle: `${item.invoiceCode} · ${label(base.day)}${note}`,
+    });
+    const rows: Row[] = [];
+    const pending = item.refundPending ?? 0;
+    if (item.status === "UNPAID") rows.push(row("UNPAID", item.finalAmount, ""));
+    if (item.supplementDue > 0) rows.push(row("UNPAID", item.supplementDue, " · tiền thuốc bổ sung, trả tại quầy"));
+    if (pending > 0) rows.push(row("REFUND_PENDING", pending, " · nhận tại quầy thu ngân"));
+    if (item.status === "PAID") rows.push(row("PAID", item.finalAmount, ""));
+    if (item.status === "REFUNDED") rows.push(row("REFUNDED", item.finalAmount, ""));
+    if (item.status === "CANCELLED") rows.push(row("CANCELLED", item.finalAmount, ""));
+    return rows;
+  });
 };
 
-const prescriptionSummary = async (patientId: string) => {
-  const { items, meta } = await PatientPortalService.listPrescriptions(patientId, { page: 1, limit: MAX_LINES });
-  if (!items.length) return "Đơn thuốc: tài khoản của Quý khách chưa có đơn thuốc nào.";
-  return [
-    `Quý khách có ${meta.total} đơn thuốc, gần nhất:`,
-    ...items.map((item) => `• ${day(item.issuedAt)}, ${doctorOf(item.doctor)}: ${item.dispenseStatus === "DISPENSED" ? "đã cấp" : "chưa cấp"}`),
-    'Tên thuốc và cách dùng xem trong mục "Đơn thuốc".',
-  ].join("\n");
+const prescriptionRows = async (patientId: string): Promise<Row[]> => {
+  const { items } = await PatientPortalService.listPrescriptions(patientId, { page: 1, limit: FETCH_LIMIT });
+  return items.map((item) => ({
+    id: item.id,
+    kind: "prescription",
+    day: dayOf(item.issuedAt),
+    relative: Boolean(item.appointment?.dependentProfileId),
+    status: item.dispenseStatus === "DISPENSED" ? "DISPENSED" : "WAITING",
+    title: `${label(dayOf(item.issuedAt))} · ${item.dispenseStatus === "DISPENSED" ? "đã cấp" : "chờ cấp"}`,
+    subtitle: [doctorOf(item.doctor), visitOf(item.appointment)].filter(Boolean).join(" · "),
+  }));
 };
 
-const recordSummary = async (patientId: string) => {
-  const { items, meta } = await PatientPortalService.listMedicalRecords(patientId, { page: 1, limit: MAX_LINES });
-  if (!items.length) return "Kết quả khám: chưa có phiếu khám nào được công bố trong tài khoản.";
-  return [
-    `Quý khách có ${meta.total} phiếu khám, gần nhất:`,
-    ...items.map((item) => `• ${day(item.publishedAt)}, ${doctorOf(item.doctor)}`),
-    'Kun không đọc nội dung kết quả, Quý khách mở mục "Kết quả khám" để xem.',
-  ].join("\n");
+const recordRows = async (patientId: string): Promise<Row[]> => {
+  const { items } = await PatientPortalService.listMedicalRecords(patientId, { page: 1, limit: FETCH_LIMIT });
+  return items.map((item) => ({
+    id: item.id,
+    kind: "medical_record",
+    day: dayOf(item.publishedAt),
+    relative: Boolean(item.appointment?.dependentProfileId),
+    title: label(dayOf(item.publishedAt)),
+    subtitle: [doctorOf(item.doctor), visitOf(item.appointment)].filter(Boolean).join(" · "),
+  }));
 };
 
-const notificationSummary = async (patientId: string) => {
-  const count = await NotificationService.unreadCount(patientId);
-  return count ? `Thông báo: Quý khách có ${count} thông báo chưa đọc.` : "Thông báo: Quý khách đã đọc hết thông báo.";
+const notificationRows = async (patientId: string): Promise<Row[]> => {
+  const { items } = await NotificationService.listForPatient({ userId: patientId, page: 1, limit: 20, unreadOnly: true });
+  return items.map((item) => ({ id: item.id, kind: "notification", day: "", status: "UNREAD", title: item.title, subtitle: "Chưa đọc" }));
 };
 
-const todoSummary = async (patientId: string) => {
-  const today = getVietnamNowParts().date;
-  const [appointments, invoices, unread] = await Promise.all([
-    PatientPortalService.listAppointments(patientId, { page: 1, limit: 20 }),
-    invoiceSummary(patientId),
-    notificationSummary(patientId),
-  ]);
-  const upcoming = appointments.items
-    .filter((item) => UPCOMING_STATUSES.has(item.status) && item.appointmentDate.toISOString().slice(0, 10) >= today)
-    .sort((a, b) => `${a.appointmentDate.toISOString()} ${a.startTime}`.localeCompare(`${b.appointmentDate.toISOString()} ${b.startTime}`));
-  const next = upcoming[0];
-  const schedule = next
-    ? `Lịch khám gần nhất: ${next.startTime} ngày ${formatDateLabel(next.appointmentDate.toISOString().slice(0, 10))}.`
-    : "Quý khách chưa có lịch khám nào sắp tới.";
-  return [schedule, invoices, unread].join("\n");
+const appointmentRows = async (patientId: string): Promise<Row[]> => {
+  const { items } = await PatientPortalService.listAppointments(patientId, { page: 1, limit: FETCH_LIMIT });
+  return items.map((item) => {
+    const day = item.appointmentDate.toISOString().slice(0, 10);
+    const status = item.status === "COMPLETED" ? "DONE" : UPCOMING_STATUSES.has(item.status) ? "UPCOMING" : "CANCELLED";
+    return {
+      id: item.id,
+      kind: "appointment" as const,
+      day,
+      status,
+      relative: Boolean(item.dependentProfileId),
+      title: `${item.startTime} ngày ${label(day)}`,
+      subtitle: [doctorOf(item.doctor), item.department?.name].filter(Boolean).join(" · "),
+    };
+  });
 };
 
-const readers: Record<AccountTopic, (patientId: string) => Promise<string>> = {
-  INVOICE: invoiceSummary,
-  PRESCRIPTION: prescriptionSummary,
-  MEDICAL_RECORD: recordSummary,
-  NOTIFICATION: notificationSummary,
-  TODO: todoSummary,
+const readers: Record<Exclude<AccountTopic, "TODO">, (patientId: string) => Promise<Row[]>> = {
+  APPOINTMENT: appointmentRows,
+  INVOICE: invoiceRows,
+  PRESCRIPTION: prescriptionRows,
+  MEDICAL_RECORD: recordRows,
+  NOTIFICATION: notificationRows,
 };
 
-const output = (input: { reply: string; draft: ChatBookingDraft; suggestedActions?: SuggestedAction[]; login?: boolean }): AIChatbotOutput => ({
-  reply: input.reply,
-  intent: "GENERAL_HOSPITAL_INFO",
-  state: input.login ? "LOGIN_REQUIRED" : "BOOKING_GUIDE",
-  nextStep: input.login ? "LOGIN" : "END",
-  confidence: 0.9,
-  draft: input.draft,
-  suggestedActions: input.suggestedActions ?? [],
+const group = (title: string, rows: Row[]): ChatbotResultGroup => ({
+  type: "records",
+  title: `${title} (${rows.length})`,
+  items: rows.slice(0, MAX_CARDS).map((row) => ({ type: "record" as const, id: row.id, kind: row.kind, title: row.title, subtitle: row.subtitle })),
+  total: rows.length,
+  limit: MAX_CARDS,
 });
 
+type Filter = { statuses: string[]; period: AccountPeriod | null; relative: boolean };
+type Section = { line: string; groups: ChatbotResultGroup[] };
+
+const section = (topic: Exclude<AccountTopic, "TODO">, all: Row[], filter: Filter): Section => {
+  const def = ACCOUNT_TOPICS[topic];
+  const wanted = statusesOf(topic).filter(([key]) => filter.statuses.includes(key));
+  const scope = [filter.relative ? "của người thân" : "", filter.period?.label ?? ""].filter(Boolean).join(" ");
+  const rows = all
+    .filter((row) => !filter.relative || row.relative)
+    .filter((row) => !filter.period || (row.day >= filter.period.from && row.day <= filter.period.to))
+    .filter((row) => !wanted.length || wanted.some(([key]) => key === row.status));
+  const name = `${def.title.toLowerCase()}${wanted.length ? ` ${wanted.map(([, item]) => item.label.toLowerCase()).join(", ")}` : ""}${scope ? ` ${scope}` : ""}`;
+  if (!rows.length) {
+    return { line: `${def.title}: không có ${name}${all.length && (wanted.length || scope) ? ". Quý khách bấm xem tất cả để kiểm tra các mục khác" : ""}.`, groups: [] };
+  }
+  const sum = topic === "INVOICE" && wanted.length === 1 ? `, tổng ${money(rows.reduce((total, row) => total + (row.amount ?? 0), 0))}` : "";
+  // Có nhiều trạng thái thì chia nhóm để khoản cần làm không lẫn với khoản đã xong.
+  const groups = statusesOf(topic)
+    .map(([key, item]) => [item.label, rows.filter((row) => row.status === key)] as const)
+    .filter(([, list]) => list.length)
+    .map(([title, list]) => group(title, list));
+  return { line: `Quý khách có ${rows.length} ${name}${sum}.`, groups: groups.length ? groups : [group(def.title, rows)] };
+};
+
+const todo = async (patientId: string): Promise<Section> => {
+  const today = getVietnamNowParts().date;
+  const [appointments, invoices, prescriptions, unread] = await Promise.all([
+    appointmentRows(patientId),
+    invoiceRows(patientId),
+    prescriptionRows(patientId),
+    NotificationService.unreadCount(patientId),
+  ]);
+  const upcoming = appointments
+    .filter((row) => row.status === "UPCOMING" && row.day >= today)
+    .sort((a, b) => `${a.day} ${a.title}`.localeCompare(`${b.day} ${b.title}`));
+  const groups = [
+    ["Lịch sắp tới", upcoming],
+    ["Chờ trả", invoices.filter((row) => row.status === "UNPAID")],
+    ["Chờ hoàn", invoices.filter((row) => row.status === "REFUND_PENDING")],
+    ["Đơn thuốc chờ cấp", prescriptions.filter((row) => row.status === "WAITING")],
+  ]
+    .filter(([, rows]) => (rows as Row[]).length)
+    .map(([title, rows]) => group(title as string, rows as Row[]));
+  const news = unread ? ` Ngoài ra có ${unread} thông báo chưa đọc.` : "";
+  return { line: groups.length ? `Đây là việc đang chờ Quý khách.${news}` : `Quý khách không có việc nào đang chờ.${news}`, groups };
+};
+
+const chip = (name: string, question: string): SuggestedAction => ({ type: "ASK_QUESTION", label: name, payload: { question } });
+
+/** Gợi ý theo mục vừa xem: các trạng thái khác của đúng mục đó. */
+const chipsFor = (topic: AccountTopic, chosen: string[]): SuggestedAction[] => {
+  if (topic === "TODO") return [chip("Hóa đơn", "Hóa đơn"), chip("Đơn thuốc", "Đơn thuốc"), chip("Lịch hẹn", "Lịch hẹn")];
+  const title = ACCOUNT_TOPICS[topic].title;
+  return [
+    ...statusesOf(topic).filter(([key]) => !chosen.includes(key)).slice(0, 2).map(([, item]) => chip(item.label, `${title} ${item.label.toLowerCase()}`)),
+    chip("Việc cần làm", "Việc cần làm"),
+  ];
+};
+
 class AccountFlow {
-  async handle(input: { actor: ChatbotActor; topics: AccountTopic[]; draft: ChatBookingDraft }) {
+  async handle(input: { actor: ChatbotActor; topics: AccountTopic[]; statuses?: string[]; message: string; draft: ChatBookingDraft }) {
     // Không rõ muốn xem gì thì trả tổng quan thay vì hỏi lại hay đoán một nguồn.
     const topics: AccountTopic[] = input.topics.length && !input.topics.includes("TODO") ? [...new Set(input.topics)].slice(0, MAX_TOPICS) : ["TODO"];
+    const base = { intent: "ACCOUNT_LOOKUP" as const, confidence: 0.9, draft: input.draft };
     if (!input.actor) {
       const names = topics.map((key) => ACCOUNT_TOPICS[key].title.toLowerCase()).join(", ");
-      return {
-        personal: false,
-        output: output({
-          reply: `Để xem ${names}, Quý khách cần đăng nhập tài khoản người khám bằng email đã đặt lịch. Đăng nhập xong, Quý khách quay lại hỏi Kun là được.`,
-          draft: input.draft,
-          login: true,
-          suggestedActions: [{ type: "LOGIN_REQUIRED", label: "Đăng nhập", payload: { next: "/tai-khoan" } }],
-        }),
+      const output: AIChatbotOutput = {
+        ...base,
+        reply: `Để xem ${names}, Quý khách cần đăng nhập tài khoản người khám bằng email đã đặt lịch. Đăng nhập xong, Quý khách quay lại hỏi Kun là được.`,
+        state: "LOGIN_REQUIRED",
+        nextStep: "LOGIN",
+        suggestedActions: [{ type: "LOGIN_REQUIRED", label: "Đăng nhập", payload: { next: "/tai-khoan" } }],
       };
+      return { personal: false, output };
     }
     const patientId = input.actor.userId;
-    const parts = await Promise.all(topics.map((key) => readers[key](patientId)));
-    return { personal: true, output: output({ reply: parts.join("\n\n"), draft: input.draft }) };
+    const folded = foldVietnamese(input.message);
+    const filter: Filter = {
+      // Trạng thái đọc được bằng quy tắc được ưu tiên; không có thì dùng của AI.
+      statuses: matchStatuses(folded, topics).length ? matchStatuses(folded, topics) : (input.statuses ?? []),
+      period: matchPeriod(folded, getVietnamNowParts().date),
+      relative: asksForRelative(folded),
+    };
+    const sections = await Promise.all(
+      topics.map(async (topic) => (topic === "TODO" ? todo(patientId) : section(topic, await readers[topic](patientId), filter))),
+    );
+    const note = PAY_FOR_ME.test(folded) ? "Kun không thanh toán thay được, Quý khách mở hóa đơn để tự thanh toán nhé.\n" : "";
+    const output: AIChatbotOutput = {
+      ...base,
+      reply: `${note}${sections.map((item) => item.line).join("\n\n")}`,
+      state: "SHOWING_ACCOUNT",
+      nextStep: "END",
+      results: sections.flatMap((item) => item.groups),
+      suggestedActions: chipsFor(topics[0], filter.statuses),
+    };
+    return { personal: true, output };
   }
 }
 

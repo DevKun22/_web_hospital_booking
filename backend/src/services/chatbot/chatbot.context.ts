@@ -203,7 +203,7 @@ class ChatbotContextService {
           },
         },
         orderBy: [{ isPopular: "desc" }, { basePrice: "asc" }],
-        take: 10,
+        take: 100,
       }),
     );
 
@@ -256,7 +256,7 @@ class ChatbotContextService {
         orderBy: {
           createdAt: "asc",
         },
-        take: 10,
+        take: 100,
       }),
     );
 

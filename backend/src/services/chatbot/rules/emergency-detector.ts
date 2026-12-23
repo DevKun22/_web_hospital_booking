@@ -23,6 +23,13 @@ const emergencyPhrases = [
   "tu hai ban than",
   "dau dau du doi",
   "dau dau dot ngot",
+  "khong tho duoc",
+  "chay mau khong cam",
+  "khong cam duoc mau",
+  "bat tinh",
+  "soc phan ve",
+  "thuoc diet chuot",
+  "thuoc tru sau",
 ];
 
 const phrasePattern = (phrase: string) => new RegExp(`(^|[^a-z0-9])${phrase.split(" ").join("[ ]+")}([^a-z0-9]|$)`);

@@ -10,6 +10,7 @@ import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'package:hospital_booking_mobile/features/support/application/support_action_launcher.dart';
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
+import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
 
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_composer.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_messages.dart';
@@ -43,6 +44,21 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     );
     _showPrefillNotice = prompt?.isNotEmpty == true;
     final slug = widget.summarizeSlug?.trim();
+    if (prompt?.isNotEmpty != true && slug?.isNotEmpty != true) {
+      var overviewRequested = false;
+      ref.listenManual(
+        chatbotControllerProvider.select((value) => value.canSend),
+        (_, canSend) {
+          if (!canSend || overviewRequested || !_signedIn) return;
+          overviewRequested = true;
+          Future<void>.microtask(() {
+            if (!mounted) return;
+            ref.read(chatbotControllerProvider.notifier).showAccountOverview();
+          });
+        },
+        fireImmediately: true,
+      );
+    }
     if (slug != null && slug.isNotEmpty) {
       ref.listenManual(
         chatbotControllerProvider.select((value) => value.canSend),
@@ -74,6 +90,8 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     _scrollController.dispose();
     super.dispose();
   }
+
+  bool get _signedIn => ref.read(authControllerProvider).user != null;
 
   @override
   Widget build(BuildContext context) {
@@ -194,6 +212,9 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
                 ),
               ),
             ChatbotComposer(
+              signedIn: ref.watch(
+                authControllerProvider.select((auth) => auth.user != null),
+              ),
               state: state,
               inputController: _inputController,
               onSend: _sendText,
@@ -265,6 +286,11 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
       }
       return;
     }
+    // Thẻ và nút "Xem tất cả" mở màn ngay trên máy, không hỏi lại máy chủ.
+    if (action.type == 'OPEN_RECORD' || action.type == 'OPEN_LIST') {
+      _openAccount(action);
+      return;
+    }
     if (action.type == 'CONTACT_STAFF') {
       unawaited(context.push('/support'));
       return;
@@ -294,6 +320,36 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
         );
       }
     }
+  }
+
+  void _openAccount(ChatbotAction action) {
+    final kind = action.payload['kind']?.toString();
+    final id = Uri.encodeComponent(action.payload['id']?.toString() ?? '');
+    final single = action.type == 'OPEN_RECORD';
+    // Lịch hẹn dạng danh sách là một tab: phải chuyển tab thay vì chồng màn.
+    if (kind == 'appointment' && !single) {
+      context.go('/appointments');
+      return;
+    }
+    final base = switch (kind) {
+      'appointment' => '/appointments',
+      'invoice' => '/invoices',
+      'prescription' => '/prescriptions',
+      'medical_record' => '/medical-records',
+      'notification' => '/notifications',
+      'department' => '/departments',
+      'package' => '/packages',
+      'doctor' => '/doctors',
+      _ => null,
+    };
+    if (base == null) return;
+    final departmentId = action.payload['departmentId']?.toString();
+    final path = single && kind != 'notification'
+        ? '$base/$id'
+        : departmentId == null
+        ? base
+        : '$base?departmentId=${Uri.encodeQueryComponent(departmentId)}';
+    unawaited(context.push(path));
   }
 
   Future<void> _confirmReset() async {

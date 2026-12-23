@@ -88,6 +88,18 @@ export function ChatbotWidget() {
     return () => window.clearTimeout(timer);
   }, [open, online, ready, sending, pendingStart, pick]);
 
+  // Vừa mở khung chat khi đã đăng nhập: nhắc việc đang chờ, mỗi cuộc trò chuyện một lần.
+  const overviewAskedRef = useRef(false);
+  const untouched = chat.messages.length === 1 && chat.messages[0].id === "welcome";
+  useEffect(() => {
+    if (!open || !chat.signedIn) overviewAskedRef.current = false;
+    if (!open || !chat.signedIn || !untouched || pendingStart || !online || !ready || sending || overviewAskedRef.current) return;
+    const timer = window.setTimeout(() => {
+      overviewAskedRef.current = pick({ type: "ACCOUNT_OVERVIEW", label: "Việc cần làm", payload: {} });
+    }, 0);
+    return () => window.clearTimeout(timer);
+  }, [open, chat.signedIn, untouched, pendingStart, online, ready, sending, pick]);
+
   useEffect(() => {
     setPublicFloatingPanelVisibility(open);
     return () => setPublicFloatingPanelVisibility(false);
