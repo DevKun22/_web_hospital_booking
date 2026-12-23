@@ -327,5 +327,15 @@ test("không có AI: chữ trùng do bỏ dấu không đủ để lấy đoạn
   assert.equal(extractiveAnswer([doctor], "có khoa thần kinh không"), null);
   assert.ok(extractiveAnswer([doctor], "bác sĩ Đỗ Văn Khôi khám nội tiết"));
   assert.ok(extractiveAnswer([doctor], "bac si do van khoi"));
+  // Gần nghĩa nhưng không gọi tên bác sĩ thì không trả lời bằng bác sĩ đó; đoạn khớp rõ đứng sau vẫn được dùng.
+  const close = { ...doctor, similarity: 0.8 };
+  const hours: RetrievedChunk = {
+    chunk: chunk("s1", { sourceType: "SITE", title: "Giờ làm việc", content: "Mấy giờ mở cửa, đóng cửa. Trả lời: 7h đến 17h." }),
+    score: 0.5,
+    coverage: 0.9,
+    similarity: 0.7,
+  };
+  assert.equal(extractiveAnswer([close], "có khoa nội tiết và kinh nghiệm không"), null);
+  assert.match(extractiveAnswer([close, hours], "mấy giờ mở cửa")?.reply ?? "", /7h đến 17h/);
   assert.equal(spokenCoverage("bac si do van khoi", "gì cũng được"), null);
 });
