@@ -25,6 +25,13 @@ class AppTabPager<T> extends StatefulWidget {
   State<AppTabPager<T>> createState() => _AppTabPagerState<T>();
 }
 
+/// Báo lên trên khi người dùng vuốt quá tab đầu (-1) hoặc tab cuối (1) của [AppTabPager].
+class TabPagerEdgeSwipe extends Notification {
+  const TabPagerEdgeSwipe(this.step);
+
+  final int step;
+}
+
 /// Bộ điều khiển để thanh tab đọc vị trí trang đang cuộn.
 class AppTabPagerController {
   AppTabPagerController({int initialPage = 0})
@@ -47,6 +54,23 @@ class AppTabPagerController {
 class _AppTabPagerState<T> extends State<AppTabPager<T>> {
   /// Đang tự cuộn tới một trang do bấm thanh tab: bỏ qua các lần báo trang trung gian.
   bool _animating = false;
+
+  /// Quãng kéo quá mép trong lần vuốt hiện tại.
+  double _overscroll = 0;
+
+  bool _onScroll(ScrollNotification notification) {
+    if (notification.depth != 0) return false;
+    if (notification is ScrollStartNotification) {
+      _overscroll = 0;
+    } else if (notification is OverscrollNotification) {
+      _overscroll += notification.overscroll;
+    } else if (notification is ScrollEndNotification &&
+        _overscroll.abs() >= 60) {
+      TabPagerEdgeSwipe(_overscroll > 0 ? 1 : -1).dispatch(context);
+      _overscroll = 0;
+    }
+    return false;
+  }
 
   int get _selectedIndex =>
       widget.items.indexOf(widget.selected).clamp(0, widget.items.length - 1);
@@ -73,16 +97,21 @@ class _AppTabPagerState<T> extends State<AppTabPager<T>> {
   }
 
   @override
-  Widget build(BuildContext context) => PageView.builder(
-    controller: widget.controller.pages,
-    itemCount: widget.items.length,
-    onPageChanged: (index) {
-      if (_animating) return;
-      if (index != _selectedIndex) widget.onChanged(widget.items[index]);
-    },
-    itemBuilder: (context, index) =>
-        _KeepAlive(child: widget.pageBuilder(context, widget.items[index])),
-  );
+  Widget build(BuildContext context) =>
+      NotificationListener<ScrollNotification>(
+        onNotification: _onScroll,
+        child: PageView.builder(
+          controller: widget.controller.pages,
+          itemCount: widget.items.length,
+          onPageChanged: (index) {
+            if (_animating) return;
+            if (index != _selectedIndex) widget.onChanged(widget.items[index]);
+          },
+          itemBuilder: (context, index) => _KeepAlive(
+            child: widget.pageBuilder(context, widget.items[index]),
+          ),
+        ),
+      );
 }
 
 class _KeepAlive extends StatefulWidget {

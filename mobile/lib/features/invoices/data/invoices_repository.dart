@@ -33,6 +33,15 @@ class InvoicesRepository {
     });
   }
 
+  /// Người khám không lấy thuốc bổ sung chưa thu: khoản đó được gỡ.
+  Future<void> declineSupplement(String invoiceId, String supplementId) async {
+    return guardApi(() async {
+      await _dio.post<dynamic>(
+        '/me/invoices/$invoiceId/supplements/$supplementId/decline',
+      );
+    });
+  }
+
   Future<PatientInvoice> getById(String id) async {
     return guardApi(() async {
       final response = await _dio.get<dynamic>('/me/invoices/$id');

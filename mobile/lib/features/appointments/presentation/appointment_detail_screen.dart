@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
@@ -166,6 +167,11 @@ class AppointmentDetailScreen extends ConsumerWidget {
                   ),
                 ),
               ],
+              const SizedBox(height: AppSpacing.md),
+              RelatedLinksSection(
+                related: appointment.related,
+                current: RelatedScreen.appointment,
+              ),
             ];
             // Khám xong mới đánh giá được: khi đó màn chia hai tab.
             if (appointment.status == PatientAppointmentStatus.completed) {

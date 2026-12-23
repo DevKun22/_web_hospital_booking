@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/state/related_records.dart';
 import 'package:hospital_booking_mobile/core/formatters/professional_name_formatter.dart';
 
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
@@ -89,6 +90,7 @@ enum RescheduleAvailability { open, expired, used, none }
 
 class PatientAppointment {
   const PatientAppointment({
+    this.related,
     required this.id,
     required this.bookingCode,
     required this.appointmentDate,
@@ -122,6 +124,8 @@ class PatientAppointment {
     this.facilityAddress,
   });
 
+  final RelatedRecords? related;
+
   factory PatientAppointment.fromJson(Map<String, dynamic> json) {
     final doctor = jsonMap(json['doctor']);
     final doctorUser = jsonMap(doctor['user']);
@@ -129,6 +133,7 @@ class PatientAppointment {
     final package = jsonMap(json['package']);
     final facility = jsonMap(json['facility']);
     return PatientAppointment(
+      related: RelatedRecords.fromJson(json['related']),
       id: jsonString(json['id']),
       bookingCode: jsonString(json['bookingCode']),
       appointmentDate: jsonDateOnly(jsonString(json['appointmentDate'])),

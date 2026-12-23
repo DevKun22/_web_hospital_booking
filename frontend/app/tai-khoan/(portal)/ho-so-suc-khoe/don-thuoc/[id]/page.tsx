@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Clock3 } from "lucide-react";
+import { RelatedLinks } from "@/components/patient/related-links";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { usePrescription } from "@/features/portal/hooks";
 import { formatLongDate } from "@/lib/format";
@@ -78,6 +79,7 @@ export default function PrescriptionDetailPage() {
           </div>
         ) : null}
       </section>
+      <RelatedLinks related={item.related} current="prescription" />
     </div>
   );
 }

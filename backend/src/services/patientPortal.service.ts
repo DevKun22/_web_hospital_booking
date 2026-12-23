@@ -169,6 +169,27 @@ const invoiceSelect = {
   },
 } satisfies Prisma.InvoiceSelect;
 
+/** Các hồ sơ cùng một lần khám, để màn chi tiết dẫn qua nhau. Chỉ phiếu khám đã công bố mới được dẫn tới. */
+const relatedOf = async (patientId: string, appointmentId: string) => {
+  const [invoice, record] = await Promise.all([
+    prisma.invoice.findFirst({
+      where: { appointmentId, patientId },
+      select: { id: true, status: true },
+      orderBy: { createdAt: "desc" },
+    }),
+    prisma.medicalRecord.findFirst({
+      where: { appointmentId, patientId, status: "PUBLISHED" },
+      select: { id: true },
+    }),
+  ]);
+  return {
+    appointmentId,
+    invoiceId: invoice?.id ?? null,
+    invoiceStatus: invoice?.status ?? null,
+    recordId: record?.id ?? null,
+  };
+};
+
 const withSupplementDue = <T extends { status: InvoiceStatus; supplements: { status: string; amount: number }[] }>(invoice: T) => ({
   ...invoice,
   // Hóa đơn chính đã hoàn hoặc hủy thì khoản bổ sung chưa thu không còn đòi nữa.
@@ -392,6 +413,7 @@ class PatientPortalService {
       ...item,
       cancelDeadline: cancelDeadlineOf(item, patientCancelCutoffHours),
       reschedule: await PatientReschedule.stateOf(item),
+      related: await relatedOf(patientId, item.id),
     };
   }
 
@@ -445,6 +467,7 @@ class PatientPortalService {
     );
     return {
       ...mapMedicalRecord(record),
+      related: await relatedOf(patientId, record.appointment.id),
       prescriptions: withBilling.filter((item) => item.status === "ISSUED" || item.billing.refundPending > 0 || item.billing.refunded > 0),
     };
   }
@@ -470,7 +493,7 @@ class PatientPortalService {
       select: prescriptionSelect,
     });
     if (!item) throw new AppError("Không tìm thấy đơn thuốc", 404);
-    return item;
+    return { ...item, related: await relatedOf(patientId, item.appointment.id) };
   }
 
   async listInvoices(patientId: string, input: { page: number; limit: number; status?: InvoiceStatus }) {
@@ -498,7 +521,8 @@ class PatientPortalService {
     });
     if (!item) throw new AppError("Không tìm thấy hóa đơn", 404);
     const [invoice] = await withRefunds([withSupplementDue(item)]);
-    return invoice;
+    const owner = await prisma.invoice.findUniqueOrThrow({ where: { id: item.id }, select: { appointmentId: true } });
+    return { ...invoice, related: await relatedOf(patientId, owner.appointmentId) };
   }
 
   async getMedicalFileSource(patientId: string, recordId: string, labResultId?: string) {

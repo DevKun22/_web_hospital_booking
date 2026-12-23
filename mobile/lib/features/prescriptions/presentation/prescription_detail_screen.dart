@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -111,6 +112,11 @@ class _DetailContent extends StatelessWidget {
           ),
         ),
       ],
+      const SizedBox(height: AppSpacing.md),
+      RelatedLinksSection(
+        related: prescription.related,
+        current: RelatedScreen.prescription,
+      ),
     ],
   );
 }

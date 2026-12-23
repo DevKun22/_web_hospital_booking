@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Download, Stethoscope } from "lucide-react";
+import { RelatedLinks } from "@/components/patient/related-links";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { useMedicalRecord } from "@/features/portal/hooks";
 import { formatCurrency, formatLongDate } from "@/lib/format";
@@ -142,6 +143,7 @@ export default function MedicalRecordDetailPage() {
           <p className="text-sm text-[var(--public-muted)]">{record.doctor.department?.name || record.doctor.specialization || "Chuyên khoa"}</p>
         </aside>
       </div>
+      <RelatedLinks related={record.related} current="record" />
     </div>
   );
 }

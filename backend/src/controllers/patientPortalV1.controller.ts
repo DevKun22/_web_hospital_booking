@@ -1,6 +1,7 @@
 import type { Request, Response } from "express";
 import { isFirebaseAdminConfigured } from "../config/firebaseAdmin.js";
 import type { AppointmentStatus, InvoiceStatus } from "../../generated/prisma/enums.js";
+import PrescriptionService from "../services/prescription.service.js";
 import PatientPortalService from "../services/patientPortal.service.js";
 import SecureMedicalFileService, { sendMedicalFile } from "../services/secureMedicalFile.service.js";
 import { AppError } from "../utils/appError.js";
@@ -112,6 +113,13 @@ export const listPatientInvoicesHandler = async (req: Request, res: Response) =>
 
 export const getPatientInvoiceHandler = async (req: Request, res: Response) => {
   return res.json({ success: true, data: await PatientPortalService.getInvoice(requirePatientId(req), param(req, "id")) });
+};
+
+export const declinePatientSupplementHandler = async (req: Request, res: Response) => {
+  const patientId = requirePatientId(req);
+  const invoiceId = param(req, "invoiceId");
+  await PrescriptionService.declineSupplement(patientId, invoiceId, param(req, "supplementId"));
+  return res.json({ success: true, data: await PatientPortalService.getInvoice(patientId, invoiceId) });
 };
 
 export const bookingWindowHandler = async (_req: Request, res: Response) => {
