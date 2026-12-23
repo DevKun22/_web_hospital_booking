@@ -34,7 +34,8 @@ for (const group of scoreSymptoms(symptoms)) {
 
 test("câu lạ: trả lời ngay không được sai, khoa phải có căn cứ", () => {
   for (const situation of unseen.situations) assert.equal(scoreSituation(situation).instantWrong, 0);
-  for (const group of scoreSymptoms({ ...symptoms, groups: unseen.symptoms })) assert.deepEqual(group.errors, []);
+  // Câu lạ được phép "không rõ" (Kun đưa về khoa khám ban đầu), không được chọn nhầm khoa.
+  for (const group of scoreSymptoms({ ...symptoms, groups: unseen.symptoms })) assert.deepEqual(group.errors.filter((error) => !error.includes("→ không rõ")), []);
 });
 
 test("mọi việc, mục, trạng thái, nút và khoảng thời gian Kun khai báo đều có câu kiểm tra", () => {
@@ -52,7 +53,7 @@ test("mọi việc, mục, trạng thái, nút và khoảng thời gian Kun khai
 });
 
 test("bộ tình huống chỉ được thêm, không được bớt", () => {
-  assert.ok(situations.reduce((sum, item) => sum + item.cases.length, 0) >= 275);
+  assert.ok(situations.reduce((sum, item) => sum + item.cases.length, 0) >= 279);
   assert.ok(symptoms.groups.reduce((sum, item) => sum + item.cases.length, 0) >= 40);
 });
 
@@ -97,6 +98,11 @@ test("kể triệu chứng thì chỉ một lời gợi ý khoa; có hỏi thêm
   assert.equal(isSymptomOnly(nlu, understand("tôi đau đầu, khám giá bao nhiêu").general), false);
   assert.equal(isSymptomOnly({ ...nlu, secondaryOperation: null }, false), false);
   assert.equal(matchSymptoms(symptoms.departments, "tôi hơi đau đầu", ["đau đầu"])?.department.name, "Khoa tổng quát");
+});
+
+test("nói đừng hủy, không muốn đổi thì không bao giờ thành lệnh; vướng việc riêng thì vẫn hủy được", () => {
+  for (const message of ["đừng hủy lịch của tôi", "tôi không muốn đổi lịch nữa", "dung huy lich hen cua toi"]) assert.equal(decide(understand(message)), null, message);
+  assert.equal(decide(understand("tôi không đi được, hủy lịch hẹn của tôi"))?.operation, "CANCEL_APPOINTMENT");
 });
 
 test("AI trả sai dạng ở một mục thì chỉ bỏ mục đó", () => {

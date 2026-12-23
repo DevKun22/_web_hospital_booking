@@ -14,6 +14,8 @@ export type Understanding = {
   /** Trạng thái theo từng mục. */
   statuses: { subject: SubjectKey; key: string }[];
   acts: Act[];
+  /** Việc người dùng nói là KHÔNG muốn làm. */
+  refused: Act[];
   talk: Talk[];
   period: Period | null;
   relative: boolean;
@@ -82,16 +84,27 @@ const isTag = <T extends Tag["type"]>(type: T) => (tag: Tag): tag is Extract<Tag
 /** Phủ định giữa câu ("tôi không đăng nhập được") đổi hẳn ý; "không" cuối câu chỉ là từ hỏi. */
 const hasNegation = (words: string[]) => words.some((word, index) => word === "khong" && index < words.length - 1 && !["a", "nhi", "vay", "the", "kun", "ban"].includes(words[index + 1]));
 
+/** "Đừng hủy", "không muốn đổi": lời phủ định đứng ngay trước việc, chỉ cách các từ như "muốn", "cần". */
+const NEGATIVE_WORDS = new Set(["khong", "dung", "khoi", "chua"]);
+const WISH_WORDS = new Set(["muon", "can", "dinh", "phai", "co", "tu", "bao", "gio", "ai"]);
+const isRefused = (words: string[], index: number) => {
+  let before = index - 1;
+  while (before >= 0 && WISH_WORDS.has(words[before])) before -= 1;
+  return before >= 0 && NEGATIVE_WORDS.has(words[before]);
+};
+
 export const understand = (message: string): Understanding => {
   const heard = wordsOf(message);
   const { words } = heard;
   const tags: Tag[] = [];
   const free: number[] = [];
   const fillers = new Set<number>();
+  const refused = new Set<Act>();
   for (let index = 0; index < words.length; ) {
     const phrase = PHRASES.find((item) => matchesAt(heard, index, item));
     if (phrase) {
       tags.push(...phrase.tags);
+      if (isRefused(words, index)) for (const tag of phrase.tags.filter(isTag("act"))) refused.add(tag.key);
       // Từ đệm một chữ vẫn có thể là phần đầu của một cụm nghe nhầm ("chờ" + "hoàng").
       if (phrase.words.length === 1 && phrase.tags.every((tag) => tag.type === "filler")) {
         free.push(index);
@@ -137,6 +150,7 @@ export const understand = (message: string): Understanding => {
     subjects,
     statuses: statuses.filter((status) => subjects.includes(status.subject)),
     acts: [...new Set(tags.filter(isTag("act")).map((tag) => tag.key))],
+    refused: [...refused],
     talk: [...new Set(tags.filter(isTag("talk")).map((tag) => tag.key))],
     period: tags.find(isTag("period"))?.key ?? null,
     relative: has("relative"),
@@ -174,6 +188,9 @@ export const decide = (u: Understanding): Decision | null => {
 
   // Hỏi quy định, cách làm hoặc báo lỗi thuộc kho tri thức: để AI và phần tra tri thức trả lời.
   if (u.general) return null;
+
+  // Nói không muốn làm một việc thì không bao giờ làm việc đó: để AI đọc cả câu.
+  if (u.refused.length) return null;
 
   // Việc thay đổi lịch: bộ quy tắc chỉ làm đường lùi, và luôn còn bước xác nhận.
   if (!u.guessed && u.acts.includes("CANCEL") && (account.includes("APPOINTMENT") || (!u.subjects.length && u.aboutMe))) {

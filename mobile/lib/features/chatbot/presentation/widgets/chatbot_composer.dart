@@ -168,8 +168,13 @@ class ChatbotComposer extends StatelessWidget {
                       valueListenable: inputController,
                       builder: (context, value, _) =>
                           value.text.characters.length >= _counterFrom
-                          ? Text(
-                              ' ${value.text.characters.length}/$chatbotMaxMessageLength',
+                          ? Padding(
+                              padding: const EdgeInsets.only(
+                                left: AppSpacing.xs,
+                              ),
+                              child: Text(
+                                '${value.text.characters.length}/$chatbotMaxMessageLength',
+                              ),
                             )
                           : const SizedBox.shrink(),
                     ),

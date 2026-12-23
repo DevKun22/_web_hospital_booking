@@ -431,6 +431,14 @@ void main() {
     expect(find.text('400/500'), findsOneWidget);
     await tester.enterText(find.byType(TextField), 'Tìm chuyên khoa tim mạch');
     await tester.pump();
+    // Một dòng chữ nằm ngang hàng với micro và nút gửi.
+    final textLine = tester.getCenter(find.byType(EditableText)).dy;
+    for (final button in ['Nói để nhập', 'Gửi tin nhắn']) {
+      expect(
+        tester.getCenter(find.byTooltip(button)).dy,
+        moreOrLessEquals(textLine, epsilon: 2),
+      );
+    }
     await tester.tap(find.byTooltip('Gửi tin nhắn'));
     await tester.pumpAndSettle();
 

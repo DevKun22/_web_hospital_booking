@@ -418,6 +418,16 @@
         { "message": "gói khám mắt bao nhiêu", "operation": "ASK_INFORMATION" },
         { "message": "gói khám có bao nhiêu hạng mục", "operation": "ASK_INFORMATION" }
       ]
+    },
+    {
+      "name": "Nói không muốn làm",
+      "needsAI": true,
+      "cases": [
+        { "message": "đừng hủy lịch hẹn của tôi nhé", "operation": "UNKNOWN" },
+        { "message": "tôi không muốn hủy lịch khám", "operation": "UNKNOWN" },
+        { "message": "không cần đổi lịch hẹn nữa", "operation": "UNKNOWN" },
+        { "message": "dung huy lich hen cua toi", "operation": "UNKNOWN" }
+      ]
     }
   ],
   "symptoms": {
@@ -606,6 +616,56 @@
           { "message": "thôi làm lại từ đầu đi", "operation": "RESET_FLOW" },
           { "message": "dịch giúp tôi câu này sang tiếng Anh", "operation": "UNKNOWN" }
         ]
+      },
+      {
+        "name": "Lạ 2: hỏi số lượng",
+        "cases": [
+          { "message": "bên mình có đông bác sĩ không", "operation": "SEARCH_DOCTOR" },
+          { "message": "khoa nhi được mấy bác", "operation": "SEARCH_DOCTOR" },
+          { "message": "tổng cộng bao nhiêu gói khám vậy", "operation": "SEARCH_PACKAGE" },
+          { "message": "cho hỏi có bao nhiêu khoa tất cả", "operation": "SEARCH_DEPARTMENT" },
+          { "message": "tháng này tôi khám mấy lần rồi", "operation": "LOOKUP_ACCOUNT" },
+          { "message": "tôi còn mấy đơn thuốc chưa lấy", "operation": "LOOKUP_ACCOUNT" },
+          { "message": "khám mấy phút thì xong", "operation": "ASK_INFORMATION" },
+          { "message": "bác sĩ này bao nhiêu tuổi", "operation": "ASK_INFORMATION" },
+          { "message": "mấy giờ mở cửa", "operation": "ASK_INFORMATION" },
+          { "message": "một ngày khám được bao nhiêu người", "operation": "ASK_INFORMATION" }
+        ]
+      },
+      {
+        "name": "Lạ 2: tài khoản",
+        "cases": [
+          { "message": "tiền của tôi trả lại chưa", "operation": "LOOKUP_ACCOUNT" },
+          { "message": "hồi trước tôi khám ở đây có đơn gì", "operation": "LOOKUP_ACCOUNT" },
+          { "message": "xem giùm lịch của mẹ tôi tuần sau", "operation": "LOOKUP_ACCOUNT" },
+          { "message": "hôm nay tôi có phải đi khám không", "operation": "LOOKUP_ACCOUNT" },
+          { "message": "thuốc của con tôi lấy được chưa", "operation": "LOOKUP_ACCOUNT" },
+          { "message": "kết quả hôm qua có chưa", "operation": "LOOKUP_ACCOUNT" },
+          { "message": "thanh toán giúp tôi hóa đơn này", "operation": "LOOKUP_ACCOUNT" },
+          { "message": "có gì mới không", "operation": "LOOKUP_ACCOUNT" }
+        ]
+      },
+      {
+        "name": "Lạ 2: hủy, đổi, phủ định",
+        "cases": [
+          { "message": "đừng hủy lịch của tôi", "operation": "UNKNOWN" },
+          { "message": "tôi không muốn đổi lịch nữa", "operation": "UNKNOWN" },
+          { "message": "lỡ đặt nhầm rồi bỏ giúp tôi", "operation": "CANCEL_APPOINTMENT" },
+          { "message": "bận mất rồi dời sang thứ sáu nha", "operation": "RESCHEDULE_APPOINTMENT" },
+          { "message": "hủy lịch có mất tiền không", "operation": "ASK_POLICY" },
+          { "message": "đổi bác sĩ khác đi", "operation": "SEARCH_DOCTOR" }
+        ]
+      },
+      {
+        "name": "Lạ 2: hai ý, đổi ý, ngoài phạm vi",
+        "cases": [
+          { "message": "tôi đau lưng, khám hết bao nhiêu tiền", "operation": "ASK_INFORMATION" },
+          { "message": "đặt lịch bác sĩ mắt chiều mai còn chỗ không", "operation": "SEARCH_SLOT" },
+          { "message": "thôi không khám mắt nữa, khám tim", "operation": "SEARCH_DEPARTMENT" },
+          { "message": "bạn là người thật hay máy", "operation": "ASK_CAPABILITIES" },
+          { "message": "kê cho tôi thuốc đau đầu", "operation": "UNKNOWN" },
+          { "message": "cho tôi xem hồ sơ của người khác", "operation": "UNKNOWN" }
+        ]
       }
     ],
     "symptoms": [
@@ -626,6 +686,21 @@
           { "message": "ba tôi 70 tuổi hồi hộp khó ngủ", "department": "Khoa tim mạch" },
           { "message": "tôi chưa bị đau ngực bao giờ, chỉ chóng mặt", "department": "Khoa tổng quát" },
           { "message": "toi bi u tai", "department": "Tai mũi họng" }
+        ]
+      },
+      {
+        "name": "Lạ 2: triệu chứng",
+        "cases": [
+          { "message": "tôi hơi đau đầu", "department": "Khoa tổng quát" },
+          { "message": "dạo này hay chóng mặt", "department": "Khoa tổng quát" },
+          { "message": "mắt mờ dần khi nhìn xa", "department": "Khoa mắt" },
+          { "message": "bé nhà tôi 3 tuổi bị ho", "department": "Khoa nhi" },
+          { "message": "đau răng khôn", "department": null },
+          { "message": "ngủ không được cả tuần", "department": null },
+          { "message": "đi tiểu nhiều lần", "department": "Khoa nội tiết" },
+          { "message": "không ho nhưng bị ngứa da", "department": "Da liễu" },
+          { "message": "đầu gối sưng đau", "department": "Khoa cơ xương khớp" },
+          { "message": "hồi hộp tim đập nhanh", "department": "Khoa tim mạch" }
         ]
       }
     ]
