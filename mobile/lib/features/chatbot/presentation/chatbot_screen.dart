@@ -5,7 +5,6 @@ import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
-import 'package:flutter/rendering.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
@@ -16,6 +15,7 @@ import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_voi
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
 
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_composer.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_follow_scroll.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_home.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_messages.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_selection_strip.dart';
@@ -36,18 +36,13 @@ class ChatbotScreen extends ConsumerStatefulWidget {
 
 class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
   late final TextEditingController _inputController;
-  final _scrollController = ScrollController();
-  final _latestMessageKey = GlobalKey();
+  final _scroll = ChatbotFollowScroll();
   late bool _showPrefillNotice;
   bool _summaryRequested = false;
   late final KunVoice _voice;
   late final AppLifecycleListener _lifecycle;
   bool _canSpeak = false;
   _MicStatus _mic = _MicStatus.idle;
-
-  /// Đang theo tin mới nhất; chỉ thôi khi người dùng tự kéo lên đọc tin cũ.
-  bool _following = true;
-  bool _atBottom = false;
 
   /// Chữ đã gõ trước khi bấm micro: lời nói nối vào sau, "Hủy" trả lại đúng phần này.
   String _typedText = '';
@@ -116,7 +111,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     unawaited(_voice.stopListening());
     unawaited(_voice.stopSpeaking());
     _inputController.dispose();
-    _scrollController.dispose();
+    _scroll.dispose();
     super.dispose();
   }
 
@@ -211,51 +206,47 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
                         onAction: _sendAction,
                       ),
                     )
-                  : NotificationListener<UserScrollNotification>(
-                      onNotification: _onUserScroll,
-                      child: NotificationListener<ScrollMetricsNotification>(
-                        onNotification: _onMetricsChanged,
-                        child: ListView.builder(
-                          controller: _scrollController,
-                          padding: const EdgeInsets.fromLTRB(
-                            AppSpacing.md,
-                            AppSpacing.md,
-                            AppSpacing.md,
-                            AppSpacing.lg,
-                          ),
-                          itemCount:
-                              state.messages.length + (state.isSending ? 1 : 0),
-                          itemBuilder: (context, index) {
-                            if (index == state.messages.length) {
-                              return const ChatbotTypingIndicator();
-                            }
-                            final message = state.messages[index];
-                            return Padding(
-                              key: index == state.messages.length - 1
-                                  ? _latestMessageKey
-                                  : null,
-                              padding: const EdgeInsets.only(
-                                bottom: AppSpacing.sm,
-                              ),
-                              child: ChatbotMessageBubble(
-                                message: message,
-                                disabled: !state.canSend,
-                                isLatest:
-                                    index == state.messages.length - 1 &&
-                                    !state.isSending,
-                                onAction: _sendAction,
-                                onRate: _rate,
-                                speaking: _speakingId == message.id,
-                                onSpeak:
-                                    _canSpeak &&
-                                        message.id != 'welcome' &&
-                                        message.role != ChatMessageRole.user
-                                    ? () => _toggleSpeak(message)
-                                    : null,
-                              ),
-                            );
-                          },
+                  : _scroll.wrap(
+                      ListView.builder(
+                        controller: _scroll.controller,
+                        padding: const EdgeInsets.fromLTRB(
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.md,
+                          AppSpacing.lg,
                         ),
+                        itemCount:
+                            state.messages.length + (state.isSending ? 1 : 0),
+                        itemBuilder: (context, index) {
+                          if (index == state.messages.length) {
+                            return const ChatbotTypingIndicator();
+                          }
+                          final message = state.messages[index];
+                          return Padding(
+                            key: index == state.messages.length - 1
+                                ? _scroll.latestKey
+                                : null,
+                            padding: const EdgeInsets.only(
+                              bottom: AppSpacing.sm,
+                            ),
+                            child: ChatbotMessageBubble(
+                              message: message,
+                              disabled: !state.canSend,
+                              isLatest:
+                                  index == state.messages.length - 1 &&
+                                  !state.isSending,
+                              onAction: _sendAction,
+                              onRate: _rate,
+                              speaking: _speakingId == message.id,
+                              onSpeak:
+                                  _canSpeak &&
+                                      message.id != 'welcome' &&
+                                      message.role != ChatMessageRole.user
+                                  ? () => _toggleSpeak(message)
+                                  : null,
+                            ),
+                          );
+                        },
                       ),
                     ),
             ),
@@ -540,65 +531,18 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     }
   }
 
-  /// Có tin mới thì cuộn theo, trừ khi người dùng đang đọc tin cũ (giống web).
   void _scrollToLatest() {
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (!mounted || !_scrollController.hasClients) return;
+      if (!mounted) return;
       final state = ref.read(chatbotControllerProvider);
       if (state.isHome) return;
       final last = state.messages.last;
-      if (last.role == ChatMessageRole.user) _following = true;
-      if (!_following) return;
-      final target = _latestMessageKey.currentContext;
-      // Trả lời dài (danh sách thẻ): đưa đầu câu trả lời lên để người dùng
-      // đọc từ đầu thay vì bị cuốn xuống cuối danh sách.
-      if (!state.isSending &&
-          last.role != ChatMessageRole.user &&
-          last.results.isNotEmpty &&
-          target != null) {
-        _atBottom = false;
-        unawaited(
-          Scrollable.ensureVisible(
-            target,
-            duration: const Duration(milliseconds: 220),
-            curve: Curves.easeOut,
-            alignment: 0,
-          ),
-        );
-        return;
-      }
-      _atBottom = true;
-      unawaited(
-        _scrollController.animateTo(
-          _scrollController.position.maxScrollExtent,
-          duration: const Duration(milliseconds: 220),
-          curve: Curves.easeOut,
-        ),
+      final fromUser = last.role == ChatMessageRole.user;
+      _scroll.toLatest(
+        fromUser: fromUser,
+        showTop: !fromUser && !state.isSending && last.results.isNotEmpty,
       );
     });
-  }
-
-  /// Người dùng tự kéo: lên trên là muốn đọc tin cũ, về đáy là theo tin mới trở lại.
-  bool _onUserScroll(UserScrollNotification notification) {
-    if (notification.direction == ScrollDirection.forward) {
-      _following = false;
-      _atBottom = false;
-    } else if (notification.metrics.extentAfter < 64) {
-      _following = true;
-      _atBottom = true;
-    }
-    return false;
-  }
-
-  /// Bàn phím mở hoặc đóng, tin vừa dựng xong làm chiều cao đổi: đang ở cuối thì giữ nguyên ở cuối.
-  bool _onMetricsChanged(ScrollMetricsNotification notification) {
-    if (_atBottom && notification.metrics.extentAfter > 0) {
-      WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (!mounted || !_atBottom || !_scrollController.hasClients) return;
-        _scrollController.jumpTo(_scrollController.position.maxScrollExtent);
-      });
-    }
-    return false;
   }
 }
 
