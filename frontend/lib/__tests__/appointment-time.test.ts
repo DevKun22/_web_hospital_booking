@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { appointmentStart, cancelState, isUpcomingAppointment, rescheduleState } from "@/lib/appointment-time";
+import { appointmentStatusDisplay } from "@/lib/patient-status";
+import { appointmentStart, cancelState, isOverdueAppointment, isUpcomingAppointment, rescheduleState } from "@/lib/appointment-time";
 
 const item = { appointmentDate: "2026-12-10T00:00:00.000Z", startTime: "08:00", endTime: "08:30", status: "CONFIRMED" };
 
@@ -9,11 +10,14 @@ describe("giờ khám theo múi giờ Việt Nam", () => {
     assert.equal(appointmentStart(item).toISOString(), "2026-12-10T01:00:00.000Z");
   });
 
-  it("sắp tới đến hết khung giờ, lượt đã tiếp nhận đến hết ngày", () => {
-    assert.equal(isUpcomingAppointment(item, new Date("2026-12-10T01:15:00Z")), true);
-    assert.equal(isUpcomingAppointment(item, new Date("2026-12-10T01:31:00Z")), false);
-    assert.equal(isUpcomingAppointment({ ...item, status: "IN_PROGRESS" }, new Date("2026-12-10T10:00:00Z")), true);
-    assert.equal(isUpcomingAppointment({ ...item, status: "CHECKED_IN" }, new Date("2026-12-10T17:30:00Z")), false);
+  it("sắp tới đến đúng mốc máy chủ gửi, sau đó là quá giờ chưa ghi nhận", () => {
+    const lasting = { ...item, activeUntil: "2026-12-10T01:30:00.000Z" };
+    assert.equal(isUpcomingAppointment(lasting, new Date("2026-12-10T01:29:00Z")), true);
+    assert.equal(isUpcomingAppointment(lasting, new Date("2026-12-10T01:30:00Z")), false);
+    assert.equal(isOverdueAppointment(lasting, new Date("2026-12-10T01:30:00Z")), true);
+    assert.equal(isOverdueAppointment({ ...lasting, status: "COMPLETED", activeUntil: null }, new Date("2027-01-01T00:00:00Z")), false);
+    assert.equal(appointmentStatusDisplay("CONFIRMED", true).label, "Chưa ghi nhận đến khám");
+    assert.equal(appointmentStatusDisplay("CHECKED_IN", true).label, "Đã đến, chưa ghi nhận khám xong");
     assert.equal(isUpcomingAppointment({ ...item, status: "COMPLETED" }, new Date("2026-12-01T00:00:00Z")), false);
     // Bản ghi cũ của lịch đã đổi không còn hiệu lực dù ngày cũ chưa tới.
     assert.equal(isUpcomingAppointment({ ...item, status: "RESCHEDULED" }, new Date("2026-12-01T00:00:00Z")), false);

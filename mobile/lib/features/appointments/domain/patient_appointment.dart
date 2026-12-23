@@ -117,6 +117,7 @@ class PatientAppointment {
     this.completedAt,
     this.createdAt,
     this.dependentProfileId,
+    this.activeUntil,
     this.cancelDeadline,
     this.rescheduleRemaining,
     this.rescheduleDeadline,
@@ -163,6 +164,7 @@ class PatientAppointment {
       cancelledReason: jsonNullableString(json['cancelledReason']),
       completedAt: jsonDateTime(json['completedAt']),
       createdAt: jsonDateTime(json['createdAt']),
+      activeUntil: jsonDateTime(json['activeUntil']),
       cancelDeadline: jsonDateTime(json['cancelDeadline']),
       rescheduleRemaining: json['reschedule'] is Map
           ? jsonInt(jsonMap(json['reschedule'])['remaining'])
@@ -200,6 +202,9 @@ class PatientAppointment {
   final DateTime? completedAt;
   final DateTime? createdAt;
 
+  /// Mốc cuối lịch còn được coi là "sắp tới", do máy chủ tính; null khi lịch đã đóng.
+  final DateTime? activeUntil;
+
   /// Mốc cuối để tự hủy do máy chủ tính theo chính sách khóa hủy; null khi máy chủ cũ chưa trả.
   final DateTime? cancelDeadline;
 
@@ -234,23 +239,33 @@ class PatientAppointment {
     return scheduledStart != null && scheduledStart.isAfter(now);
   }
 
-  bool get isHistory {
-    if (status.isHistory) return true;
-    if (status == PatientAppointmentStatus.checkedIn ||
-        status == PatientAppointmentStatus.inProgress) {
-      // Đang khám có thể kéo dài quá khung giờ trong ngày, nhưng một lượt "đã
-      // check-in" của ngày hôm trước mà chưa ai đóng thì là lịch cũ.
-      final date = DateTime.tryParse(appointmentDate);
-      if (date == null) return false;
-      return DateTime.utc(
-        date.year,
-        date.month,
-        date.day,
-      ).isBefore(vietnamToday());
-    }
-    final scheduledEnd = this.scheduledEnd;
-    return scheduledEnd != null && scheduledEnd.isBefore(DateTime.now());
+  /// Quá giờ mà chưa được ghi nhận. Mốc [activeUntil] do máy chủ tính một lần cho web, app và Kun;
+  /// ở đây chỉ so với giờ hiện tại.
+  bool isOverdueAt(DateTime now) {
+    final until = activeUntil;
+    return !status.isHistory && until != null && !now.isBefore(until);
   }
+
+  bool get isOverdue => isOverdueAt(DateTime.now());
+
+  bool isHistoryAt(DateTime now) => status.isHistory || isOverdueAt(now);
+
+  bool get isHistory => isHistoryAt(DateTime.now());
+
+  bool get _hasArrived =>
+      status == PatientAppointmentStatus.checkedIn ||
+      status == PatientAppointmentStatus.inProgress;
+
+  /// Nhãn trạng thái để hiển thị: lịch quá giờ nói đúng tình trạng thay vì "Đã xác nhận".
+  String get statusLabel => !isOverdue
+      ? status.label
+      : _hasArrived
+      ? 'Đã đến, chưa ghi nhận khám xong'
+      : 'Chưa ghi nhận đến khám';
+
+  String get statusGuidance => isOverdue
+      ? 'Lịch đã qua giờ khám. Nếu bạn đã đến khám, vui lòng liên hệ cơ sở khám để được ghi nhận.'
+      : status.guidance;
 
   DateTime? get scheduledStart => _scheduledDateTime(startTime);
 

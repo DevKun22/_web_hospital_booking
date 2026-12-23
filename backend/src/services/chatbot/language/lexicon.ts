@@ -27,6 +27,8 @@ export type SubjectDef = {
 };
 
 const CANCELLED: StatusDef = { label: "Đã hủy", tone: "CANCELLED", phrases: ["đã hủy", "bị hủy"] };
+/** "Lịch đã qua" là mọi lịch không còn chờ khám, cùng nghĩa với tab "Đã qua" trên web và app. */
+const PAST = ["đã qua", "đã qua ngày"];
 
 export const SUBJECTS = {
   APPOINTMENT: {
@@ -36,8 +38,10 @@ export const SUBJECTS = {
     phrases: ["lịch hẹn", "lịch khám", "cuộc hẹn", "lịch đã đặt"],
     statuses: {
       UPCOMING: { label: "Sắp tới", tone: "UPCOMING", phrases: ["sắp tới", "sắp đến", "chưa khám", "chờ khám"] },
-      MISSED: { label: "Đã qua ngày hẹn", phrases: ["đã qua", "đã qua ngày", "lỡ hẹn", "vắng mặt"] },
-      DONE: { label: "Đã khám", tone: "DONE", phrases: ["đã khám", "hoàn thành", "đã hoàn thành", "khám xong"] },
+      OVERDUE: { label: "Chưa ghi nhận đến khám", phrases: [...PAST, "quá hạn", "quá giờ", "lỡ hẹn"] },
+      UNCLOSED: { label: "Đã đến, chưa ghi nhận khám xong", phrases: PAST },
+      NO_SHOW: { label: "Không đến khám", phrases: [...PAST, "lỡ hẹn", "vắng mặt"] },
+      DONE: { label: "Đã khám", tone: "DONE", phrases: [...PAST, "đã khám", "hoàn thành", "đã hoàn thành", "khám xong"] },
       MOVED: { label: "Đã dời lịch", phrases: ["đã dời"] },
       CANCELLED,
     },

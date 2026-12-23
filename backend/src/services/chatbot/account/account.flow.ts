@@ -4,7 +4,7 @@ import { getVietnamNowParts } from "../../../utils/time.js";
 import { formatDateLabel } from "../flows/booking.builders.js";
 import type { AIChatbotOutput, ChatbotActor, ChatbotResultGroup, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
 import { subjectOf, type SubjectKey } from "../language/lexicon.js";
-import { appointmentGroupOf } from "../language/appointment.mention.js";
+import { appointmentGroupOf } from "../../../utils/appointmentValidity.js";
 import type { Understanding } from "../language/understand.js";
 import { screenAction } from "../flows/system.replies.js";
 import { periodRange, statusesOf, type AccountPeriod, type AccountTopic } from "./account.topics.js";
@@ -83,10 +83,9 @@ const notificationRows = async (patientId: string): Promise<Row[]> => {
 
 const appointmentRows = async (patientId: string): Promise<Row[]> => {
   const { items } = await PatientPortalService.listAppointments(patientId, { page: 1, limit: FETCH_LIMIT });
-  const today = getVietnamNowParts().date;
   const rows = items.map((item) => {
     const day = item.appointmentDate.toISOString().slice(0, 10);
-    const status = appointmentGroupOf(item.status, day, today);
+    const status = appointmentGroupOf(item);
     return {
       id: item.id,
       kind: "appointment" as const,
@@ -158,7 +157,9 @@ const section = (topic: Exclude<AccountTopic, "TODO">, all: Row[], filter: Filte
     .filter((row) => !filter.relative || row.relative)
     .filter((row) => !filter.period || (row.day >= filter.period.from && row.day <= filter.period.to))
     .filter((row) => !wanted.length || wanted.some(([key]) => key === row.status));
-  const name = `${def.title.toLowerCase()}${wanted.length ? ` ${wanted.map(([, item]) => item.label.toLowerCase()).join(", ")}` : ""}${scope ? ` ${scope}` : ""}`;
+  // Hỏi rộng ("lịch đã qua") thì chỉ nêu tên những nhóm thật sự có.
+  const named = rows.length ? wanted.filter(([key]) => rows.some((row) => row.status === key)) : wanted;
+  const name = `${def.title.toLowerCase()}${named.length ? ` ${named.map(([, item]) => item.label.toLowerCase()).join(", ")}` : ""}${scope ? ` ${scope}` : ""}`;
   if (!rows.length) {
     // Lọc không ra nhưng tài khoản có dữ liệu: luôn cho thấy những gì đang có, để câu nghe nhầm không che mất khoản thật.
     if (all.length && (wanted.length || scope)) return { line: `Quý khách không có ${name}. Hiện tài khoản có ${countOf(all)} ${def.title.toLowerCase()}:`, groups: groupsOf(topic, all) };

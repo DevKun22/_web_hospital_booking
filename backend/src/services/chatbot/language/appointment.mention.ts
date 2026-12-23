@@ -1,20 +1,9 @@
-import type { AppointmentStatus } from "../../../../generated/prisma/enums.js";
 import { parseVietnameseDateTime } from "../nlu/datetime.parser.js";
 import { foldVietnamese } from "../rules/text-normalizer.js";
 
-// Một nơi duy nhất trả lời hai câu hỏi về lịch hẹn: lịch này đang ở nhóm nào, và người dùng đang nhắc tới lịch nào.
+// Một nơi duy nhất trả lời câu hỏi: người dùng đang nhắc tới lịch hẹn nào (nhóm của lịch nằm ở utils/appointmentValidity).
 // Lịch chỉ được coi là "đã nhắc" khi điều người dùng nói khớp với dữ liệu thật của lịch đó; phần không hiểu thì báo `unclear`
 // để nơi gọi hỏi lại, không lấy đại lịch còn lại.
-
-export type AppointmentGroup = "UPCOMING" | "MISSED" | "DONE" | "MOVED" | "CANCELLED";
-
-export const appointmentGroupOf = (status: AppointmentStatus, day: string, today: string): AppointmentGroup => {
-  if (status === "COMPLETED") return "DONE";
-  if (status === "RESCHEDULED") return "MOVED";
-  if (status === "NO_SHOW") return "MISSED";
-  if (status.startsWith("CANCELLED")) return "CANCELLED";
-  return day >= today ? "UPCOMING" : "MISSED";
-};
 
 type Appointment = {
   bookingCode: string;

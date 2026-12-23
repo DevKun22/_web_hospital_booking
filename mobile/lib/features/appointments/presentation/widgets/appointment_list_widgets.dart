@@ -176,7 +176,7 @@ class AppointmentRow extends StatelessWidget {
   final PatientAppointment appointment;
   final VoidCallback onTap;
 
-  Color _accent(AppColors colors) => switch (appointment.status.tone) {
+  Color _accent(AppColors colors) => switch (appointment.statusTone) {
     AppStatusTone.success => colors.success,
     AppStatusTone.warning => colors.warning,
     AppStatusTone.danger => colors.danger,
@@ -213,7 +213,7 @@ class AppointmentRow extends StatelessWidget {
           child: Semantics(
             button: true,
             label:
-                '${appointment.status.label}, ${appointment.doctorName}, ${formatDateVi(appointment.appointmentDate)}',
+                '${appointment.statusLabel}, ${appointment.doctorName}, ${formatDateVi(appointment.appointmentDate)}',
             child: ExcludeSemantics(
               child: Material(
                 color: colors.surface,
@@ -247,8 +247,8 @@ class AppointmentRow extends StatelessWidget {
                             const SizedBox(width: AppSpacing.xs),
                             Flexible(
                               child: AppStatusBadge(
-                                label: appointment.status.label,
-                                tone: appointment.status.tone,
+                                label: appointment.statusLabel,
+                                tone: appointment.statusTone,
                               ),
                             ),
                           ],

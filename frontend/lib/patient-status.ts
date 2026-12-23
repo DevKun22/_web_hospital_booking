@@ -43,11 +43,15 @@ export const APPOINTMENT_PROGRESS = ["PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN
 
 // "Đã đổi lịch" là bản ghi cũ đã được thay bằng lịch mới nên không còn hiệu lực (máy chủ cũng không cho hủy).
 export const ACTIVE_APPOINTMENT_STATUSES = new Set(["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"]);
-export const CANCELLED_APPOINTMENT_STATUSES = new Set(["CANCELLED_BY_PATIENT", "CANCELLED_BY_DOCTOR", "CANCELLED_BY_ADMIN", "NO_SHOW", "RESCHEDULED"]);
+export const CANCELLED_APPOINTMENT_STATUSES = new Set(["CANCELLED_BY_PATIENT", "CANCELLED_BY_DOCTOR", "CANCELLED_BY_ADMIN", "RESCHEDULED"]);
 export const CANCELLABLE_APPOINTMENT_STATUSES = new Set(["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED"]);
 
-export const appointmentStatusDisplay = (status: string): StatusDisplay =>
-  APPOINTMENT_STATUS[status] || { label: status, style: NEUTRAL };
+/** Lịch quá giờ mà chưa được ghi nhận: nói đúng tình trạng thay vì "Đã xác nhận". */
+export const overdueStatusLabel = (status: string) =>
+  status === "CHECKED_IN" || status === "IN_PROGRESS" ? "Đã đến, chưa ghi nhận khám xong" : "Chưa ghi nhận đến khám";
+
+export const appointmentStatusDisplay = (status: string, overdue = false): StatusDisplay =>
+  overdue ? { label: overdueStatusLabel(status), style: AMBER } : APPOINTMENT_STATUS[status] || { label: status, style: NEUTRAL };
 
 export const INVOICE_STATUS: Record<string, StatusDisplay> = {
   UNPAID: { label: "Chờ thanh toán", style: AMBER },

@@ -423,8 +423,11 @@
       "name": "Nhắc đúng một lịch, lịch đã qua",
       "needsAI": true,
       "cases": [
-        { "message": "lịch hẹn đã qua", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["MISSED"] },
-        { "message": "lịch hẹn lỡ hẹn", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["MISSED"] },
+        { "message": "lịch hẹn đã qua", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["OVERDUE", "UNCLOSED", "NO_SHOW", "DONE"] },
+        { "message": "lịch hẹn lỡ hẹn", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["OVERDUE", "NO_SHOW"] },
+        { "message": "lịch khám đã qua ngày", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["OVERDUE", "UNCLOSED", "NO_SHOW", "DONE"] },
+        { "message": "lịch hẹn quá hạn", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["OVERDUE"] },
+        { "message": "lịch hẹn vắng mặt", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["NO_SHOW"] },
         { "message": "lịch hẹn đã dời", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["MOVED"] },
         { "message": "lich hen da doi", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["MOVED"] },
         { "message": "Hủy lịch 21 đi", "operation": "CANCEL_APPOINTMENT" },

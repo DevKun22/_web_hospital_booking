@@ -34,3 +34,10 @@ extension PatientAppointmentStatusVisuals on PatientAppointmentStatus {
     PatientAppointmentStatus.unknown => Icons.info_outline,
   };
 }
+
+extension PatientAppointmentVisuals on PatientAppointment {
+  AppStatusTone get statusTone =>
+      isOverdue ? AppStatusTone.warning : status.tone;
+
+  IconData get statusIcon => isOverdue ? Icons.history_outlined : status.icon;
+}

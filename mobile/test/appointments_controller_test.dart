@@ -21,7 +21,9 @@ PatientAppointment _appointment(
   String id, {
   PatientAppointmentStatus status = PatientAppointmentStatus.confirmed,
   String appointmentDate = '2030-01-02',
+  DateTime? activeUntil,
 }) => PatientAppointment(
+  activeUntil: activeUntil,
   id: id,
   bookingCode: 'HB-$id',
   appointmentDate: appointmentDate,
@@ -81,33 +83,33 @@ class _DelayedAppointmentsRepository extends AppointmentsRepository {
 }
 
 void main() {
-  test('classifies stale active statuses by their scheduled time', () {
+  test('quá mốc máy chủ gửi thì là lịch quá giờ, không còn "Đã xác nhận"', () {
+    final until = DateTime.utc(2030, 1, 2, 2, 30);
+    final open = _appointment('open', activeUntil: until);
     expect(
-      _appointment('past', appointmentDate: '2020-01-02').isHistory,
-      isTrue,
-    );
-    expect(_appointment('future').isHistory, isFalse);
-    final today = DateTime.now().toUtc().add(const Duration(hours: 7));
-    final todayText =
-        '${today.year.toString().padLeft(4, '0')}-${today.month.toString().padLeft(2, '0')}-${today.day.toString().padLeft(2, '0')}';
-    expect(
-      _appointment(
-        'ongoing',
-        status: PatientAppointmentStatus.inProgress,
-        appointmentDate: todayText,
-      ).isHistory,
+      open.isHistoryAt(until.subtract(const Duration(minutes: 1))),
       isFalse,
-      reason: 'A visit in progress today stays actionable even after its slot.',
     );
+    expect(open.isHistoryAt(until), isTrue);
+
+    final past = DateTime.utc(2020);
+    final missed = _appointment('missed', activeUntil: past);
+    expect(missed.isHistory, isTrue);
+    expect(missed.statusLabel, 'Chưa ghi nhận đến khám');
     expect(
       _appointment(
-        'stale-check-in',
+        'arrived',
         status: PatientAppointmentStatus.checkedIn,
-        appointmentDate: '2020-01-02',
-      ).isHistory,
-      isTrue,
-      reason: 'A check-in from a previous day that nobody closed is history.',
+        activeUntil: past,
+      ).statusLabel,
+      'Đã đến, chưa ghi nhận khám xong',
     );
+    final done = _appointment(
+      'done',
+      status: PatientAppointmentStatus.completed,
+    );
+    expect(done.isHistory, isTrue);
+    expect(done.isOverdue, isFalse);
   });
 
   test('only allows cancellation before a cancellable appointment starts', () {

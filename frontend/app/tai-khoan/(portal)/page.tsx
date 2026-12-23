@@ -11,7 +11,6 @@ import { PORTAL_GROUPS } from "@/features/portal/nav";
 import { formatMoney, formatShortDate } from "@/lib/format";
 import { usePatientAuth } from "@/lib/patient-auth";
 import type { PatientAppointment, PatientMedicalRecord } from "@/lib/patient-portal-types";
-import { ACTIVE_APPOINTMENT_STATUSES } from "@/lib/patient-status";
 import { useRouter } from "next/navigation";
 
 const RECENT_RESULT_DAYS = 14;
@@ -53,7 +52,7 @@ export default function PatientPortalPage() {
   const [upcoming, ...laterUpcoming] = findUpcoming(data.appointments.items);
   const unpaid = data.invoices.items.find((item) => item.status === "UNPAID" || item.supplementDue);
   const recentResult = findRecentResult(data.medicalRecords.items);
-  const history = data.appointments.items.filter((item) => !ACTIVE_APPOINTMENT_STATUSES.has(item.status)).slice(0, 3);
+  const history = data.appointments.items.filter((item) => !isUpcomingAppointment(item)).slice(0, 3);
   const refundTotal = refunds.reduce((sum, item) => sum + (item.refundPending ?? 0), 0);
   const todo = [
     refundTotal > 0 && { key: "refund", href: refunds.length > 1 ? "/tai-khoan/hoa-don" : `/tai-khoan/hoa-don/${refunds[0].id}`, icon: ReceiptText, title: "Bạn được hoàn tiền thuốc", note: "Đến quầy thu ngân và đọc mã hóa đơn để nhận", trailing: formatMoney(refundTotal), warn: false },
@@ -129,7 +128,7 @@ export default function PatientPortalPage() {
               <div className="min-w-0 flex-1">
                 <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-1">
                   <p className="min-w-0 font-bold"><PersonName item={upcoming} /></p>
-                  <StatusChip status={upcoming.status} />
+                  <StatusChip item={upcoming} />
                 </div>
                 <p className="mt-1 text-lg font-bold tabular-nums">{timeRange(upcoming)}, {formatShortDate(upcoming.appointmentDate)}</p>
                 <p className="font-medium">{doctorLine(upcoming)}</p>
@@ -180,7 +179,7 @@ export default function PatientPortalPage() {
                     <span className="block truncate text-sm font-semibold">{item.patientName} · {doctorLine(item)}</span>
                     <span className="block text-xs text-[var(--public-muted)]">{formatShortDate(item.appointmentDate)} · {item.department.name}</span>
                   </span>
-                  <StatusChip status={item.status} />
+                  <StatusChip item={item} />
                 </Link>
               </li>
             ))}

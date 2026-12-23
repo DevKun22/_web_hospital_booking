@@ -1,4 +1,3 @@
-import { getVietnamDateInput } from "@/lib/date";
 import { ACTIVE_APPOINTMENT_STATUSES, CANCELLABLE_APPOINTMENT_STATUSES } from "@/lib/patient-status";
 
 // Giờ khám luôn là giờ Việt Nam, kể cả khi trình duyệt đặt múi giờ khác. Cùng luật với ứng dụng Android.
@@ -9,12 +8,15 @@ const at = (date: string, time: string) => new Date(`${date.slice(0, 10)}T${time
 export const appointmentStart = (item: Timed) => at(item.appointmentDate, item.startTime);
 export const appointmentEnd = (item: Timed) => at(item.appointmentDate, item.endTime || item.startTime);
 
-/** Lịch còn hiệu lực và chưa qua. Lượt đã tiếp nhận hoặc đang khám giữ ở "sắp tới" đến hết ngày khám dù quá khung giờ. */
-export function isUpcomingAppointment(item: Timed, now = new Date()) {
-  if (!ACTIVE_APPOINTMENT_STATUSES.has(item.status)) return false;
-  if (item.status === "CHECKED_IN" || item.status === "IN_PROGRESS") return item.appointmentDate.slice(0, 10) >= getVietnamDateInput(now);
-  return appointmentEnd(item) >= now;
-}
+type Lasting = { status: string; activeUntil?: string | null };
+
+/** Quá giờ mà chưa được ghi nhận. Mốc `activeUntil` do máy chủ tính một lần cho web, app và Kun; ở đây chỉ so với giờ hiện tại. */
+export const isOverdueAppointment = (item: Lasting, now = new Date()) =>
+  ACTIVE_APPOINTMENT_STATUSES.has(item.status) && Boolean(item.activeUntil) && now >= new Date(item.activeUntil!);
+
+/** Lịch còn chờ khám. */
+export const isUpcomingAppointment = (item: Lasting, now = new Date()) =>
+  ACTIVE_APPOINTMENT_STATUSES.has(item.status) && !isOverdueAppointment(item, now);
 
 /** Trạng thái tự đổi giờ theo dữ liệu máy chủ: còn đổi được, hết hạn, hết lượt, hoặc không áp dụng. */
 export function rescheduleState(item: { reschedule?: { remaining: number; deadline: string } | null }, now = new Date()): "open" | "expired" | "used" | "none" {

@@ -68,12 +68,8 @@ PatientAppointment? selectNextActionableAppointment(
   final actionable =
       items
           .where((item) {
-            if (item.status.isHistory ||
-                item.status == PatientAppointmentStatus.pendingOtp) {
-              return false;
-            }
-            final end = item.scheduledEnd;
-            return end == null || !end.isBefore(reference);
+            return !item.isHistoryAt(reference) &&
+                item.status != PatientAppointmentStatus.pendingOtp;
           })
           .toList(growable: false)
         ..sort((left, right) {
