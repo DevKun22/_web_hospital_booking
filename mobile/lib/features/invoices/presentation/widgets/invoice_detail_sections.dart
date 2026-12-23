@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
@@ -210,15 +211,34 @@ class InvoiceSupplementSection extends StatelessWidget {
     final strong = theme.textTheme.titleMedium?.copyWith(
       fontWeight: AppFontWeight.strong,
     );
+    // Khoản chưa trả được đóng viền để không lẫn với hóa đơn chính đã thanh toán.
+    final warning = context.colors.zone(AppZone.warning);
     return Card(
       margin: EdgeInsets.zero,
+      color: supplement.isUnpaid ? warning.background : null,
+      shape: supplement.isUnpaid
+          ? RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(AppRadius.card),
+              side: BorderSide(color: warning.foreground, width: 2),
+            )
+          : null,
       child: Padding(
         padding: const EdgeInsets.all(AppSpacing.md),
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Text('Tiền thuốc bổ sung', style: strong),
-            Text(supplement.supplementCode, style: theme.textTheme.bodySmall),
+            Text(
+              supplement.isUnpaid
+                  ? 'Cần trả thêm tại quầy'
+                  : 'Tiền thuốc bổ sung',
+              style: strong,
+            ),
+            Text(
+              supplement.isUnpaid
+                  ? 'Tiền thuốc bổ sung ${supplement.supplementCode}'
+                  : supplement.supplementCode,
+              style: theme.textTheme.bodySmall,
+            ),
             const SizedBox(height: AppSpacing.sm),
             for (final item in supplement.items)
               InvoiceTextRow(

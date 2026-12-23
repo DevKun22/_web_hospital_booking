@@ -36,6 +36,34 @@ export default function InvoiceDetailPage() {
     appointment.appointmentDate ? formatShortDate(appointment.appointmentDate) : null,
   ].filter(Boolean).join(" · ");
 
+  const renderSupplement = (supplement: NonNullable<typeof invoice.supplements>[number]) => (
+            <div key={supplement.id} className={`rounded-lg p-4 ${supplement.status === "UNPAID" ? "border-2 border-[var(--public-warning)] bg-[var(--public-warning-soft)]" : "mt-4 border border-[var(--public-border)]"}`}>
+              <div className="flex flex-wrap items-center justify-between gap-2">
+                <h3 className="text-sm font-bold">{supplement.status === "UNPAID" ? "Cần trả thêm tại quầy · " : ""}Tiền thuốc bổ sung {supplement.supplementCode}</h3>
+                <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${invoiceStatusDisplay(supplement.status).style}`}>{supplement.status === "UNPAID" ? "Trả tại quầy" : invoiceStatusDisplay(supplement.status).label}</span>
+              </div>
+              <ul className="mt-2 divide-y divide-[var(--public-divider)]">
+                {supplement.items.map((item) => (
+                  <li key={item.id} className="flex items-start justify-between gap-4 py-2 text-sm">
+                    <span className="min-w-0">
+                      <span className="block font-semibold">{item.description}</span>
+                      <span className="block text-xs text-[var(--public-muted)]">Đơn giá {formatMoney(item.unitPrice)} × {item.quantity}</span>
+                    </span>
+                    <span className="shrink-0 font-semibold tabular-nums">{formatMoney(item.amount)}</span>
+                  </li>
+                ))}
+              </ul>
+              <p className="mt-2 flex justify-between gap-3 border-t border-[var(--public-divider)] pt-2 text-sm font-bold">
+                <span>{supplement.status === "UNPAID" ? "Cần trả tại quầy" : "Đã thu"}</span>
+                <span className="tabular-nums">{formatMoney(supplement.amount)}</span>
+              </p>
+              {supplement.status === "UNPAID" ? (
+                <p className="mt-2 text-sm text-[var(--public-muted)]">Khoản này chưa thanh toán. Nếu lấy thuốc, bạn trả tại quầy. Nếu không lấy, bạn bấm nút bên dưới để bỏ khoản này.</p>
+              ) : null}
+              {supplement.status === "UNPAID" && invoice.status === "PAID" ? <DeclineSupplement invoiceId={id} supplementId={supplement.id} amount={supplement.amount} /> : null}
+            </div>
+  );
+
   return (
     <div className="space-y-5">
       <Link href="/tai-khoan/hoa-don" className="inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--public-text-soft)] hover:text-[var(--public-primary)]">
@@ -49,6 +77,8 @@ export default function InvoiceDetailPage() {
         </div>
         <span className={`inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${status.style}`}>{status.label}</span>
       </header>
+
+      {invoice.supplements?.filter((supplement) => supplement.status === "UNPAID").map(renderSupplement)}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
         <section className="rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5">
@@ -87,33 +117,7 @@ export default function InvoiceDetailPage() {
             </div>
           ) : null}
 
-          {invoice.supplements?.map((supplement) => (
-            <div key={supplement.id} className="mt-4 rounded-lg border border-[var(--public-border)] p-4">
-              <div className="flex flex-wrap items-center justify-between gap-2">
-                <h3 className="text-sm font-bold">Tiền thuốc bổ sung {supplement.supplementCode}</h3>
-                <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${invoiceStatusDisplay(supplement.status).style}`}>{supplement.status === "UNPAID" ? "Trả tại quầy" : invoiceStatusDisplay(supplement.status).label}</span>
-              </div>
-              <ul className="mt-2 divide-y divide-[var(--public-divider)]">
-                {supplement.items.map((item) => (
-                  <li key={item.id} className="flex items-start justify-between gap-4 py-2 text-sm">
-                    <span className="min-w-0">
-                      <span className="block font-semibold">{item.description}</span>
-                      <span className="block text-xs text-[var(--public-muted)]">Đơn giá {formatMoney(item.unitPrice)} × {item.quantity}</span>
-                    </span>
-                    <span className="shrink-0 font-semibold tabular-nums">{formatMoney(item.amount)}</span>
-                  </li>
-                ))}
-              </ul>
-              <p className="mt-2 flex justify-between gap-3 border-t border-[var(--public-divider)] pt-2 text-sm font-bold">
-                <span>{supplement.status === "UNPAID" ? "Cần trả tại quầy" : "Đã thu"}</span>
-                <span className="tabular-nums">{formatMoney(supplement.amount)}</span>
-              </p>
-              {supplement.status === "UNPAID" ? (
-                <p className="mt-2 text-sm text-[var(--public-muted)]">Khoản này chưa thanh toán. Nếu lấy thuốc, bạn trả tại quầy. Nếu không lấy, bạn bấm nút bên dưới để bỏ khoản này.</p>
-              ) : null}
-              {supplement.status === "UNPAID" && invoice.status === "PAID" ? <DeclineSupplement invoiceId={id} supplementId={supplement.id} amount={supplement.amount} /> : null}
-            </div>
-          ))}
+          {invoice.supplements?.filter((supplement) => supplement.status !== "UNPAID").map(renderSupplement)}
         </section>
 
         <aside className="h-fit rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5">

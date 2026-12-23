@@ -210,7 +210,7 @@ void main() {
       'home-link-departments',
       'home-link-doctors',
       'home-link-packages',
-      'home-link-kun',
+      'home-link-utilities',
     ]) {
       expect(find.byKey(Key(key)), findsOneWidget, reason: key);
     }
