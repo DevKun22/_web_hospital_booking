@@ -2,7 +2,7 @@ import { prisma } from "../../../config/prisma.js";
 import type { ChatBookingDraft, ChatFocus, ChatOperation, SuggestedAction } from "../chatbot.types.js";
 import ChatbotDraftReducer from "../workflow/draft.reducer.js";
 import type { KnowledgeChunk } from "../rag/rag.types.js";
-import { foldVietnamese } from "../rules/text-normalizer.js";
+import { understand } from "../language/understand.js";
 
 // Gợi ý bước tiếp theo sau một câu trả lời thông tin. Chọn bằng quy tắc từ chính đoạn tri thức đã dùng để trả lời (bác sĩ, chuyên khoa,
 // gói khám, chính sách...), không gọi thêm AI nên không tốn thời gian và không thể bịa: mã bác sĩ, khoa, gói đều đọc từ DB.
@@ -20,16 +20,14 @@ const ask = (label: string, question: string): SuggestedAction => ({ type: "ASK_
 const viewPackages: SuggestedAction = { type: "VIEW_PACKAGES", label: "Xem gói khám", payload: {} };
 
 // Câu hỏi về chính sách đi tới bước kế tiếp hợp lý của chính chủ đề đó, không phải bộ nút chung cho mọi câu chính sách.
-const CANCEL_TOPIC = /\b(huy|hoan|doi lich|doi gio|khoa huy|tre hen|khong den)\b/;
-const PAYMENT_TOPIC = /\b(thanh toan|hoa don|vnpay|chuyen khoan|the ngan hang|phi)\b/;
 
 /** Gợi ý khi nguồn là chính sách: theo chủ đề câu hỏi (hủy/hoàn/đổi lịch, thanh toán), còn lại là bộ mặc định. */
 export const policyActions = (question: string): SuggestedAction[] => {
-  const folded = foldVietnamese(question);
-  if (CANCEL_TOPIC.test(folded)) {
+  const { acts, subjects, statuses } = understand(question);
+  if (acts.includes("CANCEL") || acts.includes("RESCHEDULE") || statuses.some((status) => status.key === "REFUND_PENDING" || status.key === "REFUNDED")) {
     return [ask("Hủy lịch của tôi", "Tôi muốn hủy lịch hẹn của mình"), lookupAppointment, contact];
   }
-  if (PAYMENT_TOPIC.test(folded)) return [viewPackages, startBooking, contact];
+  if (subjects.includes("PAYMENT") || subjects.includes("INVOICE")) return [viewPackages, startBooking, contact];
   return [startBooking, lookupAppointment, contact];
 };
 
@@ -104,7 +102,6 @@ class FollowUpService {
   }
 }
 
-const REFERENCE_WORDS = /\b(nay|do|kia|ay|vua roi|tren)\b/;
 const REFERENCE_MAX_WORDS = 9;
 
 /**
@@ -116,7 +113,7 @@ export const withFocusName = (message: string, focus: ChatFocus | undefined, fol
   const folded = fold(message);
   if (folded.includes(fold(focus.name))) return message;
   if (message.trim().split(/\s+/).length > REFERENCE_MAX_WORDS) return message;
-  if (!REFERENCE_WORDS.test(folded)) return message;
+  if (!understand(message).reference) return message;
   return `${message.trim().replace(/[?!.\s]+$/g, "")} (${focus.name})`;
 };
 

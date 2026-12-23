@@ -1,4 +1,4 @@
-import { ArrowRight, CalendarCheck, ClipboardList, MessageCircleQuestion, Stethoscope, UserRound } from "lucide-react";
+import { ArrowRight, CalendarCheck, ClipboardList, LogIn, MessageCircleQuestion, Stethoscope, UserRound } from "lucide-react";
 import type { ComponentType } from "react";
 import type { ChatbotSuggestedAction } from "@/lib/types";
 
@@ -17,6 +17,7 @@ const ICONS: Record<string, IconType> = {
   START_BOOKING: CalendarCheck,
   CHANGE_DATE: CalendarCheck,
   LOOKUP_APPOINTMENT: CalendarCheck,
+  LOGIN_REQUIRED: LogIn,
 };
 
 const actionIcon = (type: string): IconType => ICONS[type] || ArrowRight;

@@ -1,0 +1,66 @@
+import { decide, understand } from "../services/chatbot/language/understand.js";
+
+// Chấm bộ hiểu câu (chưa dùng AI) theo từng nhóm tình huống; dùng chung cho lệnh đo chỉ số và test tự động.
+
+export type SituationCase = {
+  message: string;
+  operation: string;
+  subjects?: string[];
+  statuses?: string[];
+  period?: string;
+  relative?: boolean;
+  entities?: { departmentName?: string; doctorName?: string; packageName?: string };
+};
+export type Situation = { name: string; needsAI?: boolean; cases: SituationCase[] };
+
+type Reading = { operation: string; subjects: string[]; statuses: string[] };
+
+const INFO = new Set(["ASK_INFORMATION", "ASK_POLICY"]);
+const same = (a: string[], b: string[]) => [...new Set(a)].sort().join() === [...new Set(b)].sort().join();
+/** Xem lịch hẹn và tra cứu tài khoản mục lịch hẹn là cùng một dữ liệu, chỉ khác dạng thẻ. */
+const normalize = (reading: Reading): Reading =>
+  reading.operation === "LOOKUP_APPOINTMENT" ? { ...reading, operation: "LOOKUP_ACCOUNT", subjects: ["APPOINTMENT"] } : reading;
+
+/** Đúng ý định; có nhãn mục, trạng thái, thời gian, người thân thì các phần đó cũng phải đúng. */
+const isCorrect = (item: SituationCase, predicted: Reading, sure: boolean) => {
+  const actual = normalize(predicted);
+  const expected = normalize({ operation: item.operation, subjects: item.subjects ?? [], statuses: item.statuses ?? [] });
+  if (INFO.has(actual.operation) && INFO.has(expected.operation)) return true;
+  if (actual.operation !== expected.operation) return false;
+  // Màn không có trong hệ thống: đúng khi không khẳng định là có.
+  if (expected.operation === "OPEN_SCREEN" && !expected.subjects.length) return !sure;
+  if (!item.subjects) return true;
+  const heard = understand(item.message);
+  return (
+    same(actual.subjects, expected.subjects) &&
+    same(actual.statuses, expected.statuses) &&
+    (item.period ?? null) === heard.period &&
+    Boolean(item.relative) === heard.relative
+  );
+};
+
+export type SituationScore = {
+  name: string;
+  total: number;
+  /** Trả lời ngay không cần AI. */
+  instant: number;
+  instantWrong: number;
+  /** Đúng khi AI không hoạt động. */
+  offline: number;
+  offlineWrong: number;
+  errors: string[];
+};
+
+export const scoreSituation = (situation: Situation): SituationScore => {
+  const score: SituationScore = { name: situation.name, total: situation.cases.length, instant: 0, instantWrong: 0, offline: 0, offlineWrong: 0, errors: [] };
+  for (const item of situation.cases) {
+    const heard = understand(item.message);
+    const decision = decide(heard);
+    if (!decision) continue;
+    const correct = isCorrect(item, { ...decision, statuses: heard.statuses.map((status) => status.key) }, decision.sure);
+    if (decision.sure) score[correct ? "instant" : "instantWrong"] += 1;
+    score[correct ? "offline" : "offlineWrong"] += 1;
+    if (!correct) score.errors.push(`${item.message} → ${decision.operation} ${decision.subjects.join(",")} (đúng: ${item.operation} ${(item.subjects ?? []).join(",")})`);
+  }
+  return score;
+};

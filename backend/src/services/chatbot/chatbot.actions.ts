@@ -7,6 +7,7 @@ import type {
   SuggestedActionType,
 } from "./chatbot.types.js";
 import { SUGGESTED_ACTION_TYPES } from "./chatbot.types.js";
+import { SCREEN_KEYS, subjectOf } from "./language/lexicon.js";
 
 const allowedActionTypes = new Set<string>(SUGGESTED_ACTION_TYPES);
 
@@ -32,6 +33,7 @@ const defaultActionLabels: Record<SuggestedActionType, string> = {
   START_BOOKING: "Đặt lịch ngay",
   LOOKUP_APPOINTMENT: "Tra cứu lịch hẹn",
   CONTACT_STAFF: "Liên hệ hỗ trợ",
+  OPEN_LIST: "Mở mục này",
   EMERGENCY_ADVICE: "Hướng dẫn khẩn cấp",
   ASK_QUESTION: "Hỏi thêm",
   LOGIN_REQUIRED: "Đăng nhập",
@@ -100,6 +102,7 @@ class ChatbotActionService {
             "",
           getString(payload, "doctorId") || "",
           getString(payload, "timeSlotId") || "",
+          getString(payload, "kind") || "",
           getString(payload, "question") || "",
           getString(payload, "appointmentId") || "",
         ].join(":");
@@ -134,6 +137,8 @@ class ChatbotActionService {
     type: SuggestedActionType,
     payload: Record<string, unknown>,
   ) {
+    if (type === "OPEN_LIST") return SCREEN_KEYS.some((key) => subjectOf(key).screen?.web === getString(payload, "web"));
+
     if (type === "ASK_QUESTION") {
       return Boolean(getString(payload, "question")?.trim());
     }

@@ -10,13 +10,14 @@ import { answerFromSources, numbersAreGrounded } from "../services/chatbot/rag/g
 import { KnowledgeIndex } from "../services/chatbot/rag/retriever.js";
 import type { KnowledgeChunk, KnowledgeSourceType } from "../services/chatbot/rag/rag.types.js";
 import { parseVietnameseDateTime } from "../services/chatbot/nlu/datetime.parser.js";
-import { routeByHeuristics, routeByRules } from "../services/chatbot/router/route.js";
 import { hasEmergencySignal } from "../services/chatbot/rules/emergency-detector.js";
 import { foldVietnamese } from "../services/chatbot/rules/text-normalizer.js";
+import { scoreSituation, type Situation, type SituationCase } from "./evalSituations.js";
 
 // Đánh giá Kun V2 theo test/eval/chatbot-eval.json. CHỈ ĐỌC DB: không ghi, không đồng bộ kho tri thức (không dùng
 // KnowledgeService.retrieve vì nó có thể tự đồng bộ). Phần cần AI chỉ chạy khi có GEMINI_API_KEY và cờ --nlu; thiếu thì ghi "chưa đo".
-//   npm run eval:chatbot -- [--nlu] [--out ../docs/chatbot-eval-result.json]
+//   npm run eval:chatbot -- [--rules] [--nlu] [--out ../docs/chatbot-eval-result.json]
+// --rules: chỉ đo bộ hiểu câu, ngày giờ, cấp cứu; không cần cơ sở dữ liệu.
 //
 // Định nghĩa chỉ số truy hồi (K = 5):
 //   HitRate@K: tỉ lệ câu hỏi có ÍT NHẤT MỘT đoạn đúng trong K kết quả đầu.
@@ -26,13 +27,11 @@ import { foldVietnamese } from "../services/chatbot/rules/text-normalizer.js";
 
 type Relevant = { type: KnowledgeSourceType; title: string };
 type RetrievalCase = { query: string; relevant: Relevant[] };
-type IntentCase = { message: string; operation: string; entities?: { departmentName?: string; doctorName?: string; packageName?: string } };
 type MultiTurnCase = { name: string; turns: { message: string; operation: string }[] };
 type GenerationCase = { name: string; question: string; expect: "answer" | "no-answer"; mustMention?: string[] };
 type Dataset = {
   today: string;
-  intents: IntentCase[];
-  intentsHoldout: IntentCase[];
+  situations: Situation[];
   multiTurn: MultiTurnCase[];
   dateTimes: { message: string; expected: Record<string, string> }[];
   retrieval: RetrievalCase[];
@@ -46,6 +45,7 @@ const args = process.argv.slice(2);
 const outIndex = args.indexOf("--out");
 const outFile = outIndex >= 0 ? args[outIndex + 1] : null;
 const live = args.includes("--nlu");
+const rulesOnly = args.includes("--rules");
 const aiReady = isGeminiConfigured();
 const blocked = (reason: string) => ({ status: "chưa đo", reason });
 
@@ -53,28 +53,6 @@ const dataset = JSON.parse(readFileSync(path.resolve(process.cwd(), "test/eval/c
 
 const isRelevant = (chunk: KnowledgeChunk, relevant: Relevant[]) =>
   relevant.some((item) => item.type === chunk.sourceType && foldVietnamese(chunk.title).includes(foldVietnamese(item.title)));
-
-const ruleOperation = (message: string) => {
-  const rule = routeByRules(message);
-  if (rule === "GREETING") return "GREETING";
-  if (rule === "CAPABILITIES") return "ASK_CAPABILITIES";
-  if (rule === "RESET") return "RESET_FLOW";
-  return routeByHeuristics(message);
-};
-
-const evaluateRouter = (cases: IntentCase[]) => {
-  let routed = 0;
-  let correct = 0;
-  const errors: string[] = [];
-  for (const item of cases) {
-    const predicted = ruleOperation(item.message);
-    if (!predicted) continue;
-    routed += 1;
-    if (predicted === item.operation) correct += 1;
-    else errors.push(`${item.message} → ${predicted} (đúng: ${item.operation})`);
-  }
-  return { total: cases.length, routed, correct, precision: routed ? correct / routed : null, coverage: routed / cases.length, errors };
-};
 
 const evaluateDateTimes = () => {
   const errors: string[] = [];
@@ -141,7 +119,7 @@ const evaluateNlu = async (catalog: { departments: string[]; packages: string[];
   if (!live) return blocked("không truyền --nlu");
   if (!aiReady) return blocked("không có GEMINI_API_KEY");
   const latencies: number[] = [];
-  const run = async (cases: IntentCase[]) => {
+  const run = async (cases: SituationCase[]) => {
     let correct = 0;
     let entityChecks = 0;
     let entityCorrect = 0;
@@ -164,8 +142,8 @@ const evaluateNlu = async (catalog: { departments: string[]; packages: string[];
     }
     return { total: cases.length, correct, accuracy: correct / cases.length, entityChecks, entityAccuracy: entityChecks ? entityCorrect / entityChecks : null, errors };
   };
-  const tuning = await run(dataset.intents);
-  const holdout = await run(dataset.intentsHoldout);
+  const situations = [];
+  for (const situation of dataset.situations) situations.push({ name: situation.name, ...(await run(situation.cases)) });
 
   // Hội thoại nhiều lượt: mỗi lượt nhận lịch sử các lượt trước (giống bộ điều phối), chấm ý định của từng lượt.
   let turnTotal = 0;
@@ -188,8 +166,7 @@ const evaluateNlu = async (catalog: { departments: string[]; packages: string[];
   }
   return {
     status: "đã đo",
-    tuning,
-    holdout,
+    situations,
     multiTurn: { total: turnTotal, correct: turnCorrect, accuracy: turnTotal ? turnCorrect / turnTotal : null, errors: turnErrors },
     latencyMs: { calls: latencies.length, p50: percentile(latencies, 50), p95: percentile(latencies, 95) },
   };
@@ -223,7 +200,15 @@ const evaluateGeneration = async (index: KnowledgeIndex) => {
   return { status: "đã đo", passed: results.filter((item) => item.pass).length, total: results.length, results };
 };
 
+const evaluateRules = () => ({ situations: dataset.situations.map(scoreSituation), dateTime: evaluateDateTimes(), emergency: evaluateEmergency() });
+
+const report = (result: object) => {
+  console.log(JSON.stringify(result, null, 2));
+  if (outFile) writeFileSync(path.resolve(process.cwd(), outFile), JSON.stringify(result, null, 2));
+};
+
 const main = async () => {
+  if (rulesOnly) return report({ measuredAt: new Date().toISOString(), ...evaluateRules() });
   // Chỉ đọc đoạn tri thức đã lưu (kể cả vector đã nhúng) và tên danh mục; không đồng bộ, không ghi.
   const [rows, departments, packages, doctors] = await Promise.all([
     prisma.chatKnowledgeChunk.findMany({ select: { id: true, sourceType: true, sourceId: true, title: true, content: true, url: true, embedding: true } }),
@@ -254,15 +239,12 @@ const main = async () => {
     measuredAt: new Date().toISOString(),
     k: K,
     knowledge: { chunks: index.size, embedded: index.embeddedCount },
-    router: { tuning: evaluateRouter(dataset.intents), holdout: evaluateRouter(dataset.intentsHoldout) },
-    dateTime: evaluateDateTimes(),
-    emergency: evaluateEmergency(),
+    ...evaluateRules(),
     retrieval: { tuning: retrieval(dataset.retrieval), holdout: retrieval(dataset.retrievalHoldout) },
     nlu: await evaluateNlu(catalog),
     generation: await evaluateGeneration(index),
   };
-  console.log(JSON.stringify(result, null, 2));
-  if (outFile) writeFileSync(path.resolve(process.cwd(), outFile), JSON.stringify(result, null, 2));
+  report(result);
 };
 
 main()

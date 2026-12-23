@@ -48,6 +48,8 @@ export const SUGGESTED_ACTION_TYPES = [
   "START_BOOKING",
   "LOOKUP_APPOINTMENT",
   "CONTACT_STAFF",
+  // Mở thẳng một màn có trong từ điển (language/lexicon.ts); đường dẫn do máy chủ khai báo, không lấy từ AI.
+  "OPEN_LIST",
   "EMERGENCY_ADVICE",
   "ASK_QUESTION",
   // Tài khoản người khám: đăng nhập để xem lịch của mình; chọn lịch cần hủy; xác nhận hoặc bỏ thao tác đang chờ.
@@ -91,6 +93,7 @@ export const CHAT_OPERATIONS = [
   "GREETING",
   "ASK_CAPABILITIES",
   "RESET_FLOW",
+  "OPEN_SCREEN",
   "ASK_INFORMATION",
   "ASK_POLICY",
   "SEARCH_DEPARTMENT",

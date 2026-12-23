@@ -12,7 +12,7 @@ import ChatbotSettingsService from "./chatbot.settings.js";
 import { appendHistory, openChatSession, saveChatSession, type ChatSessionState, type PendingAction } from "./chatbot.session.js";
 import { createTrace, type ChatbotTrace, type OperationSource } from "./chatbot.trace.js";
 import AccountFlow from "./account/account.flow.js";
-import { asksForRelative, directAccountTopics, matchAccountTopics, matchPeriod, matchStatuses, type AccountTopic } from "./account/account.topics.js";
+import { isAccountTopic, type AccountTopic } from "./account/account.topics.js";
 import AppointmentFlow from "./flows/appointment.flow.js";
 import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
@@ -25,12 +25,15 @@ import {
   greetingOutput,
   resetOutput,
   resumeBookingAction,
+  screenNotFoundOutput,
+  screenOutput,
 } from "./flows/system.replies.js";
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
+import type { SubjectKey } from "./language/lexicon.js";
+import { decide, understand } from "./language/understand.js";
 import { parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import ChatbotEntityResolver from "./retrieval/entity.resolver.js";
-import { routeByRules, routeByHeuristics } from "./router/route.js";
 import { hasEmergencySignal } from "./rules/emergency-detector.js";
 import { maskPersonalData } from "./rules/pii-masker.js";
 import { sanitizeReplyText } from "./rules/reply-sanitizer.js";
@@ -66,6 +69,7 @@ const emptyNLUResult = (): NLUResult => ({
     doctorName: null,
     accountTopics: [],
     accountStatuses: [],
+    screen: null,
     date: null,
     timePeriod: null,
     preferredTime: null,
@@ -160,26 +164,12 @@ class ChatbotService {
     // 3–4. Nút bấm và quy tắc: không tốn AI.
     let operation: ChatOperation | null = operationFromAction(input.action);
     let operationSource: OperationSource | null = operation ? "ACTION" : null;
-    if (!operation) {
-      const rule = routeByRules(input.message);
-      if (rule !== "NEEDS_NLU") {
-        operation = rule === "RESET" ? "RESET_FLOW" : rule === "GREETING" ? "GREETING" : "ASK_CAPABILITIES";
-        operationSource = "RULE";
-      }
-    }
-
-    // Gọi thẳng tên mục trong tài khoản ("hóa đơn", "đơn thuốc chờ cấp"): trả ngay, không gọi AI.
-    const direct = operation || input.action ? [] : directAccountTopics(foldVietnamese(input.message));
-    if (direct.length) {
-      // Chỉ hỏi lịch hẹn, không kèm bộ lọc: giữ thẻ lịch hẹn (có hủy lịch) thay vì danh sách chung.
-      const spoken = foldVietnamese(input.message);
-      const plainAppointments =
-        direct.length === 1 &&
-        direct[0] === "APPOINTMENT" &&
-        !matchStatuses(spoken, direct).length &&
-        !matchPeriod(spoken, getVietnamNowParts().date) &&
-        !asksForRelative(spoken);
-      operation = plainAppointments ? "LOOKUP_APPOINTMENT" : "LOOKUP_ACCOUNT";
+    // Hiểu câu bằng từ điển chung. Chắc thì làm luôn; không chắc thì giữ lại để bổ sung cho AI hoặc thay AI khi AI lỗi.
+    const heard = understand(input.action ? "" : input.message);
+    const rule = decide(heard);
+    const ruleTopics = rule?.subjects.filter(isAccountTopic) ?? [];
+    if (!operation && rule?.sure) {
+      operation = rule.operation;
       operationSource = "RULE";
     }
 
@@ -212,7 +202,7 @@ class ChatbotService {
     if (operation) {
       nlu.operation = operation;
       nlu.confidence = 1;
-      nlu.entities.accountTopics = direct;
+      nlu.entities.accountTopics = ruleTopics;
     } else if (settings.aiEnabled) {
       const nluStartedAt = Date.now();
       try {
@@ -236,15 +226,16 @@ class ChatbotService {
       aiUnavailable = true;
     }
     if (aiUnavailable && !operation) {
-      // AI không dùng được: vài dấu hiệu rõ ràng (hủy/đổi/xem lịch của tôi, mã đặt lịch) vẫn định tuyến đúng bằng quy tắc.
-      const topics = matchAccountTopics(foldVietnamese(input.message));
-      const heuristic = routeByHeuristics(input.message) ?? (topics.length ? "LOOKUP_ACCOUNT" : null);
-      if (heuristic) {
-        nlu.entities.accountTopics = topics;
-        nlu.operation = heuristic;
+      // AI không dùng được: làm theo kết quả hiểu câu bằng từ điển, dù chưa thật chắc.
+      if (rule) {
+        nlu.entities.accountTopics = ruleTopics;
+        nlu.operation = rule.operation;
         nlu.confidence = 0.6;
         operationSource = "HEURISTIC";
       }
+    } else if (operationSource === "NLU" && nlu.operation === "LOOKUP_ACCOUNT" && ruleTopics.length) {
+      // Mục gọi đúng tên trong câu thì tin từ điển hơn AI.
+      nlu.entities.accountTopics = ruleTopics;
     }
     mark("nlu");
     nlu = withDeterministicDateTime(nlu, parsed);
@@ -260,6 +251,9 @@ class ChatbotService {
       nlu.operation = nlu.secondaryOperation as ChatOperation;
     }
     operation = nlu.operation;
+    // Mở màn: ưu tiên mục đọc được chắc chắn, rồi tới mục AI chọn trong danh sách; không có mục nào thì coi như không tìm thấy.
+    const screens: SubjectKey[] = operation !== "OPEN_SCREEN" ? [] : operationSource === "RULE" ? (rule?.subjects ?? []) : nlu.entities.screen ? [nlu.entities.screen] : [];
+    const asksMissingScreen = (operation === "OPEN_SCREEN" && !screens.length) || (operation === "UNKNOWN" && rule?.operation === "OPEN_SCREEN");
     trace.operation = operation;
     trace.operationSource = operationSource;
     trace.secondaryOperation = nlu.secondaryOperation ?? null;
@@ -272,16 +266,17 @@ class ChatbotService {
     if (operation === "GREETING") return finish({ output: greetingOutput(baseDraft, Boolean(actor)), source: "SYSTEM" });
     if (operation === "ASK_CAPABILITIES") return finish({ output: capabilitiesOutput(baseDraft, Boolean(actor)), source: "SYSTEM" });
 
+    if (screens.length) return finish({ output: this.withResume(screenOutput(baseDraft, screens, Boolean(actor)), baseDraft), source: "SYSTEM" });
+
     // Lịch hẹn có kèm trạng thái, thời gian hoặc "của người thân" là câu lọc danh sách, do bộ tra cứu tài khoản trả.
-    const folded = foldVietnamese(input.message);
     const filtersAppointments =
       operation === "LOOKUP_APPOINTMENT" &&
       !input.action &&
       !bookingCode &&
-      Boolean(matchStatuses(folded, ["APPOINTMENT"]).length || matchPeriod(folded, today) || asksForRelative(folded));
+      Boolean(heard.statuses.some((status) => status.subject === "APPOINTMENT") || heard.period || heard.relative);
     if (spec.handler === "ACCOUNT" || (filtersAppointments && actor)) {
       const topics: AccountTopic[] = filtersAppointments ? ["APPOINTMENT"] : input.action ? ["TODO"] : nlu.entities.accountTopics;
-      const result = await AccountFlow.handle({ actor, topics, statuses: nlu.entities.accountStatuses, message: input.message, draft: baseDraft });
+      const result = await AccountFlow.handle({ actor, topics, statuses: nlu.entities.accountStatuses, heard, draft: baseDraft });
       mark("account");
       return finish({ output: result.output, source: "SYSTEM", personal: result.personal });
     }
@@ -319,7 +314,7 @@ class ChatbotService {
 
     // 8c. Thông tin → RAG. UNKNOWN cũng thử kho tri thức trước khi trả lời dự phòng.
     const wantsInfo =
-      operationSource !== "ACTION" && settings.faqEnabled && (spec.handler === "INFO" || spec.handler === "FALLBACK" || isCombinable(operation, nlu.secondaryOperation));
+      operationSource !== "ACTION" && settings.faqEnabled && (spec.handler === "INFO" || spec.handler === "FALLBACK" || asksMissingScreen || isCombinable(operation, nlu.secondaryOperation));
     let infoOutcome: Outcome | null = null;
     let nearby: SuggestedAction[] = [];
     if (wantsInfo) {
@@ -350,6 +345,10 @@ class ChatbotService {
     // 8d. Đặt lịch (cả khi thao tác chính là thông tin nhưng câu còn kèm yêu cầu đặt lịch).
     const bookingOperation: ChatOperation =
       spec.handler === "BOOKING" ? operation : isCombinable(operation, nlu.secondaryOperation) ? (nlu.secondaryOperation as ChatOperation) : operation;
+    // Xin một nút hay trang không có trong hệ thống: nói thẳng, không rẽ sang hỏi triệu chứng.
+    if (asksMissingScreen) {
+      return finish({ output: this.withResume(screenNotFoundOutput(draft, rule?.operation === "OPEN_SCREEN" ? rule.subjects : [], Boolean(actor)), draft), source: "FALLBACK" });
+    }
     const booking = await this.runBooking({ input, draft, nlu: { ...nlu, operation: bookingOperation }, operationSource, aiUnavailable, model: settings.model, trace });
     mark("booking");
 

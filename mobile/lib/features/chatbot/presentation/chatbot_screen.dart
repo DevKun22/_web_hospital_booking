@@ -491,6 +491,12 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
       context.go('/appointments');
       return;
     }
+    // Màn do máy chủ khai báo cho nút "Mở ..."; hồ sơ là một tab nên phải chuyển tab.
+    final declared = action.payload['app']?.toString();
+    if (declared == '/profile') {
+      context.go('/profile');
+      return;
+    }
     final base = switch (kind) {
       'appointment' => '/appointments',
       'invoice' => '/invoices',
@@ -500,6 +506,8 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
       'department' => '/departments',
       'package' => '/packages',
       'doctor' => '/doctors',
+      'article' => '/articles',
+      'dependent' => '/dependents',
       _ => null,
     };
     if (base == null) return;

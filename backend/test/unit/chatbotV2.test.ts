@@ -6,12 +6,13 @@ import { CHAT_OPERATIONS } from "../../src/services/chatbot/chatbot.types.js";
 import { startTimeOfPeriod } from "../../src/services/chatbot/chatbot.context.js";
 import { decideSessionBinding } from "../../src/services/chatbot/chatbot.session.js";
 import { preferredTimeReply } from "../../src/services/chatbot/flows/booking.builders.js";
-import { emergencyOutput, resumeBookingAction } from "../../src/services/chatbot/flows/system.replies.js";
+import { capabilitiesOutput, emergencyOutput, resumeBookingAction, screenAction, screenNotFoundOutput, screenOutput } from "../../src/services/chatbot/flows/system.replies.js";
 import { INTENT_SPECS, intentPromptSection, intentSpecOf } from "../../src/services/chatbot/intent/intent.spec.js";
 import { parseVietnameseDateTime } from "../../src/services/chatbot/nlu/datetime.parser.js";
 import { bookingScheduleDoc } from "../../src/services/chatbot/rag/chunker.js";
 import { numbersAreGrounded } from "../../src/services/chatbot/rag/generator.js";
-import { routeByHeuristics } from "../../src/services/chatbot/router/route.js";
+import { SCREEN_KEYS, subjectOf } from "../../src/services/chatbot/language/lexicon.js";
+import { decide, understand } from "../../src/services/chatbot/language/understand.js";
 import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-detector.js";
 import type { ChatbotContext } from "../../src/services/chatbot/chatbot.context.js";
 
@@ -64,6 +65,30 @@ test("đặc tả ý định phủ đủ mọi thao tác và lời nhắc AI d�
   assert.equal(intentSpecOf("ASK_POLICY").handler, "INFO");
 });
 
+test("xin nút: có trong từ điển thì đưa đúng nút, cần đăng nhập thì mời đăng nhập, không có thì nói thẳng", () => {
+  for (const key of SCREEN_KEYS) {
+    const [action] = screenOutput({}, [key], true).suggestedActions;
+    assert.ok(action, key);
+    const guest = screenAction(key, false);
+    assert.equal(guest?.type === "LOGIN_REQUIRED", key === "LOGIN" || Boolean(subjectOf(key).signIn), key);
+  }
+  assert.deepEqual(screenAction("INVOICE", true)?.payload, { kind: "invoice", web: "/tai-khoan/hoa-don", app: "/invoices" });
+  assert.equal(screenAction("INVOICE", false)?.payload.next, "/tai-khoan/hoa-don");
+  assert.ok(screenOutput({}, ["LOGIN"], true).suggestedActions.every((action) => action.type !== "LOGIN_REQUIRED"));
+  const missing = screenNotFoundOutput({}, []);
+  assert.match(missing.reply, /không tìm thấy/);
+  assert.ok(missing.suggestedActions.some((action) => action.type === "CONTACT_STAFF"));
+  // Lời giới thiệu mời khách đăng nhập thì nút phải đứng đầu, không bị cắt vì giới hạn số nút.
+  assert.equal(capabilitiesOutput({}).suggestedActions[0].type, "LOGIN_REQUIRED");
+  assert.ok(capabilitiesOutput({}, true).suggestedActions.every((action) => action.type !== "LOGIN_REQUIRED"));
+});
+
+test("AI chọn màn không có trong từ điển thì bị bỏ", () => {
+  const screenOf = (screen: string) => nluResultSchema.parse({ operation: "OPEN_SCREEN", entities: { screen }, confidence: 0.9 }).entities.screen;
+  assert.equal(screenOf("INVOICE"), "INVOICE");
+  assert.equal(screenOf("VIDEO_CALL"), null);
+});
+
 test("kết quả AI: giờ sai dạng bị bỏ, thao tác lạ thành UNKNOWN, có thao tác thứ hai", () => {
   const parsed = nluResultSchema.parse({
     operation: "LAM_GI_DO",
@@ -95,14 +120,16 @@ test("gắn phiên với tài khoản: chống cố định phiên và lẫn ng�
 });
 
 test("đường lùi khi không có AI: chỉ bắt yêu cầu rõ về lịch của chính mình", () => {
-  assert.equal(routeByHeuristics("hủy lịch hẹn giúp tôi"), "CANCEL_APPOINTMENT");
-  assert.equal(routeByHeuristics("tôi muốn đổi lịch khám"), "RESCHEDULE_APPOINTMENT");
-  assert.equal(routeByHeuristics("xem lịch hẹn của tôi"), "LOOKUP_APPOINTMENT");
-  assert.equal(routeByHeuristics("BK20261124123456"), "LOOKUP_APPOINTMENT");
+  const operation = (message: string) => decide(understand(message))?.operation ?? null;
+  assert.equal(operation("hủy lịch hẹn giúp tôi"), "CANCEL_APPOINTMENT");
+  assert.equal(operation("tôi muốn đổi lịch khám"), "RESCHEDULE_APPOINTMENT");
+  assert.equal(operation("xem lịch hẹn của tôi"), "LOOKUP_APPOINTMENT");
   // Câu hỏi quy định chung đi kho tri thức.
-  assert.equal(routeByHeuristics("hủy lịch trước bao lâu"), null);
-  assert.equal(routeByHeuristics("đổi lịch có mất phí không"), null);
-  assert.equal(routeByHeuristics("gói khám tổng quát giá bao nhiêu"), null);
+  assert.equal(operation("hủy lịch trước bao lâu"), null);
+  assert.equal(operation("đổi lịch có mất phí không"), null);
+  assert.equal(operation("gói khám tổng quát giá bao nhiêu"), null);
+  // Việc thay đổi lịch không bao giờ được làm ngay chỉ bằng quy tắc.
+  assert.equal(decide(understand("hủy lịch hẹn"))?.sure, false);
 });
 
 test("kiểm số liệu câu trả lời RAG", () => {

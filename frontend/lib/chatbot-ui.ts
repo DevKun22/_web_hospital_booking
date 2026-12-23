@@ -220,6 +220,11 @@ export const getNavigationTarget = (action: ChatbotSuggestedAction, draft?: Chat
     return `/tai-khoan/dang-nhap?next=${encodeURIComponent(next)}`;
   }
   if (action.type === "CONTACT_STAFF") return "/ho-tro";
+  // Mở thẳng một trang: chỉ nhận đường dẫn trong chính trang web này.
+  if (action.type === "OPEN_LIST") {
+    const page = action.payload?.web;
+    return typeof page === "string" && /^\/[a-z0-9]/.test(page) ? page : null;
+  }
   if (action.type === "START_BOOKING") {
     const prefill = action.payload?.prefill as Partial<ChatBookingDraft> | undefined;
     if (action.payload?.browseSlots === true) return buildBrowseBookingHref(prefill);

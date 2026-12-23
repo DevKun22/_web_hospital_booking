@@ -1,4 +1,5 @@
 import type { AIChatbotOutput, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
+import { subjectOf, type SubjectKey } from "../language/lexicon.js";
 import { vary } from "../rules/variants.js";
 
 /** Người đã đăng nhập: việc cá nhân đứng trước. */
@@ -12,6 +13,8 @@ const starterActions = (): SuggestedAction[] => [
   { type: "ASK_QUESTION", label: "Khám cho trẻ em", payload: { question: "Khám cho trẻ em thì nên chọn chuyên khoa nào?" } },
   { type: "LOOKUP_APPOINTMENT", label: "Tra cứu lịch hẹn", payload: {} },
 ];
+
+const loginAction = (): SuggestedAction => ({ type: "LOGIN_REQUIRED", label: "Đăng nhập", payload: {} });
 
 // Câu trả lời cố định của hệ thống: chào, giới thiệu chức năng, làm lại, cấp cứu, và dự phòng khi không hiểu yêu cầu.
 // Không cần AI nên luôn dùng được, kể cả khi AI hoặc kho tri thức lỗi.
@@ -43,7 +46,58 @@ export const capabilitiesOutput = (draft: ChatBookingDraft, signedIn = false): A
   nextStep: "SHOW_BOOKING_GUIDE",
   confidence: 1,
   draft,
-  suggestedActions: signedIn ? accountActions() : starterActions(),
+  // Lời giới thiệu có mời đăng nhập nên phải kèm nút; nút này thay cho "Tra cứu lịch hẹn".
+  suggestedActions: signedIn ? accountActions() : [loginAction(), ...starterActions().filter((action) => action.type !== "LOOKUP_APPOINTMENT")],
+});
+
+/** Nút mở một màn. Màn cá nhân mà chưa đăng nhập thì là nút đăng nhập, xong quay lại đúng màn đó. */
+export const screenAction = (key: SubjectKey, signedIn: boolean): SuggestedAction | null => {
+  const { title, screen, signIn } = subjectOf(key);
+  if (key === "LOGIN") return signedIn ? null : loginAction();
+  if (!screen) return null;
+  if (signIn && !signedIn) return { type: "LOGIN_REQUIRED", label: `Đăng nhập để xem ${title.toLowerCase()}`, payload: { next: screen.web } };
+  if (key === "BOOKING") return { type: "START_BOOKING", label: title, payload: {} };
+  if (key === "SUPPORT") return { type: "CONTACT_STAFF", label: "Liên hệ hỗ trợ", payload: {} };
+  return { type: "OPEN_LIST", label: `Mở ${title.toLowerCase()}`, payload: { ...screen } };
+};
+
+const MAX_SCREENS = 3;
+const screenActions = (keys: SubjectKey[], signedIn: boolean) =>
+  keys.slice(0, MAX_SCREENS).map((key) => screenAction(key, signedIn)).filter((action): action is SuggestedAction => Boolean(action));
+
+/** Người dùng xin một nút hoặc một trang có trong hệ thống. Kun không đăng nhập thay vì cần mã gửi về email của họ. */
+export const screenOutput = (draft: ChatBookingDraft, keys: SubjectKey[], signedIn = false): AIChatbotOutput => {
+  const login = !signedIn && keys.some((key) => key === "LOGIN" || subjectOf(key).signIn);
+  const names = keys.map((key) => subjectOf(key).title.toLowerCase()).join(", ");
+  const alreadyIn = signedIn && keys.every((key) => key === "LOGIN");
+  return {
+    reply: alreadyIn
+      ? "Quý khách đang đăng nhập rồi. Quý khách muốn xem mục nào?"
+      : keys.includes("LOGIN")
+        ? "Quý khách bấm Đăng nhập bên dưới rồi nhập email để nhận mã. Đăng nhập xong, Quý khách quay lại hỏi Kun về lịch hẹn, hóa đơn, đơn thuốc hay kết quả khám nhé."
+        : login
+          ? `Mục ${names} là thông tin riêng nên Quý khách cần đăng nhập trước. Quý khách bấm nút bên dưới nhé.`
+          : `Quý khách bấm nút bên dưới để mở ${names}.`,
+    intent: "GENERAL_HOSPITAL_INFO",
+    state: login ? "LOGIN_REQUIRED" : "BOOKING_GUIDE",
+    nextStep: login ? "LOGIN" : "SHOW_BOOKING_GUIDE",
+    confidence: 1,
+    draft,
+    suggestedActions: alreadyIn ? accountActions() : screenActions(keys, signedIn),
+  };
+};
+
+/** Xin một nút không có trong từ điển: nói thẳng, không hỏi sang triệu chứng, và đưa mục gần nhất cùng nhân viên hỗ trợ. */
+export const screenNotFoundOutput = (draft: ChatBookingDraft, nearest: SubjectKey[], signedIn = false): AIChatbotOutput => ({
+  reply: nearest.length
+    ? "Kun không tìm thấy đúng mục Quý khách cần trong hệ thống. Mục gần nhất ở bên dưới, hoặc Quý khách nhờ nhân viên hỗ trợ nhé."
+    : "Kun không tìm thấy mục này trong hệ thống. Quý khách chọn một mục bên dưới hoặc nhờ nhân viên hỗ trợ nhé.",
+  intent: "UNKNOWN",
+  state: "BOOKING_GUIDE",
+  nextStep: "SHOW_BOOKING_GUIDE",
+  confidence: 0.3,
+  draft,
+  suggestedActions: [...screenActions(nearest.length ? nearest.slice(0, 2) : ["DEPARTMENT", "BOOKING"], signedIn), { type: "CONTACT_STAFF", label: "Liên hệ hỗ trợ", payload: {} }],
 });
 
 export const resetOutput = (): AIChatbotOutput => ({
