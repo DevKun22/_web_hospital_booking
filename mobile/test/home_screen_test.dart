@@ -1,3 +1,7 @@
+import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_due_card.dart';
+import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_quick_links.dart';
+import 'package:hospital_booking_mobile/features/invoices/application/invoices_controller.dart';
+import 'package:hospital_booking_mobile/features/invoices/domain/patient_invoice.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -75,6 +79,32 @@ class _UpcomingAppointmentsController extends AppointmentsController {
         doctorName: 'BS. CKI Nguyễn Văn An',
         departmentName: 'Tim mạch',
         finalAmount: 250000,
+      ),
+    ],
+  );
+}
+
+class _DueInvoicesController extends InvoicesController {
+  @override
+  InvoicesState build() => const InvoicesState(
+    items: [
+      PatientInvoice(
+        id: 'invoice-1',
+        invoiceCode: 'INV-1',
+        totalAmount: 651000,
+        bhytDiscount: 0,
+        finalAmount: 651000,
+        insuranceEligibleAmount: 0,
+        insuranceCoverageRate: 0,
+        items: [],
+        appointmentId: 'appointment-1',
+        bookingCode: 'HB-1001',
+        appointmentDate: '2030-01-02',
+        startTime: '09:00',
+        endTime: '09:30',
+        status: PatientInvoiceStatus.unpaid,
+        doctorName: 'BS. Nguyễn Văn An',
+        departmentName: 'Tim mạch',
       ),
     ],
   );
@@ -177,7 +207,7 @@ void main() {
     expect(find.text('4,9'), findsOneWidget);
     expect(find.text('Khám tổng quát'), findsOneWidget);
     for (final key in [
-      'home-link-booking',
+      'home-link-departments',
       'home-link-doctors',
       'home-link-packages',
       'home-link-kun',
@@ -200,6 +230,7 @@ void main() {
           notificationsControllerProvider.overrideWith(
             _BadgeNotificationsController.new,
           ),
+          invoicesControllerProvider.overrideWith(_DueInvoicesController.new),
           appointmentsControllerProvider.overrideWith(
             _IdleAppointmentsController.new,
           ),
@@ -230,6 +261,7 @@ void main() {
           notificationsControllerProvider.overrideWith(
             _BadgeNotificationsController.new,
           ),
+          invoicesControllerProvider.overrideWith(_DueInvoicesController.new),
           appointmentsControllerProvider.overrideWith(
             _UpcomingAppointmentsController.new,
           ),
@@ -390,5 +422,78 @@ void main() {
     );
     expect(find.text('Kết nối lại'), findsOneWidget);
     expect(find.textContaining('nội dung công khai đã lưu'), findsOneWidget);
+  });
+
+  testWidgets('authenticated home surfaces the amount due and care shortcuts', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authControllerProvider.overrideWith(_AuthenticatedHomeController.new),
+          homeContentControllerProvider.overrideWith(
+            _LoadedHomeContentController.new,
+          ),
+          notificationsControllerProvider.overrideWith(
+            _BadgeNotificationsController.new,
+          ),
+          invoicesControllerProvider.overrideWith(_DueInvoicesController.new),
+          appointmentsControllerProvider.overrideWith(
+            _IdleAppointmentsController.new,
+          ),
+        ],
+        child: const MaterialApp(home: HomeScreen()),
+      ),
+    );
+    await tester.pumpAndSettle();
+
+    expect(find.byKey(const Key('home-due-card')), findsOneWidget);
+    expect(find.byKey(const Key('home-due-pay')), findsOneWidget);
+    for (final key in [
+      'home-care-invoices',
+      'home-care-records',
+      'home-care-prescriptions',
+      'home-care-dependents',
+    ]) {
+      expect(find.byKey(Key(key)), findsOneWidget, reason: key);
+    }
+    expect(tester.takeException(), isNull);
+  });
+
+  testWidgets('due card and care row hold up at large text', (tester) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+
+    await tester.pumpWidget(
+      MaterialApp(
+        home: MediaQuery(
+          data: const MediaQueryData(textScaler: TextScaler.linear(2)),
+          child: Scaffold(
+            body: ListView(
+              children: [
+                HomeDueCard(invoices: _DueInvoicesController().build().items),
+                HomeCareRow(
+                  dueInvoices: 12,
+                  newRecords: 1,
+                  newPrescriptions: 0,
+                  onOpenRecords: () {},
+                  onOpenPrescriptions: () {},
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    expect(find.text('9+'), findsOneWidget);
+    expect(tester.takeException(), isNull);
   });
 }

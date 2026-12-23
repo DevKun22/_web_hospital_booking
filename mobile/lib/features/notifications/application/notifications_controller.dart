@@ -226,6 +226,17 @@ class NotificationsController extends SyncedNotifier<NotificationsState> {
     }
   }
 
+  /// Người khám đã mở mục tương ứng: đánh dấu đã đọc các thông báo của loại đó để số đỏ ở Trang chủ tắt.
+  Future<void> markEntityRead(String entityType) async {
+    final ids = [
+      for (final item in state.items)
+        if (!item.isRead && item.entityType == entityType) item.id,
+    ];
+    for (final id in ids) {
+      await markRead(id);
+    }
+  }
+
   Future<bool> markAllRead() async {
     if (_patientId == null ||
         state.unreadCount == 0 ||
