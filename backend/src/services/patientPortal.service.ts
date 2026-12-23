@@ -413,7 +413,6 @@ class PatientPortalService {
       ...item,
       cancelDeadline: cancelDeadlineOf(item, patientCancelCutoffHours),
       reschedule: await PatientReschedule.stateOf(item),
-      related: await relatedOf(patientId, item.id),
     };
   }
 

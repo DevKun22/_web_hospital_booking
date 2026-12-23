@@ -1441,7 +1441,10 @@ test("a prescription issued after the invoice was paid becomes a supplement coll
 test("a patient can decline unpaid supplement medicine, which removes the amount owed", async () => {
   const staff = await createDashboardUser("STAFF", "0900000097");
   const staffCookie = await authCookie(staff.id, "STAFF");
-  const medicine = await prisma.medicine.create({ data: { code: "SUP-DECLINE", name: "Thuốc không lấy", unit: "viên", unitPrice: 3000 } });
+  const pharmacist = await createDashboardUser("PHARMACIST", "0900000098");
+  const pharmacistCookie = await authCookie(pharmacist.id, "PHARMACIST");
+  const medicine = await createMedicineViaApi(pharmacistCookie, { code: "SUP-DECLINE", name: "Thuốc không lấy", unitPrice: 3000 });
+  await receiveViaApi(pharmacistCookie, medicine.id, 10);
   const { appointment, prescription } = await createIssuedPrescription({
     code: "RX-DECLINE",
     phone: "0944000097",
