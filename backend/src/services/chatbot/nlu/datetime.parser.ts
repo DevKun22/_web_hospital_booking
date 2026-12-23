@@ -45,7 +45,7 @@ const parseDate = (folded: string, today: string): string | undefined => {
 
   // Ngày tháng viết số: 25/11, 25-11, 25/11/2026; hoặc "ngày 25 tháng 11", "ngày 25".
   const numeric = folded.match(/(?<![\d:])(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?(?![\d:])/);
-  const spoken = folded.match(/\bngay (\d{1,2})(?: thang (\d{1,2}))?(?: nam (\d{4}))?\b/);
+  const spoken = folded.match(/\b(?:ngay|mung|mong) (\d{1,2})(?: thang (\d{1,2}))?(?: nam (\d{4}))?\b/);
   const parts = numeric || spoken;
   if (parts) {
     const [todayYear, todayMonth] = today.split("-").map(Number);
@@ -94,7 +94,7 @@ const parsePeriodWord = (lowered: string, folded: string): ChatTimePeriod | unde
 
 const parseTime = (folded: string, period: ChatTimePeriod | undefined): string | undefined => {
   // 9h, 9h30, 9 gio, 9 gio 30, 9 gio ruoi, 14:30, 9g15. Không bắt số trong mã (BK2026...) hay ngày (25/11).
-  const match = folded.match(/(?<![\d/.-])(\d{1,2})(?:\s*(?:gio|h|g)\s*(\d{1,2}|ruoi)?(?:\s*phut)?|:(\d{2}))(?![\d/])/);
+  const match = folded.match(/(?<![\d/.-])(\d{1,2})(?:\s*(?:gio|h|g)(?![a-z])\s*(\d{1,2}|ruoi)?(?:\s*phut)?|:(\d{2}))(?![\d/])/);
   if (!match) return undefined;
   let hour = Number(match[1]);
   const minutePart = match[2] ?? match[3];

@@ -4,6 +4,7 @@ import { getVietnamNowParts } from "../../../utils/time.js";
 import { formatDateLabel } from "../flows/booking.builders.js";
 import type { AIChatbotOutput, ChatbotActor, ChatbotResultGroup, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
 import { subjectOf, type SubjectKey } from "../language/lexicon.js";
+import { appointmentGroupOf } from "../language/appointment.mention.js";
 import type { Understanding } from "../language/understand.js";
 import { screenAction } from "../flows/system.replies.js";
 import { periodRange, statusesOf, type AccountPeriod, type AccountTopic } from "./account.topics.js";
@@ -15,7 +16,6 @@ import { periodRange, statusesOf, type AccountPeriod, type AccountTopic } from "
 const MAX_CARDS = 3;
 const MAX_TOPICS = 3;
 const FETCH_LIMIT = 100;
-const UPCOMING_STATUSES = new Set(["PENDING", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"]);
 
 export type RecordKind = "appointment" | "invoice" | "prescription" | "medical_record" | "notification";
 type Row = { id: string; kind: RecordKind; title: string; subtitle: string; day: string; status?: string; relative?: boolean; amount?: number };
@@ -83,9 +83,10 @@ const notificationRows = async (patientId: string): Promise<Row[]> => {
 
 const appointmentRows = async (patientId: string): Promise<Row[]> => {
   const { items } = await PatientPortalService.listAppointments(patientId, { page: 1, limit: FETCH_LIMIT });
-  return items.map((item) => {
+  const today = getVietnamNowParts().date;
+  const rows = items.map((item) => {
     const day = item.appointmentDate.toISOString().slice(0, 10);
-    const status = item.status === "COMPLETED" ? "DONE" : UPCOMING_STATUSES.has(item.status) ? "UPCOMING" : "CANCELLED";
+    const status = appointmentGroupOf(item.status, day, today);
     return {
       id: item.id,
       kind: "appointment" as const,
@@ -96,6 +97,9 @@ const appointmentRows = async (patientId: string): Promise<Row[]> => {
       subtitle: [doctorOf(item.doctor), item.department?.name].filter(Boolean).join(" · "),
     };
   });
+  // Lịch sắp tới xếp gần nhất trước; các nhóm khác giữ thứ tự mới nhất trước.
+  const upcoming = rows.filter((row) => row.status === "UPCOMING").reverse();
+  return [...upcoming, ...rows.filter((row) => row.status !== "UPCOMING")];
 };
 
 const readers: Record<Exclude<AccountTopic, "TODO">, (patientId: string) => Promise<Row[]>> = {
@@ -168,16 +172,13 @@ const section = (topic: Exclude<AccountTopic, "TODO">, all: Row[], filter: Filte
 };
 
 const todo = async (patientId: string): Promise<Section> => {
-  const today = getVietnamNowParts().date;
   const [appointments, invoices, prescriptions, unread] = await Promise.all([
     appointmentRows(patientId),
     invoiceRows(patientId),
     prescriptionRows(patientId),
     NotificationService.unreadCount(patientId),
   ]);
-  const upcoming = appointments
-    .filter((row) => row.status === "UPCOMING" && row.day >= today)
-    .sort((a, b) => `${a.day} ${a.title}`.localeCompare(`${b.day} ${b.title}`));
+  const upcoming = appointments.filter((row) => row.status === "UPCOMING");
   const groups = [
     ["Lịch sắp tới", upcoming],
     ["Chờ trả", invoices.filter((row) => row.status === "UNPAID")],

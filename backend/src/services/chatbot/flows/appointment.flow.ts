@@ -6,7 +6,7 @@ import { AppError } from "../../../utils/appError.js";
 import { getVietnamNowParts } from "../../../utils/time.js";
 import { claimPendingAction, type ChatSessionState, type PendingAction } from "../chatbot.session.js";
 import { formatDateLabel } from "./booking.builders.js";
-import { parseVietnameseDateTime } from "../nlu/datetime.parser.js";
+import { appointmentGroupOf, mentionedAppointments } from "../language/appointment.mention.js";
 import type {
   AIChatbotOutput,
   ChatAction,
@@ -22,8 +22,8 @@ import type {
 // Mọi đọc/ghi đi qua PatientPortalService (cùng đường với cổng người khám): kiểm quyền sở hữu, trạng thái và mốc khóa hủy ở đó.
 // Không gọi AI ở đây và không gửi thông tin lịch hẹn cho AI.
 
-const BOOKING_CODE = /\bBK\d{14}\b/i;
 const MAX_CARDS = 5;
+const FETCH_LIMIT = 100;
 const CANCEL_REASON = "Người khám tự hủy qua trợ lý ảo Kun";
 
 type PortalAppointment = Awaited<ReturnType<typeof PatientPortalService.getAppointment>>;
@@ -115,25 +115,29 @@ const loginRequired = (operation: ChatOperation, draft: ChatBookingDraft): Appoi
   }),
 });
 
-/** Các lịch còn có thể tự hủy (đúng trạng thái, chưa qua mốc khóa hủy), sớm nhất trước. */
-const cancellableAppointments = async (patientId: string, now: Date) => {
-  const lists = await Promise.all(
-    PATIENT_CANCEL_ALLOWED_STATUSES.map((status) => PatientPortalService.listAppointments(patientId, { page: 1, limit: 20, status })),
-  );
-  return lists
-    .flatMap((list) => list.items as PortalAppointment[])
-    .filter((item) => canCancel(item, now))
-    .sort((a, b) => `${dateOf(a)} ${a.startTime}`.localeCompare(`${dateOf(b)} ${b.startTime}`));
+const ownAppointments = async (patientId: string) =>
+  (await PatientPortalService.listAppointments(patientId, { page: 1, limit: FETCH_LIMIT })).items as PortalAppointment[];
+
+const soonestFirst = (items: PortalAppointment[]) =>
+  [...items].sort((a, b) => `${dateOf(a)} ${a.startTime}`.localeCompare(`${dateOf(b)} ${b.startTime}`));
+
+/** Lịch người dùng đang nhắc: chữ của chính họ được xét trước, phần AI ghi lại chỉ dùng khi câu không nói rõ lịch nào. */
+const mentionOf = (items: PortalAppointment[], input: FlowInput, now: Date) => {
+  const today = getVietnamNowParts(now).date;
+  const said = mentionedAppointments(items, input.message, today);
+  if (said.said || !input.appointmentRef) return said;
+  const byAI = mentionedAppointments(items, input.appointmentRef, today);
+  return byAI.said ? byAI : said;
 };
 
-/** Chọn lịch theo cách người dùng nói: mã đặt lịch, hoặc ngày ("lịch ngày mai"); không nói gì thì giữ tất cả. */
-const narrowByReference = (items: PortalAppointment[], text: string, today: string) => {
-  const code = text.match(BOOKING_CODE)?.[0]?.toUpperCase();
-  if (code) return items.filter((item) => item.bookingCode.toUpperCase() === code);
-  const { date, preferredTime } = parseVietnameseDateTime(text, today);
-  let narrowed = date ? items.filter((item) => dateOf(item) === date) : items;
-  if (preferredTime) narrowed = narrowed.filter((item) => item.startTime === preferredTime);
-  return narrowed;
+/** Vì sao lịch này không tự hủy được, nói theo đúng tình trạng của lịch. */
+const blockedReason = (item: PortalAppointment, now: Date) => {
+  const group = appointmentGroupOf(item.status, dateOf(item), getVietnamNowParts(now).date);
+  if (group === "DONE") return "đã khám xong";
+  if (group === "CANCELLED") return "đã được hủy trước đó";
+  if (group === "MOVED") return "đã được dời sang lịch khác";
+  if (group === "MISSED") return "đã qua ngày khám";
+  return PATIENT_CANCEL_ALLOWED_STATUSES.includes(item.status) ? "đã qua mốc tự hủy theo chính sách" : "không còn ở trạng thái tự hủy được";
 };
 
 const askConfirmation = async (item: PortalAppointment, input: FlowInput, now: Date): Promise<AppointmentFlowResult> => {
@@ -185,16 +189,16 @@ class AppointmentFlow {
   }
 
   private async lookup(input: FlowInput, now: Date): Promise<AppointmentFlowResult> {
-    const { items } = await PatientPortalService.listAppointments(input.actor!.userId, { page: 1, limit: 10 });
-    const today = getVietnamNowParts(now).date;
-    const narrowed = narrowByReference(items as PortalAppointment[], `${input.message} ${input.appointmentRef ?? ""}`, today);
-    const shown = narrowed.length ? narrowed : (items as PortalAppointment[]);
+    const items = await ownAppointments(input.actor!.userId);
+    const mention = mentionOf(items, input, now);
+    const found = !mention.said || mention.matches.length > 0;
+    const shown = mention.matches.length ? mention.matches : items;
     return {
       personal: true,
       output: output({
         reply: shown.length
-          ? narrowed.length
-            ? `Kun tìm thấy ${Math.min(shown.length, MAX_CARDS)} lịch hẹn trong tài khoản của Quý khách. Quý khách mở "Lịch hẹn của tôi" để xem đầy đủ chi tiết và hóa đơn.`
+          ? found
+            ? `Kun tìm thấy ${shown.length} lịch hẹn trong tài khoản của Quý khách. Quý khách mở "Lịch hẹn của tôi" để xem đầy đủ chi tiết và hóa đơn.`
             : "Kun không thấy lịch khớp đúng điều Quý khách nhắc, đây là các lịch gần nhất trong tài khoản."
           : "Tài khoản của Quý khách chưa có lịch hẹn nào. Quý khách muốn đặt lịch khám không?",
         intent: "APPOINTMENT_LOOKUP",
@@ -206,31 +210,40 @@ class AppointmentFlow {
   }
 
   private async startCancel(input: FlowInput, now: Date): Promise<AppointmentFlowResult> {
-    const today = getVietnamNowParts(now).date;
-    const candidates = await cancellableAppointments(input.actor!.userId, now);
+    const items = await ownAppointments(input.actor!.userId);
+    const candidates = soonestFirst(items.filter((item) => canCancel(item, now)));
+    const mention = mentionOf(items, input, now);
+    const chosen = soonestFirst(mention.matches.filter((item) => canCancel(item, now)));
+    if (chosen.length === 1) return askConfirmation(chosen[0], input, now);
+    // Chỉ tự lấy lịch duy nhất còn lại khi người dùng không nhắc gì khác; nhắc mà không khớp thì phải nói ra và để họ chọn.
+    if (!mention.said && !mention.unclear && candidates.length === 1) return askConfirmation(candidates[0], input, now);
+
+    const blocked = !chosen.length ? mention.matches[0] : undefined;
+    const note = blocked
+      ? `Kun chưa hủy gì: ${describe(blocked)} ${blockedReason(blocked, now)} nên không tự hủy được.`
+      : mention.said && !chosen.length
+        ? "Kun chưa hủy gì vì không thấy lịch khớp điều Quý khách nhắc."
+        : "";
     if (!candidates.length) {
       return {
-        personal: false,
+        personal: Boolean(blocked),
+        pendingAction: null,
         output: output({
-          reply: "Hiện Quý khách không có lịch nào còn tự hủy được (lịch đã quá mốc khóa hủy hoặc đang được khám thì cần nhân viên hỗ trợ).",
+          reply: `${note || "Hiện Quý khách không có lịch nào còn tự hủy được (lịch đã quá mốc khóa hủy hoặc đang được khám thì cần nhân viên hỗ trợ)."}${note ? " Hiện cũng không còn lịch nào tự hủy được, cần hỗ trợ thì Quý khách liên hệ nhân viên nhé." : ""}`,
           intent: "APPOINTMENT_CANCEL",
           draft: input.draft,
           suggestedActions: [LOOKUP_PORTAL_ACTION, CONTACT_STAFF_ACTION],
         }),
       };
     }
-    const narrowed = narrowByReference(candidates, `${input.message} ${input.appointmentRef ?? ""}`, today);
-    if (narrowed.length === 1) return askConfirmation(narrowed[0], input, now);
-
-    const options = narrowed.length ? narrowed : candidates;
+    const options = chosen.length ? chosen : candidates;
     return {
       personal: true,
       pendingAction: null,
       output: output({
-        reply:
-          narrowed.length || candidates.length > 1
-            ? "Quý khách muốn hủy lịch nào? Chọn một lịch bên dưới, Kun sẽ hỏi xác nhận trước khi hủy."
-            : "Kun không thấy lịch khớp điều Quý khách nhắc. Đây là các lịch còn tự hủy được, Quý khách chọn lịch cần hủy nhé.",
+        reply: note
+          ? `${note} Đây là các lịch còn hủy được, Quý khách muốn hủy lịch nào thì chọn nhé.`
+          : "Quý khách muốn hủy lịch nào? Chọn một lịch bên dưới, Kun sẽ hỏi xác nhận trước khi hủy.",
         intent: "APPOINTMENT_CANCEL",
         draft: input.draft,
         results: appointmentCards(options, now, "Lịch có thể hủy"),
@@ -318,7 +331,9 @@ class AppointmentFlow {
 
   /** Đổi giờ làm ở cổng người khám (có đối chiếu giờ cũ và mới), không làm trong khung chat. */
   private async reschedule(input: FlowInput, now: Date): Promise<AppointmentFlowResult> {
-    const candidates = await cancellableAppointments(input.actor!.userId, now);
+    const items = await ownAppointments(input.actor!.userId);
+    const chosen = mentionOf(items, input, now).matches.filter((item) => canCancel(item, now));
+    const candidates = soonestFirst(chosen.length ? chosen : items.filter((item) => canCancel(item, now)));
     return {
       personal: candidates.length > 0,
       output: output({
@@ -350,13 +365,10 @@ class AppointmentFlow {
   }
 
   private notCancellable(item: PortalAppointment, input: FlowInput, now: Date): AppointmentFlowResult {
-    const reason = PATIENT_CANCEL_ALLOWED_STATUSES.includes(item.status)
-      ? "đã qua mốc tự hủy theo chính sách"
-      : "không còn ở trạng thái tự hủy được";
     return {
       personal: true,
       output: output({
-        reply: `Lịch ${item.bookingCode} ${reason}. Quý khách liên hệ nhân viên để được hỗ trợ nhé.`,
+        reply: `Lịch ${item.bookingCode} ${blockedReason(item, now)}. Quý khách liên hệ nhân viên để được hỗ trợ nhé.`,
         intent: "APPOINTMENT_CANCEL",
         draft: input.draft,
         results: appointmentCards([item], now, "Lịch hẹn"),
