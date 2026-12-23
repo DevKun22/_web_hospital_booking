@@ -9,7 +9,7 @@ import { nluResultSchema } from "../../src/services/chatbot/ai/nlu.schema.js";
 import { findByName } from "../../src/services/chatbot/retrieval/entity.resolver.js";
 import { INTENT_SPECS } from "../../src/services/chatbot/intent/intent.spec.js";
 import { PERIOD_KEYS, SCREEN_KEYS, SUBJECT_KEYS, subjectOf } from "../../src/services/chatbot/language/lexicon.js";
-import { isSymptomOnly, matchSymptoms } from "../../src/services/chatbot/language/symptoms.js";
+import { isSymptomOnly, matchSymptoms, saidSymptoms } from "../../src/services/chatbot/language/symptoms.js";
 import { decide, understand } from "../../src/services/chatbot/language/understand.js";
 import { foldVietnamese } from "../../src/services/chatbot/rules/text-normalizer.js";
 import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-detector.js";
@@ -144,4 +144,17 @@ test("đối chiếu tên: khớp trọn từ và đúng dấu, trùng tên ho�
   assert.equal(find("răng hàm mặt", departments), undefined);
   assert.equal(find("khoa tiêu hóa", departments), undefined);
   assert.equal(find("tổng quát", ["Khám tổng quát cơ bản", "Khám tổng quát nâng cao"]), undefined);
+});
+
+test("AI bận thì vẫn đọc được lời than; câu hỏi, lời phủ định và câu không dấu thì không đoán", () => {
+  const hear = (message: string, withoutAI = true) => saidSymptoms(symptoms.departments, message, withoutAI);
+  assert.deepEqual(hear("con trai tôi 5 tuổi đau bụng"), ["đau bụng"]);
+  assert.equal(matchSymptoms(symptoms.departments, "con trai tôi 5 tuổi đau bụng", ["đau bụng"])?.department.name, "Khoa nhi");
+  assert.deepEqual(hear("tôi bị đau dạ dày"), ["đau dạ dày"]);
+  assert.deepEqual(hear("lấy máu có đau không"), []);
+  assert.deepEqual(hear("tôi không đau bụng"), []);
+  assert.deepEqual(hear("nut in o dau vay"), []);
+  // AI vẫn chạy thì chỉ thêm triệu chứng có căn cứ trong dữ liệu của khoa.
+  assert.deepEqual(hear("tôi bị đau dạ dày", false), []);
+  assert.deepEqual(hear("dạo này hay chóng mặt", false), ["chóng mặt"]);
 });

@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import test from "node:test";
 
 import { contentHash, departmentDoc, departmentSectionDocs, doctorDoc, faqDoc, packageDoc, policyDoc, siteDoc } from "../../src/services/chatbot/rag/chunker.js";
-import { composeTriageReply, answerFromSources, extractiveAnswer } from "../../src/services/chatbot/rag/generator.js";
+import { chatbotReplies } from "../../src/services/chatbot/chatbot.responses.js";
+import { answerFromSources, extractiveAnswer } from "../../src/services/chatbot/rag/generator.js";
 import { normalizeVector } from "../../src/services/chatbot/rag/embedder.js";
 import { KnowledgeIndex, tokenize } from "../../src/services/chatbot/rag/retriever.js";
 import type { KnowledgeChunk, KnowledgeDoc, RetrievedChunk } from "../../src/services/chatbot/rag/rag.types.js";
@@ -98,14 +99,12 @@ test("đường lùi lấy nguyên văn phần trả lời của FAQ", () => {
   assert.equal(extractiveAnswer([]), null);
 });
 
-test("diễn đạt gợi ý chuyên khoa phải giữ đúng tên khoa, nếu không dùng mẫu dự phòng", async () => {
-  const base = { userMessage: "tôi đau ngực", verifiedData: {}, departmentName: "Khoa tim mạch", fallbackReply: "MẪU DỰ PHÒNG" };
-  const good = await composeTriageReply({ ...base, generate: async () => JSON.stringify({ reply: "Bạn có thể bắt đầu tại Khoa tim mạch để thăm khám ban đầu." }) });
-  assert.match(good, /Khoa tim mạch/);
-  const wrongDepartment = await composeTriageReply({ ...base, generate: async () => JSON.stringify({ reply: "Bạn nên đến Khoa da liễu để thăm khám ban đầu nhé." }) });
-  assert.equal(wrongDepartment, "MẪU DỰ PHÒNG");
-  const failing = await composeTriageReply({ ...base, generate: async () => { throw new Error("down"); } });
-  assert.equal(failing, "MẪU DỰ PHÒNG");
+test("lời gợi ý chuyên khoa nêu đúng tên khoa, đúng căn cứ và lưu ý không thay chẩn đoán", () => {
+  const matched = chatbotReplies.triageMatched("Khoa tim mạch", null, ["hồi hộp"]);
+  assert.match(matched, /"hồi hộp".*Khoa tim mạch/);
+  const fallback = chatbotReplies.triageFallback("Khoa tổng quát");
+  assert.match(fallback, /chưa đủ căn cứ/);
+  for (const reply of [matched, fallback]) assert.match(reply, /không thay thế chẩn đoán/);
 });
 
 test("dựng đoạn tri thức: đủ thông tin nghiệp vụ và băm ổn định theo nội dung", () => {

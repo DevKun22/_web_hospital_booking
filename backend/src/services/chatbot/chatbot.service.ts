@@ -29,7 +29,7 @@ import {
   screenNotFoundOutput,
   screenOutput,
 } from "./flows/system.replies.js";
-import { isSymptomOnly, matchSymptoms } from "./language/symptoms.js";
+import { isSymptomOnly, saidSymptoms } from "./language/symptoms.js";
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
@@ -236,11 +236,11 @@ class ChatbotService {
       aiUnavailable = true;
     }
     if (aiUnavailable && !operation) {
-      // AI không dùng được: triệu chứng có trong phạm vi khám của một khoa thì vẫn gợi ý được.
-      const symptomMatch = rule ? null : matchSymptoms(await ChatbotContextService.getDepartments(), input.message);
-      if (symptomMatch?.evidence.length) {
+      // AI không dùng được: câu kể triệu chứng vẫn đi đường gợi ý khoa có căn cứ.
+      const symptoms = rule || heard.general ? [] : saidSymptoms(await ChatbotContextService.getDepartments(), input.message, true);
+      if (symptoms.length) {
         nlu.operation = "SEARCH_DEPARTMENT";
-        nlu.entities.symptoms = symptomMatch.evidence;
+        nlu.entities.symptoms = symptoms;
         nlu.confidence = 0.6;
         operationSource = "HEURISTIC";
       }
@@ -267,6 +267,11 @@ class ChatbotService {
     const primaryHandler = intentSpecOf(nlu.operation).handler;
     if ((primaryHandler === "SYSTEM" || primaryHandler === "FALLBACK") && (secondaryHandler === "ACCOUNT" || secondaryHandler === "APPOINTMENT") && nlu.operation !== "RESET_FLOW") {
       nlu.operation = nlu.secondaryOperation as ChatOperation;
+    }
+    // AI hiểu là tìm khoa nhưng không tách được triệu chứng: tự đối chiếu câu nói với dữ liệu của khoa.
+    if (operationSource === "NLU" && (nlu.operation === "SEARCH_DEPARTMENT" || nlu.operation === "UNKNOWN") && !nlu.entities.symptoms.length && !nlu.entities.departmentName && !heard.general) {
+      const symptoms = saidSymptoms(await ChatbotContextService.getDepartments(), input.message, false);
+      if (symptoms.length) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", entities: { ...nlu.entities, symptoms } };
     }
     if (isSymptomOnly(nlu, heard.general)) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", secondaryOperation: null };
     operation = nlu.operation;
@@ -435,15 +440,7 @@ class ChatbotService {
 
     const suggested = triage && output.intent === "SYMPTOM_TRIAGE" && output.state === "SUGGESTING_DEPARTMENT" ? triage : null;
     if (suggested) output.sources = [await TriageFlow.sourceOf(suggested)];
-    // Không có căn cứ thì dùng câu soạn sẵn, không để AI diễn đạt thành một lời khẳng định.
-    const aiPhrased = intent === "SYMPTOM_TRIAGE" && !fromAction && !input.aiUnavailable && suggested?.matched !== false;
-    if (aiPhrased && suggested) {
-      const startedAt = Date.now();
-      const fallbackReply = output.reply;
-      output.reply = await TriageFlow.composeReply({ userMessage: input.input.message, nlu: input.nlu, recommendation: suggested, fallbackReply, model: input.model });
-      input.trace.aiCalls.push({ purpose: "TRIAGE_REPLY", ok: output.reply !== fallbackReply, ms: Date.now() - startedAt });
-    }
-    return { output, source: aiPhrased ? "AI" : "SYSTEM" };
+    return { output, source: "SYSTEM" };
   }
 
   /** Đổi chủ đề giữa lúc đặt lịch (hỏi giá, hỏi chính sách): bản nháp vẫn giữ, kèm nút quay lại đặt lịch. */

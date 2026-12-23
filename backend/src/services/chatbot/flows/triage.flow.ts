@@ -1,12 +1,11 @@
-import type { NLUResult } from "../ai/nlu.schema.js";
 import ChatbotContextService from "../chatbot.context.js";
 import { matchSymptoms, type DepartmentScope } from "../language/symptoms.js";
 import type { ChatbotSource } from "../rag/rag.types.js";
-import { composeTriageReply } from "../rag/generator.js";
 import { loadSourceMeta, sourceMetaKey } from "../rag/source-meta.js";
 
 // Gợi ý chuyên khoa theo triệu chứng: chỉ khi triệu chứng đối chiếu được với phạm vi khám đã duyệt của khoa.
-// Không có căn cứ thì nói rõ và đưa về khoa được đánh dấu "đánh giá ban đầu". AI chỉ diễn đạt lại, không chọn khoa.
+// Không có căn cứ thì nói rõ và đưa về khoa được đánh dấu "đánh giá ban đầu". Lời gợi ý là câu soạn sẵn nêu đúng
+// căn cứ, không gọi AI viết lại: nhanh hơn, đỡ tốn lượt gọi và không có chỗ cho AI thêm lời khẳng định.
 
 export type TriageRecommendation = {
   departmentId: string;
@@ -55,33 +54,6 @@ class TriageFlow {
       url: recommendation.departmentSlug ? `/chuyen-khoa/${recommendation.departmentSlug}` : null,
       ...(info ? { reviewedBy: info.reviewedBy, updatedAt: info.updatedAt } : {}),
     };
-  }
-
-  composeReply(input: {
-    userMessage: string;
-    nlu: NLUResult;
-    recommendation: TriageRecommendation;
-    fallbackReply: string;
-    model?: string;
-  }) {
-    const { recommendation, nlu } = input;
-    return composeTriageReply({
-      userMessage: input.userMessage,
-      departmentName: recommendation.departmentName,
-      fallbackReply: input.fallbackReply,
-      model: input.model,
-      verifiedData: {
-        department: { name: recommendation.departmentName, description: recommendation.triageDescription || recommendation.description },
-        matched: recommendation.matched,
-        fallback: recommendation.fallback,
-        evidence: recommendation.evidence,
-        symptoms: nlu.entities.symptoms,
-        bodyParts: nlu.entities.bodyParts,
-        duration: nlu.entities.duration,
-        severity: nlu.entities.severity,
-        associatedSymptoms: nlu.entities.associatedSymptoms,
-      },
-    });
   }
 }
 

@@ -127,48 +127,6 @@ export const extractiveAnswer = (chunks: RetrievedChunk[], question?: string): G
   return reply ? { reply, sourceIds: [top.chunk.id] } : null;
 };
 
-// ---- Diễn đạt gợi ý chuyên khoa ----
-
-const triageSchema = z.object({ reply: z.string().trim().min(20).max(MAX_REPLY_CHARS) });
-
-const triageSystemPrompt = `
-Bạn là Kun, trợ lý ảo thân thiện của cơ sở khám DevKunCare. Xưng "Kun", gọi người dùng là "Quý khách". Diễn đạt câu trả lời tự nhiên bằng tiếng Việt, chỉ dựa trên VERIFIED_DATA.
-
-Quy tắc bắt buộc:
-- Không chẩn đoán và không khẳng định chuyên khoa là lựa chọn duy nhất.
-- Không tạo thêm chuyên khoa, bác sĩ, giá hay lịch ngoài VERIFIED_DATA.
-- Không nhắc JSON, database, điểm số, từ khóa hay mô hình AI.
-- Giọng bình tĩnh, ấm áp, tôn trọng. Viết tối đa 3 câu, không dùng danh sách hay Markdown.
-- Nếu matched=true, dùng đúng tên chuyên khoa, nói đây là gợi ý để thăm khám ban đầu và nêu triệu chứng trong evidence làm lý do; evidence trống thì lý do là người được khám là trẻ em.
-- Nếu fallback=true, nói rõ chưa đủ dữ liệu để gợi ý chuyên khoa cụ thể và đây là nơi đánh giá ban đầu.
-- Kết thúc bằng lưu ý đây là gợi ý định hướng, không thay thế chẩn đoán của bác sĩ.
-- Chỉ trả JSON hợp lệ: {"reply":"..."}.
-`;
-
-export const composeTriageReply = async (input: {
-  userMessage: string;
-  verifiedData: Record<string, unknown>;
-  departmentName: string;
-  fallbackReply: string;
-  model?: string;
-  generate?: Generate;
-}): Promise<string> => {
-  const generate = input.generate ?? ((request) => geminiAdapter.generateReply(request));
-  try {
-    const text = await generate({
-      systemPrompt: triageSystemPrompt,
-      userPrompt: `USER_MESSAGE: ${JSON.stringify(input.userMessage)}\nVERIFIED_DATA: ${JSON.stringify(input.verifiedData)}`,
-      model: input.model,
-    });
-    const parsed = triageSchema.parse(parseJson(text));
-    // Gợi ý phải giữ nguyên tên chuyên khoa lấy từ DB.
-    return parsed.reply.includes(input.departmentName) ? parsed.reply : input.fallbackReply;
-  } catch (error) {
-    logger.warn("[CHATBOT_RAG] Không diễn đạt được gợi ý chuyên khoa bằng AI, dùng mẫu dự phòng:", error);
-    return input.fallbackReply;
-  }
-};
-
 // ---- Tóm tắt một bài viết ----
 
 const MAX_ARTICLE_CHARS = 6000;

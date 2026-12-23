@@ -10,7 +10,7 @@ import type { SessionBinding } from "./chatbot.session.js";
 
 export type OperationSource = "ACTION" | "RULE" | "NLU" | "HEURISTIC" | "SAFETY";
 
-export type AICallTrace = { purpose: "NLU" | "RAG_ANSWER" | "TRIAGE_REPLY" | "ARTICLE_SUMMARY"; ok: boolean; ms: number };
+export type AICallTrace = { purpose: "NLU" | "RAG_ANSWER" | "ARTICLE_SUMMARY"; ok: boolean; ms: number };
 
 export type ChatbotTrace = {
   traceId: string;
