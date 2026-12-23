@@ -5,7 +5,7 @@ import { contentHash, departmentDoc, departmentSectionDocs, doctorDoc, faqDoc, p
 import { chatbotReplies } from "../../src/services/chatbot/chatbot.responses.js";
 import { answerFromSources, extractiveAnswer } from "../../src/services/chatbot/rag/generator.js";
 import { normalizeVector } from "../../src/services/chatbot/rag/embedder.js";
-import { KnowledgeIndex, tokenize } from "../../src/services/chatbot/rag/retriever.js";
+import { KnowledgeIndex, spokenCoverage, tokenize } from "../../src/services/chatbot/rag/retriever.js";
 import type { KnowledgeChunk, KnowledgeDoc, RetrievedChunk } from "../../src/services/chatbot/rag/rag.types.js";
 import { decide, understand } from "../../src/services/chatbot/language/understand.js";
 import { withConversationTopic } from "../../src/services/chatbot/flows/info.flow.js";
@@ -314,4 +314,18 @@ test("bản nháp bỏ chủ đề sai định dạng", () => {
   assert.equal(sanitizeBookingDraft({ focus: { type: "hacker" as never, id: "x", name: "y" } }).focus, undefined);
   assert.equal(sanitizeBookingDraft({ focus: { type: "doctor", id: " ", name: "y" } }).focus, undefined);
   assert.equal(sanitizeBookingDraft({ focus: { type: "doctor", id: "d1", name: "BS An" } }).focus?.id, "d1");
+});
+
+test("không có AI: chữ trùng do bỏ dấu không đủ để lấy đoạn đó làm câu trả lời", () => {
+  const doctor: RetrievedChunk = {
+    chunk: chunk("d1", { sourceType: "DOCTOR", title: "BS.CKII Đỗ Văn Khôi", content: "Chuyên khoa nội tiết. Kinh nghiệm: 10 năm. Phí khám: 260.000 đồng." }),
+    score: 1,
+    coverage: 1,
+    similarity: 0.66,
+  };
+  assert.equal(extractiveAnswer([doctor], "thời tiết hôm nay thế nào"), null);
+  assert.equal(extractiveAnswer([doctor], "có khoa thần kinh không"), null);
+  assert.ok(extractiveAnswer([doctor], "bác sĩ Đỗ Văn Khôi khám nội tiết"));
+  assert.ok(extractiveAnswer([doctor], "bac si do van khoi"));
+  assert.equal(spokenCoverage("bac si do van khoi", "gì cũng được"), null);
 });

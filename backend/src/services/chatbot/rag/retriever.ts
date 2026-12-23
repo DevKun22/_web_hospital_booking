@@ -26,6 +26,20 @@ export const tokenize = (text: string) => {
   return { words, all: [...words, ...bigrams] };
 };
 
+const spokenWords = (text: string) => text.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
+
+/**
+ * Tỉ lệ từ chính của câu hỏi có mặt trong đoạn, tính cả dấu: tìm kiếm bỏ dấu nên "thời tiết" trùng "nội tiết", "thần kinh" trùng "kinh nghiệm".
+ * null khi câu gõ không dấu hoặc chỉ toàn từ đệm, không có gì để đối chiếu.
+ */
+export const spokenCoverage = (question: string, text: string): number | null => {
+  const asked = [...new Set(spokenWords(question))];
+  const words = asked.filter((word) => word.length >= 2 && !STOPWORDS.has(foldVietnamese(word)));
+  if (!words.length || asked.every((word) => foldVietnamese(word) === word)) return null;
+  const present = new Set(spokenWords(text));
+  return words.filter((word) => present.has(word)).length / words.length;
+};
+
 type IndexedChunk = { chunk: KnowledgeChunk; terms: Map<string, number>; length: number; wordSet: Set<string> };
 
 export class KnowledgeIndex {

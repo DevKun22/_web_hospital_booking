@@ -2,6 +2,7 @@ import { z } from "zod";
 import { foldVietnamese } from "../rules/text-normalizer.js";
 import geminiAdapter from "../ai/gemini.adapter.js";
 import { stripArticleImages } from "../../../utils/articleImages.js";
+import { spokenCoverage } from "./retriever.js";
 import type { GenerateReplyInput } from "../ai/ai.adapter.js";
 import { logger } from "../../../observability/logger.js";
 import type { RetrievedChunk } from "./rag.types.js";
@@ -123,18 +124,26 @@ export const ungroundedTotal = (reply: string, sources: string[]): CatalogSubjec
 /** Đường lùi chỉ dùng khi đoạn đầu khớp rất rõ (phủ phần lớn từ khóa hoặc rất gần về ý nghĩa): trả lời sai còn tệ hơn nói chưa có thông tin. */
 const EXTRACTIVE_MIN_COVERAGE = 0.7;
 const EXTRACTIVE_MIN_SIMILARITY = 0.75;
+/** Đoạn chỉ gần về ý nghĩa vẫn phải có ít nhất nửa số từ chính của câu hỏi. */
+const EXTRACTIVE_MIN_SPOKEN = 0.5;
 
-/** Đường lùi khi AI không dùng được: trả nguyên văn đoạn khớp nhất (câu trả lời của FAQ, hoặc nội dung đoạn). */
+const answersClearly = (item: RetrievedChunk, question?: string) => {
+  const spoken = question === undefined ? null : spokenCoverage(question, `${item.chunk.title} ${item.chunk.content}`);
+  if (item.coverage >= EXTRACTIVE_MIN_COVERAGE && (spoken ?? 1) >= EXTRACTIVE_MIN_COVERAGE) return true;
+  return (item.similarity ?? 0) >= EXTRACTIVE_MIN_SIMILARITY && (spoken ?? 1) >= EXTRACTIVE_MIN_SPOKEN;
+};
+
 /** Câu hỏi có gọi tên khoa này không ("Khoa mắt khám gì"): chỉ khi đó mới trích nội dung của khoa làm câu trả lời. */
 const namesDepartment = (question: string, title: string) => {
   const asked = ` ${foldVietnamese(question)} `;
   return asked.includes(` ${foldVietnamese(title).replace(/^khoa\s+/, "")} `);
 };
 
+/** Đường lùi khi AI không dùng được: trả nguyên văn đoạn khớp nhất (câu trả lời của FAQ, hoặc nội dung đoạn). */
 export const extractiveAnswer = (chunks: RetrievedChunk[], question?: string): GroundedAnswer | null => {
   // Không có AI thì không lấy nội dung một khoa chỉ vì "gần giống": gợi ý khoa phải qua đối chiếu triệu chứng.
   const top = chunks.find((item) => question === undefined || item.chunk.sourceType !== "DEPARTMENT" || namesDepartment(question, item.chunk.title));
-  if (!top || (top.coverage < EXTRACTIVE_MIN_COVERAGE && (top.similarity ?? 0) < EXTRACTIVE_MIN_SIMILARITY)) return null;
+  if (!top || !answersClearly(top, question)) return null;
   const answerMatch = top.chunk.content.match(/Trả lời:\s*([\s\S]+)$/);
   const text = (answerMatch ? answerMatch[1] : top.chunk.content).replace(/\s*\n\s*/g, " ").trim();
   // Gợi ý chuyên khoa là định hướng ban đầu, không phải chẩn đoán.
