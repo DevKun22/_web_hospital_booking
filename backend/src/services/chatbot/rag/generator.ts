@@ -133,17 +133,24 @@ const answersClearly = (item: RetrievedChunk, question?: string) => {
   return (item.similarity ?? 0) >= EXTRACTIVE_MIN_SIMILARITY && (spoken ?? 1) >= EXTRACTIVE_MIN_SPOKEN;
 };
 
-/** Câu hỏi có gọi tên khoa này không ("Khoa mắt khám gì"): chỉ khi đó mới trích nội dung của khoa làm câu trả lời. */
-const namesDepartment = (question: string, title: string) => {
-  const asked = ` ${foldVietnamese(question)} `;
-  return asked.includes(` ${foldVietnamese(title).replace(/^khoa\s+/, "")} `);
+/**
+ * Đoạn giới thiệu một khoa hay một bác sĩ chỉ trả lời được câu có gọi tên khoa, bác sĩ đó ("Khoa mắt khám gì", "bác sĩ Khôi mấy năm kinh nghiệm").
+ * Hỏi khoa không có trong hệ thống thì không được lấy một bác sĩ "gần giống".
+ */
+const isAboutNamed = (question: string, { sourceType, title }: RetrievedChunk["chunk"]) => {
+  if (sourceType !== "DEPARTMENT" && sourceType !== "DOCTOR") return true;
+  const plain = question.normalize("NFC").toLowerCase();
+  const accented = foldVietnamese(plain) !== plain;
+  const form = (text: string) => (accented ? text.normalize("NFC").toLowerCase() : foldVietnamese(text));
+  const name = sourceType === "DOCTOR" ? (title.trim().split(/\s+/).at(-1) ?? "") : title.replace(/^(chuyên\s+)?khoa\s+/iu, "");
+  return ` ${form(question).replace(/[^\p{L}\p{N}]+/gu, " ")} `.includes(` ${form(name)} `);
 };
 
 /** Đường lùi khi AI không dùng được: trả nguyên văn đoạn khớp nhất (câu trả lời của FAQ, hoặc nội dung đoạn). */
 export const extractiveAnswer = (chunks: RetrievedChunk[], question?: string): GroundedAnswer | null => {
-  // Không có AI thì không lấy nội dung một khoa chỉ vì "gần giống": gợi ý khoa phải qua đối chiếu triệu chứng.
-  const top = chunks.find((item) => question === undefined || item.chunk.sourceType !== "DEPARTMENT" || namesDepartment(question, item.chunk.title));
-  if (!top || !answersClearly(top, question)) return null;
+  // Xét lần lượt các đoạn tìm được: đoạn đứng đầu có thể chỉ gần nghĩa, còn đoạn trả lời đúng nằm ngay sau.
+  const top = chunks.find((item) => answersClearly(item, question) && (question === undefined || isAboutNamed(question, item.chunk)));
+  if (!top) return null;
   const answerMatch = top.chunk.content.match(/Trả lời:\s*([\s\S]+)$/);
   const text = (answerMatch ? answerMatch[1] : top.chunk.content).replace(/\s*\n\s*/g, " ").trim();
   // Gợi ý chuyên khoa là định hướng ban đầu, không phải chẩn đoán.
