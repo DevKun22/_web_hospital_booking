@@ -171,7 +171,15 @@ class ChatbotService {
     // Gọi thẳng tên mục trong tài khoản ("hóa đơn", "đơn thuốc chờ cấp"): trả ngay, không gọi AI.
     const direct = operation || input.action ? [] : directAccountTopics(foldVietnamese(input.message));
     if (direct.length) {
-      operation = "LOOKUP_ACCOUNT";
+      // Chỉ hỏi lịch hẹn, không kèm bộ lọc: giữ thẻ lịch hẹn (có hủy lịch) thay vì danh sách chung.
+      const spoken = foldVietnamese(input.message);
+      const plainAppointments =
+        direct.length === 1 &&
+        direct[0] === "APPOINTMENT" &&
+        !matchStatuses(spoken, direct).length &&
+        !matchPeriod(spoken, getVietnamNowParts().date) &&
+        !asksForRelative(spoken);
+      operation = plainAppointments ? "LOOKUP_APPOINTMENT" : "LOOKUP_ACCOUNT";
       operationSource = "RULE";
     }
 
@@ -270,7 +278,7 @@ class ChatbotService {
       operation === "LOOKUP_APPOINTMENT" &&
       !input.action &&
       !bookingCode &&
-      Boolean(matchStatuses(folded, ["APPOINTMENT"]).length || matchPeriod(folded, today) || asksForRelative(folded) || direct.length);
+      Boolean(matchStatuses(folded, ["APPOINTMENT"]).length || matchPeriod(folded, today) || asksForRelative(folded));
     if (spec.handler === "ACCOUNT" || (filtersAppointments && actor)) {
       const topics: AccountTopic[] = filtersAppointments ? ["APPOINTMENT"] : input.action ? ["TODO"] : nlu.entities.accountTopics;
       const result = await AccountFlow.handle({ actor, topics, statuses: nlu.entities.accountStatuses, message: input.message, draft: baseDraft });

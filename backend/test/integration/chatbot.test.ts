@@ -239,7 +239,8 @@ test("tóm tắt bài viết: dùng đúng bài đã xuất bản, kèm nguồn 
   assert.equal(summary.body.data.source, "SYSTEM");
   assert.match(summary.body.data.reply, /Tăng huyết áp: những điều cần biết/);
   assert.match(summary.body.data.reply, /Hiểu đúng về huyết áp cao/);
-  assert.match(summary.body.data.reply, /Bài gồm các mục: Tăng huyết áp là gì, Khi nào cần đi khám/);
+  assert.match(summary.body.data.reply, /• Tăng huyết áp là gì: Áp lực máu/);
+  assert.match(summary.body.data.reply, /• Khi nào cần đi khám: Đo tại nhà/);
   assert.match(summary.body.data.reply, /không thay thế tư vấn của bác sĩ/);
   const source = summary.body.data.sources[0];
   assert.equal(source.type, "ARTICLE");
