@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_retry_button.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -32,16 +34,26 @@ class AuthGate extends ConsumerWidget {
     }
     if (auth.status == AuthStatus.offline ||
         auth.status == AuthStatus.offlineBrowsing) {
+      final kind = auth.error?.kind;
+      final limited = kind == ApiErrorKind.rateLimited;
+      final busy = kind == ApiErrorKind.server;
       return _GateScaffold(
         child: AppResultView(
           tone: AppStatusTone.warning,
-          icon: Icons.cloud_off_outlined,
-          title: 'Chưa kết nối được máy chủ',
-          message: 'Kiểm tra mạng rồi thử lại để xem $title.',
+          icon: limited || busy
+              ? Icons.hourglass_empty_outlined
+              : Icons.cloud_off_outlined,
+          title: limited
+              ? 'Bạn thao tác quá nhanh'
+              : busy
+              ? 'Hệ thống đang bận'
+              : 'Chưa kết nối được máy chủ',
+          message: limited || busy
+              ? 'Bạn vẫn đang đăng nhập. Ứng dụng sẽ tự thử lại để mở $title.'
+              : 'Kiểm tra mạng. Có mạng lại thì $title tự hiện.',
           actions: [
-            AppPrimaryButton(
-              icon: Icons.refresh_outlined,
-              label: 'Thử lại',
+            AppRetryButton(
+              waitSeconds: limited ? auth.error?.retryAfterSeconds : null,
               onPressed: ref
                   .read(authControllerProvider.notifier)
                   .bootstrapSession,

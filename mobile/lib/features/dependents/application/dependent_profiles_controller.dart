@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
@@ -63,6 +65,9 @@ class DependentProfilesController
     _ownerId = ref.watch(
       authControllerProvider.select((state) => state.user?.id),
     );
+    ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
+      if (state.error?.isConnectionIssue ?? false) unawaited(refresh());
+    });
     if (_ownerId != null) Future<void>.microtask(load);
     return DependentProfilesState(isLoading: _ownerId != null);
   }
