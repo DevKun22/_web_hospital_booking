@@ -14,9 +14,9 @@ import { invoiceStatusDisplay } from "@/lib/patient-status";
 type Tab = "pending" | "paid" | "other";
 
 const TABS: { key: Tab; label: string; empty: string }[] = [
-  { key: "pending", label: "Chờ thanh toán", empty: "Không có hóa đơn chờ thanh toán" },
+  { key: "pending", label: "Chờ trả", empty: "Không có hóa đơn chờ thanh toán" },
   { key: "paid", label: "Đã thanh toán", empty: "Chưa có hóa đơn đã thanh toán" },
-  { key: "other", label: "Đã hủy hoặc hoàn", empty: "Không có hóa đơn đã hủy hoặc hoàn tiền" },
+  { key: "other", label: "Hủy / hoàn", empty: "Không có hóa đơn đã hủy hoặc hoàn tiền" },
 ];
 
 const dueOf = (invoice: PatientInvoice) => (invoice.status === "UNPAID" ? invoice.finalAmount : invoice.supplementDue || 0);
@@ -52,14 +52,13 @@ export default function PatientInvoicesPage() {
       ) : (
         <>
           {pending.length ? (
-            <section aria-label="Cần thanh toán" className="flex flex-wrap items-center justify-between gap-3 rounded-xl border-2 border-[var(--public-primary)] bg-[var(--public-surface)] p-4 sm:p-5">
-              <div>
-                <p className="text-sm text-[var(--public-muted)]">Cần thanh toán</p>
-                <p className="text-2xl font-bold tabular-nums">{formatMoney(pendingTotal)}</p>
-                <p className="text-sm text-[var(--public-muted)]">{pending.length} hóa đơn đang chờ</p>
+            <section aria-label="Cần thanh toán" className="flex items-center justify-between gap-3 rounded-xl border-2 border-[var(--public-primary)] bg-[var(--public-surface)] px-4 py-3">
+              <div className="min-w-0">
+                <p className="text-xs text-[var(--public-muted)]">Cần thanh toán · {pending.length} hóa đơn</p>
+                <p className="whitespace-nowrap text-xl font-bold tabular-nums">{formatMoney(pendingTotal)}</p>
               </div>
               {pending.length === 1 ? (
-                <Link href={`/tai-khoan/hoa-don/${pending[0].id}`} className="public-button-primary inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">{pending[0].status === "UNPAID" ? "Thanh toán ngay" : "Xem chi tiết"}</Link>
+                <Link href={`/tai-khoan/hoa-don/${pending[0].id}`} className="public-button-primary inline-flex min-h-11 shrink-0 items-center whitespace-nowrap rounded-lg px-4 text-sm font-semibold">{pending[0].status === "UNPAID" ? "Thanh toán" : "Xem"}</Link>
               ) : null}
             </section>
           ) : null}
@@ -74,7 +73,7 @@ export default function PatientInvoicesPage() {
                 role="tab"
                 aria-selected={tab === item.key}
                 onClick={() => setTab(item.key)}
-                className={`-mb-px min-h-11 shrink-0 border-b-2 text-sm font-semibold transition-colors ${tab === item.key ? "border-[var(--public-primary)] text-[var(--public-primary-dark)]" : "border-transparent text-[var(--public-muted)] hover:text-[var(--public-ink)]"}`}
+                className={`-mb-px min-h-11 shrink-0 whitespace-nowrap border-b-2 text-sm font-semibold transition-colors ${tab === item.key ? "border-[var(--public-primary)] text-[var(--public-primary-dark)]" : "border-transparent text-[var(--public-muted)] hover:text-[var(--public-ink)]"}`}
               >
                 {item.label}
               </button>
@@ -97,18 +96,19 @@ export default function PatientInvoicesPage() {
                 const name = invoice.appointment.patientName;
                 return (
                   <li key={invoice.id}>
-                    <Link href={`/tai-khoan/hoa-don/${invoice.id}`} className="flex items-center gap-3 px-4 py-3.5 hover:bg-[var(--public-surface-muted)]">
-                      <span className="min-w-0 flex-1">
-                        {name ? <span className="block text-sm font-semibold"><PersonName item={{ patientName: name, dependentProfileId: invoice.appointment.dependentProfileId }} /></span> : null}
-                        <span className="block truncate text-xs text-[var(--public-muted)]">
-                          {invoice.invoiceCode} · {invoice.appointment.department.name} · {formatShortDate(invoice.status === "PAID" && invoice.paidAt ? invoice.paidAt : invoice.createdAt)}
-                        </span>
+                    <Link href={`/tai-khoan/hoa-don/${invoice.id}`} className="block space-y-1 px-4 py-3.5 hover:bg-[var(--public-surface-muted)]">
+                      <span className="flex items-start justify-between gap-3">
+                        <span className="min-w-0 text-sm font-semibold">{name ? <PersonName item={{ patientName: name, dependentProfileId: invoice.appointment.dependentProfileId }} /> : invoice.invoiceCode}</span>
+                        <span className="shrink-0 text-sm font-bold tabular-nums">{formatMoney(atCounter || invoice.finalAmount)}</span>
                       </span>
-                      <span className="shrink-0 text-right">
-                        <span className="block text-sm font-bold tabular-nums">{formatMoney(atCounter || invoice.finalAmount)}</span>
-                        <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${status.style}`}>{atCounter > 0 ? "Trả tại quầy" : status.label}</span>
-                        {invoice.refundPending ? <span className="block text-xs font-semibold text-[var(--public-success)]">Chờ hoàn {formatMoney(invoice.refundPending)}</span> : null}
+                      <span className="block text-xs text-[var(--public-muted)]">
+                        {invoice.invoiceCode} · {formatShortDate(invoice.status === "PAID" && invoice.paidAt ? invoice.paidAt : invoice.createdAt)}
                       </span>
+                      <span className="flex items-center justify-between gap-3">
+                        <span className="min-w-0 truncate text-xs text-[var(--public-muted)]">{invoice.appointment.department.name}</span>
+                        <span className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${status.style}`}>{atCounter > 0 ? "Trả tại quầy" : status.label}</span>
+                      </span>
+                      {invoice.refundPending ? <span className="block text-right text-xs font-semibold text-[var(--public-success)]">Chờ hoàn {formatMoney(invoice.refundPending)}</span> : null}
                     </Link>
                   </li>
                 );

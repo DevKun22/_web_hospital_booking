@@ -69,9 +69,9 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('Trợ lý đặt lịch'),
+                  Text('Trợ lý Kun'),
                   Text(
-                    'Hỗ trợ thông tin, không thay thế chẩn đoán',
+                    'Không thay thế bác sĩ',
                     overflow: TextOverflow.ellipsis,
                     style: TextStyle(fontWeight: AppFontWeight.regular),
                   ),

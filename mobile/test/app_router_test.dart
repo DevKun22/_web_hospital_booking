@@ -272,7 +272,7 @@ void main() {
 
     unawaited(container.read(appRouterProvider).push<void>('/chatbot'));
     await tester.pumpAndSettle();
-    expect(find.text('Trợ lý đặt lịch'), findsOneWidget);
+    expect(find.text('Trợ lý Kun'), findsOneWidget);
 
     await tester.binding.handlePopRoute();
     await tester.pumpAndSettle();
@@ -332,7 +332,7 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(router.routeInformationProvider.value.uri.path, '/chatbot');
-    expect(find.text('Trợ lý đặt lịch'), findsOneWidget);
+    expect(find.text('Trợ lý Kun'), findsOneWidget);
   });
 
   testWidgets('services and appointments are stable main branches', (

@@ -138,10 +138,10 @@ void main() {
     },
   );
 
-  test('tin chào có gợi ý ban đầu đa dạng tình huống', () {
-    final welcome = const ChatbotState().messages.single;
-    expect(welcome.actions.length, 4);
-    expect(welcome.actions.any((action) => action.question != null), isTrue);
+  test('hàng chip mở đầu bằng câu hỏi trợ lý làm được gì', () {
+    expect(const ChatbotState().messages.single.actions, isEmpty);
+    expect(chatbotStarterActions.length, 5);
+    expect(chatbotStarterActions.first.question, 'Bạn làm được gì?');
   });
 
   testWidgets(
