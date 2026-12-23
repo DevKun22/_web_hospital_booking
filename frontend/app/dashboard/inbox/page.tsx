@@ -29,11 +29,13 @@ type InboxResult = {
 
 const inboxQueryKey = ["dashboard", "inbox"] as const;
 
+// Trang đích đọc ?open=MÃ để mở đúng mục của thông báo.
 const targetFor = (item: InboxItem, role?: string) => {
+  const open = item.entityId ? `?open=${encodeURIComponent(item.entityId)}` : "";
   if (item.entityType === "MEDICINE" || item.entityType === "MEDICINE_EXPIRY") return "/dashboard/medicines";
-  if (item.entityType === "PRESCRIPTION") return role === "PHARMACIST" ? "/dashboard/pharmacy" : "/dashboard/prescriptions";
-  if (item.entityType === "INVOICE") return "/dashboard/invoices";
-  if (item.entityType === "APPOINTMENT") return "/dashboard/appointments";
+  if (item.entityType === "PRESCRIPTION") return `${role === "PHARMACIST" ? "/dashboard/pharmacy" : "/dashboard/prescriptions"}${open}`;
+  if (item.entityType === "INVOICE") return `/dashboard/invoices${open}`;
+  if (item.entityType === "APPOINTMENT") return `/dashboard/appointments${open}`;
   if (item.entityType === "SCHEDULE_CHANGE_REQUEST") return "/dashboard/schedules";
   return null;
 };

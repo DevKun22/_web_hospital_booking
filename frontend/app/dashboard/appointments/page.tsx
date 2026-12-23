@@ -27,6 +27,7 @@ import {
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { appointmentStatusLabel, appointmentStatusTone } from "@/lib/appointment-status";
 import { apiRequest } from "@/lib/api";
+import { useOpenFromLink } from "@/lib/use-open-from-link";
 import { confirmCompleteWithRecordCheck } from "@/lib/exam-completion-guard";
 import { examRecordHref } from "@/lib/exam-navigation";
 import { useAuth } from "@/lib/auth";
@@ -34,7 +35,7 @@ import {
   useDashboardAppointmentDoctors,
   useDashboardAppointments,
 } from "@/lib/dashboard-appointments-query";
-import { formatVietnamDate } from "@/lib/date";
+import { formatVietnamDate, formatVietnamDateTime } from "@/lib/date";
 import { can } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/format";
 import { queryKeys } from "@/lib/query-keys";
@@ -50,7 +51,9 @@ import {
   canEditPatientInfoStatus,
   otherStatuses,
   ACTIVE_TAB,
+  NEW_TAB,
   PENDING_INVOICE_TAB,
+  dayGroupLabel,
   freshBookingLabel,
   mainStatusTabs,
 } from "./appointment-model";
@@ -86,19 +89,23 @@ export default function AppointmentsPage() {
 
   const activeView = status === ACTIVE_TAB;
   const invoiceQueue = status === PENDING_INVOICE_TAB;
+  const newView = status === NEW_TAB;
+  // Dòng vừa mở được tô màu, để đóng hộp thoại vẫn thấy lịch đó ở đâu.
+  const [openedId, setOpenedId] = useState("");
   const work = useWorkCounts(user);
   const query = useMemo(
     () => ({
-      status: activeView ? undefined : invoiceQueue ? "COMPLETED" : status || undefined,
+      status: activeView || newView ? undefined : invoiceQueue ? "COMPLETED" : status || undefined,
       billingState: invoiceQueue ? ("PENDING_INVOICE" as const) : undefined,
       view: activeView ? ("ACTIVE" as const) : undefined,
+      sort: newView ? ("created" as const) : undefined,
       doctorId: isDoctor ? undefined : doctorId || undefined,
-      date: activeView ? undefined : date || undefined,
+      date: activeView || newView ? undefined : date || undefined,
       q: term || undefined,
       page,
       limit: 20,
     }),
-    [activeView, date, doctorId, invoiceQueue, isDoctor, page, status, term],
+    [activeView, date, doctorId, invoiceQueue, isDoctor, newView, page, status, term],
   );
   const doctorQuery = useMemo(() => ({ limit: 100 }), []);
   const appointmentsQuery = useDashboardAppointments(query);
@@ -142,6 +149,7 @@ export default function AppointmentsPage() {
   };
 
   const openDetail = (appointment: Appointment) => {
+    setOpenedId(appointment.id);
     setSelected(appointment);
     resetEditors();
     setError("");
@@ -152,6 +160,8 @@ export default function AppointmentsPage() {
     setSelected(null);
     resetEditors();
   };
+
+  useOpenFromLink<Appointment>("/dashboard/appointments", openDetail, setError);
 
   const resetFilters = () => {
     setStatus(ACTIVE_TAB);
@@ -247,6 +257,7 @@ export default function AppointmentsPage() {
           <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>
             {row.patientPhone} · <span className="ds-mono">{row.bookingCode}</span>
           </div>
+          {newView && row.createdAt ? <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>Đặt lúc {formatVietnamDateTime(row.createdAt)}</div> : null}
         </div>
       ),
     },
@@ -308,7 +319,7 @@ export default function AppointmentsPage() {
               placeholder="Gõ SĐT, mã lịch hoặc tên để lọc"
             />
           </div>
-          {!activeView ? (
+          {!activeView && !newView ? (
             <>
           <div style={{ minWidth: 150, flex: "0 1 170px" }}>
             <VietnamDateInput
@@ -394,6 +405,8 @@ export default function AppointmentsPage() {
         emptyTitle="Chưa có lịch hẹn phù hợp"
         emptyDescription="Thử đổi ngày, trạng thái hoặc đặt lại bộ lọc."
         onRowClick={openDetail}
+        selectedKey={openedId}
+        groupLabel={newView || date ? undefined : (row) => dayGroupLabel(row, activeView)}
         rowTone={(row) => appointmentStatusTone(row.status)}
       />
       <div className="ds-pager">
@@ -423,6 +436,7 @@ export default function AppointmentsPage() {
       <div style={{ padding: "12px 16px 0", color: "var(--ds-muted)", fontSize: 13 }}>
         {formatVietnamDate(selected.appointmentDate)} · {selected.startTime} - {selected.endTime} · {doctorName(selected.doctor)} · {selected.department.name} ·{" "}
         {selected.package?.name || "Khám bác sĩ"}
+        {selected.createdAt ? ` · đặt lúc ${formatVietnamDateTime(selected.createdAt)}` : ""}
       </div>
 
       {!isCancelled(selected.status) ? (

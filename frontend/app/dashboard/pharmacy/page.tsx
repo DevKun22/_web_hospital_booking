@@ -20,6 +20,7 @@ import {
   DsLoading,
 } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
+import { useOpenFromLink } from "@/lib/use-open-from-link";
 import { useAuth } from "@/lib/auth";
 import { formatVietnamDateTime } from "@/lib/date";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
@@ -169,6 +170,18 @@ export default function PharmacyQueuePage() {
     setNote("");
     dispenseMutation.reset();
   };
+  // Từ thông báo: lọc đúng mã đơn rồi chọn đơn đó, kể cả khi đơn không nằm ở trang đầu hàng đợi.
+  const [linkError, setLinkError] = useState("");
+  useOpenFromLink<QueuePrescription>(
+    "/dashboard/pharmacy/prescriptions",
+    (item) => {
+      setStatus(item.dispenseStatus);
+      setSearch(item.prescriptionCode);
+      setPage(1);
+      select(item.id);
+    },
+    setLinkError,
+  );
   const applySearch = (event: FormEvent) => event.preventDefault();
 
   // Đơn đã thanh toán (cấp được ngay) lên trước đơn còn chờ thu tiền; trong mỗi nhóm giữ thứ tự phát hành.
@@ -187,7 +200,7 @@ export default function PharmacyQueuePage() {
     return () => window.clearTimeout(timeoutId);
   }, [dispenseMutation.isSuccess, resetDispense]);
   const errorMessage = dispenseMutation.error instanceof Error ? dispenseMutation.error.message : "";
-  useActionToast({ notice: dispenseMutation.isSuccess ? "Đã cấp thuốc và trừ kho" : "", error: errorMessage });
+  useActionToast({ notice: dispenseMutation.isSuccess ? "Đã cấp thuốc và trừ kho" : "", error: errorMessage || linkError });
   const queueError = queueQuery.error ? (queueQuery.error instanceof Error ? queueQuery.error.message : "Không tải được hàng đợi") : "";
 
   const selectedPayment = selected ? paymentInfo(selected) : null;

@@ -24,6 +24,8 @@ type Props<T> = {
   onRowClick?: (row: T) => void;
   /** Vạch màu đầu dòng theo trạng thái, để quét mắt là thấy việc cần làm. */
   rowTone?: (row: T) => string;
+  /** Tiêu đề nhóm của dòng; chèn một dòng tiêu đề mỗi khi nhãn đổi (dữ liệu đã xếp sẵn theo nhóm). */
+  groupLabel?: (row: T) => string;
 };
 
 // Bảng dữ liệu dùng chung: tiêu đề dính, hàng bấm được (có bàn phím), trạng thái tải và rỗng.
@@ -38,6 +40,7 @@ export function DsDataTable<T>({
   selectedKey,
   onRowClick,
   rowTone,
+  groupLabel,
 }: Props<T>) {
   if (!loading && rows.length === 0) {
     return <DsEmptyState title={emptyTitle} description={emptyDescription} />;
@@ -72,12 +75,19 @@ export function DsDataTable<T>({
                   ))}
                 </tr>
               ))
-            : rows.map((row) => {
+            : rows.map((row, index) => {
                 const key = rowKey(row);
                 const clickable = Boolean(onRowClick);
+                const label = groupLabel?.(row);
+                const startsGroup = Boolean(label) && (index === 0 || groupLabel?.(rows[index - 1]) !== label);
                 return (
+                  <React.Fragment key={key}>
+                  {startsGroup ? (
+                    <tr className="ds-table__group">
+                      <th scope="colgroup" colSpan={columns.length}>{label}</th>
+                    </tr>
+                  ) : null}
                   <tr
-                    key={key}
                     data-clickable={clickable || undefined}
                     data-tone={rowTone?.(row)}
                     aria-selected={selectedKey ? selectedKey === key : undefined}
@@ -100,6 +110,7 @@ export function DsDataTable<T>({
                       </td>
                     ))}
                   </tr>
+                  </React.Fragment>
                 );
               })}
         </tbody>

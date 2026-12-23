@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/auth";
 import { useDashboardPrescription, useDashboardPrescriptionDoctors, useDashboardPrescriptions } from "@/lib/dashboard-prescriptions-query";
 import { formatVietnamDateTime } from "@/lib/date";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { useOpenFromLink } from "@/lib/use-open-from-link";
 import { can } from "@/lib/permissions";
 import type { DoctorProfile, Prescription, PrescriptionStatus } from "@/lib/types";
 
@@ -59,6 +60,8 @@ export default function PrescriptionsPage() {
   const appliedSearch = useDebouncedValue(search.trim());
   const [page, setPage] = useState(1);
   const [selectedSnapshot, setSelected] = useState<Prescription | null>(null);
+  const [linkError, setLinkError] = useState("");
+  useOpenFromLink<Prescription>("/dashboard/prescriptions", setSelected, setLinkError);
 
   const canEdit = can(user, "prescription.write");
   const isDoctor = user?.role === "DOCTOR";
@@ -83,7 +86,7 @@ export default function PrescriptionsPage() {
   const selected = selectedPrescriptionQuery.data ?? selectedSnapshot;
 
   const queryError = prescriptionsQuery.error || doctorsQuery.error || selectedPrescriptionQuery.error;
-  const queryErrorMessage = queryError ? (queryError instanceof Error ? queryError.message : "Không tải được dữ liệu đơn thuốc") : "";
+  const queryErrorMessage = queryError ? (queryError instanceof Error ? queryError.message : "Không tải được dữ liệu đơn thuốc") : linkError;
 
   const draftCount = prescriptions.filter((item) => item.status === "DRAFT").length;
   const emptyDraft = prescriptions.filter((item) => item.status === "DRAFT" && item.items.length === 0).length;

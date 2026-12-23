@@ -89,7 +89,11 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
               AppointmentListFilter.all => true,
             },
           )
-          .toList(growable: false);
+          .toList();
+      // Máy chủ trả ngày mới nhất trước; riêng "Sắp tới" cần lịch gần nhất lên đầu như trên web.
+      if (filter == AppointmentListFilter.upcoming) {
+        visibleItems.sort(_byStart);
+      }
       return RefreshIndicator(
         onRefresh: controller.refresh,
         child: CustomScrollView(
@@ -277,6 +281,16 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
       ),
     );
   }
+}
+
+/// Giờ bắt đầu sớm trước; lịch thiếu giờ xuống cuối.
+int _byStart(PatientAppointment a, PatientAppointment b) {
+  final left = a.scheduledStart;
+  final right = b.scheduledStart;
+  if (left == null || right == null) {
+    return left == right ? 0 : (left == null ? 1 : -1);
+  }
+  return left.compareTo(right);
 }
 
 /// Lịch sắp tới gần nhất còn hiệu lực (đã xác nhận hoặc chờ xác nhận); null khi không có.

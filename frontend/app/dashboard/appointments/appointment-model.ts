@@ -89,9 +89,12 @@ export const otherStatuses: { value: AppointmentStatus; label: string }[] = [
 // "Cần xử lý" là hàng đợi mặc định: ca đang khám, người đã đến chờ, lịch đã xác nhận, lịch chờ xác nhận theo thứ tự ưu tiên.
 export const ACTIVE_TAB = "ACTIVE";
 // Chờ xác nhận, chờ tiếp nhận, đang khám và chờ lập hóa đơn đã có ô việc cần làm ở trên nên không lặp lại ở dãy tab.
+// "Mới đặt": mọi lịch xếp theo giờ đặt, để tìm lịch vừa vào.
+export const NEW_TAB = "NEW";
 export const PENDING_INVOICE_TAB = "PENDING_INVOICE";
 export const mainStatusTabs = [
   { id: ACTIVE_TAB, label: "Cần xử lý" },
+  { id: NEW_TAB, label: "Mới đặt" },
   { id: "all", label: "Tất cả" },
   { id: "CHECKED_IN", label: "Đã tiếp nhận" },
   { id: "COMPLETED", label: "Hoàn thành" },
@@ -103,4 +106,12 @@ export const freshBookingLabel = (appointment: Appointment, now = Date.now()) =>
   const minutes = Math.max(1, Math.round((now - new Date(appointment.createdAt).getTime()) / 60_000));
   if (minutes >= 24 * 60) return "";
   return minutes < 60 ? `Mới đặt ${minutes} phút` : `Mới đặt ${Math.floor(minutes / 60)} giờ`;
+};
+
+/** Nhóm theo ngày khám của một dòng, khớp thứ tự máy chủ trả về ở "Cần xử lý" và các tab không lọc ngày. */
+export const dayGroupLabel = (appointment: Appointment, activeQueue: boolean, todayDate = today()) => {
+  const date = appointment.appointmentDate.slice(0, 10);
+  if (date === todayDate) return `Hôm nay, ${date.slice(8, 10)}/${date.slice(5, 7)}`;
+  if (date < todayDate) return activeQueue ? "Quá hạn, chưa xử lý" : "Đã qua";
+  return activeQueue ? "Sắp tới" : "Ngày mai trở đi";
 };

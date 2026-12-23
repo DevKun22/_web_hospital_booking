@@ -211,7 +211,7 @@ class DashboardStatisticsService {
             },
           },
         },
-        orderBy: [{ appointmentDate: "desc" }, { startTime: "asc" }],
+        orderBy: { createdAt: "desc" },
         take: 5,
       }),
     ]);
