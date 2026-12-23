@@ -59,60 +59,31 @@ class ChatbotFollowUps extends StatelessWidget {
     required this.actions,
     required this.disabled,
     required this.onAction,
-    this.title = 'Quý khách có thể hỏi tiếp',
   });
 
   final List<ChatbotAction> actions;
   final bool disabled;
   final ValueChanged<ChatbotAction> onAction;
-  final String? title;
 
   @override
   Widget build(BuildContext context) {
     if (actions.isEmpty) return const SizedBox.shrink();
-    final scheme = Theme.of(context).colorScheme;
     return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.sm),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+      padding: const EdgeInsets.only(top: AppSpacing.xs),
+      child: Wrap(
+        spacing: AppSpacing.xs,
         children: [
-          Divider(height: 1, color: scheme.outlineVariant),
-          const SizedBox(height: AppSpacing.sm),
-          if (title != null) ...[
-            Text(
-              title!,
-              style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                color: scheme.onSurfaceVariant,
-                fontWeight: AppFontWeight.strong,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-          ],
           for (final action in actions)
-            Padding(
-              padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-              child: SizedBox(
-                width: double.infinity,
-                child: OutlinedButton.icon(
-                  key: ValueKey(
-                    'chatbot-follow-up-${action.type}-${action.label}',
-                  ),
-                  style: OutlinedButton.styleFrom(
-                    minimumSize: const Size.fromHeight(44),
-                    alignment: Alignment.centerLeft,
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xs,
-                    ),
-                  ),
-                  onPressed: disabled ? null : () => onAction(action),
-                  icon: Icon(chatbotActionIcon(action.type), size: 18),
-                  label: Align(
-                    alignment: Alignment.centerLeft,
-                    child: Text(action.label),
-                  ),
-                ),
+            OutlinedButton.icon(
+              key: ValueKey('chatbot-follow-up-${action.type}-${action.label}'),
+              style: OutlinedButton.styleFrom(
+                minimumSize: const Size(0, 44),
+                shape: const StadiumBorder(),
+                padding: const EdgeInsets.symmetric(horizontal: AppSpacing.sm),
               ),
+              onPressed: disabled ? null : () => onAction(action),
+              icon: Icon(chatbotActionIcon(action.type), size: AppIconSize.sm),
+              label: Text(action.label),
             ),
         ],
       ),

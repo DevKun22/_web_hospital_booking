@@ -46,12 +46,13 @@ const listPageOf = (group: ChatbotResultGroup) => {
   return first?.type === "record" ? { href: RECORD_PAGES[first.kind].list, noun: "mục" } : null;
 };
 
-function RecordCard({ item }: { item: RecordItem }) {
+/** `due`: khoản chờ trả, nổi bật hơn các việc khác. */
+function RecordCard({ item, due }: { item: RecordItem; due: boolean }) {
   const page = RECORD_PAGES[item.kind];
   return (
     <Link
       href={page.detail ? `${page.detail}/${encodeURIComponent(item.id)}` : page.list}
-      className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 transition hover:border-[var(--primary)]"
+      className={`flex min-h-11 items-center justify-between gap-2 rounded-md border p-2.5 transition hover:border-[var(--primary)] ${due ? "border-[var(--public-warning)] bg-[var(--public-warning-soft)]" : "border-[var(--border)] bg-[var(--surface)]"}`}
     >
       <span className="min-w-0">
         <span className="block text-xs font-semibold text-[var(--foreground)]">{item.title}</span>
@@ -436,7 +437,7 @@ export function ChatbotResultCards({
             {recordItems.length ? (
               <div className="space-y-2">
                 {recordItems.map((item) => (
-                  <RecordCard key={`record-${item.id}-${item.title}`} item={item} />
+                  <RecordCard key={`record-${item.id}-${item.title}`} item={item} due={group.title.startsWith("Chờ trả")} />
                 ))}
               </div>
             ) : null}

@@ -4,10 +4,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
-import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_listening_panel.dart';
 
-import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-
+/// Chỉ hiện khi trợ lý chưa dùng được; bình thường trạng thái là chấm xanh cạnh tên Kun.
 class ChatbotAvailabilityBar extends StatelessWidget {
   const ChatbotAvailabilityBar({super.key, required this.state});
 
@@ -15,16 +14,14 @@ class ChatbotAvailabilityBar extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (state.availability == ChatbotAvailability.ready) {
+      return const SizedBox.shrink();
+    }
     final (icon, text, color) = switch (state.availability) {
-      ChatbotAvailability.checking => (
+      ChatbotAvailability.checking || ChatbotAvailability.ready => (
         Icons.sync_outlined,
         'Đang kiểm tra trạng thái trợ lý…',
         Theme.of(context).colorScheme.secondary,
-      ),
-      ChatbotAvailability.ready => (
-        Icons.circle_outlined,
-        'Đang sẵn sàng hỗ trợ',
-        context.colors.success,
       ),
       ChatbotAvailability.disabled => (
         Icons.pause_circle_outline_outlined,
@@ -69,35 +66,35 @@ class ChatbotAvailabilityBar extends StatelessWidget {
   }
 }
 
+const _counterFrom = 400;
+
 class ChatbotComposer extends StatelessWidget {
   const ChatbotComposer({
     super.key,
     required this.state,
     required this.inputController,
     required this.onSend,
-    required this.onAction,
     required this.onDismissError,
     this.onRetry,
-    this.signedIn = false,
     this.listening = false,
-    this.onMic,
+    required this.onMic,
+    required this.onVoiceDone,
+    required this.onVoiceCancel,
   });
 
-  final bool signedIn;
-
-  /// Đang nghe người dùng nói; bấm micro lần nữa để dừng.
+  /// Đang nghe người dùng nói: ô nhập nhường chỗ cho màn nghe.
   final bool listening;
-  final VoidCallback? onMic;
+  final VoidCallback onMic;
+  final VoidCallback onVoiceDone;
+  final VoidCallback onVoiceCancel;
   final ChatbotState state;
   final TextEditingController inputController;
   final VoidCallback onSend;
-  final ValueChanged<ChatbotAction> onAction;
   final VoidCallback onDismissError;
   final Future<bool> Function()? onRetry;
 
   @override
   Widget build(BuildContext context) {
-    // Hàng chip chỉ chứa gợi ý chung; gợi ý bước tiếp theo nằm ngay dưới câu trả lời (ChatbotFollowUps).
     return Material(
       color: Theme.of(context).colorScheme.surface,
       elevation: 8,
@@ -134,87 +131,15 @@ class ChatbotComposer extends StatelessWidget {
                 ],
               ),
             ],
-            SingleChildScrollView(
-              key: const Key('chatbot-starter-chips'),
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  for (final action
-                      in signedIn
-                          ? chatbotAccountActions
-                          : chatbotStarterActions)
-                    Padding(
-                      padding: const EdgeInsets.only(right: AppSpacing.xs),
-                      child: ActionChip(
-                        shape: const StadiumBorder(),
-                        label: Text(action.label),
-                        onPressed: state.canSend
-                            ? () => onAction(action)
-                            : null,
-                      ),
-                    ),
-                ],
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.end,
-              children: [
-                Expanded(
-                  child: TextField(
-                    controller: inputController,
-                    enabled: state.availability == ChatbotAvailability.ready,
-                    minLines: 1,
-                    maxLines: 4,
-                    maxLength: chatbotMaxMessageLength,
-                    buildCounter:
-                        (
-                          _, {
-                          required currentLength,
-                          required isFocused,
-                          maxLength,
-                        }) => isFocused
-                        ? Text('$currentLength/$maxLength')
-                        : null,
-                    textCapitalization: TextCapitalization.sentences,
-                    decoration: InputDecoration(
-                      hintText:
-                          state.availability == ChatbotAvailability.disabled
-                          ? 'Trợ lý đang tạm tắt'
-                          : listening
-                          ? 'Đang nghe…'
-                          : 'Nhập câu hỏi…',
-                    ),
-                    onSubmitted: (_) => state.canSend ? onSend() : null,
-                  ),
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                // Ô còn trống thì là micro, có chữ thì là nút gửi.
-                ValueListenableBuilder(
-                  valueListenable: inputController,
-                  builder: (context, value, _) {
-                    final mic =
-                        onMic != null &&
-                        (listening || value.text.trim().isEmpty);
-                    if (!mic) {
-                      return IconButton.filled(
-                        tooltip: 'Gửi tin nhắn',
-                        onPressed: state.canSend ? onSend : null,
-                        icon: const Icon(Icons.send_outlined),
-                      );
-                    }
-                    return IconButton.filled(
-                      tooltip: listening ? 'Dừng nghe' : 'Nói để nhập',
-                      onPressed: state.canSend ? onMic : null,
-                      icon: Icon(
-                        listening
-                            ? Icons.stop_circle_outlined
-                            : Icons.mic_none_outlined,
-                      ),
-                    );
-                  },
-                ),
-              ],
+            ValueListenableBuilder(
+              valueListenable: inputController,
+              builder: (context, value, _) => listening
+                  ? ChatbotListeningPanel(
+                      text: value.text,
+                      onCancel: onVoiceCancel,
+                      onDone: onVoiceDone,
+                    )
+                  : _field(context, hasText: value.text.trim().isNotEmpty),
             ),
             const SizedBox(height: AppSpacing.xxs),
             Text(
@@ -225,6 +150,72 @@ class ChatbotComposer extends StatelessWidget {
             ),
           ],
         ),
+      ),
+    );
+  }
+
+  /// Micro và nút gửi cùng nằm trong ô nhập, mỗi nút một chỗ riêng; câu dài thì ô cao lên, hai nút giữ ở góc dưới.
+  Widget _field(BuildContext context, {required bool hasText}) {
+    final scheme = Theme.of(context).colorScheme;
+    return Container(
+      decoration: BoxDecoration(
+        color: scheme.surface,
+        borderRadius: BorderRadius.circular(AppRadius.xl),
+        border: Border.all(color: scheme.outline),
+      ),
+      padding: const EdgeInsets.only(
+        left: AppSpacing.md,
+        right: AppSpacing.xxs,
+      ),
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.end,
+        children: [
+          Expanded(
+            child: TextField(
+              controller: inputController,
+              enabled: state.availability == ChatbotAvailability.ready,
+              minLines: 1,
+              maxLines: 4,
+              maxLength: chatbotMaxMessageLength,
+              // Số đếm chỉ hiện khi gần chạm mức để ô nhập không rối.
+              buildCounter:
+                  (
+                    _, {
+                    required currentLength,
+                    required isFocused,
+                    maxLength,
+                  }) => currentLength >= _counterFrom
+                  ? Text('$currentLength/$maxLength')
+                  : null,
+              textCapitalization: TextCapitalization.sentences,
+              decoration: InputDecoration(
+                filled: false,
+                border: InputBorder.none,
+                enabledBorder: InputBorder.none,
+                focusedBorder: InputBorder.none,
+                disabledBorder: InputBorder.none,
+                contentPadding: const EdgeInsets.symmetric(
+                  vertical: AppSpacing.sm,
+                ),
+                hintText: state.availability == ChatbotAvailability.disabled
+                    ? 'Trợ lý đang tạm tắt'
+                    : 'Nhập câu hỏi…',
+              ),
+              onSubmitted: (_) => state.canSend ? onSend() : null,
+            ),
+          ),
+          IconButton(
+            tooltip: 'Nói để nhập',
+            onPressed: state.canSend ? onMic : null,
+            icon: const Icon(Icons.mic_none_outlined),
+          ),
+          if (hasText)
+            IconButton.filled(
+              tooltip: 'Gửi tin nhắn',
+              onPressed: state.canSend ? onSend : null,
+              icon: const Icon(Icons.arrow_upward_outlined),
+            ),
+        ],
       ),
     );
   }

@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'helpers/fake_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_home.dart';
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
 import 'package:hospital_booking_mobile/features/chatbot/data/chatbot_repository.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
@@ -138,10 +139,78 @@ void main() {
     },
   );
 
-  test('hàng chip mở đầu bằng câu hỏi trợ lý làm được gì', () {
-    expect(const ChatbotState().messages.single.actions, isEmpty);
-    expect(chatbotStarterActions.length, 5);
-    expect(chatbotStarterActions.first.question, 'Bạn làm được gì?');
+  test(
+    'màn mở có câu hỏi trợ lý làm được gì cho cả khách và người đã đăng nhập',
+    () {
+      expect(const ChatbotState().isHome, isTrue);
+      expect(chatbotGuestChips.first.question, 'Bạn làm được gì?');
+      expect(chatbotAccountChips.first.question, 'Bạn làm được gì?');
+    },
+  );
+
+  testWidgets('màn mở: việc đang chờ đứng đầu, không vỡ khi chữ rất lớn', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 740);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final picked = <ChatbotAction>[];
+    final overview = ChatMessage(
+      id: 'overview',
+      role: ChatMessageRole.assistant,
+      content: 'Đây là việc đang chờ Quý khách.',
+      isOverview: true,
+      results: [
+        ChatbotResultGroup.fromJson({
+          'type': 'records',
+          'title': 'Chờ trả (1)',
+          'total': 1,
+          'limit': 3,
+          'items': [
+            {
+              'type': 'record',
+              'id': 'inv-1',
+              'kind': 'invoice',
+              'title': '100.000 đ',
+              'subtitle': 'INV1 · 23/12/2026',
+            },
+          ],
+        }),
+      ],
+    );
+    for (final signedIn in [true, false]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: MediaQuery(
+            data: const MediaQueryData(
+              size: Size(360, 740),
+              textScaler: TextScaler.linear(2),
+            ),
+            child: Scaffold(
+              body: SingleChildScrollView(
+                child: ChatbotHome(
+                  signedIn: signedIn,
+                  loading: false,
+                  disabled: false,
+                  overview: signedIn ? overview : null,
+                  onAction: picked.add,
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      expect(tester.takeException(), isNull);
+      if (signedIn) {
+        expect(find.text('Chào Quý khách, có 1 việc đang chờ'), findsOneWidget);
+        await tester.tap(find.byKey(const Key('chatbot-record-inv-1')));
+        expect(picked.single.type, 'OPEN_RECORD');
+      }
+    }
+    expect(
+      find.text('Đăng nhập để xem lịch hẹn, hóa đơn của mình'),
+      findsOneWidget,
+    );
   });
 
   testWidgets(
@@ -175,7 +244,6 @@ void main() {
       expect(find.text('Hồ sơ BS An'), findsOneWidget);
 
       await tester.pumpWidget(host(latest: true));
-      expect(find.text('Quý khách có thể hỏi tiếp'), findsOneWidget);
       expect(find.text('Bị lọc'), findsNothing);
       await tester.tap(find.text('Đặt lịch ngay'));
       expect(picked?.type, 'START_BOOKING');

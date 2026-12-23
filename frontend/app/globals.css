@@ -1627,6 +1627,12 @@ button:disabled {
 .kun-dots i { width: 6px; height: 6px; border-radius: 9999px; background: var(--dk-teal); animation: kun-dot 1.2s ease-in-out infinite; }
 .kun-dots i:nth-child(2) { animation-delay: 0.15s; }
 .kun-dots i:nth-child(3) { animation-delay: 0.3s; }
+/* Đang nghe người dùng nói. */
+.kun-wave { display: flex; gap: 4px; align-items: center; justify-content: center; height: 32px; }
+.kun-wave i { width: 4px; height: 28px; border-radius: 9999px; background: var(--public-primary); animation: kun-wave 0.9s ease-in-out infinite alternate; }
+.kun-wave i:nth-child(2n) { animation-delay: -0.3s; }
+.kun-wave i:nth-child(3n) { animation-delay: -0.6s; }
+@keyframes kun-wave { from { transform: scaleY(0.3); } to { transform: scaleY(1); } }
 @keyframes kun-ping { from { opacity: 0.8; transform: scale(1); } to { opacity: 0; transform: scale(1.5); } }
 @keyframes kun-twinkle { 0%, 100% { transform: scale(1) rotate(0); } 50% { transform: scale(0.65) rotate(45deg); } }
 @keyframes kun-spin { to { transform: rotate(90deg); } }
@@ -1640,6 +1646,7 @@ button:disabled {
   .kun--alert, .kun__spark, .kun--thinking .kun__star, .kun-launcher, .kun-launcher:hover .kun__star, .kun-ping::after, .kun-panel, .kun-enter, .header-menu-in, .search-fade, .search-drop, .kun-rise, .kun-pop { animation: none; }
   .kun-label { transition: none; }
   .kun-dots i { animation: none; opacity: 0.7; }
+  .kun-wave i { animation: none; transform: scaleY(0.6); }
 }
 
 /* Mục quy trình ở trang chủ: năm bước sáng lên nối tiếp một lần khi mục hiện vào màn hình, rồi một vệt sáng chạy từ bước 1 đến bước 5 và lặp lại

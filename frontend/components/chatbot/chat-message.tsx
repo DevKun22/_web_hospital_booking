@@ -1,6 +1,7 @@
 import { AlertTriangle, BadgeCheck, Clock, FileText, Phone, RotateCcw, SearchX, ThumbsDown, ThumbsUp, WifiOff } from "lucide-react";
 import Link from "next/link";
 import { FollowUps } from "@/components/chatbot/follow-ups";
+import { ListenButton } from "@/components/chatbot/listen-button";
 import { ChatbotResultCards } from "@/components/chatbot/result-cards";
 import { KunAvatar } from "@/components/chatbot/kun-avatar";
 import { getNoInformationLinks, getQuickReplies, getSourceReviewLine, type ChatContact, type ChatWidgetMessage } from "@/lib/chatbot-ui";
@@ -13,6 +14,11 @@ const NOTICE_KIND = {
   "rate-limited": { Icon: Clock, title: "Nhắn hơi nhanh" },
   error: { Icon: AlertTriangle, title: "Chưa gửi được" },
 } as const;
+
+const RATINGS = [
+  { value: "HELPFUL", label: "Câu trả lời hữu ích", Icon: ThumbsUp },
+  { value: "NOT_HELPFUL", label: "Câu trả lời chưa đúng", Icon: ThumbsDown },
+] as const;
 
 /** Số cấp cứu y tế toàn quốc. */
 const EMERGENCY_NUMBER = "115";
@@ -58,6 +64,7 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
             Cần hỗ trợ khẩn cấp
           </p>
           <p className="mt-1">{message.content}</p>
+          <ListenButton id={message.id} text={message.content} />
           <a
             href={`tel:${EMERGENCY_NUMBER}`}
             className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--public-danger)] px-3 text-sm font-semibold text-white"
@@ -133,42 +140,32 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
             ))}
           </ul>
         ) : null}
-        {message.messageId && !message.kind && onRate ? (
-          <div className="mt-2 flex flex-wrap items-center gap-2 text-[11px] text-[var(--public-muted)]">
-            {message.feedback ? (
+        {message.retryable || message.id === "welcome" ? null : (
+          <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-[var(--public-muted)]">
+            <ListenButton id={message.id} text={message.content} />
+            {!message.messageId || message.kind || !onRate ? null : message.feedback ? (
               <p role="status">Cảm ơn Quý khách đã phản hồi.</p>
             ) : (
-              <>
-                <span id={`fb-${message.id}`}>Câu trả lời này thế nào?</span>
+              RATINGS.map(({ value, label, Icon }) => (
                 <button
+                  key={value}
                   type="button"
                   disabled={disabled}
-                  onClick={() => onRate(message.messageId as string, "HELPFUL")}
-                  aria-describedby={`fb-${message.id}`}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--public-border)] px-3 text-xs font-medium text-[var(--public-primary)] hover:bg-[var(--public-primary-soft)] disabled:opacity-60"
+                  onClick={() => onRate(message.messageId as string, value)}
+                  aria-label={label}
+                  title={label}
+                  className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--public-surface-muted)] hover:text-[var(--public-primary)] disabled:opacity-60"
                 >
-                  <ThumbsUp className="h-3.5 w-3.5" aria-hidden="true" />
-                  Hữu ích
+                  <Icon className="h-4 w-4" aria-hidden="true" />
                 </button>
-                <button
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onRate(message.messageId as string, "NOT_HELPFUL")}
-                  aria-describedby={`fb-${message.id}`}
-                  className="inline-flex min-h-9 items-center gap-1 rounded-full border border-[var(--public-border)] px-3 text-xs font-medium text-[var(--public-muted)] hover:bg-[var(--public-surface-muted)] disabled:opacity-60"
-                >
-                  <ThumbsDown className="h-3.5 w-3.5" aria-hidden="true" />
-                  Chưa đúng
-                </button>
-              </>
+              ))
             )}
           </div>
-        ) : null}
+        )}
         {isLatest && !message.retryable ? (
           <FollowUps
             actions={getQuickReplies(message.actions || [], message.results)}
             disabled={disabled}
-            title="Quý khách có thể hỏi tiếp"
             onPick={onAction}
           />
         ) : null}

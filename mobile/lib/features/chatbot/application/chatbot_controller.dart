@@ -19,8 +19,8 @@ final chatbotRepositoryProvider = Provider<ChatbotRepository>(
   ),
 );
 
-/// Độ dài tối đa một tin gửi cho Kun; bằng giới hạn của máy chủ (`chatbotMessageSchema`).
-const chatbotMaxMessageLength = 2000;
+/// Độ dài tối đa một tin gửi cho Kun, bằng ô nhập trên web; máy chủ nhận tới 2.000 ký tự.
+const chatbotMaxMessageLength = 500;
 
 final chatbotControllerProvider =
     NotifierProvider<ChatbotController, ChatbotState>(ChatbotController.new);
@@ -45,6 +45,7 @@ class ChatMessage {
     this.pendingExpiresAt,
     this.facts = const [],
     this.feedback,
+    this.isOverview = false,
   });
 
   final String id;
@@ -67,6 +68,9 @@ class ChatMessage {
   /// Người dùng đã đánh giá câu trả lời này chưa (null = chưa).
   final ChatbotFeedback? feedback;
 
+  /// Lời nhắc việc đang chờ Kun tự gửi lúc mở màn; khi chưa trò chuyện thì nằm trong màn mở.
+  final bool isOverview;
+
   ChatMessage withFeedback(ChatbotFeedback? value) => ChatMessage(
     id: id,
     role: role,
@@ -79,37 +83,9 @@ class ChatMessage {
     pendingExpiresAt: pendingExpiresAt,
     facts: facts,
     feedback: value,
+    isOverview: isOverview,
   );
 }
-
-/// Hàng chip phía trên ô nhập: các tình huống người khám hay gặp, mỗi chip dẫn tới một hướng khác nhau.
-const chatbotStarterActions = [
-  ChatbotAction(
-    type: 'ASK_QUESTION',
-    label: 'Bạn làm được gì?',
-    payload: {'question': 'Bạn làm được gì?'},
-  ),
-  ChatbotAction(type: 'VIEW_DEPARTMENTS', label: 'Tìm khoa'),
-  ChatbotAction(type: 'VIEW_PACKAGES', label: 'Khám định kỳ'),
-  ChatbotAction(
-    type: 'ASK_QUESTION',
-    label: 'Khám trẻ em',
-    payload: {'question': 'Khám cho trẻ em thì nên chọn chuyên khoa nào?'},
-  ),
-  ChatbotAction(type: 'LOOKUP_APPOINTMENT', label: 'Tra cứu lịch'),
-];
-
-/// Chip của người đã đăng nhập: việc cá nhân đứng trước.
-final chatbotAccountActions = [
-  chatbotStarterActions.first,
-  for (final name in ['Việc cần làm', 'Hóa đơn', 'Đơn thuốc', 'Lịch hẹn'])
-    ChatbotAction(
-      type: 'ASK_QUESTION',
-      label: name,
-      payload: {'question': name},
-    ),
-  chatbotStarterActions[1],
-];
 
 class ChatbotState {
   const ChatbotState({
@@ -145,6 +121,11 @@ class ChatbotState {
 
   /// Các lựa chọn đang giữ trong bản nháp đặt lịch, bằng tên người đọc được.
   final ChatbotDraftSummary? summary;
+
+  /// Chưa trò chuyện: mới có lời chào, thêm nhiều nhất là lời nhắc việc lúc mở màn.
+  bool get isHome =>
+      messages.length == 1 ||
+      (messages.length == 2 && messages.last.isOverview);
 
   bool get canSend => availability == ChatbotAvailability.ready && !isSending;
 
@@ -325,6 +306,7 @@ class ChatbotController extends Notifier<ChatbotState> {
             messageId: response.messageId,
             pendingExpiresAt: response.pendingExpiresAt,
             facts: response.facts,
+            isOverview: request.action?.type == 'ACCOUNT_OVERVIEW',
           ),
         ],
         actions: response.suggestedActions,

@@ -38,6 +38,7 @@ class ChatbotMessageBubble extends StatelessWidget {
   Widget build(BuildContext context) {
     final isUser = message.role == ChatMessageRole.user;
     final isAlert = message.role == ChatMessageRole.alert;
+    final canRate = !isAlert && message.messageId != null && onRate != null;
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
@@ -70,13 +71,11 @@ class ChatbotMessageBubble extends StatelessWidget {
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                if (!isUser && message.source != null) ...[
+                if (isAlert && message.source != null) ...[
                   Text(
                     message.source!.label.toUpperCase(),
                     style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: isAlert
-                          ? context.colors.warning
-                          : Theme.of(context).colorScheme.primary,
+                      color: context.colors.warning,
                       fontWeight: AppFontWeight.strong,
                       letterSpacing: 0.4,
                     ),
@@ -104,28 +103,31 @@ class ChatbotMessageBubble extends StatelessWidget {
                     onAction: onAction,
                   ),
                 ],
-                if (!isUser && onSpeak != null)
-                  TextButton.icon(
-                    key: Key('chatbot-speak-${message.id}'),
-                    onPressed: onSpeak,
-                    icon: Icon(
-                      speaking
-                          ? Icons.stop_circle_outlined
-                          : Icons.volume_up_outlined,
-                    ),
-                    label: Text(speaking ? 'Dừng' : 'Nghe'),
-                  ),
                 if (!isUser && isLatest && message.pendingExpiresAt != null)
                   ChatbotConfirmDeadline(expiresAt: message.pendingExpiresAt!),
                 if (!isUser) ChatbotSourceChips(sources: message.sources),
-                if (!isUser &&
-                    !isAlert &&
-                    message.messageId != null &&
-                    onRate != null)
-                  ChatbotFeedbackRow(
-                    feedback: message.feedback,
-                    disabled: disabled,
-                    onRate: (value) => onRate!(message.messageId!, value),
+                if (!isUser && (onSpeak != null || canRate))
+                  Wrap(
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      if (onSpeak != null)
+                        TextButton.icon(
+                          key: Key('chatbot-speak-${message.id}'),
+                          onPressed: onSpeak,
+                          icon: Icon(
+                            speaking
+                                ? Icons.stop_circle_outlined
+                                : Icons.volume_up_outlined,
+                          ),
+                          label: Text(speaking ? 'Dừng' : 'Nghe'),
+                        ),
+                      if (canRate)
+                        ChatbotFeedbackRow(
+                          feedback: message.feedback,
+                          disabled: disabled,
+                          onRate: (value) => onRate!(message.messageId!, value),
+                        ),
+                    ],
                   ),
                 if (!isUser && isLatest)
                   ChatbotFollowUps(
@@ -135,9 +137,6 @@ class ChatbotMessageBubble extends StatelessWidget {
                     ),
                     disabled: disabled,
                     onAction: onAction,
-                    title: message.id == 'welcome'
-                        ? null
-                        : 'Quý khách có thể hỏi tiếp',
                   ),
               ],
             ),

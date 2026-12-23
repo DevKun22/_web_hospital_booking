@@ -33,21 +33,6 @@ const MAX_STORED_MESSAGES = 40;
 /** Quá hạn này thì bắt đầu cuộc trò chuyện mới: lịch trống và lựa chọn cũ đã lỗi thời. */
 const STORED_TTL_MS = 24 * 60 * 60 * 1000;
 
-/** Gợi ý ban đầu khi chưa có cuộc trò chuyện: người dùng biết ngay có thể hỏi gì, khỏi nhìn ô trống. */
-const STARTER_ACTIONS: ChatbotSuggestedAction[] = [
-  { type: "VIEW_DEPARTMENTS", label: "Tìm khoa theo triệu chứng", payload: {} },
-  { type: "VIEW_PACKAGES", label: "Khám sức khỏe định kỳ", payload: {} },
-  { type: "ASK_QUESTION", label: "Khám cho trẻ em", payload: { question: "Khám cho trẻ em thì nên chọn chuyên khoa nào?" } },
-  { type: "LOOKUP_APPOINTMENT", label: "Tra cứu lịch hẹn", payload: {} },
-];
-
-/** Đã đăng nhập: việc cá nhân đứng trước. */
-const ACCOUNT_ACTIONS: ChatbotSuggestedAction[] = ["Việc cần làm", "Hóa đơn", "Đơn thuốc", "Lịch hẹn"].map((label) => ({
-  type: "ASK_QUESTION",
-  label,
-  payload: { question: label },
-}));
-
 /** Lối đi thay thế khi Kun không trả lời được: không phụ thuộc máy chủ chatbot (đều là nút chuyển trang hoặc gửi lại sau). */
 const FALLBACK_ACTIONS: ChatbotSuggestedAction[] = [
   { type: "VIEW_DEPARTMENTS", label: "Xem chuyên khoa", payload: {} },
@@ -59,7 +44,6 @@ const WELCOME: ChatWidgetMessage = {
   id: "welcome",
   role: "assistant",
   content: "Chào Quý khách, Kun là trợ lý ảo của DevKunCare, giúp tìm bác sĩ, gói khám, xem lịch trống và đặt lịch.",
-  actions: STARTER_ACTIONS,
 };
 
 type Stored = {
@@ -109,6 +93,7 @@ export function useChatbot({ online }: { online: boolean }) {
   const [sending, setSending] = useState(false);
   const [loadingText, setLoadingText] = useState(getLoadingText());
   const [placeholder, setPlaceholder] = useState(getInputPlaceholder());
+  const [openingOverview, setOpeningOverview] = useState(false);
   const [notice, setNotice] = useState("");
   const [ownerId, setOwnerId] = useState<string | null>();
   const ready = currentUserId !== undefined && currentUserId === ownerId;
@@ -203,6 +188,8 @@ export function useChatbot({ online }: { online: boolean }) {
 
       sendingRef.current = true;
       const turn = turnRef.current;
+      const isOverview = action?.type === "ACCOUNT_OVERVIEW";
+      setOpeningOverview(isOverview);
       lastRequestRef.current = { content: text, action };
       if (echo) setMessages((current) => [...current, { id: createId(), role: "user", content: echoText || text }]);
       setNotice("");
@@ -238,6 +225,7 @@ export function useChatbot({ online }: { online: boolean }) {
             role: result.state === "EMERGENCY_CARE" ? "alert" : "assistant",
             content: result.reply,
             kind: isNoInformationReply(result) ? "no-info" : undefined,
+            isOverview,
             messageId: result.messageId,
             results: result.results,
             sources: result.sources,
@@ -245,7 +233,8 @@ export function useChatbot({ online }: { online: boolean }) {
           },
         ]);
       } catch (error) {
-        if (!isCurrentTurn(turn)) return;
+        // Lời nhắc việc lúc mở khung là phần thêm: tải hỏng thì màn mở vẫn dùng được, không báo lỗi.
+        if (!isCurrentTurn(turn) || isOverview) return;
         const failure = describeChatError(error, typeof navigator === "undefined" ? true : navigator.onLine);
         setMessages((current) => [
           ...current,
@@ -331,10 +320,11 @@ export function useChatbot({ online }: { online: boolean }) {
   return {
     ready, sessionError: sessionQuery.isError, recheckSession: sessionQuery.refetch,
     signedIn: ready && ownerId !== null,
-    messages: !ready ? [WELCOME] : ownerId !== null && messages.length === 1 && messages[0].id === "welcome" ? [{ ...WELCOME, actions: ACCOUNT_ACTIONS }] : messages,
+    messages: ready ? messages : [WELCOME],
     draft: ready ? draft : undefined,
     draftSummary: ready ? draftSummary : undefined,
     sending: ready && sending,
+    openingOverview: ready && sending && openingOverview,
     loadingText, placeholder, notice: ready ? notice : "",
     send, pick, rate, retry, clearSelection, reset,
   };

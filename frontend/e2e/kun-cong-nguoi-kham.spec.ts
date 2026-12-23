@@ -44,6 +44,8 @@ for (const width of [390, 1280]) {
     await launcher.click();
     const dialog = page.getByRole("dialog", { name: "Kun" });
     await expect(dialog.getByText("Quý khách có 1 khoản chờ trả.")).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Chào Quý khách, có 4 việc đang chờ" })).toBeVisible();
+    await expect(dialog.getByRole("button", { name: "Kết quả khám" })).toBeVisible();
     expect(sent.map((item) => item.action?.type)).toEqual(["ACCOUNT_OVERVIEW"]);
     await page.screenshot({ path: testInfo.outputPath("cong-mo.png") });
 

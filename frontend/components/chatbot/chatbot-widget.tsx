@@ -14,7 +14,7 @@ import { ChatbotLauncher } from "@/components/chatbot/chatbot-launcher";
 import { KunAvatar } from "@/components/chatbot/kun-avatar";
 import { useChatbot } from "@/components/chatbot/use-chatbot";
 import { WaveEdge } from "@/components/public/wave-edge";
-import { buildKunBookingHref } from "@/lib/chatbot-ui";
+import { buildKunBookingHref, isChatHome } from "@/lib/chatbot-ui";
 import { preferredScrollBehavior } from "@/lib/scroll-top";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { usePublicChatbotSettings } from "@/lib/public-chatbot-query";
@@ -141,7 +141,7 @@ export function ChatbotWidget() {
   };
 
   const latest = [...chat.messages].reverse().find((item) => item.role === "assistant" || item.role === "alert");
-  const fresh = chat.messages.length === 1 && chat.messages[0].id === "welcome" && !chat.sending;
+  const fresh = isChatHome(chat.messages) && (!chat.sending || chat.openingOverview);
   const mood = chat.sending ? "thinking" : latest?.role === "alert" ? "alert" : "idle";
   const blocked = !online || !ready || Boolean(pendingStart);
   const startupError = settingsQuery.isError || chat.sessionError;
@@ -170,7 +170,7 @@ export function ChatbotWidget() {
                 </h2>
                 <p className="flex items-center gap-1.5 truncate text-xs text-white/85">
                   <span className={`h-2 w-2 shrink-0 rounded-full ${online ? "bg-[var(--footer-accent)]" : "bg-white/50"}`} aria-hidden="true" />
-                  Trợ lý ảo · {statusText}
+                  {online ? "Trợ lý ảo, không thay bác sĩ" : statusText}
                 </p>
               </div>
             </div>
@@ -243,7 +243,7 @@ export function ChatbotWidget() {
           <div className="relative flex min-h-0 flex-1 flex-col">
             <div ref={listRef} onScroll={handleListScroll} className="flex-1 space-y-3 overflow-x-hidden overflow-y-auto bg-[var(--public-canvas)] px-3 py-4" aria-live="polite">
               {fresh ? (
-                <ChatWelcome actions={chat.messages[0].actions ?? []} disabled={blocked} onPick={chat.pick} />
+                <ChatWelcome signedIn={chat.signedIn} overview={chat.messages[1]} loading={chat.openingOverview} disabled={blocked || sending} onPick={chat.pick} />
               ) : chat.messages.map((item) => (
                 <ChatMessage
                   key={item.id}

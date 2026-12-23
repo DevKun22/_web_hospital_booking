@@ -116,12 +116,12 @@ Future<void> _openKun(WidgetTester tester) async {
   final button = find.byKey(const Key('home-ask-kun-button'));
   await _waitFor(tester, button, reason: 'nút Hỏi Kun');
   unawaited(GoRouter.of(tester.element(button.first)).push<void>('/chatbot'));
-  await _waitFor(tester, find.text('Đang sẵn sàng hỗ trợ'), reason: 'Kun sẵn sàng');
+  await _waitFor(tester, find.byKey(const Key('chatbot-ready-dot')), reason: 'Kun sẵn sàng');
 }
 
 /// Rời màn Kun (không có thanh tab) để về tab trước đó, như người dùng bấm quay lại.
 Future<void> _closeKun(WidgetTester tester) async {
-  GoRouter.of(tester.element(find.text('Đang sẵn sàng hỗ trợ').first)).pop();
+  GoRouter.of(tester.element(find.byKey(const Key('chatbot-ready-dot')).first)).pop();
   await _waitFor(tester, find.text('Tài khoản'), reason: 'về màn có thanh tab');
 }
 
