@@ -221,7 +221,7 @@ const TALK = {
   ABILITY: [
     "làm được gì", "làm được những gì", "giúp được gì", "giúp được những gì", "hỗ trợ gì", "hỗ trợ được gì", "hỗ trợ được những gì", "có thể giúp gì", "có chức năng gì", "chức năng gì", "có thể làm gì", "có thể làm những gì", "là ai",
   ],
-  RESET: ["làm lại", "làm lại từ đầu", "bắt đầu lại", "bắt đầu lại từ đầu", "xóa hết", "xóa hết lựa chọn", "xóa lựa chọn", "đặt lại", "đặt lại từ đầu", "hủy lựa chọn", "chọn lại", "chọn lại từ đầu"],
+  RESET: ["thôi làm lại", "thôi làm lại từ đầu", "làm lại", "làm lại từ đầu", "bắt đầu lại", "bắt đầu lại từ đầu", "xóa hết", "xóa hết lựa chọn", "xóa lựa chọn", "đặt lại", "đặt lại từ đầu", "hủy lựa chọn", "chọn lại", "chọn lại từ đầu"],
 } as const;
 export type Talk = keyof typeof TALK;
 
@@ -244,7 +244,7 @@ const REFERENCE = ["khoa này", "khoa đó", "khoa ấy", "này", "đó", "kia",
 
 /** Hỏi số lượng. "Bao nhiêu" đứng một mình thường là hỏi giá nên phải đi liền thứ cần đếm. */
 const COUNT = ["bao nhiêu người", "mấy người", "bao nhiêu cái", "mấy cái", "số lượng", "tổng số"];
-const COUNT_WORDS = ["bao nhiêu", "mấy", "số lượng", "tổng số", "số"];
+const COUNT_WORDS = ["bao nhiêu", "mấy", "số lượng", "tổng số", "số", "có đông", "có nhiều"];
 const COUNT_NOUNS: { key: SubjectKey; nouns: string[] }[] = [
   { key: "DOCTOR", nouns: ["bác sĩ"] },
   { key: "DEPARTMENT", nouns: ["chuyên khoa", "khoa"] },
@@ -258,7 +258,7 @@ const COUNT_NOUNS: { key: SubjectKey; nouns: string[] }[] = [
 /** Từ đệm: có hay không cũng không đổi ý câu. */
 const FILLERS = [
   "cho", "xem", "coi", "tra cứu", "kiểm tra", "liệt kê", "danh sách", "các", "những", "nhiều", "anh", "chị", "ơi", "của", "giúp", "giùm", "hộ", "với", "nhé", "nha", "nhỉ", "ạ", "à", "đi", "dạ",
-  "có", "nào", "gì", "đang", "muốn", "cần", "xin", "gần nhất", "mới nhất", "tất cả", "khoản", "cái", "con", "còn", "ở", "và", "admin", "ad", "đâu", "lại", "tìm", "là", "thì", "có chưa",
+  "có", "nào", "gì", "đang", "muốn", "cần", "xin", "gần nhất", "mới nhất", "tất cả", "khoản", "cái", "con", "còn", "ở", "và", "admin", "ad", "đâu", "lại", "tìm", "là", "thì", "có chưa", "vậy", "thế", "để xem", "gì mới", "cho hỏi", "xin hỏi", "tổng cộng", "ở đây", "bên mình",
 ];
 
 export type Tag =

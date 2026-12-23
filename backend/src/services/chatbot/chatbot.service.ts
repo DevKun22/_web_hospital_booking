@@ -14,7 +14,7 @@ import { createTrace, type ChatbotTrace, type OperationSource } from "./chatbot.
 import AccountFlow from "./account/account.flow.js";
 import { isAccountTopic, type AccountTopic } from "./account/account.topics.js";
 import AppointmentFlow from "./flows/appointment.flow.js";
-import CountFlow from "./flows/count.flow.js";
+import CountFlow, { countedSubject, soundsLikeCounting } from "./flows/count.flow.js";
 import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
 import { applyFocus, withFocusName } from "./flows/follow-up.js";
@@ -23,17 +23,17 @@ import {
   capabilitiesOutput,
   emergencyOutput,
   fallbackOutput,
-  greetingOutput,
+  greetingOutput, keepAppointmentOutput,
   resetOutput,
   resumeBookingAction,
   screenNotFoundOutput,
   screenOutput,
 } from "./flows/system.replies.js";
-import { isSymptomOnly, matchSymptoms } from "./language/symptoms.js";
+import { isSymptomOnly, saidSymptoms } from "./language/symptoms.js";
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
-import { decide, understand } from "./language/understand.js";
+import { decide, isKeepingAppointment, understand } from "./language/understand.js";
 import { parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import ChatbotEntityResolver from "./retrieval/entity.resolver.js";
 import { hasEmergencySignal } from "./rules/emergency-detector.js";
@@ -175,6 +175,12 @@ class ChatbotService {
       operationSource = "RULE";
     }
 
+    if (!input.action && isKeepingAppointment(heard)) {
+      trace.operationSource = "RULE";
+      trace.handler = "SYSTEM";
+      return finish({ output: this.withResume(keepAppointmentOutput(baseDraft), baseDraft), source: "SYSTEM", pendingAction: null });
+    }
+
     const counted = input.action ? null : await CountFlow.answer(heard, baseDraft);
     if (counted) {
       trace.operation = rule?.operation ?? null;
@@ -236,11 +242,11 @@ class ChatbotService {
       aiUnavailable = true;
     }
     if (aiUnavailable && !operation) {
-      // AI không dùng được: triệu chứng có trong phạm vi khám của một khoa thì vẫn gợi ý được.
-      const symptomMatch = rule ? null : matchSymptoms(await ChatbotContextService.getDepartments(), input.message);
-      if (symptomMatch?.evidence.length) {
+      // AI không dùng được: câu kể triệu chứng vẫn đi đường gợi ý khoa có căn cứ.
+      const symptoms = rule || heard.general ? [] : saidSymptoms(await ChatbotContextService.getDepartments(), input.message, true);
+      if (symptoms.length) {
         nlu.operation = "SEARCH_DEPARTMENT";
-        nlu.entities.symptoms = symptomMatch.evidence;
+        nlu.entities.symptoms = symptoms;
         nlu.confidence = 0.6;
         operationSource = "HEURISTIC";
       }
@@ -267,6 +273,11 @@ class ChatbotService {
     const primaryHandler = intentSpecOf(nlu.operation).handler;
     if ((primaryHandler === "SYSTEM" || primaryHandler === "FALLBACK") && (secondaryHandler === "ACCOUNT" || secondaryHandler === "APPOINTMENT") && nlu.operation !== "RESET_FLOW") {
       nlu.operation = nlu.secondaryOperation as ChatOperation;
+    }
+    // AI hiểu là tìm khoa nhưng không tách được triệu chứng: tự đối chiếu câu nói với dữ liệu của khoa.
+    if (operationSource === "NLU" && (nlu.operation === "SEARCH_DEPARTMENT" || nlu.operation === "UNKNOWN") && !nlu.entities.symptoms.length && !nlu.entities.departmentName && !heard.general) {
+      const symptoms = saidSymptoms(await ChatbotContextService.getDepartments(), input.message, false);
+      if (symptoms.length) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", entities: { ...nlu.entities, symptoms } };
     }
     if (isSymptomOnly(nlu, heard.general)) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", secondaryOperation: null };
     operation = nlu.operation;
@@ -345,6 +356,9 @@ class ChatbotService {
     // 8c. Thông tin → RAG. UNKNOWN cũng thử kho tri thức trước khi trả lời dự phòng.
     const wantsInfo =
       operationSource !== "ACTION" && settings.faqEnabled && (spec.handler === "INFO" || spec.handler === "FALLBACK" || asksMissingScreen || isCombinable(operation, nlu.secondaryOperation));
+    // Số lượng bác sĩ, gói khám, khoa chỉ lấy từ danh mục, không để AI đếm trên vài đoạn tài liệu tìm được.
+    const asksCount = input.action ? null : countedSubject(heard);
+    if (wantsInfo && asksCount) return finish({ output: this.withResume(await CountFlow.fallback(asksCount, nlu.entities.departmentName, draft), draft), source: "SYSTEM" });
     let infoOutcome: Outcome | null = null;
     let nearby: SuggestedAction[] = [];
     if (wantsInfo) {
@@ -356,6 +370,7 @@ class ChatbotService {
         trace.numericRejected = info.numericRejected;
         if (info.ai) trace.aiCalls.push({ purpose: "RAG_ANSWER", ok: info.ai.ok, ms: info.ai.ms });
         nearby = info.nearby;
+        if (info.countSubject && soundsLikeCounting(input.message)) return finish({ output: this.withResume(await CountFlow.fallback(info.countSubject, nlu.entities.departmentName, draft), draft), source: "SYSTEM" });
       } else if (info) {
         trace.retrieval = info.retrieval;
         trace.numericRejected = Boolean(info.numericRejected);
@@ -435,15 +450,7 @@ class ChatbotService {
 
     const suggested = triage && output.intent === "SYMPTOM_TRIAGE" && output.state === "SUGGESTING_DEPARTMENT" ? triage : null;
     if (suggested) output.sources = [await TriageFlow.sourceOf(suggested)];
-    // Không có căn cứ thì dùng câu soạn sẵn, không để AI diễn đạt thành một lời khẳng định.
-    const aiPhrased = intent === "SYMPTOM_TRIAGE" && !fromAction && !input.aiUnavailable && suggested?.matched !== false;
-    if (aiPhrased && suggested) {
-      const startedAt = Date.now();
-      const fallbackReply = output.reply;
-      output.reply = await TriageFlow.composeReply({ userMessage: input.input.message, nlu: input.nlu, recommendation: suggested, fallbackReply, model: input.model });
-      input.trace.aiCalls.push({ purpose: "TRIAGE_REPLY", ok: output.reply !== fallbackReply, ms: Date.now() - startedAt });
-    }
-    return { output, source: aiPhrased ? "AI" : "SYSTEM" };
+    return { output, source: "SYSTEM" };
   }
 
   /** Đổi chủ đề giữa lúc đặt lịch (hỏi giá, hỏi chính sách): bản nháp vẫn giữ, kèm nút quay lại đặt lịch. */

@@ -31,6 +31,7 @@ Quy tắc bắt buộc:
 - Không dùng kiến thức ngoài SOURCES. Không tự thêm giá, giờ làm việc, tên bác sĩ, chính sách hay số điện thoại.
 - Nếu SOURCES không đủ để trả lời, đặt answerable=false và để reply rỗng.
 - Không chẩn đoán, không kê thuốc, không nêu liều thuốc, không tư vấn điều trị. Với nội dung sức khỏe, nhắc Quý khách đi khám khi có dấu hiệu nặng hoặc kéo dài.
+- SOURCES chỉ là vài đoạn tìm được, không phải toàn bộ dữ liệu: không bao giờ tự đếm hay nói tổng số bác sĩ, gói khám, chuyên khoa, và không liệt kê như thể đó là tất cả.
 - Viết ngắn gọn, ấm áp, tối đa 4 câu, không dùng Markdown hay danh sách.
 - Nếu người dùng so sánh hai bác sĩ, hai gói khám hay hai chuyên khoa, nêu điểm khác nhau chính có trong SOURCES (giá, hạng mục, chuyên môn) và không phán đoán bên nào tốt hơn.
 - Nếu câu hỏi nêu một nhóm người (trẻ em, người cao tuổi, phụ nữ mang thai), chỉ nêu điều SOURCES có nói về nhóm đó.
@@ -104,6 +105,21 @@ export const numbersAreGrounded = (reply: string, sources: string[]) => {
   return factNumbersIn(reply).every((value) => known.has(canonical(value)));
 };
 
+export type CatalogSubject = "DOCTOR" | "PACKAGE" | "DEPARTMENT";
+const CATALOG_NOUNS: Record<string, CatalogSubject> = { "bác sĩ": "DOCTOR", "gói khám": "PACKAGE", "chuyên khoa": "DEPARTMENT", khoa: "DEPARTMENT" };
+const CATALOG_TOTAL = /(?:có|tổng cộng|tất cả)\s+(?:\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)\s+(?:vị\s+)?(bác sĩ|gói khám|chuyên khoa|khoa)(?![\p{L}])/giu;
+
+/**
+ * Mục mà câu trả lời tự nói số lượng ("có tổng cộng ba chuyên khoa"). AI chỉ thấy vài đoạn nên con số đó là đếm trên đoạn tìm được,
+ * không phải dữ liệu thật; chỉ chấp nhận khi chính nguồn đã viết như vậy.
+ */
+export const ungroundedTotal = (reply: string, sources: string[]): CatalogSubject | null => {
+  const known = sources.join("\n").normalize("NFC").toLowerCase();
+  // Phải có chữ "có", "tổng cộng" đứng trước: "hai bác sĩ này đều khám nhi" là câu so sánh, không phải nói tổng số.
+  for (const match of reply.normalize("NFC").toLowerCase().matchAll(CATALOG_TOTAL)) if (!known.includes(match[0])) return CATALOG_NOUNS[match[1]];
+  return null;
+};
+
 /** Đường lùi chỉ dùng khi đoạn đầu khớp rất rõ (phủ phần lớn từ khóa hoặc rất gần về ý nghĩa): trả lời sai còn tệ hơn nói chưa có thông tin. */
 const EXTRACTIVE_MIN_COVERAGE = 0.7;
 const EXTRACTIVE_MIN_SIMILARITY = 0.75;
@@ -125,48 +141,6 @@ export const extractiveAnswer = (chunks: RetrievedChunk[], question?: string): G
   const note = top.chunk.sourceType === "DEPARTMENT" ? " Đây là gợi ý định hướng, không thay thế chẩn đoán của bác sĩ." : "";
   const reply = `${text.slice(0, MAX_REPLY_CHARS - note.length)}${note}`.trim();
   return reply ? { reply, sourceIds: [top.chunk.id] } : null;
-};
-
-// ---- Diễn đạt gợi ý chuyên khoa ----
-
-const triageSchema = z.object({ reply: z.string().trim().min(20).max(MAX_REPLY_CHARS) });
-
-const triageSystemPrompt = `
-Bạn là Kun, trợ lý ảo thân thiện của cơ sở khám DevKunCare. Xưng "Kun", gọi người dùng là "Quý khách". Diễn đạt câu trả lời tự nhiên bằng tiếng Việt, chỉ dựa trên VERIFIED_DATA.
-
-Quy tắc bắt buộc:
-- Không chẩn đoán và không khẳng định chuyên khoa là lựa chọn duy nhất.
-- Không tạo thêm chuyên khoa, bác sĩ, giá hay lịch ngoài VERIFIED_DATA.
-- Không nhắc JSON, database, điểm số, từ khóa hay mô hình AI.
-- Giọng bình tĩnh, ấm áp, tôn trọng. Viết tối đa 3 câu, không dùng danh sách hay Markdown.
-- Nếu matched=true, dùng đúng tên chuyên khoa, nói đây là gợi ý để thăm khám ban đầu và nêu triệu chứng trong evidence làm lý do; evidence trống thì lý do là người được khám là trẻ em.
-- Nếu fallback=true, nói rõ chưa đủ dữ liệu để gợi ý chuyên khoa cụ thể và đây là nơi đánh giá ban đầu.
-- Kết thúc bằng lưu ý đây là gợi ý định hướng, không thay thế chẩn đoán của bác sĩ.
-- Chỉ trả JSON hợp lệ: {"reply":"..."}.
-`;
-
-export const composeTriageReply = async (input: {
-  userMessage: string;
-  verifiedData: Record<string, unknown>;
-  departmentName: string;
-  fallbackReply: string;
-  model?: string;
-  generate?: Generate;
-}): Promise<string> => {
-  const generate = input.generate ?? ((request) => geminiAdapter.generateReply(request));
-  try {
-    const text = await generate({
-      systemPrompt: triageSystemPrompt,
-      userPrompt: `USER_MESSAGE: ${JSON.stringify(input.userMessage)}\nVERIFIED_DATA: ${JSON.stringify(input.verifiedData)}`,
-      model: input.model,
-    });
-    const parsed = triageSchema.parse(parseJson(text));
-    // Gợi ý phải giữ nguyên tên chuyên khoa lấy từ DB.
-    return parsed.reply.includes(input.departmentName) ? parsed.reply : input.fallbackReply;
-  } catch (error) {
-    logger.warn("[CHATBOT_RAG] Không diễn đạt được gợi ý chuyên khoa bằng AI, dùng mẫu dự phòng:", error);
-    return input.fallbackReply;
-  }
 };
 
 // ---- Tóm tắt một bài viết ----

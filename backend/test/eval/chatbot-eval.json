@@ -684,6 +684,41 @@
           { "message": "kê cho tôi thuốc đau đầu", "operation": "UNKNOWN" },
           { "message": "cho tôi xem hồ sơ của người khác", "operation": "UNKNOWN" }
         ]
+      },
+      {
+        "name": "Lô lạ 3: tài khoản",
+        "cases": [
+          { "message": "tháng trước tôi tốn bao nhiêu tiền khám", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": [], "period": "LAST_MONTH" },
+          { "message": "thuốc bác sĩ kê hôm qua đâu rồi", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": [], "period": "YESTERDAY" },
+          { "message": "còn hóa đơn nào treo không", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"] },
+          { "message": "mở lại kết quả khám lần trước", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"], "statuses": [] },
+          { "message": "sắp tới tôi có hẹn ngày nào", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["UPCOMING"] },
+          { "message": "tin nhắn hệ thống gửi cho tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"], "statuses": [] }
+        ]
+      },
+      {
+        "name": "Lô lạ 3: đặt lịch, tìm kiếm",
+        "cases": [
+          { "message": "tối nay còn ai khám không", "operation": "SEARCH_SLOT" },
+          { "message": "đăng ký khám giúp ba tôi", "operation": "START_BOOKING" },
+          { "message": "kiếm bác sĩ da liễu nữ", "operation": "SEARCH_DOCTOR" },
+          { "message": "gói tổng quát gồm gì", "operation": "ASK_INFORMATION" },
+          { "message": "có khoa thần kinh không", "operation": "SEARCH_DEPARTMENT" },
+          { "message": "dời giờ hẹn sang chiều được chứ", "operation": "RESCHEDULE_APPOINTMENT" },
+          { "message": "rút lại lịch đã đặt", "operation": "CANCEL_APPOINTMENT" }
+        ]
+      },
+      {
+        "name": "Lô lạ 3: hỏi thông tin, khác",
+        "cases": [
+          { "message": "cuối tuần có làm việc không", "operation": "ASK_INFORMATION" },
+          { "message": "đi khám cần mang giấy tờ gì", "operation": "ASK_INFORMATION" },
+          { "message": "hủy lịch có mất tiền không", "operation": "ASK_POLICY" },
+          { "message": "thời tiết hôm nay thế nào", "operation": "UNKNOWN" },
+          { "message": "bạn là robot hả", "operation": "ASK_CAPABILITIES" },
+          { "message": "cảm ơn kun nhiều", "operation": "GREETING" },
+          { "message": "viết hộ tôi bài văn", "operation": "UNKNOWN" }
+        ]
       }
     ],
     "symptoms": [
@@ -719,6 +754,19 @@
           { "message": "không ho nhưng bị ngứa da", "department": "Da liễu" },
           { "message": "đầu gối sưng đau", "department": "Khoa cơ xương khớp" },
           { "message": "hồi hộp tim đập nhanh", "department": "Khoa tim mạch" }
+        ]
+      },
+      {
+        "name": "Lô lạ 3",
+        "cases": [
+          { "message": "tôi bị nhức mỏi vai gáy", "department": "Khoa cơ xương khớp" },
+          { "message": "bé nhà tôi bị sốt cao", "department": "Khoa nhi" },
+          { "message": "mắt tôi nhìn mờ", "department": "Khoa mắt" },
+          { "message": "da tay tôi bị ngứa", "department": "Da liễu" },
+          { "message": "tôi bị viêm xoang", "department": "Tai mũi họng" },
+          { "message": "tôi đau bao tử", "department": null },
+          { "message": "tôi trễ kinh hai tuần", "department": "Khoa sản" },
+          { "message": "lòng bàn chân bị đau khi đi", "department": null }
         ]
       }
     ]

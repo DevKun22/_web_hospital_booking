@@ -111,6 +111,23 @@ export const matchSymptoms = <T extends DepartmentScope>(departments: T[], messa
   return { department: ranked[0].department, evidence: ranked[0].evidence };
 };
 
+/** Từ mở đầu một lời than; chỉ dùng với câu có dấu vì "dau", "moi" không dấu có nhiều nghĩa. */
+const COMPLAINTS = new Set(["đau", "nhức", "mỏi", "viêm", "sưng"]);
+
+/**
+ * Triệu chứng tự đọc được từ câu nói, không cần AI: trước hết là các cụm có trong dữ liệu của khoa.
+ * `withoutAI`: AI không dùng được thì nhận thêm lời than thông thường ("đau bụng"), để vẫn đưa về khoa đánh giá ban đầu
+ * thay vì báo bận. Câu hỏi ("có đau không") và lời phủ định không tính.
+ */
+export const saidSymptoms = (departments: DepartmentScope[], message: string, withoutAI: boolean): string[] => {
+  const evidence = matchSymptoms(departments, message)?.evidence ?? [];
+  if (evidence.length || !withoutAI || !hasAccent(message)) return evidence;
+  return clausesOf(message).flatMap((words) => {
+    const at = words.findIndex((word, index) => COMPLAINTS.has(word) && !NEGATIONS.has(words[index - 1] ?? ""));
+    return at < 0 || at + 1 >= words.length || NEGATIONS.has(words[words.length - 1]) ? [] : [words.slice(at, at + 3).join(" ")];
+  });
+};
+
 const INFO_OPERATIONS = ["ASK_INFORMATION", "ASK_POLICY"];
 
 /**
