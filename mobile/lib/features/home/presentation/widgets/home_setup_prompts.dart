@@ -11,10 +11,8 @@ import 'package:hospital_booking_mobile/features/notifications/application/push_
 import 'package:hospital_booking_mobile/features/notifications/domain/push_permission_status.dart';
 import 'package:hospital_booking_mobile/features/security/application/app_lock_controller.dart';
 
-enum _SetupStep { notifications, lock }
-
-/// Không vẽ gì trên Trang chủ: lần đầu người đã đăng nhập vào app thì mở bảng hỏi bật thông báo rồi khóa vân tay,
-/// mỗi thứ một lần. Đã bật hoặc máy không hỗ trợ thì bỏ qua bước đó.
+/// Không vẽ gì trên Trang chủ: khi người đã đăng nhập mở app hoặc quay lại app mà thông báo hay khóa vân tay còn tắt
+/// thì hỏi bật một thứ, theo lịch trong [setupPromptsControllerProvider]. Đang ở màn khác Trang chủ thì không chen ngang.
 class HomeSetupPrompts extends ConsumerStatefulWidget {
   const HomeSetupPrompts({super.key});
 
@@ -22,12 +20,37 @@ class HomeSetupPrompts extends ConsumerStatefulWidget {
   ConsumerState<HomeSetupPrompts> createState() => _HomeSetupPromptsState();
 }
 
-class _HomeSetupPromptsState extends ConsumerState<HomeSetupPrompts> {
-  bool _started = false;
+class _HomeSetupPromptsState extends ConsumerState<HomeSetupPrompts>
+    with WidgetsBindingObserver {
+  /// Đã xét cho lần mở app này chưa; quay lại app thì xét lại.
+  bool _checked = false;
+  bool _open = false;
 
-  Future<void> _open(bool needsNotifications, bool needsLock) async {
-    var canLock = false;
-    if (needsLock) {
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addObserver(this);
+  }
+
+  @override
+  void dispose() {
+    WidgetsBinding.instance.removeObserver(this);
+    super.dispose();
+  }
+
+  @override
+  void didChangeAppLifecycleState(AppLifecycleState state) {
+    if (state == AppLifecycleState.resumed) setState(() => _checked = false);
+  }
+
+  Future<void> _ask(List<SetupStep> missing) async {
+    if (_open ||
+        !TickerMode.of(context) ||
+        !(ModalRoute.of(context)?.isCurrent ?? true)) {
+      return;
+    }
+    if (missing.contains(SetupStep.lock)) {
+      var canLock = false;
       try {
         canLock = await ref
             .read(localAuthenticationGatewayProvider)
@@ -35,20 +58,24 @@ class _HomeSetupPromptsState extends ConsumerState<HomeSetupPrompts> {
       } catch (error) {
         logSwallowedError('home_setup_prompts', error);
       }
+      if (!canLock) missing.remove(SetupStep.lock);
     }
-    final steps = [
-      if (needsNotifications) _SetupStep.notifications,
-      if (canLock) _SetupStep.lock,
-    ];
-    if (!mounted || steps.isEmpty) return;
-    // Ghi ngay khi mở: đóng kiểu nào cũng không hỏi lại.
-    unawaited(ref.read(setupPromptsControllerProvider.notifier).markDone());
+    if (!mounted) return;
+    final step = ref
+        .read(setupPromptsControllerProvider)
+        .due(missing, ref.read(setupClockProvider)());
+    if (step == null) return;
+    _open = true;
+    unawaited(
+      ref.read(setupPromptsControllerProvider.notifier).markAsked(step),
+    );
     await showModalBottomSheet<void>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
-      builder: (_) => _SetupSheet(steps: steps),
+      builder: (_) => _SetupSheet(step: step),
     );
+    _open = false;
   }
 
   @override
@@ -58,10 +85,17 @@ class _HomeSetupPromptsState extends ConsumerState<HomeSetupPrompts> {
     final lock = ref.watch(appLockControllerProvider);
     final ready =
         setup.isLoaded && !push.isCheckingPermission && !lock.isChecking;
-    if (ready && !setup.isDone && !_started) {
-      _started = true;
+    // Đang khóa thì chờ mở khóa xong mới hỏi.
+    if (ready && !lock.locked && !_checked) {
+      _checked = true;
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        if (mounted) unawaited(_open(!push.isAllowed, !lock.enabled));
+        if (!mounted) return;
+        unawaited(
+          _ask([
+            if (!push.isAllowed) SetupStep.notifications,
+            if (!lock.enabled) SetupStep.lock,
+          ]),
+        );
       });
     }
     return const SizedBox.shrink();
@@ -69,33 +103,21 @@ class _HomeSetupPromptsState extends ConsumerState<HomeSetupPrompts> {
 }
 
 class _SetupSheet extends ConsumerStatefulWidget {
-  const _SetupSheet({required this.steps});
+  const _SetupSheet({required this.step});
 
-  final List<_SetupStep> steps;
+  final SetupStep step;
 
   @override
   ConsumerState<_SetupSheet> createState() => _SetupSheetState();
 }
 
 class _SetupSheetState extends ConsumerState<_SetupSheet> {
-  int _index = 0;
   bool _busy = false;
 
-  void _next() {
-    if (_index + 1 < widget.steps.length) {
-      setState(() {
-        _index += 1;
-        _busy = false;
-      });
-    } else {
-      Navigator.of(context).pop();
-    }
-  }
-
-  Future<void> _accept(_SetupStep step) async {
+  Future<void> _accept() async {
     setState(() => _busy = true);
     try {
-      if (step == _SetupStep.lock) {
+      if (widget.step == SetupStep.lock) {
         await ref.read(appLockControllerProvider.notifier).setEnabled(true);
       } else {
         final controller = ref.read(
@@ -111,13 +133,12 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
     } catch (error) {
       logSwallowedError('home_setup_prompts', error);
     }
-    if (mounted) _next();
+    if (mounted) Navigator.of(context).pop();
   }
 
   @override
   Widget build(BuildContext context) {
-    final step = widget.steps[_index];
-    final isLock = step == _SetupStep.lock;
+    final isLock = widget.step == SetupStep.lock;
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
     return SafeArea(
@@ -154,12 +175,12 @@ class _SetupSheetState extends ConsumerState<_SetupSheet> {
             const SizedBox(height: AppSpacing.md),
             FilledButton(
               key: const Key('setup-accept'),
-              onPressed: _busy ? null : () => unawaited(_accept(step)),
+              onPressed: _busy ? null : () => unawaited(_accept()),
               child: Text(isLock ? 'Bật khóa vân tay' : 'Bật thông báo'),
             ),
             TextButton(
               key: const Key('setup-later'),
-              onPressed: _busy ? null : _next,
+              onPressed: _busy ? null : () => Navigator.of(context).pop(),
               child: const Text('Để sau'),
             ),
           ],
