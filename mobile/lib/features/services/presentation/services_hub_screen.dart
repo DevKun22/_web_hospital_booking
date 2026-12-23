@@ -1,3 +1,5 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hospital_booking_mobile/features/services/application/services_pane_request.dart';
 import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 import 'dart:async';
 
@@ -74,16 +76,31 @@ enum _ServicesPane {
 
 /// Tab Dịch vụ: bộ chọn Chuyên khoa, Bác sĩ, Gói khám nhúng sẵn danh mục (tìm, lọc, đặt khám ngay) và mục Tiện ích giữ các lối tắt cũ.
 /// Các route /departments, /doctors, /packages vẫn dùng riêng cho liên kết sâu và nút xem tất cả.
-class ServicesHubScreen extends StatefulWidget {
+class ServicesHubScreen extends ConsumerStatefulWidget {
   const ServicesHubScreen({super.key});
 
   @override
-  State<ServicesHubScreen> createState() => _ServicesHubScreenState();
+  ConsumerState<ServicesHubScreen> createState() => _ServicesHubScreenState();
 }
 
-class _ServicesHubScreenState extends State<ServicesHubScreen> {
+class _ServicesHubScreenState extends ConsumerState<ServicesHubScreen> {
   _ServicesPane _pane = _ServicesPane.departments;
   final _pager = AppTabPagerController();
+
+  @override
+  void initState() {
+    super.initState();
+    ref.listenManual(servicesUtilitiesRequestProvider, (_, wanted) {
+      if (!wanted) return;
+      // Đợi dựng xong mới đổi trang và xóa cờ, vì provider không cho sửa trong lúc dựng.
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        setState(() => _pane = _ServicesPane.utilities);
+        ref.read(servicesUtilitiesRequestProvider.notifier).done();
+      });
+      WidgetsBinding.instance.scheduleFrame();
+    }, fireImmediately: true);
+  }
 
   @override
   void dispose() {

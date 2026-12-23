@@ -100,6 +100,22 @@ class _DetailContent extends StatelessWidget {
     }
   }
 
+  Widget _supplement(
+    BuildContext context,
+    PatientInvoiceSupplement supplement,
+  ) => Padding(
+    padding: const EdgeInsets.only(bottom: AppSpacing.md),
+    child: Consumer(
+      builder: (context, ref, _) => InvoiceSupplementSection(
+        supplement: supplement,
+        onDecline:
+            supplement.isUnpaid && invoice.status == PatientInvoiceStatus.paid
+            ? () => unawaited(_decline(context, ref, supplement))
+            : null,
+      ),
+    ),
+  );
+
   @override
   Widget build(BuildContext context) => ListView(
     padding: const EdgeInsets.fromLTRB(
@@ -111,25 +127,16 @@ class _DetailContent extends StatelessWidget {
     children: [
       InvoiceHeader(invoice: invoice),
       const SizedBox(height: AppSpacing.md),
+      for (final supplement in invoice.supplements)
+        if (supplement.isUnpaid) _supplement(context, supplement),
       InvoicePaymentSummary(invoice: invoice),
       const SizedBox(height: AppSpacing.md),
       if (invoice.refundLines.isNotEmpty) ...[
         InvoiceRefundSection(invoice: invoice),
         const SizedBox(height: AppSpacing.md),
       ],
-      for (final supplement in invoice.supplements) ...[
-        Consumer(
-          builder: (context, ref, _) => InvoiceSupplementSection(
-            supplement: supplement,
-            onDecline:
-                supplement.isUnpaid &&
-                    invoice.status == PatientInvoiceStatus.paid
-                ? () => unawaited(_decline(context, ref, supplement))
-                : null,
-          ),
-        ),
-        const SizedBox(height: AppSpacing.md),
-      ],
+      for (final supplement in invoice.supplements)
+        if (!supplement.isUnpaid) _supplement(context, supplement),
       InvoiceInsuranceSection(invoice: invoice),
       const SizedBox(height: AppSpacing.md),
       InvoiceStatusGuidance(invoice: invoice),

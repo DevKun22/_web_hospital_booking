@@ -1,19 +1,20 @@
-import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/features/services/application/services_pane_request.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_zone.dart';
 
-/// Bốn lối vào dịch vụ: Bác sĩ, Chuyên khoa, Gói khám, Hỏi Kun. Đặt lịch đã có nút ở thanh dưới.
-class HomeServiceCard extends StatelessWidget {
+/// Bốn lối vào dịch vụ: Bác sĩ, Chuyên khoa, Gói khám, Tiện ích. Đặt lịch đã có nút ở thanh dưới.
+class HomeServiceCard extends ConsumerWidget {
   const HomeServiceCard({super.key});
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
     return IntrinsicHeight(
       child: Row(
@@ -44,11 +45,14 @@ class HomeServiceCard extends StatelessWidget {
           ),
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
-            key: const Key('home-link-kun'),
-            glyph: const KunMark(twoTone: false),
-            label: 'Hỏi Kun',
+            key: const Key('home-link-utilities'),
+            glyph: const Icon(Icons.apps_outlined),
+            label: 'Tiện ích',
             tint: colors.zone(AppZone.violet),
-            onTap: () => unawaited(context.push<void>('/chatbot')),
+            onTap: () {
+              ref.read(servicesUtilitiesRequestProvider.notifier).open();
+              context.go('/services');
+            },
           ),
         ],
       ),
