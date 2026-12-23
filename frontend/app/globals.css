@@ -511,6 +511,11 @@
   opacity: 0;
 }
 
+/* Đang mở hộp thoại khác (đổi lịch, chọn dịch vụ...): ẩn nút trợ lý, không ẩn khung chat đang mở. */
+body:has([aria-modal="true"]:not(.kun-panel)) .public-floating-utility:not(:has(.kun-panel)) {
+  visibility: hidden;
+}
+
 .ui-hide-scrollbar {
   scrollbar-width: none;
   -ms-overflow-style: none;

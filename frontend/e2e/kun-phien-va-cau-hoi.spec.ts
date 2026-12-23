@@ -46,7 +46,7 @@ test("chỉ hiện lịch sử khi chủ phiên khớp, và bỏ phản hồi c�
   const oldReply = Promise.withResolvers<void>();
   let active = "account-a";
   let checkedAfterSwitch = false;
-  const messages: Array<{ sessionId?: string }> = [];
+  const messages: Array<{ sessionId?: string; action?: { type?: string } }> = [];
   await page.addInitScript(({ key }) => {
     localStorage.setItem(key, JSON.stringify({
       version: 2,
@@ -96,9 +96,12 @@ test("chỉ hiện lịch sử khi chủ phiên khớp, và bỏ phản hồi c�
   checkAfterSwitch.resolve();
   await expect(input).toBeEnabled();
   oldReply.resolve();
+  // Cuộc trò chuyện mới của B: Kun tự nhắc việc đang chờ trước, rồi mới tới câu B hỏi.
+  await expect(dialog.getByText("Phản hồi cho B")).toHaveCount(1);
+  expect(messages[1]?.action?.type).toBe("ACCOUNT_OVERVIEW");
   await input.fill("Hỏi về chuyên khoa");
   await dialog.getByRole("button", { name: "Gửi", exact: true }).click();
-  await expect(dialog.getByText("Phản hồi cho B")).toBeVisible();
+  await expect(dialog.getByText("Phản hồi cho B")).toHaveCount(2);
   expect(messages[1]?.sessionId).toBeUndefined();
   await expect(dialog.getByText("Phản hồi đến muộn của A")).toHaveCount(0);
   const stored = await page.evaluate((key) => JSON.parse(localStorage.getItem(key) || "null"), CHATBOT_STORAGE_KEY);

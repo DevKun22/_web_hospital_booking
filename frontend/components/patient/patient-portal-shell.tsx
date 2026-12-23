@@ -5,6 +5,7 @@ import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { Bell, Loader2, LogOut } from "lucide-react";
 import { BrandLogo } from "@/components/branding/brand-logo";
+import { DeferredChatbot } from "@/components/chatbot/deferred-chatbot";
 import { PublicBottomNav } from "@/components/public/public-bottom-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useUnreadNotificationCount } from "@/features/portal/hooks";
@@ -141,8 +142,10 @@ export function PatientPortalShell({ children }: { children: React.ReactNode }) 
           </div>
         </aside>
 
-        <main className="min-w-0 px-4 py-5 sm:px-6 lg:px-8 lg:py-8">{children}</main>
+        {/* Chừa đáy để nút Kun nổi không đè lên dòng cuối của trang. */}
+        <main className="min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
       </div>
+      <DeferredChatbot />
       <PublicBottomNav />
     </div>
   );
