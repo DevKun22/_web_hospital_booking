@@ -13,6 +13,7 @@ import { ChatWelcome } from "@/components/chatbot/chat-welcome";
 import { ChatbotLauncher } from "@/components/chatbot/chatbot-launcher";
 import { KunAvatar } from "@/components/chatbot/kun-avatar";
 import { useChatbot } from "@/components/chatbot/use-chatbot";
+import { isTouchScreen, useVisibleHeight } from "@/components/chatbot/use-touch-keyboard";
 import { WaveEdge } from "@/components/public/wave-edge";
 import { buildKunBookingHref, isChatHome } from "@/lib/chatbot-ui";
 import { preferredScrollBehavior } from "@/lib/scroll-top";
@@ -45,7 +46,10 @@ export function ChatbotWidget() {
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
   const endRef = useRef<HTMLDivElement | null>(null);
-  const atBottomRef = useRef(true);
+  // Đang theo tin mới nhất; chỉ thôi khi người dùng tự cuộn lên đọc tin cũ.
+  const followRef = useRef(true);
+  const lastTopRef = useRef(0);
+  const nearBottomRef = useRef(false);
   const prevPathRef = useRef(pathname);
   const close = useCallback(() => {
     setConfirmReset(false);
@@ -115,28 +119,47 @@ export function ChatbotWidget() {
 
   useEffect(() => {
     if (!open) return;
-    const timer = window.setTimeout(() => inputRef.current?.focus({ preventScroll: true }), 0);
+    // Điện thoại: không tự đưa con trỏ vào ô nhập, kẻo bàn phím bật lên che nửa màn mở.
+    const timer = window.setTimeout(() => (isTouchScreen() ? dialogRef : inputRef).current?.focus({ preventScroll: true }), 0);
     return () => window.clearTimeout(timer);
   }, [open]);
 
   const scrollToBottom = useCallback(() => {
-    endRef.current?.scrollIntoView({ behavior: preferredScrollBehavior(), block: "end" });
-    atBottomRef.current = true;
+    const list = listRef.current;
+    list?.scrollTo({ top: list.scrollHeight, behavior: preferredScrollBehavior() });
+    followRef.current = true;
     setShowScrollDown(false);
   }, []);
 
-  // Chỉ tự cuộn tới tin mới nhất khi người dùng đang ở gần đáy hoặc vừa tự gửi tin, tránh giật trang khi đang đọc tin cũ.
+  // Có tin mới thì cuộn theo, trừ khi người dùng đang đọc tin cũ. Câu trả lời có thẻ thì đưa phần đầu lên để đọc từ đầu, giống app.
+  const last = chat.messages[chat.messages.length - 1];
+  const lastId = last?.id;
+  const fromUser = last?.role === "user";
+  const hasCards = !fromUser && Boolean(last?.results?.length);
   useEffect(() => {
-    if (!open) return;
-    const last = chat.messages[chat.messages.length - 1];
-    if (atBottomRef.current || last?.role === "user") scrollToBottom();
-  }, [chat.messages, chat.sending, open, scrollToBottom]);
+    if (!open || (!followRef.current && !fromUser)) return;
+    const list = listRef.current;
+    const latestMessage = endRef.current?.previousElementSibling;
+    if (!hasCards || sending || !list || !latestMessage) return scrollToBottom();
+    list.scrollTo({ top: list.scrollTop + latestMessage.getBoundingClientRect().top - list.getBoundingClientRect().top - 12, behavior: preferredScrollBehavior() });
+  }, [lastId, fromUser, hasCards, sending, open, scrollToBottom]);
+
+  // Bàn phím mở hoặc đóng làm khung đổi chiều cao: đang ở cuối thì giữ nguyên ở cuối.
+  const keepAtBottom = useCallback(() => {
+    const list = listRef.current;
+    if (list && nearBottomRef.current) list.scrollTop = list.scrollHeight;
+  }, []);
+  useVisibleHeight(open, dialogRef, keepAtBottom);
 
   const handleListScroll = () => {
     const el = listRef.current;
     if (!el) return;
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
-    atBottomRef.current = nearBottom;
+    // Cuộn mượt xuống đáy cũng phát sự kiện này; chỉ cuộn ngược lên mới là người dùng muốn đọc tin cũ.
+    if (nearBottom) followRef.current = true;
+    else if (el.scrollTop < lastTopRef.current - 4) followRef.current = false;
+    lastTopRef.current = el.scrollTop;
+    nearBottomRef.current = nearBottom;
     setShowScrollDown(!nearBottom);
   };
 
@@ -154,12 +177,13 @@ export function ChatbotWidget() {
           role="dialog"
           aria-modal="true"
           aria-labelledby="kun-title"
+          tabIndex={-1}
           onClick={(event) => {
             // Thẻ dẫn tới đúng trang đang mở thì đường dẫn không đổi, nên phải tự đóng khung chat để thấy trang.
             const link = (event.target as Element).closest<HTMLAnchorElement>("a[href]");
             if (link && !link.target && link.origin === window.location.origin && link.pathname === pathname) close();
           }}
-          className={`kun-panel transition-[width,height] duration-200 motion-reduce:transition-none ${expanded ? "h-[calc(100dvh-3rem)] w-[min(720px,calc(100vw-3rem))]" : "h-[min(640px,calc(100dvh-2rem-env(safe-area-inset-bottom)))] w-[min(400px,calc(100vw-1.5rem))]"} flex flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-white shadow-2xl ring-1 ring-[var(--public-primary-soft)] max-sm:fixed max-sm:inset-0 max-sm:h-dvh max-sm:w-screen max-sm:rounded-none`}
+          className={`kun-panel transition-[width,height] duration-200 motion-reduce:transition-none ${expanded ? "h-[calc(100dvh-3rem)] w-[min(720px,calc(100vw-3rem))]" : "h-[min(640px,calc(100dvh-2rem-env(safe-area-inset-bottom)))] w-[min(400px,calc(100vw-1.5rem))]"} flex flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-white shadow-2xl ring-1 ring-[var(--public-primary-soft)] outline-none max-sm:fixed max-sm:inset-x-0 max-sm:bottom-auto max-sm:top-[var(--kun-top,0px)] max-sm:h-[var(--kun-height,100dvh)] max-sm:w-screen max-sm:transition-none max-sm:rounded-none`}
         >
           <header className="relative flex items-center justify-between gap-2 overflow-hidden bg-[var(--public-solid)] px-4 pb-5 pt-2.5 text-white">
             <div className="relative z-10 flex min-w-0 items-center gap-2.5">

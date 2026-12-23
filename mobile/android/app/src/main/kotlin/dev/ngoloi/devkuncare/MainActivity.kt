@@ -37,13 +37,16 @@ class MainActivity : FlutterFragmentActivity() {
             flutterEngine.dartExecutor.binaryMessenger,
             settingsChannel,
         ).setMethodCallHandler { call, result ->
-            if (call.method != "openNotificationSettings") {
+            if (call.method != "openNotificationSettings" && call.method != "openAppSettings") {
                 result.notImplemented()
                 return@setMethodCallHandler
             }
 
             try {
-                val intent = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.O) {
+                val intent = if (
+                    call.method == "openNotificationSettings" &&
+                    Build.VERSION.SDK_INT >= Build.VERSION_CODES.O
+                ) {
                     Intent(Settings.ACTION_APP_NOTIFICATION_SETTINGS).apply {
                         putExtra(Settings.EXTRA_APP_PACKAGE, packageName)
                     }

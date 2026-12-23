@@ -1,6 +1,10 @@
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
 import 'package:speech_to_text/speech_to_text.dart';
+
+/// Vì sao lượt nghe kết thúc mà không có chữ nào.
+enum KunVoiceIssue { denied, unsupported, nothingHeard, failed }
 
 /// Giọng nói trong khung chat: nghe để điền ô nhập và đọc lại câu trả lời. Dùng bộ nhận giọng và bộ đọc cài sẵn
 /// trên máy; chỉ chạy khi người dùng bấm, app không lưu âm thanh, máy chủ chỉ nhận chữ người dùng tự gửi.
@@ -8,11 +12,15 @@ abstract class KunVoice {
   /// Máy có giọng đọc tiếng Việt không; không có thì ẩn nút "Nghe".
   Future<bool> canSpeak();
 
-  /// Trả về false khi máy không nhận giọng được hoặc người dùng không cấp quyền micro.
-  Future<bool> listen({
+  /// `onReady` chạy khi micro đã mở thật (sau khi được cấp quyền). `onDone` kèm lý do nếu không nghe được gì.
+  Future<void> listen({
+    required void Function() onReady,
     required void Function(String text) onText,
-    required void Function() onDone,
+    required void Function(KunVoiceIssue? issue) onDone,
   });
+
+  /// Mở trang cài đặt của app để cấp lại quyền micro.
+  Future<bool> openSettings();
 
   Future<void> stopListening();
 
@@ -22,11 +30,21 @@ abstract class KunVoice {
 }
 
 const _locale = 'vi-VN';
+const _settingsChannel = MethodChannel('dev.ngoloi.devkuncare/settings');
+
+class _VoiceSession {
+  _VoiceSession(this.onReady, this.onText, this.onDone);
+
+  final void Function() onReady;
+  final void Function(String text) onText;
+  final void Function(KunVoiceIssue? issue) onDone;
+  bool heard = false;
+}
 
 class DeviceKunVoice implements KunVoice {
   final _speech = SpeechToText();
   final _tts = FlutterTts();
-  void Function()? _listenDone;
+  _VoiceSession? _session;
 
   @override
   Future<bool> canSpeak() async {
@@ -38,36 +56,76 @@ class DeviceKunVoice implements KunVoice {
   }
 
   @override
-  Future<bool> listen({
+  Future<void> listen({
+    required void Function() onReady,
     required void Function(String text) onText,
-    required void Function() onDone,
+    required void Function(KunVoiceIssue? issue) onDone,
   }) async {
-    _listenDone = onDone;
+    final session = _VoiceSession(onReady, onText, onDone);
+    _session = session;
     try {
+      // Lần đầu bấm micro, máy hỏi quyền ngay trong bước này.
       final ready = await _speech.initialize(
         onStatus: (status) {
-          if (status == SpeechToText.doneStatus) _listenDone?.call();
+          if (status == SpeechToText.listeningStatus) _session?.onReady();
+          if (status == SpeechToText.doneStatus) _finish(_session, null);
         },
-        onError: (_) => _listenDone?.call(),
+        onError: (error) => _finish(_session, switch (error.errorMsg) {
+          'error_permission' => KunVoiceIssue.denied,
+          'error_no_match' ||
+          'error_speech_timeout' => KunVoiceIssue.nothingHeard,
+          _ => KunVoiceIssue.failed,
+        }),
       );
-      if (!ready) return false;
+      // Người dùng đã hủy trong lúc máy hỏi quyền: không mở micro nữa.
+      if (_session != session) return;
+      if (!ready) {
+        _finish(
+          session,
+          await _speech.hasPermission
+              ? KunVoiceIssue.unsupported
+              : KunVoiceIssue.denied,
+        );
+        return;
+      }
       await _speech.listen(
-        onResult: (result) => onText(result.recognizedWords),
+        onResult: (result) {
+          if (_session != session || result.recognizedWords.isEmpty) return;
+          session.heard = true;
+          onText(result.recognizedWords);
+        },
         listenOptions: SpeechListenOptions(
           localeId: _locale,
           pauseFor: const Duration(seconds: 3),
           listenFor: const Duration(seconds: 30),
         ),
       );
-      return true;
     } catch (_) {
+      _finish(session, KunVoiceIssue.failed);
+    }
+  }
+
+  void _finish(_VoiceSession? session, KunVoiceIssue? issue) {
+    if (session == null || _session != session) return;
+    _session = null;
+    session.onDone(session.heard ? null : issue ?? KunVoiceIssue.nothingHeard);
+  }
+
+  @override
+  Future<bool> openSettings() async {
+    try {
+      return await _settingsChannel.invokeMethod<bool>('openAppSettings') ??
+          false;
+    } on PlatformException {
+      return false;
+    } on MissingPluginException {
       return false;
     }
   }
 
   @override
   Future<void> stopListening() async {
-    _listenDone = null;
+    _session = null;
     try {
       await _speech.stop();
     } catch (_) {

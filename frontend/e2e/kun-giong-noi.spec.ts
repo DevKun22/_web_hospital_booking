@@ -9,10 +9,11 @@ const fakeSpeech = (voice: boolean) => {
   const state = { spoken: [] as string[], cancelled: 0, aborted: 0 };
   Object.assign(window, { __speech: state });
   class FakeRecognition {
+    onstart: (() => void) | null = null;
     onresult: ((event: unknown) => void) | null = null;
     onerror: ((event: { error: string }) => void) | null = null;
     onend: (() => void) | null = null;
-    start() { Object.assign(window, { __recognition: this }); }
+    start() { Object.assign(window, { __recognition: this }); if (!(window as never as { __holdMic?: boolean }).__holdMic) this.onstart?.(); }
     stop() { this.onend?.(); }
     abort() { state.aborted += 1; this.onend?.(); }
   }
@@ -93,7 +94,7 @@ for (const voice of [true, false]) {
       current.onerror({ error: "not-allowed" });
       current.onend();
     });
-    await expect(dialog.getByText(/chưa được phép dùng micro/)).toBeVisible();
+    await expect(dialog.getByText(/Micro đang bị chặn|chưa nhận được giọng nói/)).toBeVisible();
 
     await mic.click();
     const before = (await speech()).aborted;
@@ -102,3 +103,54 @@ for (const voice of [true, false]) {
     expect((await speech()).aborted).toBe(before + 1);
   });
 }
+
+test("điện thoại: chờ cấp quyền thì chưa báo đang nghe, gửi xong hạ bàn phím và cuộn theo tin mới", async ({ browser }) => {
+  const context = await browser.newContext({ viewport: { width: 390, height: 760 }, hasTouch: true, isMobile: true });
+  const page = await context.newPage();
+  await page.addInitScript(fakeSpeech, true);
+  await page.addInitScript(() => {
+    const permission = Object.assign(new EventTarget(), { state: "prompt" });
+    Object.assign(window, { __holdMic: true, __permission: permission });
+    Object.defineProperty(navigator, "permissions", { value: { query: async () => permission }, configurable: true });
+  });
+  await page.route("**/api/nguoi-kham/phien", (route) => route.fulfill({ json: envelope(null) }));
+  await page.route("**/api/v1/chatbot/settings", (route) => route.fulfill({ json: envelope({ isActive: true, value: { faqEnabled: true } }) }));
+  await page.route("**/api/v1/chatbot/message", (route) => route.fulfill({ json: envelope({ sessionId: "voice", source: "SYSTEM", state: "IDLE", reply: `${"Dòng trả lời khá dài để khung phải cuộn.\n".repeat(12)}Hết câu.` }) }));
+  await page.goto("/ho-tro");
+  await page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ }).click();
+  const dialog = page.getByRole("dialog", { name: "Kun" });
+  const input = dialog.getByRole("textbox", { name: "Nhập tin nhắn cho Kun" });
+  await expect(input).toBeEnabled();
+  await expect(input).not.toBeFocused();
+
+  await dialog.getByRole("button", { name: "Nói để nhập" }).click();
+  await expect(dialog.getByText(/Đang mở micro/)).toBeVisible();
+  await expect(dialog.getByText(/^Đang nghe\./)).toHaveCount(0);
+  await page.evaluate(() => (window as never as { __recognition: { onstart: () => void } }).__recognition.onstart());
+  await expect(dialog.getByText(/^Đang nghe\./)).toBeVisible();
+  await dialog.getByRole("button", { name: "Hủy" }).click();
+
+  const setPermission = (state: string) => page.evaluate((next) => {
+    const permission = (window as never as { __permission: EventTarget & { state: string } }).__permission;
+    permission.state = next;
+    permission.dispatchEvent(new Event("change"));
+  }, state);
+  await setPermission("denied");
+  await dialog.getByRole("button", { name: "Micro đang bị chặn" }).click();
+  await expect(dialog.getByText(/Quý khách bấm biểu tượng cạnh địa chỉ trang/)).toBeVisible();
+  await setPermission("granted");
+  await expect(dialog.getByText(/Quý khách bấm biểu tượng cạnh địa chỉ trang/)).toHaveCount(0);
+  await expect(dialog.getByRole("button", { name: "Nói để nhập" })).toBeVisible();
+
+  for (const question of ["mấy giờ mở cửa", "có khám chủ nhật không"]) {
+    await input.tap();
+    await expect(input).toBeFocused();
+    await input.fill(question);
+    await dialog.getByRole("button", { name: "Gửi", exact: true }).tap();
+    await expect(input).not.toBeFocused();
+    await expect(dialog.getByText(/Hết câu\./).last()).toBeInViewport();
+  }
+  await expect(dialog.getByText(/Hết câu\./)).toHaveCount(2);
+  await expect(dialog.getByText(/Hết câu\./).last()).toBeInViewport();
+  await context.close();
+});

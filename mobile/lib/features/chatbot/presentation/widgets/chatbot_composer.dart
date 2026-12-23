@@ -76,11 +76,15 @@ class ChatbotComposer extends StatelessWidget {
     required this.onSend,
     required this.onDismissError,
     this.onRetry,
+    this.starting = false,
     this.listening = false,
     required this.onMic,
     required this.onVoiceDone,
     required this.onVoiceCancel,
   });
+
+  /// Đang xin quyền, micro chưa mở: chưa được báo là đang nghe.
+  final bool starting;
 
   /// Đang nghe người dùng nói: ô nhập nhường chỗ cho màn nghe.
   final bool listening;
@@ -143,7 +147,9 @@ class ChatbotComposer extends StatelessWidget {
             ),
             const SizedBox(height: AppSpacing.xxs),
             Text(
-              'Không nhập OTP, mật khẩu hoặc thông tin quá nhạy cảm.',
+              starting
+                  ? 'Đang mở micro. Điện thoại hỏi quyền thì Quý khách chọn Cho phép.'
+                  : 'Không nhập OTP, mật khẩu hoặc thông tin quá nhạy cảm.',
               style: Theme.of(context).textTheme.labelSmall?.copyWith(
                 color: Theme.of(context).colorScheme.onSurfaceVariant,
               ),
@@ -201,13 +207,23 @@ class ChatbotComposer extends StatelessWidget {
                     ? 'Trợ lý đang tạm tắt'
                     : 'Nhập câu hỏi…',
               ),
+              textInputAction: TextInputAction.send,
               onSubmitted: (_) => state.canSend ? onSend() : null,
             ),
           ),
           IconButton(
-            tooltip: 'Nói để nhập',
-            onPressed: state.canSend ? onMic : null,
-            icon: const Icon(Icons.mic_none_outlined),
+            tooltip: starting ? 'Hủy mở micro' : 'Nói để nhập',
+            onPressed: starting
+                ? onVoiceCancel
+                : state.canSend
+                ? onMic
+                : null,
+            icon: starting
+                ? const SizedBox.square(
+                    dimension: AppIconSize.md,
+                    child: CircularProgressIndicator(strokeWidth: 2),
+                  )
+                : const Icon(Icons.mic_none_outlined),
           ),
           if (hasText)
             IconButton.filled(
