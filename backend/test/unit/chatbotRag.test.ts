@@ -182,6 +182,8 @@ test("đường lùi cho chuyên khoa nối thành một đoạn và kèm lưu �
   const answer = extractiveAnswer(retrieved([corpus[2]]));
   assert.doesNotMatch(answer?.reply ?? "", /\n/);
   assert.match(answer?.reply ?? "", /không thay thế chẩn đoán/);
+  // Câu không gọi tên khoa thì không được lấy nội dung khoa làm câu trả lời.
+  assert.equal(extractiveAnswer(retrieved([corpus[2]]), "tôi bị đau dạ dày"), null);
 });
 
 test("bộ nhớ đệm: hết hạn theo thời gian, theo phiên bản kho và loại mục cũ nhất khi đầy", async () => {

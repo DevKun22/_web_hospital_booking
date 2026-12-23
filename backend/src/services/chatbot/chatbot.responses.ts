@@ -70,9 +70,11 @@ export const chatbotReplies = {
       ? "Đây là các bác sĩ phù hợp với chuyên khoa Quý khách chọn, Quý khách chọn một người nhé."
       : "Kun chưa tìm thấy bác sĩ phù hợp. Quý khách thử đổi chuyên khoa, hoặc nhờ nhân viên hỗ trợ nhé.",
 
-  triageMatched: (departmentName: string, triageDescription?: string | null) =>
+  triageMatched: (departmentName: string, triageDescription?: string | null, evidence: string[] = []) =>
     [
-      `Dựa trên điều Quý khách kể, Quý khách có thể bắt đầu với ${departmentName} để được thăm khám ban đầu.`,
+      evidence.length
+        ? `Dấu hiệu ${evidence.map((item) => `"${item}"`).join(", ")} nằm trong phạm vi khám của ${departmentName}, Quý khách có thể bắt đầu tại đây.`
+        : `Quý khách có thể bắt đầu với ${departmentName} để được thăm khám ban đầu.`,
       triageDescription || undefined,
       "Đây chỉ là gợi ý định hướng, không thay thế chẩn đoán của bác sĩ.",
     ]
@@ -81,7 +83,7 @@ export const chatbotReplies = {
 
   triageFallback: (departmentName: string, triageDescription?: string | null) =>
     [
-      "Kun chưa đủ thông tin để chọn một chuyên khoa cụ thể cho Quý khách.",
+      "Kun chưa tìm thấy căn cứ rõ ràng để chọn một chuyên khoa cho dấu hiệu Quý khách kể, nên không đoán.",
       `Quý khách có thể bắt đầu tại ${departmentName} để được đánh giá ban đầu.`,
       triageDescription || undefined,
       "Đây chỉ là gợi ý định hướng, không thay thế chẩn đoán của bác sĩ.",

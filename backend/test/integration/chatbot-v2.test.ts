@@ -305,3 +305,16 @@ test("tra cứu tài khoản: khách phải đăng nhập; chỉ thấy hóa đ�
   const other = await ask("tiền nong của tôi sao rồi", {}, await bearerFor("0911000022"));
   assert.doesNotMatch(JSON.stringify(other.body.data), /INV-KUN-21|380\.000/);
 });
+
+test("quyền theo từng mục: khách luôn được mời đăng nhập và không nhận dữ liệu, người có tài khoản thì được trả lời", async () => {
+  const authorization = await bearerFor("0911000031");
+  for (const message of ["hóa đơn", "đơn thuốc", "kết quả khám", "thông báo", "việc cần làm", "lịch hẹn"]) {
+    const guest = await ask(message);
+    assert.equal(guest.body.data.state, "LOGIN_REQUIRED", message);
+    assert.equal(guest.body.data.results, undefined, message);
+    const member = await ask(message, {}, authorization);
+    assert.equal(member.status, 200, message);
+    assert.notEqual(member.body.data.state, "LOGIN_REQUIRED", message);
+    assert.ok(member.body.data.suggestedActions.every((action: { type: string }) => action.type !== "LOGIN_REQUIRED"), message);
+  }
+});

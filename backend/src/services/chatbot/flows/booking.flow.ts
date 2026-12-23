@@ -366,6 +366,7 @@ class BookingFlow {
         : chatbotReplies.triageMatched(
             department.name,
             recommendation.triageDescription,
+            recommendation.evidence,
           );
 
       return createOutput({

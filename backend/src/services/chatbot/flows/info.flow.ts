@@ -211,7 +211,7 @@ class InfoFlow {
         }
       }
     }
-    const answer = grounded ?? (aiFailed ? extractiveAnswer(chunks) : null);
+    const answer = grounded ?? (aiFailed ? extractiveAnswer(chunks, input.message) : null);
     if (!answer) return { noAnswer: true, retrieval, nearby: nearbyQuestionActions(chunks), ai, numericRejected };
 
     const usedChunks = chunks.filter((item) => answer.sourceIds.includes(item.chunk.id)).map((item) => item.chunk);

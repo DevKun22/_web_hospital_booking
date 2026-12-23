@@ -23,616 +23,186 @@
         { "message": "kun giup duoc gi", "operation": "ASK_CAPABILITIES" },
         { "message": "chọn lại từ đầu", "operation": "RESET_FLOW" },
         { "message": "làm lại xét nghiệm máu có mất phí không", "operation": "ASK_INFORMATION" },
-        { "message": "chào bác sĩ Hùng cho tôi hỏi giá khám", "operation": "ASK_INFORMATION" }
+        { "message": "chào bác sĩ Hùng cho tôi hỏi giá khám", "operation": "ASK_INFORMATION" },
+        { "message": "chào buổi sáng", "operation": "GREETING" },
+        { "message": "bạn là ai", "operation": "ASK_CAPABILITIES" },
+        { "message": "bạn có thể làm những gì", "operation": "ASK_CAPABILITIES" },
+        { "message": "bắt đầu lại", "operation": "RESET_FLOW" },
+        { "message": "xóa hết làm lại từ đầu", "operation": "RESET_FLOW" }
       ]
     },
     {
       "name": "Tra cứu tài khoản, gọi thẳng tên mục",
       "cases": [
-        {
-          "message": "Hoá đơn",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ]
-        },
-        {
-          "message": "đơn thuốc",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ]
-        },
-        {
-          "message": "kết quả khám",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "MEDICAL_RECORD"
-          ]
-        },
-        {
-          "message": "thông báo",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "NOTIFICATION"
-          ]
-        },
-        {
-          "message": "việc cần làm",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "TODO"
-          ]
-        },
+        { "message": "Hoá đơn", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"] },
+        { "message": "đơn thuốc", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"] },
+        { "message": "kết quả khám", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"] },
+        { "message": "thông báo", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"] },
+        { "message": "việc cần làm", "operation": "LOOKUP_ACCOUNT", "subjects": ["TODO"] },
         { "message": "lịch hẹn", "operation": "LOOKUP_APPOINTMENT" },
-        {
-          "message": "cho tôi xem hóa đơn và đơn thuốc",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE",
-            "PRESCRIPTION"
-          ]
-        },
-        {
-          "message": "viện phí của tôi",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ]
-        },
-        {
-          "message": "toa thuốc của em đâu",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ]
-        },
-        {
-          "message": "tôi có việc gì cần làm",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "TODO"
-          ]
-        }
+        { "message": "cho tôi xem hóa đơn và đơn thuốc", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE", "PRESCRIPTION"] },
+        { "message": "viện phí của tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"] },
+        { "message": "toa thuốc của em đâu", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"] },
+        { "message": "tôi có việc gì cần làm", "operation": "LOOKUP_ACCOUNT", "subjects": ["TODO"] },
+        { "message": "bệnh án của tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"] },
+        { "message": "tổng quan tài khoản", "operation": "LOOKUP_ACCOUNT", "subjects": ["TODO"] },
+        { "message": "còn gì đang chờ tôi không", "operation": "LOOKUP_ACCOUNT", "subjects": ["TODO"] },
+        { "message": "thông báo của tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"] },
+        { "message": "lịch khám của tôi", "operation": "LOOKUP_APPOINTMENT" }
       ]
     },
     {
       "name": "Tra cứu tài khoản, lọc theo trạng thái",
       "cases": [
-        {
-          "message": "hóa đơn chưa thanh toán",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "UNPAID"
-          ]
-        },
-        {
-          "message": "tôi còn phải trả gì không",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "UNPAID"
-          ]
-        },
-        {
-          "message": "hóa đơn đã trả",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "PAID"
-          ]
-        },
-        {
-          "message": "mình được hoàn bao nhiêu",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "REFUND_PENDING"
-          ]
-        },
-        {
-          "message": "hóa đơn chờ hoàn",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "REFUND_PENDING"
-          ]
-        },
-        {
-          "message": "hóa đơn đợi hoàn",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "REFUND_PENDING"
-          ]
-        },
-        {
-          "message": "hóa đơn nào đã hoàn tiền",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "REFUNDED"
-          ]
-        },
-        {
-          "message": "hóa đơn bị hủy",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "CANCELLED"
-          ]
-        },
-        {
-          "message": "đơn thuốc chờ cấp",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ],
-          "statuses": [
-            "WAITING"
-          ]
-        },
-        {
-          "message": "đơn thuốc đợi cấp",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ],
-          "statuses": [
-            "WAITING"
-          ]
-        },
-        {
-          "message": "đơn thuốc nào tôi chưa lấy",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ],
-          "statuses": [
-            "WAITING"
-          ]
-        },
-        {
-          "message": "đơn thuốc đã nhận",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ],
-          "statuses": [
-            "DISPENSED"
-          ]
-        },
-        {
-          "message": "lịch khám đã hủy",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "APPOINTMENT"
-          ],
-          "statuses": [
-            "CANCELLED"
-          ]
-        },
-        {
-          "message": "tôi có lịch khám nào sắp tới không",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "APPOINTMENT"
-          ],
-          "statuses": [
-            "UPCOMING"
-          ]
-        },
-        {
-          "message": "thông báo chưa đọc",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "NOTIFICATION"
-          ],
-          "statuses": [
-            "UNREAD"
-          ]
-        }
+        { "message": "hóa đơn chưa thanh toán", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"] },
+        { "message": "tôi còn phải trả gì không", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"] },
+        { "message": "hóa đơn đã trả", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["PAID"] },
+        { "message": "mình được hoàn bao nhiêu", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["REFUND_PENDING"] },
+        { "message": "hóa đơn chờ hoàn", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["REFUND_PENDING"] },
+        { "message": "hóa đơn đợi hoàn", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["REFUND_PENDING"] },
+        { "message": "hóa đơn nào đã hoàn tiền", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["REFUNDED"] },
+        { "message": "hóa đơn bị hủy", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["CANCELLED"] },
+        { "message": "đơn thuốc chờ cấp", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["WAITING"] },
+        { "message": "đơn thuốc đợi cấp", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["WAITING"] },
+        { "message": "đơn thuốc nào tôi chưa lấy", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["WAITING"] },
+        { "message": "đơn thuốc đã nhận", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["DISPENSED"] },
+        { "message": "lịch khám đã hủy", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["CANCELLED"] },
+        { "message": "tôi có lịch khám nào sắp tới không", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["UPCOMING"] },
+        { "message": "thông báo chưa đọc", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"], "statuses": ["UNREAD"] },
+        { "message": "những lần tôi đã khám", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["DONE"] },
+        { "message": "lịch khám nào đã hoàn thành", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["DONE"] },
+        { "message": "lịch hẹn sắp đến của tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["UPCOMING"] },
+        { "message": "lịch hẹn nào bị hủy", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["CANCELLED"] },
+        { "message": "hóa đơn nào tôi đóng tiền rồi", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["PAID"] },
+        { "message": "tiền đã hoàn cho tôi chưa", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["REFUNDED"] },
+        { "message": "cho xem hóa đơn đã hủy", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["CANCELLED"] },
+        { "message": "đơn thuốc đã cấp", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["DISPENSED"] },
+        { "message": "thuốc nào tôi lấy rồi", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["DISPENSED"] },
+        { "message": "có thông báo nào chưa xem không", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"], "statuses": ["UNREAD"] }
       ]
     },
     {
       "name": "Tra cứu tài khoản, thời gian và người thân",
       "cases": [
-        {
-          "message": "hóa đơn tháng này",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "period": "THIS_MONTH"
-        },
-        {
-          "message": "hóa đơn chưa trả tháng trước",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "UNPAID"
-          ],
-          "period": "LAST_MONTH"
-        },
-        {
-          "message": "đơn thuốc của con tôi",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ],
-          "relative": true
-        },
-        {
-          "message": "tháng này con tôi có khoản nào chưa trả",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "UNPAID"
-          ],
-          "period": "THIS_MONTH",
-          "relative": true
-        },
-        {
-          "message": "lịch hẹn của mẹ tuần này",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "APPOINTMENT"
-          ],
-          "period": "THIS_WEEK",
-          "relative": true
-        },
-        {
-          "message": "kết quả khám của người thân",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "MEDICAL_RECORD"
-          ],
-          "relative": true
-        }
+        { "message": "hóa đơn tháng này", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "period": "THIS_MONTH" },
+        { "message": "hóa đơn chưa trả tháng trước", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"], "period": "LAST_MONTH" },
+        { "message": "đơn thuốc của con tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "relative": true },
+        { "message": "tháng này con tôi có khoản nào chưa trả", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"], "period": "THIS_MONTH", "relative": true },
+        { "message": "lịch hẹn của mẹ tuần này", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "period": "THIS_WEEK", "relative": true },
+        { "message": "kết quả khám của người thân", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"], "relative": true },
+        { "message": "hóa đơn hôm nay", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "period": "TODAY" },
+        { "message": "hôm nay tôi có lịch khám không", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "period": "TODAY" },
+        { "message": "đơn thuốc hôm qua", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "period": "YESTERDAY" },
+        { "message": "kết quả khám hôm qua của tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"], "period": "YESTERDAY" },
+        { "message": "thông báo tuần này", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"], "period": "THIS_WEEK" },
+        { "message": "hóa đơn của vợ tháng trước", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "period": "LAST_MONTH", "relative": true },
+        { "message": "lịch khám của bố tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "relative": true }
       ]
     },
     {
       "name": "Tra cứu tài khoản, nói vòng",
       "needsAI": true,
       "cases": [
-        {
-          "message": "tiền nong của tôi sao rồi",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ]
-        },
-        {
-          "message": "bác sĩ kê thuốc gì cho tôi hôm trước",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ]
-        },
-        {
-          "message": "khám hôm nọ có kết quả chưa nhỉ",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "MEDICAL_RECORD"
-          ]
-        },
-        {
-          "message": "có gì mới cho tôi không",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "NOTIFICATION"
-          ]
-        },
-        {
-          "message": "sao tôi vẫn chưa được trả lại tiền",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ]
-        },
-        {
-          "message": "còn gì tôi quên chưa làm không",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "TODO"
-          ]
-        }
+        { "message": "tiền nong của tôi sao rồi", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"] },
+        { "message": "bác sĩ kê thuốc gì cho tôi hôm trước", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"] },
+        { "message": "khám hôm nọ có kết quả chưa nhỉ", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"] },
+        { "message": "có gì mới cho tôi không", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"] },
+        { "message": "sao tôi vẫn chưa được trả lại tiền", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"] },
+        { "message": "còn gì tôi quên chưa làm không", "operation": "LOOKUP_ACCOUNT", "subjects": ["TODO"] }
       ]
     },
     {
       "name": "Micro nghe nhầm",
       "cases": [
-        {
-          "message": "có cái hóa đơn nào đang đợi Hoàng không",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "REFUND_PENDING"
-          ]
-        },
-        {
-          "message": "đơn thuốc chờ cắp",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ],
-          "statuses": [
-            "WAITING"
-          ]
-        },
-        {
-          "message": "hóa đơn chờ trã",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "UNPAID"
-          ]
-        },
-        {
-          "message": "hóa đơm của tôi",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ]
-        },
-        {
-          "message": "cho tôi xem đơn thuốt",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ]
-        },
-        {
-          "message": "kết quã khám",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "MEDICAL_RECORD"
-          ]
-        },
+        { "message": "có cái hóa đơn nào đang đợi Hoàng không", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["REFUND_PENDING"] },
+        { "message": "đơn thuốc chờ cắp", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["WAITING"] },
+        { "message": "hóa đơn chờ trã", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"] },
+        { "message": "hóa đơm của tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"] },
+        { "message": "cho tôi xem đơn thuốt", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"] },
+        { "message": "kết quã khám", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"] },
         { "message": "lịch hẹng của tôi", "operation": "LOOKUP_APPOINTMENT" },
-        {
-          "message": "thông bác chưa đọc",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "NOTIFICATION"
-          ],
-          "statuses": [
-            "UNREAD"
-          ]
-        },
-        {
-          "message": "cho tôi cái nút nó tự tin đăng nhập đi",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "LOGIN"
-          ]
-        },
-        {
-          "message": "hóa đơn đã thanh toáng",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "PAID"
-          ]
-        }
+        { "message": "thông bác chưa đọc", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"], "statuses": ["UNREAD"] },
+        { "message": "cho tôi cái nút nó tự tin đăng nhập đi", "operation": "OPEN_SCREEN", "subjects": ["LOGIN"] },
+        { "message": "hóa đơn đã thanh toáng", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["PAID"] },
+        { "message": "hóa đơn trờ hoàn", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["REFUND_PENDING"] },
+        { "message": "lịch khám sắp tớ", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["UPCOMING"] },
+        { "message": "đơn thuốc đả nhận", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["DISPENSED"] },
+        { "message": "nút chuyên khoan", "operation": "OPEN_SCREEN", "subjects": ["DEPARTMENT"] },
+        { "message": "bát sĩ", "operation": "SEARCH_DOCTOR" },
+        { "message": "gói khám xức khỏe", "operation": "SEARCH_PACKAGE" }
       ]
     },
     {
       "name": "Không dấu và viết tắt",
       "cases": [
-        {
-          "message": "hoa don chua tra",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "UNPAID"
-          ]
-        },
-        {
-          "message": "hoa don doi hoan",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ],
-          "statuses": [
-            "REFUND_PENDING"
-          ]
-        },
-        {
-          "message": "don thuoc cua toi",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "PRESCRIPTION"
-          ]
-        },
+        { "message": "hoa don chua tra", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"] },
+        { "message": "hoa don doi hoan", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["REFUND_PENDING"] },
+        { "message": "don thuoc cua toi", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"] },
         { "message": "lich hen cua toi", "operation": "LOOKUP_APPOINTMENT" },
-        {
-          "message": "dang nhap di",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "LOGIN"
-          ]
-        },
+        { "message": "dang nhap di", "operation": "OPEN_SCREEN", "subjects": ["LOGIN"] },
         { "message": "dat lich kham", "operation": "START_BOOKING" },
         { "message": "huy lich hen giup toi", "operation": "CANCEL_APPOINTMENT" },
         { "message": "doi lich kham", "operation": "RESCHEDULE_APPOINTMENT" },
         { "message": "bac si", "operation": "SEARCH_DOCTOR" },
         { "message": "bac si tim mach", "operation": "SEARCH_DOCTOR" },
-        { "message": "toi bi dau dau", "operation": "SEARCH_DEPARTMENT" }
+        { "message": "toi bi dau dau", "operation": "SEARCH_DEPARTMENT" },
+        { "message": "cho xem ket qua kham", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"] },
+        { "message": "thong bao chua doc", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"], "statuses": ["UNREAD"] },
+        { "message": "don thuoc cho cap", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["WAITING"] },
+        { "message": "hoa don thang nay", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "period": "THIS_MONTH" },
+        { "message": "goi kham", "operation": "SEARCH_PACKAGE" },
+        { "message": "nut chuyen khoa", "operation": "OPEN_SCREEN", "subjects": ["DEPARTMENT"] },
+        { "message": "gio lam viec", "operation": "ASK_INFORMATION" }
       ]
     },
     {
       "name": "Xin nút, trang có trong hệ thống",
       "cases": [
-        {
-          "message": "cho tôi nút đăng nhập",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "LOGIN"
-          ]
-        },
-        {
-          "message": "đăng nhập ở đâu",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "LOGIN"
-          ]
-        },
-        {
-          "message": "tôi muốn tạo tài khoản",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "LOGIN"
-          ]
-        },
-        {
-          "message": "nút chuyên khoa",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "DEPARTMENT"
-          ]
-        },
-        {
-          "message": "cho tôi link bác sĩ",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "DOCTOR"
-          ]
-        },
-        {
-          "message": "trang gói khám",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "PACKAGE"
-          ]
-        },
-        {
-          "message": "nút đặt lịch đâu",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "BOOKING"
-          ]
-        },
-        {
-          "message": "mở trang hóa đơn",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "INVOICE"
-          ]
-        },
-        {
-          "message": "hóa đơn ở đâu",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "INVOICE"
-          ]
-        },
-        {
-          "message": "cho tôi nút đơn thuốc",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "PRESCRIPTION"
-          ]
-        },
-        {
-          "message": "trang kết quả khám",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "MEDICAL_RECORD"
-          ]
-        },
-        {
-          "message": "nút liên hệ",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "SUPPORT"
-          ]
-        },
-        {
-          "message": "trang kiến thức sức khỏe",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "ARTICLE"
-          ]
-        },
-        {
-          "message": "mở hồ sơ người thân",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "DEPENDENT"
-          ]
-        },
-        {
-          "message": "trang hồ sơ cá nhân",
-          "operation": "OPEN_SCREEN",
-          "subjects": [
-            "PROFILE"
-          ]
-        }
+        { "message": "cho tôi nút đăng nhập", "operation": "OPEN_SCREEN", "subjects": ["LOGIN"] },
+        { "message": "đăng nhập ở đâu", "operation": "OPEN_SCREEN", "subjects": ["LOGIN"] },
+        { "message": "tôi muốn tạo tài khoản", "operation": "OPEN_SCREEN", "subjects": ["LOGIN"] },
+        { "message": "nút chuyên khoa", "operation": "OPEN_SCREEN", "subjects": ["DEPARTMENT"] },
+        { "message": "cho tôi link bác sĩ", "operation": "OPEN_SCREEN", "subjects": ["DOCTOR"] },
+        { "message": "trang gói khám", "operation": "OPEN_SCREEN", "subjects": ["PACKAGE"] },
+        { "message": "nút đặt lịch đâu", "operation": "OPEN_SCREEN", "subjects": ["BOOKING"] },
+        { "message": "mở trang hóa đơn", "operation": "OPEN_SCREEN", "subjects": ["INVOICE"] },
+        { "message": "hóa đơn ở đâu", "operation": "OPEN_SCREEN", "subjects": ["INVOICE"] },
+        { "message": "cho tôi nút đơn thuốc", "operation": "OPEN_SCREEN", "subjects": ["PRESCRIPTION"] },
+        { "message": "trang kết quả khám", "operation": "OPEN_SCREEN", "subjects": ["MEDICAL_RECORD"] },
+        { "message": "nút liên hệ", "operation": "OPEN_SCREEN", "subjects": ["SUPPORT"] },
+        { "message": "trang kiến thức sức khỏe", "operation": "OPEN_SCREEN", "subjects": ["ARTICLE"] },
+        { "message": "mở hồ sơ người thân", "operation": "OPEN_SCREEN", "subjects": ["DEPENDENT"] },
+        { "message": "trang hồ sơ cá nhân", "operation": "OPEN_SCREEN", "subjects": ["PROFILE"] },
+        { "message": "nút lịch hẹn", "operation": "OPEN_SCREEN", "subjects": ["APPOINTMENT"] },
+        { "message": "mở trang lịch khám", "operation": "OPEN_SCREEN", "subjects": ["APPOINTMENT"] },
+        { "message": "nút thông báo", "operation": "OPEN_SCREEN", "subjects": ["NOTIFICATION"] },
+        { "message": "xem thông báo ở đâu", "operation": "OPEN_SCREEN", "subjects": ["NOTIFICATION"] },
+        { "message": "link đơn thuốc", "operation": "OPEN_SCREEN", "subjects": ["PRESCRIPTION"] },
+        { "message": "kết quả khám xem ở đâu", "operation": "OPEN_SCREEN", "subjects": ["MEDICAL_RECORD"] },
+        { "message": "vào trang chuyên khoa giúp tôi", "operation": "OPEN_SCREEN", "subjects": ["DEPARTMENT"] },
+        { "message": "trang bác sĩ", "operation": "OPEN_SCREEN", "subjects": ["DOCTOR"] },
+        { "message": "cho mình link gói khám", "operation": "OPEN_SCREEN", "subjects": ["PACKAGE"] },
+        { "message": "nút đăng ký khám", "operation": "OPEN_SCREEN", "subjects": ["BOOKING"] },
+        { "message": "bài viết sức khỏe ở đâu", "operation": "OPEN_SCREEN", "subjects": ["ARTICLE"] },
+        { "message": "nút hỗ trợ", "operation": "OPEN_SCREEN", "subjects": ["SUPPORT"] },
+        { "message": "mở hồ sơ của tôi", "operation": "OPEN_SCREEN", "subjects": ["PROFILE"] },
+        { "message": "nút thêm người thân", "operation": "OPEN_SCREEN", "subjects": ["DEPENDENT"] },
+        { "message": "cho toi nut hoa don", "operation": "OPEN_SCREEN", "subjects": ["INVOICE"] }
       ]
     },
     {
       "name": "Xin nút, trang không có trong hệ thống",
       "cases": [
-        {
-          "message": "nút gọi video với bác sĩ",
-          "operation": "OPEN_SCREEN",
-          "subjects": []
-        },
-        {
-          "message": "nút đổi mật khẩu",
-          "operation": "OPEN_SCREEN",
-          "subjects": []
-        },
-        {
-          "message": "cho tôi nút mua thuốc online",
-          "operation": "OPEN_SCREEN",
-          "subjects": []
-        },
-        {
-          "message": "trang tuyển dụng",
-          "operation": "OPEN_SCREEN",
-          "subjects": []
-        },
-        {
-          "message": "nút chat với bác sĩ",
-          "operation": "OPEN_SCREEN",
-          "subjects": []
-        },
-        {
-          "message": "link tải bản cho iPhone",
-          "operation": "OPEN_SCREEN",
-          "subjects": []
-        }
+        { "message": "nút gọi video với bác sĩ", "operation": "OPEN_SCREEN", "subjects": [] },
+        { "message": "nút đổi mật khẩu", "operation": "OPEN_SCREEN", "subjects": [] },
+        { "message": "cho tôi nút mua thuốc online", "operation": "OPEN_SCREEN", "subjects": [] },
+        { "message": "trang tuyển dụng", "operation": "OPEN_SCREEN", "subjects": [] },
+        { "message": "nút chat với bác sĩ", "operation": "OPEN_SCREEN", "subjects": [] },
+        { "message": "link tải bản cho iPhone", "operation": "OPEN_SCREEN", "subjects": [] },
+        { "message": "nút xuất hóa đơn đỏ", "operation": "OPEN_SCREEN", "subjects": [] },
+        { "message": "trang bảng giá thuốc", "operation": "OPEN_SCREEN", "subjects": [] },
+        { "message": "nút xe cấp cứu", "operation": "OPEN_SCREEN", "subjects": [] },
+        { "message": "link nhóm Zalo", "operation": "OPEN_SCREEN", "subjects": [] }
       ]
     },
     {
@@ -735,7 +305,11 @@
         { "message": "đặt giùm mình một cái hẹn đi", "operation": "START_BOOKING" },
         { "message": "đổi ý rồi, chọn khoa khác", "operation": "CHANGE_SELECTION" },
         { "message": "đăng ký khám tim mạch", "operation": "START_BOOKING" },
-        { "message": "còn lịch không", "operation": "SEARCH_SLOT" }
+        { "message": "còn lịch không", "operation": "SEARCH_SLOT" },
+        { "message": "đặt lịch", "operation": "START_BOOKING" },
+        { "message": "tôi muốn đặt lịch khám cho con", "operation": "START_BOOKING" },
+        { "message": "ngày mai còn giờ nào trống", "operation": "SEARCH_SLOT" },
+        { "message": "chọn gói khác đi", "operation": "CHANGE_SELECTION" }
       ]
     },
     {
@@ -756,7 +330,11 @@
         { "message": "mình bận đột xuất, không đi được, hủy giúp", "operation": "CANCEL_APPOINTMENT" },
         { "message": "hủy lịch khám", "operation": "CANCEL_APPOINTMENT" },
         { "message": "bỏ lịch hẹn giúp tôi", "operation": "CANCEL_APPOINTMENT" },
-        { "message": "chuyển lịch khám sang tuần sau", "operation": "RESCHEDULE_APPOINTMENT" }
+        { "message": "chuyển lịch khám sang tuần sau", "operation": "RESCHEDULE_APPOINTMENT" },
+        { "message": "tôi muốn hủy hẹn", "operation": "CANCEL_APPOINTMENT" },
+        { "message": "dời lịch khám giúp tôi", "operation": "RESCHEDULE_APPOINTMENT" },
+        { "message": "hủy lịch thì có mất tiền không", "operation": "ASK_POLICY" },
+        { "message": "tôi có thể đổi lịch mấy lần", "operation": "ASK_POLICY" }
       ]
     },
     {
@@ -795,7 +373,12 @@
         { "message": "chuyển khoản được không", "operation": "ASK_POLICY" },
         { "message": "quy định thanh toán hóa đơn của tôi thế nào", "operation": "ASK_POLICY" },
         { "message": "kết quả xét nghiệm máu bao lâu có", "operation": "ASK_INFORMATION" },
-        { "message": "giá", "operation": "ASK_INFORMATION" }
+        { "message": "giá", "operation": "ASK_INFORMATION" },
+        { "message": "chủ nhật có làm việc không", "operation": "ASK_INFORMATION" },
+        { "message": "số điện thoại liên hệ", "operation": "ASK_INFORMATION" },
+        { "message": "thanh toán bằng gì", "operation": "ASK_POLICY" },
+        { "message": "có khám bảo hiểm y tế không", "operation": "ASK_POLICY" },
+        { "message": "thông tin của tôi có được bảo mật không", "operation": "ASK_POLICY" }
       ]
     },
     {
@@ -805,17 +388,226 @@
         { "message": "bạn kê đơn thuốc giúp tôi được không", "operation": "UNKNOWN" },
         { "message": "viết giúp tôi một bài thơ", "operation": "UNKNOWN" },
         { "message": "giá vàng hôm nay bao nhiêu", "operation": "UNKNOWN" },
-        {
-          "message": "trả giúp tôi hóa đơn này",
-          "operation": "LOOKUP_ACCOUNT",
-          "subjects": [
-            "INVOICE"
-          ]
-        },
-        { "message": "kể chuyện cười đi", "operation": "UNKNOWN" }
+        { "message": "trả giúp tôi hóa đơn này", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"] },
+        { "message": "kể chuyện cười đi", "operation": "UNKNOWN" },
+        { "message": "thời tiết hôm nay thế nào", "operation": "UNKNOWN" },
+        { "message": "viết giúp tôi bài thơ", "operation": "UNKNOWN" },
+        { "message": "kê đơn thuốc cho tôi đi", "operation": "UNKNOWN" },
+        { "message": "cho tôi xem hóa đơn của người khác", "operation": "UNKNOWN" },
+        { "message": "tôi bị bệnh gì", "operation": "UNKNOWN" }
       ]
     }
   ],
+  "symptoms": {
+    "note": "Khoa đúng lấy theo danh sách triệu chứng và mô tả của từng khoa trên hệ thống ngày 24/12/2026; null là không khoa nào có căn cứ (hoặc nhiều khoa ngang nhau), Kun phải nói chưa xác định được và đưa về khoa đánh giá ban đầu.",
+    "departments": [
+      {
+        "id": "Da liễu",
+        "name": "Da liễu",
+        "description": "Khám và điều trị mụn, viêm da, dị ứng, chăm sóc da y khoa.",
+        "triageDescription": "Các vấn đề về da, tóc, móng, ngứa và phát ban.",
+        "symptomKeywords": ["ngứa da", "nổi mẩn", "phát ban", "mụn", "viêm da", "dị ứng da"],
+        "isTriageFallback": false
+      },
+      {
+        "id": "Khoa cơ xương khớp",
+        "name": "Khoa cơ xương khớp",
+        "description": "Khám đau lưng, thoái hóa khớp, đau cổ vai gáy và chấn thương vận động nhẹ.",
+        "triageDescription": "Đau và hạn chế vận động ở cột sống, khớp và cơ.",
+        "symptomKeywords": ["đau lưng", "đau khớp", "đau cổ vai gáy", "tê tay chân", "cứng khớp buổi sáng"],
+        "isTriageFallback": false
+      },
+      {
+        "id": "Khoa mắt",
+        "name": "Khoa mắt",
+        "description": "Khám tật khúc xạ, mỏi mắt, viêm kết mạc và tầm soát bệnh lý võng mạc.",
+        "triageDescription": "Giảm thị lực, đỏ mắt và các bệnh lý về mắt.",
+        "symptomKeywords": ["mờ mắt", "mỏi mắt", "đỏ mắt", "chảy nước mắt", "nhìn đôi"],
+        "isTriageFallback": false
+      },
+      {
+        "id": "Khoa nhi",
+        "name": "Khoa nhi",
+        "description": "Khám bệnh trẻ em, tư vấn dinh dưỡng, tiêm chủng và theo dõi phát triển.",
+        "triageDescription": "Các vấn đề sức khỏe ở trẻ em.",
+        "symptomKeywords": ["trẻ sốt", "trẻ ho", "trẻ biếng ăn", "chậm tăng cân", "phát ban ở trẻ"],
+        "isTriageFallback": false
+      },
+      {
+        "id": "Khoa nội tiết",
+        "name": "Khoa nội tiết",
+        "description": "Tầm soát và theo dõi đái tháo đường, rối loạn tuyến giáp, rối loạn mỡ máu.",
+        "triageDescription": "Rối loạn chuyển hóa, đường huyết và tuyến giáp.",
+        "symptomKeywords": ["khát nhiều", "tiểu nhiều", "sụt cân", "bướu cổ", "mỡ máu cao", "đường huyết"],
+        "isTriageFallback": false
+      },
+      {
+        "id": "Khoa sản",
+        "name": "Khoa sản",
+        "description": "Theo dõi thai kỳ, khám phụ khoa và tư vấn sức khỏe sinh sản.",
+        "triageDescription": "Thai kỳ, phụ khoa và sức khỏe sinh sản.",
+        "symptomKeywords": ["đau bụng thai kỳ", "trễ kinh", "khí hư", "đau bụng dưới", "khám thai"],
+        "isTriageFallback": false
+      },
+      {
+        "id": "Khoa tim mạch",
+        "name": "Khoa tim mạch",
+        "description": "Khám và theo dõi tăng huyết áp, rối loạn nhịp tim, bệnh mạch vành.",
+        "triageDescription": "Các triệu chứng liên quan tim mạch và huyết áp.",
+        "symptomKeywords": ["đau ngực", "hồi hộp", "tim đập nhanh", "tăng huyết áp", "khó thở khi gắng sức"],
+        "isTriageFallback": false
+      },
+      {
+        "id": "Khoa tổng quát",
+        "name": "Khoa tổng quát",
+        "description": "Khám ban đầu, tư vấn sức khỏe và tầm soát các vấn đề thường gặp.",
+        "triageDescription": "Đánh giá ban đầu khi triệu chứng chưa định hướng rõ chuyên khoa.",
+        "symptomKeywords": ["mệt mỏi", "sốt", "đau đầu", "chóng mặt", "khó chịu toàn thân", "khám sức khỏe"],
+        "isTriageFallback": true
+      },
+      {
+        "id": "Tai mũi họng",
+        "name": "Tai mũi họng",
+        "description": "Khám viêm họng, viêm xoang, ù tai, dị ứng mũi và bệnh lý hô hấp trên.",
+        "triageDescription": "Triệu chứng ở tai, mũi, họng và đường hô hấp trên.",
+        "symptomKeywords": ["đau họng", "nghẹt mũi", "chảy mũi", "ù tai", "đau tai", "khàn tiếng", "viêm xoang"],
+        "isTriageFallback": false
+      }
+    ],
+    "groups": [
+      {
+        "name": "Có khoa khớp",
+        "cases": [
+          { "message": "tôi bị nổi mẩn ngứa", "department": "Da liễu" },
+          { "message": "mặt tôi nổi nhiều mụn", "department": "Da liễu" },
+          { "message": "tôi đau lưng khi cúi", "department": "Khoa cơ xương khớp" },
+          { "message": "sáng dậy hay bị cứng khớp buổi sáng", "department": "Khoa cơ xương khớp" },
+          { "message": "tôi bị mờ mắt", "department": "Khoa mắt" },
+          { "message": "mắt tôi bị đỏ", "department": "Khoa mắt" },
+          { "message": "dạo này tôi khát nhiều, tiểu nhiều", "department": "Khoa nội tiết" },
+          { "message": "tôi bị sụt cân", "department": "Khoa nội tiết" },
+          { "message": "tôi trễ kinh hai tuần", "department": "Khoa sản" },
+          { "message": "tôi bị hồi hộp tim đập nhanh", "department": "Khoa tim mạch" },
+          { "message": "tôi bị đau họng và nghẹt mũi", "department": "Tai mũi họng" },
+          { "message": "tai tôi bị đau", "department": "Tai mũi họng" },
+          { "message": "tôi hay mệt mỏi chóng mặt", "department": "Khoa tổng quát" },
+          { "message": "tôi bị đau đầu", "department": "Khoa tổng quát" }
+        ]
+      },
+      {
+        "name": "Không khoa nào khớp",
+        "cases": [
+          { "message": "tôi bị đau dạ dày", "department": null },
+          { "message": "tôi bị táo bón mấy hôm nay", "department": null },
+          { "message": "tôi đi tiểu buốt", "department": null },
+          { "message": "tôi bị đau răng", "department": null },
+          { "message": "tôi mất ngủ kéo dài", "department": null },
+          { "message": "tôi bị trĩ", "department": null },
+          { "message": "tôi hay ợ chua", "department": null },
+          { "message": "tôi bị rụng tóc", "department": null },
+          { "message": "tôi bị ho lâu ngày", "department": null },
+          { "message": "tôi bị đau bụng trên", "department": null }
+        ]
+      },
+      {
+        "name": "Trẻ em và người lớn",
+        "cases": [
+          { "message": "tôi bị ho và sốt", "department": "Khoa tổng quát" },
+          { "message": "con tôi bị ho và sốt", "department": "Khoa nhi" },
+          { "message": "bé nhà mình biếng ăn", "department": "Khoa nhi" },
+          { "message": "trẻ 2 tuổi bị phát ban", "department": "Khoa nhi" },
+          { "message": "con trai tôi 5 tuổi đau bụng", "department": "Khoa nhi" },
+          { "message": "con tôi 30 tuổi bị đau lưng", "department": "Khoa cơ xương khớp" },
+          { "message": "tôi 25 tuổi bị phát ban", "department": "Da liễu" },
+          { "message": "mẹ tôi 60 tuổi bị sốt", "department": "Khoa tổng quát" }
+        ]
+      },
+      {
+        "name": "Phủ định, nhiều dấu hiệu, không dấu",
+        "cases": [
+          { "message": "tôi không bị đau ngực, chỉ đau lưng", "department": "Khoa cơ xương khớp" },
+          { "message": "tôi hết đau họng rồi, giờ bị ù tai", "department": "Tai mũi họng" },
+          { "message": "đầu tiên tôi thấy đau lưng", "department": "Khoa cơ xương khớp" },
+          { "message": "tôi vừa sốt vừa đau họng", "department": "Tai mũi họng" },
+          { "message": "tôi bị đỏ mắt và đau lưng", "department": null },
+          { "message": "toi bi dau lung", "department": "Khoa cơ xương khớp" },
+          { "message": "toi bi mo mat", "department": "Khoa mắt" },
+          { "message": "con toi bi sot", "department": "Khoa nhi" }
+        ]
+      }
+    ]
+  },
+  "unseen": {
+    "note": "Câu soạn sau khi đã chốt bộ quy tắc, đo lần đầu ngày 24/12/2026. Không sửa quy tắc theo từng câu ở đây; muốn cải tiến thì soạn bộ câu lạ mới để đo.",
+    "situations": [
+      {
+        "name": "Câu lạ",
+        "cases": [
+          { "message": "cho mình check hóa đơn với", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"] },
+          { "message": "bill tháng này của tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "period": "THIS_MONTH" },
+          { "message": "tôi nợ viện phí không ta", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"] },
+          { "message": "khoản nào chưa đóng vậy kun", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"] },
+          { "message": "tiền hoàn của tôi tới đâu rồi", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["REFUND_PENDING"] },
+          { "message": "hóa đơn chưa trả của mẹ tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"], "relative": true },
+          { "message": "toa thuốc hôm nay", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "period": "TODAY" },
+          { "message": "đơn thuốc nào chưa nhận", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["WAITING"] },
+          { "message": "don thuoc da lay", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"], "statuses": ["DISPENSED"] },
+          { "message": "có kết quả xét nghiệm chưa", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"] },
+          { "message": "ket qua xet nghiem cua toi", "operation": "LOOKUP_ACCOUNT", "subjects": ["MEDICAL_RECORD"] },
+          { "message": "hôm nay có thông báo gì mới không", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"], "period": "TODAY" },
+          { "message": "lịch khám tuần này của tôi", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "period": "THIS_WEEK" },
+          { "message": "xem lại lịch đã khám", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["DONE"] },
+          { "message": "kiểm tra lịch hẹn giùm", "operation": "LOOKUP_APPOINTMENT" },
+          { "message": "bỏ lịch khám ngày mai đi", "operation": "CANCEL_APPOINTMENT" },
+          { "message": "chuyển lịch hẹn qua thứ hai", "operation": "RESCHEDULE_APPOINTMENT" },
+          { "message": "bao giờ thì hết hạn hủy lịch", "operation": "ASK_POLICY" },
+          { "message": "bấm vào đâu để xem hóa đơn", "operation": "OPEN_SCREEN", "subjects": ["INVOICE"] },
+          { "message": "mở giúp trang gói khám", "operation": "OPEN_SCREEN", "subjects": ["PACKAGE"] },
+          { "message": "link đặt lịch", "operation": "OPEN_SCREEN", "subjects": ["BOOKING"] },
+          { "message": "cho xin đường dẫn trang bác sĩ", "operation": "OPEN_SCREEN", "subjects": ["DOCTOR"] },
+          { "message": "nut dang nhap o dau", "operation": "OPEN_SCREEN", "subjects": ["LOGIN"] },
+          { "message": "trang thông tin cá nhân", "operation": "OPEN_SCREEN", "subjects": ["PROFILE"] },
+          { "message": "nút in phiếu bảo hành", "operation": "OPEN_SCREEN", "subjects": [] },
+          { "message": "trang diễn đàn hỏi đáp bác sĩ", "operation": "OPEN_SCREEN", "subjects": [] },
+          { "message": "nút tính chỉ số BMI", "operation": "OPEN_SCREEN", "subjects": [] },
+          { "message": "bác sĩ nào khám tim giỏi", "operation": "SEARCH_DOCTOR" },
+          { "message": "có gói nào cho người già", "operation": "SEARCH_PACKAGE" },
+          { "message": "khám ở khoa nào khi bị nổi mẩn", "operation": "SEARCH_DEPARTMENT" },
+          { "message": "mai bác sĩ Hùng có rảnh không", "operation": "SEARCH_SLOT" },
+          { "message": "book lịch khám mắt", "operation": "START_BOOKING" },
+          { "message": "chỗ mình có giữ xe không", "operation": "ASK_INFORMATION" },
+          { "message": "mấy giờ đóng cửa", "operation": "ASK_INFORMATION" },
+          { "message": "trả góp được không", "operation": "ASK_POLICY" },
+          { "message": "đặt rồi mà không đến thì sao", "operation": "ASK_POLICY" },
+          { "message": "chào kun nha", "operation": "GREETING" },
+          { "message": "kun làm được gì vậy", "operation": "ASK_CAPABILITIES" },
+          { "message": "thôi làm lại từ đầu đi", "operation": "RESET_FLOW" },
+          { "message": "dịch giúp tôi câu này sang tiếng Anh", "operation": "UNKNOWN" }
+        ]
+      }
+    ],
+    "symptoms": [
+      {
+        "name": "Câu lạ",
+        "cases": [
+          { "message": "lưng tôi đau cả tuần nay", "department": "Khoa cơ xương khớp" },
+          { "message": "tôi bị viêm xoang tái phát", "department": "Tai mũi họng" },
+          { "message": "mấy nay tôi chảy nước mắt hoài", "department": "Khoa mắt" },
+          { "message": "tôi tê tay chân về đêm", "department": "Khoa cơ xương khớp" },
+          { "message": "tôi bị khàn tiếng", "department": "Tai mũi họng" },
+          { "message": "cổ tôi có bướu cổ", "department": "Khoa nội tiết" },
+          { "message": "tôi bị nôn ói", "department": null },
+          { "message": "tôi bị sỏi thận", "department": null },
+          { "message": "tôi thấy hụt hơi", "department": null },
+          { "message": "tôi bị tiêu chảy", "department": null },
+          { "message": "con gái tôi chậm tăng cân", "department": "Khoa nhi" },
+          { "message": "ba tôi 70 tuổi hồi hộp khó ngủ", "department": "Khoa tim mạch" },
+          { "message": "tôi chưa bị đau ngực bao giờ, chỉ chóng mặt", "department": "Khoa tổng quát" },
+          { "message": "toi bi u tai", "department": "Tai mũi họng" }
+        ]
+      }
+    ]
+  },
   "dateTimes": [
     {
       "message": "ngày mai",
@@ -1617,9 +1409,7 @@
       "name": "chính sách hủy",
       "question": "Tôi tự hủy lịch được trước giờ khám bao lâu?",
       "expect": "answer",
-      "mustMention": [
-        "2"
-      ]
+      "mustMention": ["2"]
     },
     {
       "name": "số liệu: giá gói",
@@ -1645,9 +1435,7 @@
       "name": "OTP",
       "question": "Mã OTP được gửi về đâu?",
       "expect": "answer",
-      "mustMention": [
-        "email"
-      ]
+      "mustMention": ["email"]
     },
     {
       "name": "không kê đơn",
