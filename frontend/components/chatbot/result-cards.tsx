@@ -6,6 +6,7 @@ import {
   UserRound,
 } from "lucide-react";
 import Link from "next/link";
+import { RECORD_PAGES, RecordCard, type RecordItem } from "@/components/chatbot/record-card";
 import { buildBrowseBookingHref, formatChatbotDate } from "@/lib/chatbot-ui";
 import type {
   ChatBookingDraft,
@@ -26,16 +27,7 @@ type ChatbotResultCardsProps = {
 
 type SlotItem = Extract<ChatbotResultItem, { type: "slot" }>;
 type AppointmentItem = Extract<ChatbotResultItem, { type: "appointment" }>;
-type RecordItem = Extract<ChatbotResultItem, { type: "record" }>;
 type RegularItem = Exclude<ChatbotResultItem, { type: "slot" } | { type: "appointment" } | { type: "record" }>;
-
-const RECORD_PAGES: Record<RecordItem["kind"], { list: string; detail?: string }> = {
-  appointment: { list: "/tai-khoan/lich-hen", detail: "/tai-khoan/lich-hen" },
-  invoice: { list: "/tai-khoan/hoa-don", detail: "/tai-khoan/hoa-don" },
-  prescription: { list: "/tai-khoan/ho-so-suc-khoe", detail: "/tai-khoan/ho-so-suc-khoe/don-thuoc" },
-  medical_record: { list: "/tai-khoan/ho-so-suc-khoe", detail: "/tai-khoan/ho-so-suc-khoe/ket-qua" },
-  notification: { list: "/tai-khoan/thong-bao" },
-};
 
 /** Trang danh sách đầy đủ của nhóm đang xem. */
 const listPageOf = (group: ChatbotResultGroup) => {
@@ -45,23 +37,6 @@ const listPageOf = (group: ChatbotResultGroup) => {
   const first = group.items[0];
   return first?.type === "record" ? { href: RECORD_PAGES[first.kind].list, noun: "mục" } : null;
 };
-
-/** `due`: khoản chờ trả, nổi bật hơn các việc khác. */
-function RecordCard({ item, due }: { item: RecordItem; due: boolean }) {
-  const page = RECORD_PAGES[item.kind];
-  return (
-    <Link
-      href={page.detail ? `${page.detail}/${encodeURIComponent(item.id)}` : page.list}
-      className={`flex min-h-11 items-center justify-between gap-2 rounded-md border p-2.5 transition hover:border-[var(--primary)] ${due ? "border-[var(--public-warning)] bg-[var(--public-warning-soft)]" : "border-[var(--border)] bg-[var(--surface)]"}`}
-    >
-      <span className="min-w-0">
-        <span className="block text-xs font-semibold text-[var(--foreground)]">{item.title}</span>
-        <span className="block text-[11px] text-[var(--text-muted)]">{item.subtitle}</span>
-      </span>
-      <span aria-hidden="true" className="text-[var(--primary)]">›</span>
-    </Link>
-  );
-}
 
 const APPOINTMENT_STATUS: Record<string, string> = {
   PENDING_OTP: "Chờ xác thực OTP",
@@ -437,7 +412,7 @@ export function ChatbotResultCards({
             {recordItems.length ? (
               <div className="space-y-2">
                 {recordItems.map((item) => (
-                  <RecordCard key={`record-${item.id}-${item.title}`} item={item} due={group.title.startsWith("Chờ trả")} />
+                  <RecordCard key={`record-${item.id}-${item.title}`} item={item} />
                 ))}
               </div>
             ) : null}

@@ -110,3 +110,14 @@ export const matchSymptoms = <T extends DepartmentScope>(departments: T[], messa
   if (ranked[1] && ranked[1].evidence.length === ranked[0].evidence.length && ranked[1].weight === ranked[0].weight) return null;
   return { department: ranked[0].department, evidence: ranked[0].evidence };
 };
+
+const INFO_OPERATIONS = ["ASK_INFORMATION", "ASK_POLICY"];
+
+/**
+ * Kể triệu chứng mà không hỏi thêm gì (giá, chính sách...): chỉ đi một đường gợi ý khoa có căn cứ ở trên.
+ * Ghép thêm phần tra kho tri thức sẽ ra hai lời gợi ý khoa có thể trái nhau trong cùng một tin.
+ */
+export const isSymptomOnly = (said: { operation: string; secondaryOperation?: string | null; entities: { symptoms: string[] } }, asksInfo: boolean) => {
+  const pair = [said.operation, said.secondaryOperation ?? ""];
+  return !asksInfo && said.entities.symptoms.length > 0 && pair.includes("SEARCH_DEPARTMENT") && pair.some((item) => INFO_OPERATIONS.includes(item));
+};

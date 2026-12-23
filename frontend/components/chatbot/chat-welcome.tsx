@@ -1,9 +1,32 @@
+import { useState } from "react";
 import { CalendarDays, ChevronRight, ClipboardList, FileHeart, Loader2, LogIn, Phone, Pill, ReceiptText, Stethoscope, UserRound } from "lucide-react";
+import { RecordCard } from "@/components/chatbot/record-card";
 import { ChatbotResultCards } from "@/components/chatbot/result-cards";
 import { getHomeTitle, HOME_ACTIONS, type ChatWidgetMessage } from "@/lib/chatbot-ui";
 import type { ChatbotSuggestedAction } from "@/lib/types";
 
 const TILE_ICONS = { department: Stethoscope, doctor: UserRound, package: ClipboardList, slot: CalendarDays, invoice: ReceiptText, prescription: Pill, record: FileHeart };
+
+/** Mỗi nhóm một thẻ đầu để mục hỏi nhanh không bị đẩy khỏi khung; bấm "Xem thêm" thì hiện đủ các nhóm. */
+function WaitingList({ overview, disabled, onPick }: { overview: ChatWidgetMessage; disabled?: boolean; onPick: Props["onPick"] }) {
+  const [expanded, setExpanded] = useState(false);
+  if (expanded) return <ChatbotResultCards groups={overview.results} disabled={disabled} onAction={onPick} />;
+  const groups = (overview.results ?? []).filter((group) => group.items.length);
+  const more = groups.reduce((sum, group) => sum + (group.total ?? group.items.length), 0) - groups.length;
+  return (
+    <div className="mt-3 space-y-2">
+      {groups.map((group) => {
+        const [first] = group.items;
+        return first.type === "record" ? <RecordCard key={`${group.title}-${first.id}`} item={first} /> : null;
+      })}
+      {more > 0 ? (
+        <button type="button" onClick={() => setExpanded(true)} className="min-h-11 px-1 text-sm font-semibold text-[var(--public-primary)] underline underline-offset-4">
+          Xem thêm {more} việc
+        </button>
+      ) : null}
+    </div>
+  );
+}
 
 type Props = {
   signedIn: boolean;
@@ -17,6 +40,8 @@ type Props = {
 // Màn mở của Kun khi chưa trò chuyện. Đã đăng nhập: việc đang chờ đứng đầu, rồi các mục cá nhân. Khách: bốn lối vào chính và lời mời đăng nhập.
 export function ChatWelcome({ signedIn, overview, loading, disabled, onPick }: Props) {
   const { tiles, chips } = HOME_ACTIONS[signedIn ? "account" : "guest"];
+  // Tiêu đề đã nói có việc đang chờ nên bỏ câu mở đầu trùng ý, giữ phần còn lại như số thông báo chưa đọc.
+  const note = overview?.content.replace("Đây là việc đang chờ Quý khách.", "").trim();
   return (
     <div className="flex min-h-full flex-col">
       <h3 className="px-1 text-lg font-semibold leading-snug text-[var(--public-ink)]">{getHomeTitle(overview)}</h3>
@@ -27,13 +52,14 @@ export function ChatWelcome({ signedIn, overview, loading, disabled, onPick }: P
         </p>
       ) : overview ? (
         <>
-          <p className="mt-1 px-1 text-sm text-[var(--public-muted)]">{overview.content}</p>
-          <ChatbotResultCards groups={overview.results} disabled={disabled} onAction={onPick} />
+          {note ? <p className="mt-1 px-1 text-sm text-[var(--public-muted)]">{note}</p> : null}
+          <WaitingList overview={overview} disabled={disabled} onPick={onPick} />
+          <p className="mt-3 px-1 text-sm font-semibold text-[var(--public-ink)]">Hỏi nhanh</p>
         </>
       ) : (
         <p className="mt-1 px-1 text-sm text-[var(--public-muted)]">Chọn một mục hoặc nhập câu hỏi ở ô bên dưới.</p>
       )}
-      <ul className="mt-3 grid grid-cols-2 gap-2" aria-label="Hỏi nhanh">
+      <ul className="mt-2 grid grid-cols-2 gap-2" aria-label="Hỏi nhanh">
         {tiles.map(({ icon, ...action }) => {
           const Icon = TILE_ICONS[icon];
           return (

@@ -8,7 +8,11 @@ type MissingDetail = (typeof MISSING_DETAILS)[number];
 const CLEAR_FIELDS = ["department", "package", "doctor", "date", "slot", "symptoms"] as const;
 type ClearField = (typeof CLEAR_FIELDS)[number];
 
-const optionalText = z.string().trim().min(1).max(160).optional().nullable();
+// AI đôi khi trả sai dạng ở một mục: chỉ bỏ mục đó, giữ phần còn lại của kết quả.
+const optionalText = z.string().trim().min(1).max(160).optional().nullable().catch(null);
+const textList = (max: number, length: number) =>
+  z.array(z.unknown()).default([]).catch([]).transform((items) =>
+    items.filter((item): item is string => typeof item === "string").map((item) => item.trim()).filter((item) => item && item.length <= length).slice(0, max));
 
 export const nluResultSchema = z.object({
   operation: z.enum(CHAT_OPERATIONS).catch("UNKNOWN"),
@@ -19,28 +23,25 @@ export const nluResultSchema = z.object({
     packageName: optionalText,
     doctorName: optionalText,
     date: z.string().regex(/^\d{4}-\d{2}-\d{2}$/).optional().nullable().catch(null),
-    timePeriod: z.enum(CHAT_TIME_PERIODS).optional().nullable(),
+    timePeriod: z.enum(CHAT_TIME_PERIODS).optional().nullable().catch(null),
     // Giờ cụ thể HH:mm; sai dạng thì bỏ (bộ phân tích ngày giờ xác định vẫn chạy song song và được ưu tiên).
     preferredTime: z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/).optional().nullable().catch(null),
     // Cách người dùng nhắc tới một lịch hẹn đã đặt: mã đặt lịch hoặc mô tả ("lịch ngày mai", "lịch gần nhất"). Chỉ là gợi ý,
     // máy chủ luôn đối chiếu với lịch của chính tài khoản đang đăng nhập.
-    appointmentRef: optionalText.catch(null),
+    appointmentRef: optionalText,
     // Nguồn dữ liệu tài khoản được hỏi (LOOKUP_ACCOUNT); giá trị lạ thì bỏ từng phần tử.
     accountTopics: z.array(z.unknown()).max(12).default([]).catch([]).transform((items) => items.filter(isAccountTopic)),
     accountStatuses: z.array(z.unknown()).max(12).default([]).catch([]).transform((items) => items.filter((item): item is string => (ACCOUNT_STATUS_KEYS as readonly unknown[]).includes(item))),
     // Màn được xin mở (OPEN_SCREEN); không có trong danh sách thì null, máy chủ sẽ nói là chưa có.
     screen: z.enum(SCREEN_KEYS as [SubjectKey, ...SubjectKey[]]).optional().nullable().catch(null),
-    symptoms: z.array(z.string().trim().min(1).max(120)).max(10).default([]),
-    bodyParts: z.array(z.string().trim().min(1).max(80)).max(10).default([]),
-    duration: z.string().trim().min(1).max(80).optional().nullable(),
+    symptoms: textList(10, 120),
+    bodyParts: textList(10, 80),
+    duration: z.string().trim().min(1).max(80).optional().nullable().catch(null),
     severity: z
       .enum(["MILD", "MODERATE", "SEVERE", "UNKNOWN"])
       .optional()
-      .nullable(),
-    associatedSymptoms: z
-      .array(z.string().trim().min(1).max(120))
-      .max(10)
-      .default([]),
+      .nullable().catch(null),
+    associatedSymptoms: textList(10, 120),
     reason: optionalText,
   }).default({
     accountTopics: [],
@@ -50,14 +51,14 @@ export const nluResultSchema = z.object({
     associatedSymptoms: [],
   }),
   triage: z.object({
-    summary: z.string().trim().min(1).max(240).optional().nullable(),
+    summary: z.string().trim().min(1).max(240).optional().nullable().catch(null),
     clarificationQuestion: z
       .string()
       .trim()
       .min(1)
       .max(300)
       .optional()
-      .nullable(),
+      .nullable().catch(null),
     // Mô hình đôi khi trả giá trị lạ; bỏ phần tử không hợp lệ thay vì hỏng cả kết quả phân tích.
     missingDetails: z.array(z.unknown()).max(12).default([]).transform((items) => items.filter((item): item is MissingDetail => (MISSING_DETAILS as readonly unknown[]).includes(item)).slice(0, 6)),
   }).default({ missingDetails: [] }),

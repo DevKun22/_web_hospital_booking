@@ -77,7 +77,7 @@ export const screenOutput = (draft: ChatBookingDraft, keys: SubjectKey[], signed
         ? "Quý khách bấm Đăng nhập bên dưới rồi nhập email để nhận mã. Đăng nhập xong, Quý khách quay lại hỏi Kun về lịch hẹn, hóa đơn, đơn thuốc hay kết quả khám nhé."
         : login
           ? `Mục ${names} là thông tin riêng nên Quý khách cần đăng nhập trước. Quý khách bấm nút bên dưới nhé.`
-          : `Quý khách bấm nút bên dưới để mở ${names}.`,
+          : `Quý khách bấm nút bên dưới để mở mục ${names} nhé.`,
     intent: "GENERAL_HOSPITAL_INFO",
     state: login ? "LOGIN_REQUIRED" : "BOOKING_GUIDE",
     nextStep: login ? "LOGIN" : "SHOW_BOOKING_GUIDE",

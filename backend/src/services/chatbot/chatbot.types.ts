@@ -1,3 +1,4 @@
+import type { StatusTone } from "./language/lexicon.js";
 const CHAT_INTENTS = [
   "SYMPTOM_TRIAGE",
   "DEPARTMENT_LIST",
@@ -206,6 +207,9 @@ type ChatbotResultItem =
       kind: "appointment" | "invoice" | "prescription" | "medical_record" | "notification";
       title: string;
       subtitle: string;
+      /** Nhãn trạng thái và màu của thẻ; mục không có trạng thái thì bỏ trống. */
+      statusLabel?: string;
+      tone?: StatusTone;
     }
   | {
       type: "slot";

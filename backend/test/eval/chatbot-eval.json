@@ -396,6 +396,28 @@
         { "message": "cho tôi xem hóa đơn của người khác", "operation": "UNKNOWN" },
         { "message": "tôi bị bệnh gì", "operation": "UNKNOWN" }
       ]
+    },
+    {
+      "name": "Hỏi số lượng",
+      "cases": [
+        { "message": "Bác Sĩ khoa này có bao nhiêu người", "operation": "SEARCH_DOCTOR" },
+        { "message": "khoa này có mấy bác sĩ", "operation": "SEARCH_DOCTOR" },
+        { "message": "có bao nhiêu bác sĩ khoa cơ xương khớp", "operation": "SEARCH_DOCTOR" },
+        { "message": "co bao nhieu bac si", "operation": "SEARCH_DOCTOR" },
+        { "message": "số lượng bác sĩ khoa mắt", "operation": "SEARCH_DOCTOR" },
+        { "message": "khoa tim mạch có mấy bác sĩ", "operation": "SEARCH_DOCTOR" },
+        { "message": "ở đây có tất cả bao nhiêu bác sĩ", "operation": "SEARCH_DOCTOR" },
+        { "message": "có mấy chuyên khoa", "operation": "SEARCH_DEPARTMENT" },
+        { "message": "có bao nhiêu khoa", "operation": "SEARCH_DEPARTMENT" },
+        { "message": "có bao nhiêu gói khám", "operation": "SEARCH_PACKAGE" },
+        { "message": "khoa này có mấy gói khám", "operation": "SEARCH_PACKAGE" },
+        { "message": "tôi có bao nhiêu hóa đơn chưa trả", "operation": "LOOKUP_ACCOUNT", "subjects": ["INVOICE"], "statuses": ["UNPAID"] },
+        { "message": "tôi có mấy đơn thuốc", "operation": "LOOKUP_ACCOUNT", "subjects": ["PRESCRIPTION"] },
+        { "message": "có mấy lịch hẹn sắp tới", "operation": "LOOKUP_ACCOUNT", "subjects": ["APPOINTMENT"], "statuses": ["UPCOMING"] },
+        { "message": "có bao nhiêu thông báo chưa đọc", "operation": "LOOKUP_ACCOUNT", "subjects": ["NOTIFICATION"], "statuses": ["UNREAD"] },
+        { "message": "gói khám mắt bao nhiêu", "operation": "ASK_INFORMATION" },
+        { "message": "gói khám có bao nhiêu hạng mục", "operation": "ASK_INFORMATION" }
+      ]
     }
   ],
   "symptoms": {

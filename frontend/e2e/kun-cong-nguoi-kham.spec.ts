@@ -21,8 +21,15 @@ for (const width of [390, 1280]) {
       sent.push(route.request().postDataJSON());
       await route.fulfill({
         json: envelope({
-          sessionId: "cong-session", source: "SYSTEM", state: "SHOWING_ACCOUNT", reply: "Quý khách có 1 khoản chờ trả.",
-          results: [{ type: "records", title: "Chờ trả", total: 4, items: [{ type: "record", id: ID, kind: "invoice", title: "INV-KUN-CONG", subtitle: "100.000 đ" }] }],
+          sessionId: "cong-session", source: "SYSTEM", state: "SHOWING_ACCOUNT", reply: "Đây là việc đang chờ Quý khách. Ngoài ra có 2 thông báo chưa đọc.",
+          results: [
+            { type: "records", title: "Chờ trả (4)", total: 4, items: [
+              { type: "record", id: ID, kind: "invoice", title: "100.000 đ", subtitle: "INV-KUN-CONG", statusLabel: "Chờ trả", tone: "TODO" },
+              { type: "record", id: "khac", kind: "invoice", title: "50.000 đ", subtitle: "INV-THU-HAI", statusLabel: "Chờ trả", tone: "TODO" },
+            ] },
+            { type: "records", title: "Lịch sắp tới (1)", total: 1, items: [{ type: "record", id: "lich", kind: "appointment", title: "14:30 ngày 24/12/2026", subtitle: "Bác sĩ thử", statusLabel: "Hôm nay", tone: "UPCOMING" }] },
+            { type: "records", title: "Chờ hoàn (1)", total: 1, items: [{ type: "record", id: "hoan", kind: "invoice", title: "99.000 đ", subtitle: "INV-HOAN", statusLabel: "Chờ hoàn", tone: "DONE" }] },
+          ],
         }),
       });
     });
@@ -43,11 +50,16 @@ for (const width of [390, 1280]) {
 
     await launcher.click();
     const dialog = page.getByRole("dialog", { name: "Kun" });
-    await expect(dialog.getByText("Quý khách có 1 khoản chờ trả.")).toBeVisible();
-    await expect(dialog.getByRole("heading", { name: "Chào Quý khách, có 4 việc đang chờ" })).toBeVisible();
+    await expect(dialog.getByText("Ngoài ra có 2 thông báo chưa đọc.", { exact: true })).toBeVisible();
+    await expect(dialog.getByRole("heading", { name: "Chào Quý khách, có 6 việc đang chờ" })).toBeVisible();
     await expect(dialog.getByRole("button", { name: "Kết quả khám" })).toBeVisible();
     expect(sent.map((item) => item.action?.type)).toEqual(["ACCOUNT_OVERVIEW"]);
+    // Mỗi nhóm một thẻ có nhãn trạng thái, phần còn lại sau "Xem thêm".
+    await expect(dialog.getByRole("link", { name: /Hôm nay/ })).toBeVisible();
+    await expect(dialog.getByText("INV-THU-HAI")).toHaveCount(0);
     await page.screenshot({ path: testInfo.outputPath("cong-mo.png") });
+    await dialog.getByRole("button", { name: "Xem thêm 3 việc" }).click();
+    await expect(dialog.getByText("INV-THU-HAI")).toBeVisible();
 
     // Liên kết tới đúng trang đang mở: đường dẫn không đổi nhưng khung chat vẫn phải đóng.
     await dialog.getByRole("link", { name: /^Xem tất cả 4/ }).click();

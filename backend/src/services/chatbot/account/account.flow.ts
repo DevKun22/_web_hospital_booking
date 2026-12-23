@@ -3,7 +3,7 @@ import NotificationService from "../../notification.service.js";
 import { getVietnamNowParts } from "../../../utils/time.js";
 import { formatDateLabel } from "../flows/booking.builders.js";
 import type { AIChatbotOutput, ChatbotActor, ChatbotResultGroup, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
-import { subjectOf } from "../language/lexicon.js";
+import { subjectOf, type SubjectKey } from "../language/lexicon.js";
 import type { Understanding } from "../language/understand.js";
 import { screenAction } from "../flows/system.replies.js";
 import { periodRange, statusesOf, type AccountPeriod, type AccountTopic } from "./account.topics.js";
@@ -59,8 +59,8 @@ const prescriptionRows = async (patientId: string): Promise<Row[]> => {
     day: dayOf(item.issuedAt),
     relative: Boolean(item.appointment?.dependentProfileId),
     status: item.dispenseStatus === "DISPENSED" ? "DISPENSED" : "WAITING",
-    title: `${label(dayOf(item.issuedAt))} · ${item.dispenseStatus === "DISPENSED" ? "đã cấp" : "chờ cấp"}`,
-    subtitle: [doctorOf(item.doctor), visitOf(item.appointment)].filter(Boolean).join(" · "),
+    title: `Đơn thuốc ngày ${label(dayOf(item.issuedAt))}`,
+    subtitle: [item.prescriptionCode, doctorOf(item.doctor), visitOf(item.appointment)].filter(Boolean).join(" · "),
   }));
 };
 
@@ -71,7 +71,7 @@ const recordRows = async (patientId: string): Promise<Row[]> => {
     kind: "medical_record",
     day: dayOf(item.publishedAt),
     relative: Boolean(item.appointment?.dependentProfileId),
-    title: label(dayOf(item.publishedAt)),
+    title: `Kết quả khám ngày ${label(dayOf(item.publishedAt))}`,
     subtitle: [doctorOf(item.doctor), visitOf(item.appointment)].filter(Boolean).join(" · "),
   }));
 };
@@ -106,10 +106,26 @@ const readers: Record<Exclude<AccountTopic, "TODO">, (patientId: string) => Prom
   NOTIFICATION: notificationRows,
 };
 
+const SUBJECT_OF_KIND: Record<RecordKind, SubjectKey> = {
+  appointment: "APPOINTMENT",
+  invoice: "INVOICE",
+  prescription: "PRESCRIPTION",
+  medical_record: "MEDICAL_RECORD",
+  notification: "NOTIFICATION",
+};
+
+/** Nhãn và màu lấy từ từ điển; lịch trong ngày ghi "Hôm nay" để không bị bỏ sót. */
+const statusOf = (row: Row) => {
+  const status = row.status ? subjectOf(SUBJECT_OF_KIND[row.kind]).statuses?.[row.status] : undefined;
+  if (!status) return {};
+  const today = row.kind === "appointment" && row.status === "UPCOMING" && row.day === getVietnamNowParts().date;
+  return { statusLabel: today ? "Hôm nay" : status.label, tone: status.tone };
+};
+
 const group = (title: string, rows: Row[]): ChatbotResultGroup => ({
   type: "records",
   title: `${title} (${rows.length})`,
-  items: rows.slice(0, MAX_CARDS).map((row) => ({ type: "record" as const, id: row.id, kind: row.kind, title: row.title, subtitle: row.subtitle })),
+  items: rows.slice(0, MAX_CARDS).map((row) => ({ type: "record" as const, id: row.id, kind: row.kind, title: row.title, subtitle: row.subtitle, ...statusOf(row) })),
   total: rows.length,
   limit: MAX_CARDS,
 });
@@ -127,6 +143,9 @@ const groupsOf = (topic: AccountTopic, rows: Row[]) => {
   return groups.length ? groups : [group(subjectOf(topic).title, rows)];
 };
 
+/** Một hóa đơn có thể vừa đã thanh toán vừa có khoản chờ hoàn hay trả thêm: hiện ở hai nhóm nhưng chỉ đếm một lần. */
+export const countOf = (rows: { id: string }[]) => new Set(rows.map((row) => row.id)).size;
+
 const section = (topic: Exclude<AccountTopic, "TODO">, all: Row[], filter: Filter): Section => {
   const def = subjectOf(topic);
   const wanted = statusesOf(topic).filter(([key]) => filter.statuses.includes(key));
@@ -138,12 +157,14 @@ const section = (topic: Exclude<AccountTopic, "TODO">, all: Row[], filter: Filte
   const name = `${def.title.toLowerCase()}${wanted.length ? ` ${wanted.map(([, item]) => item.label.toLowerCase()).join(", ")}` : ""}${scope ? ` ${scope}` : ""}`;
   if (!rows.length) {
     // Lọc không ra nhưng tài khoản có dữ liệu: luôn cho thấy những gì đang có, để câu nghe nhầm không che mất khoản thật.
-    if (all.length && (wanted.length || scope)) return { line: `Quý khách không có ${name}. Hiện tài khoản có ${all.length} ${def.title.toLowerCase()}:`, groups: groupsOf(topic, all) };
+    if (all.length && (wanted.length || scope)) return { line: `Quý khách không có ${name}. Hiện tài khoản có ${countOf(all)} ${def.title.toLowerCase()}:`, groups: groupsOf(topic, all) };
     return { line: `Quý khách chưa có ${name}.`, groups: [] };
   }
   const sum = topic === "INVOICE" && wanted.length === 1 ? `, tổng ${money(rows.reduce((total, row) => total + (row.amount ?? 0), 0))}` : "";
-  const hint = filter.guessed ? `Kun hiểu là Quý khách hỏi ${name}. ` : "";
-  return { line: `${hint}Quý khách có ${rows.length} ${name}${sum}.`, groups: groupsOf(topic, rows) };
+  const total = countOf(rows);
+  const repeated = total < rows.length ? " Hóa đơn có khoản chờ hoàn hoặc trả thêm được hiện ở cả hai nhóm." : "";
+  const lead = filter.guessed ? `Kun hiểu là Quý khách hỏi ${name}: hiện có ${total}` : `Quý khách có ${total} ${name}`;
+  return { line: `${lead}${sum}.${repeated}`, groups: groupsOf(topic, rows) };
 };
 
 const todo = async (patientId: string): Promise<Section> => {

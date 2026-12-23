@@ -14,6 +14,7 @@ import { createTrace, type ChatbotTrace, type OperationSource } from "./chatbot.
 import AccountFlow from "./account/account.flow.js";
 import { isAccountTopic, type AccountTopic } from "./account/account.topics.js";
 import AppointmentFlow from "./flows/appointment.flow.js";
+import CountFlow from "./flows/count.flow.js";
 import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
 import { applyFocus, withFocusName } from "./flows/follow-up.js";
@@ -28,7 +29,7 @@ import {
   screenNotFoundOutput,
   screenOutput,
 } from "./flows/system.replies.js";
-import { matchSymptoms } from "./language/symptoms.js";
+import { isSymptomOnly, matchSymptoms } from "./language/symptoms.js";
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
@@ -174,6 +175,14 @@ class ChatbotService {
       operationSource = "RULE";
     }
 
+    const counted = input.action ? null : await CountFlow.answer(heard, baseDraft);
+    if (counted) {
+      trace.operation = rule?.operation ?? null;
+      trace.operationSource = "RULE";
+      trace.handler = "BOOKING";
+      return finish({ output: this.withResume(counted, baseDraft), source: "SYSTEM" });
+    }
+
     // 5. Ngữ cảnh hội thoại.
     const today = getVietnamNowParts().date;
     const parsed = input.action ? {} : parseVietnameseDateTime(input.message, today);
@@ -259,6 +268,7 @@ class ChatbotService {
     if ((primaryHandler === "SYSTEM" || primaryHandler === "FALLBACK") && (secondaryHandler === "ACCOUNT" || secondaryHandler === "APPOINTMENT") && nlu.operation !== "RESET_FLOW") {
       nlu.operation = nlu.secondaryOperation as ChatOperation;
     }
+    if (isSymptomOnly(nlu, heard.general)) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", secondaryOperation: null };
     operation = nlu.operation;
     // Mở màn: ưu tiên mục đọc được chắc chắn, rồi tới mục AI chọn trong danh sách; không có mục nào thì coi như không tìm thấy.
     const screens: SubjectKey[] = operation !== "OPEN_SCREEN" ? [] : operationSource === "RULE" ? (rule?.subjects ?? []) : nlu.entities.screen ? [nlu.entities.screen] : [];
@@ -275,7 +285,12 @@ class ChatbotService {
     if (operation === "GREETING") return finish({ output: greetingOutput(baseDraft, Boolean(actor)), source: "SYSTEM" });
     if (operation === "ASK_CAPABILITIES") return finish({ output: capabilitiesOutput(baseDraft, Boolean(actor)), source: "SYSTEM" });
 
-    if (screens.length) return finish({ output: this.withResume(screenOutput(baseDraft, screens, Boolean(actor)), baseDraft), source: "SYSTEM" });
+    if (screens.length) {
+      // Nút người dùng vừa xin đứng trước, nút quay lại đặt lịch đứng sau.
+      const output = this.withResume(screenOutput(baseDraft, screens, Boolean(actor)), baseDraft);
+      const asked = output.suggestedActions.filter((action) => action.type !== "RESUME_BOOKING");
+      return finish({ output: { ...output, suggestedActions: [...asked, ...output.suggestedActions.filter((action) => action.type === "RESUME_BOOKING")] }, source: "SYSTEM" });
+    }
 
     // Lịch hẹn có kèm trạng thái, thời gian hoặc "của người thân" là câu lọc danh sách, do bộ tra cứu tài khoản trả.
     const filtersAppointments =

@@ -114,6 +114,12 @@ class ChatbotMessageBubble extends StatelessWidget {
                         TextButton.icon(
                           key: Key('chatbot-speak-${message.id}'),
                           onPressed: onSpeak,
+                          // Thẳng lề trái với chữ của câu trả lời.
+                          style: TextButton.styleFrom(
+                            padding: const EdgeInsets.only(
+                              right: AppSpacing.sm,
+                            ),
+                          ),
                           icon: Icon(
                             speaking
                                 ? Icons.stop_circle_outlined

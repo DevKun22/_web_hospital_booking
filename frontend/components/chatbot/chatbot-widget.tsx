@@ -288,11 +288,10 @@ export function ChatbotWidget() {
               <button
                 type="button"
                 onClick={scrollToBottom}
-                className="absolute bottom-3 left-1/2 flex min-h-9 -translate-x-1/2 items-center gap-1.5 rounded-full border border-[var(--public-border)] bg-white px-3 text-xs font-semibold text-[var(--public-primary)] shadow-md hover:bg-[var(--public-primary-soft)]"
+                className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--public-border)] bg-white text-[var(--public-primary)] shadow-md transition hover:bg-[var(--public-primary-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)]"
                 aria-label="Cuộn xuống tin mới nhất"
               >
-                <ArrowDown className="h-3.5 w-3.5" aria-hidden="true" />
-                Xuống mới nhất
+                <ArrowDown className="h-5 w-5" aria-hidden="true" />
               </button>
             ) : null}
           </div>

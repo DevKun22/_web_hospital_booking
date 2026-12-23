@@ -21,6 +21,8 @@ export type Understanding = {
   reference: boolean;
   /** Hỏi quy định, cách làm hoặc báo lỗi, không phải xin xem dữ liệu. */
   general: boolean;
+  /** Hỏi số lượng ("có mấy bác sĩ"). */
+  count: boolean;
   /** Từ không có trong từ điển. */
   unknown: string[];
   /** Có cụm được hiểu nhờ nghe gần giống. */
@@ -141,6 +143,7 @@ export const understand = (message: string): Understanding => {
     aboutMe: has("me") || has("relative"),
     reference: has("reference"),
     general: has("general"),
+    count: has("count"),
     unknown: unknown.map((index) => words[index]).filter((word) => word !== "khong" || negated),
     guessed,
   };
@@ -202,5 +205,8 @@ export const decide = (u: Understanding): Decision | null => {
     if (def.group === "INFO") return { operation: "ASK_INFORMATION", subjects: u.subjects, sure: true };
     if (def.screen) return { operation: "OPEN_SCREEN", subjects: u.subjects, sure: true };
   }
+  // Hỏi số lượng kèm tên khoa hoặc "khoa này": đếm ở flows/count.flow.ts; không đếm được thì ít nhất cũng đưa danh sách.
+  const counted = u.count && !u.guessed ? u.subjects.find((key) => key === "DOCTOR" || key === "PACKAGE" || key === "DEPARTMENT") : undefined;
+  if (counted) return { operation: subjectOf(counted).operation!, subjects: [counted], sure: false };
   return null;
 };
