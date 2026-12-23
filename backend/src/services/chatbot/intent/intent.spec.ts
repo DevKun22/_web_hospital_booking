@@ -44,6 +44,14 @@ export const INTENT_SPECS: readonly IntentSpec[] = [
     examples: ["làm lại từ đầu", "xóa hết lựa chọn"],
   },
   {
+    operation: "OPEN_SCREEN",
+    handler: "SYSTEM",
+    description: "Muốn đăng nhập, hoặc xin một nút, trang, mục, đường dẫn trong hệ thống, kể cả thứ hệ thống không có. Hỏi cách làm hay báo lỗi thì không phải ý định này.",
+    requiresAuth: false,
+    mutates: false,
+    examples: ["cho tôi nút đăng nhập", "nút chuyên khoa đâu", "mở trang hóa đơn", "nút gọi video với bác sĩ"],
+  },
+  {
     operation: "ASK_INFORMATION",
     handler: "INFO",
     description:

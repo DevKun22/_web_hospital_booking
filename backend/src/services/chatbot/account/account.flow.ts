@@ -2,9 +2,11 @@ import PatientPortalService from "../../patientPortal.service.js";
 import NotificationService from "../../notification.service.js";
 import { getVietnamNowParts } from "../../../utils/time.js";
 import { formatDateLabel } from "../flows/booking.builders.js";
-import { foldVietnamese } from "../rules/text-normalizer.js";
 import type { AIChatbotOutput, ChatbotActor, ChatbotResultGroup, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
-import { ACCOUNT_TOPICS, asksForRelative, matchPeriod, matchStatuses, statusesOf, type AccountPeriod, type AccountTopic } from "./account.topics.js";
+import { subjectOf } from "../language/lexicon.js";
+import type { Understanding } from "../language/understand.js";
+import { screenAction } from "../flows/system.replies.js";
+import { periodRange, statusesOf, type AccountPeriod, type AccountTopic } from "./account.topics.js";
 
 // Tra cứu dữ liệu tài khoản trong khung chat. Danh tính CHỈ lấy từ token (actor), mọi đọc đi qua PatientPortalService như cổng
 // người khám. Chỉ đọc, không gọi AI, không gửi dữ liệu cho AI. Thẻ chỉ có mã, ngày giờ, số tiền, bác sĩ, trạng thái: không có
@@ -14,7 +16,6 @@ const MAX_CARDS = 3;
 const MAX_TOPICS = 3;
 const FETCH_LIMIT = 100;
 const UPCOMING_STATUSES = new Set(["PENDING", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"]);
-const PAY_FOR_ME = /\b(tra|thanh toan) (giup|ho|dum|luon)\b/;
 
 export type RecordKind = "appointment" | "invoice" | "prescription" | "medical_record" | "notification";
 type Row = { id: string; kind: RecordKind; title: string; subtitle: string; day: string; status?: string; relative?: boolean; amount?: number };
@@ -113,11 +114,21 @@ const group = (title: string, rows: Row[]): ChatbotResultGroup => ({
   limit: MAX_CARDS,
 });
 
-type Filter = { statuses: string[]; period: AccountPeriod | null; relative: boolean };
+/** `guessed`: bộ lọc suy ra từ chữ nghe gần giống hoặc do AI đoán, phải nói rõ Kun hiểu câu thế nào. */
+type Filter = { statuses: string[]; period: AccountPeriod | null; relative: boolean; guessed: boolean };
 type Section = { line: string; groups: ChatbotResultGroup[] };
 
+/** Chia theo trạng thái để khoản cần làm không lẫn với khoản đã xong; mục không có trạng thái thì một nhóm. */
+const groupsOf = (topic: AccountTopic, rows: Row[]) => {
+  const groups = statusesOf(topic)
+    .map(([key, item]) => [item.label, rows.filter((row) => row.status === key)] as const)
+    .filter(([, list]) => list.length)
+    .map(([title, list]) => group(title, list));
+  return groups.length ? groups : [group(subjectOf(topic).title, rows)];
+};
+
 const section = (topic: Exclude<AccountTopic, "TODO">, all: Row[], filter: Filter): Section => {
-  const def = ACCOUNT_TOPICS[topic];
+  const def = subjectOf(topic);
   const wanted = statusesOf(topic).filter(([key]) => filter.statuses.includes(key));
   const scope = [filter.relative ? "của người thân" : "", filter.period?.label ?? ""].filter(Boolean).join(" ");
   const rows = all
@@ -126,15 +137,13 @@ const section = (topic: Exclude<AccountTopic, "TODO">, all: Row[], filter: Filte
     .filter((row) => !wanted.length || wanted.some(([key]) => key === row.status));
   const name = `${def.title.toLowerCase()}${wanted.length ? ` ${wanted.map(([, item]) => item.label.toLowerCase()).join(", ")}` : ""}${scope ? ` ${scope}` : ""}`;
   if (!rows.length) {
-    return { line: `${def.title}: không có ${name}${all.length && (wanted.length || scope) ? ". Quý khách bấm xem tất cả để kiểm tra các mục khác" : ""}.`, groups: [] };
+    // Lọc không ra nhưng tài khoản có dữ liệu: luôn cho thấy những gì đang có, để câu nghe nhầm không che mất khoản thật.
+    if (all.length && (wanted.length || scope)) return { line: `Quý khách không có ${name}. Hiện tài khoản có ${all.length} ${def.title.toLowerCase()}:`, groups: groupsOf(topic, all) };
+    return { line: `Quý khách chưa có ${name}.`, groups: [] };
   }
   const sum = topic === "INVOICE" && wanted.length === 1 ? `, tổng ${money(rows.reduce((total, row) => total + (row.amount ?? 0), 0))}` : "";
-  // Có nhiều trạng thái thì chia nhóm để khoản cần làm không lẫn với khoản đã xong.
-  const groups = statusesOf(topic)
-    .map(([key, item]) => [item.label, rows.filter((row) => row.status === key)] as const)
-    .filter(([, list]) => list.length)
-    .map(([title, list]) => group(title, list));
-  return { line: `Quý khách có ${rows.length} ${name}${sum}.`, groups: groups.length ? groups : [group(def.title, rows)] };
+  const hint = filter.guessed ? `Kun hiểu là Quý khách hỏi ${name}. ` : "";
+  return { line: `${hint}Quý khách có ${rows.length} ${name}${sum}.`, groups: groupsOf(topic, rows) };
 };
 
 const todo = async (patientId: string): Promise<Section> => {
@@ -165,41 +174,46 @@ const chip = (name: string, question: string): SuggestedAction => ({ type: "ASK_
 /** Gợi ý theo mục vừa xem: các trạng thái khác của đúng mục đó. */
 const chipsFor = (topic: AccountTopic, chosen: string[]): SuggestedAction[] => {
   if (topic === "TODO") return [chip("Hóa đơn", "Hóa đơn"), chip("Đơn thuốc", "Đơn thuốc"), chip("Lịch hẹn", "Lịch hẹn")];
-  const title = ACCOUNT_TOPICS[topic].title;
+  const { title } = subjectOf(topic);
+  const open = screenAction(topic, true);
   return [
     ...statusesOf(topic).filter(([key]) => !chosen.includes(key)).slice(0, 2).map(([, item]) => chip(item.label, `${title} ${item.label.toLowerCase()}`)),
+    ...(open ? [open] : []),
     chip("Việc cần làm", "Việc cần làm"),
   ];
 };
 
 class AccountFlow {
-  async handle(input: { actor: ChatbotActor; topics: AccountTopic[]; statuses?: string[]; message: string; draft: ChatBookingDraft }) {
+  async handle(input: { actor: ChatbotActor; topics: AccountTopic[]; statuses?: string[]; heard: Understanding; draft: ChatBookingDraft }) {
     // Không rõ muốn xem gì thì trả tổng quan thay vì hỏi lại hay đoán một nguồn.
     const topics: AccountTopic[] = input.topics.length && !input.topics.includes("TODO") ? [...new Set(input.topics)].slice(0, MAX_TOPICS) : ["TODO"];
     const base = { intent: "ACCOUNT_LOOKUP" as const, confidence: 0.9, draft: input.draft };
     if (!input.actor) {
-      const names = topics.map((key) => ACCOUNT_TOPICS[key].title.toLowerCase()).join(", ");
+      const names = topics.map((key) => subjectOf(key).title.toLowerCase()).join(", ");
       const output: AIChatbotOutput = {
         ...base,
         reply: `Để xem ${names}, Quý khách cần đăng nhập tài khoản người khám bằng email đã đặt lịch. Đăng nhập xong, Quý khách quay lại hỏi Kun là được.`,
         state: "LOGIN_REQUIRED",
         nextStep: "LOGIN",
-        suggestedActions: [{ type: "LOGIN_REQUIRED", label: "Đăng nhập", payload: { next: "/tai-khoan" } }],
+        suggestedActions: [{ type: "LOGIN_REQUIRED", label: "Đăng nhập", payload: { next: subjectOf(topics[0]).screen?.web ?? "/tai-khoan" } }],
       };
       return { personal: false, output };
     }
     const patientId = input.actor.userId;
-    const folded = foldVietnamese(input.message);
+    const { heard } = input;
+    // Trạng thái đọc được từ từ điển được ưu tiên; không có thì dùng của AI và nói rõ là Kun đang hiểu như vậy.
+    const said = heard.statuses.filter((status) => topics.some((topic) => topic === status.subject)).map((status) => status.key);
+    const guessedByAI = !said.length && Boolean(input.statuses?.length);
     const filter: Filter = {
-      // Trạng thái đọc được bằng quy tắc được ưu tiên; không có thì dùng của AI.
-      statuses: matchStatuses(folded, topics).length ? matchStatuses(folded, topics) : (input.statuses ?? []),
-      period: matchPeriod(folded, getVietnamNowParts().date),
-      relative: asksForRelative(folded),
+      statuses: said.length ? said : (input.statuses ?? []),
+      period: periodRange(heard.period, getVietnamNowParts().date),
+      relative: heard.relative,
+      guessed: heard.guessed || guessedByAI,
     };
     const sections = await Promise.all(
       topics.map(async (topic) => (topic === "TODO" ? todo(patientId) : section(topic, await readers[topic](patientId), filter))),
     );
-    const note = PAY_FOR_ME.test(folded) ? "Kun không thanh toán thay được, Quý khách mở hóa đơn để tự thanh toán nhé.\n" : "";
+    const note = heard.acts.includes("PAY") ? "Kun không thanh toán thay được, Quý khách mở hóa đơn để tự thanh toán nhé.\n" : "";
     const output: AIChatbotOutput = {
       ...base,
       reply: `${note}${sections.map((item) => item.line).join("\n\n")}`,

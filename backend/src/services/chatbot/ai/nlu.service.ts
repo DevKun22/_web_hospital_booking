@@ -4,6 +4,7 @@ import type { ChatBookingDraft } from "../chatbot.types.js";
 import { CHAT_OPERATIONS } from "../chatbot.types.js";
 import { intentPromptSection } from "../intent/intent.spec.js";
 import { accountTopicPrompt } from "../account/account.topics.js";
+import { screenPrompt } from "../language/lexicon.js";
 
 export type NLUCatalog = {
   departments: string[];
@@ -28,6 +29,7 @@ const systemPrompt = `
 Bạn là bộ phân tích ngôn ngữ cho hệ thống đặt lịch khám DevKunCare.
 Chỉ trích xuất ý định và thực thể từ USER_MESSAGE, không trả lời hội thoại.
 Dùng RECENT_TURNS và CURRENT_STATE để hiểu câu nối tiếp ngắn ("còn chiều thì sao", "bác sĩ đó"), nhưng ý định là của USER_MESSAGE.
+USER_MESSAGE có thể do giọng nói ghi lại nên có từ nghe nhầm hoặc thừa: hiểu theo nghĩa cả câu, bỏ qua từ vô nghĩa. Không chắc trạng thái nào thì để danh sách trống, không đoán.
 Không tạo ID, giá, bác sĩ, gói khám, lịch trống hay mã lịch hẹn.
 Tên thực thể chỉ được chọn từ CANDIDATE_CATALOG khi có đối tượng phù hợp rõ ràng.
 Ngày phải ở định dạng YYYY-MM-DD, giờ ở dạng HH:mm 24 giờ. Dùng múi giờ Asia/Ho_Chi_Minh. Không nêu ngày giờ thì để null.
@@ -40,6 +42,8 @@ Hủy hoặc đổi lịch hẹn ĐÃ ĐẶT là CANCEL_APPOINTMENT hoặc RESCH
 Nếu người dùng nhắc tới một lịch hẹn cụ thể (mã đặt lịch, "lịch ngày mai"), ghi nguyên cách nói vào entities.appointmentRef.
 Với LOOKUP_ACCOUNT, ghi vào entities.accountTopics mọi nguồn dữ liệu được hỏi và vào entities.accountStatuses các trạng thái được nhắc (hiểu theo nghĩa, không cần đúng từ):
 ${accountTopicPrompt()}
+Với OPEN_SCREEN, ghi vào entities.screen đúng một mã dưới đây; thứ được xin không có trong danh sách thì để null, không chọn mục gần giống:
+${screenPrompt()}
 Nếu người dùng mô tả triệu chứng, trích xuất triệu chứng, vị trí cơ thể, thời gian, mức độ và triệu chứng đi kèm.
 Không chẩn đoán. Không tự chọn chuyên khoa bằng kiến thức riêng; chỉ nhận departmentName khi người dùng nhắc rõ tên khoa.
 Với triệu chứng còn thiếu thông tin, tạo đúng một clarificationQuestion ngắn, tự nhiên và không lặp CURRENT_DRAFT.triageLastQuestion.
@@ -100,6 +104,7 @@ class ChatbotNLUService {
           appointmentRef: null,
           accountTopics: [],
           accountStatuses: [],
+          screen: null,
           symptoms: [],
           bodyParts: [],
           duration: null,

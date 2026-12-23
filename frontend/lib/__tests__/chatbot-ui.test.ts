@@ -74,6 +74,8 @@ test("nút chuyển trang đi thẳng tới trang đích, nút khác thì để 
     label: "Xem thêm giờ khám",
     payload: { browseSlots: true, prefill: { departmentId: "k1", packageId: "g1", timePeriod: "AFTERNOON" } },
   }, { doctorId: "old", date: "2026-12-17", timeSlotId: "old-slot" }), "/dat-lich?departmentId=k1&packageId=g1&timePeriod=AFTERNOON&browseSlots=1");
+  assert.equal(getNavigationTarget({ type: "OPEN_LIST", label: "", payload: { kind: "invoice", web: "/tai-khoan/hoa-don" } }), "/tai-khoan/hoa-don");
+  assert.equal(getNavigationTarget({ type: "OPEN_LIST", label: "", payload: { web: "//evil.example" } }), null);
   assert.equal(getNavigationTarget({ type: "VIEW_DEPARTMENTS", label: "", payload: {} }), null);
 });
 

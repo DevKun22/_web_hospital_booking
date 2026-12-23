@@ -6,7 +6,7 @@ import { composeTriageReply, answerFromSources, extractiveAnswer } from "../../s
 import { normalizeVector } from "../../src/services/chatbot/rag/embedder.js";
 import { KnowledgeIndex, tokenize } from "../../src/services/chatbot/rag/retriever.js";
 import type { KnowledgeChunk, KnowledgeDoc, RetrievedChunk } from "../../src/services/chatbot/rag/rag.types.js";
-import { routeByRules } from "../../src/services/chatbot/router/route.js";
+import { decide, understand } from "../../src/services/chatbot/language/understand.js";
 import { withConversationTopic } from "../../src/services/chatbot/flows/info.flow.js";
 
 const chunk = (id: string, doc: Omit<KnowledgeDoc, "sourceId" | "url">, embedding: number[] | null = null): KnowledgeChunk => ({
@@ -160,12 +160,13 @@ test("đoạn chính sách và liên hệ phản ánh cấu hình; thiếu thôn
 });
 
 test("định tuyến bằng quy tắc: chào, hỏi chức năng, làm lại không cần AI", () => {
-  assert.equal(routeByRules("Xin chào!"), "GREETING");
-  assert.equal(routeByRules("hi"), "GREETING");
-  assert.equal(routeByRules("bạn làm được gì?"), "CAPABILITIES");
-  assert.equal(routeByRules("làm lại từ đầu"), "RESET");
-  assert.equal(routeByRules("chào bác sĩ Hùng cho tôi hỏi giá khám"), "NEEDS_NLU");
-  assert.equal(routeByRules("tôi bị đau đầu 3 ngày"), "NEEDS_NLU");
+  const operation = (message: string) => decide(understand(message))?.operation ?? null;
+  assert.equal(operation("Xin chào!"), "GREETING");
+  assert.equal(operation("hi"), "GREETING");
+  assert.equal(operation("bạn làm được gì?"), "ASK_CAPABILITIES");
+  assert.equal(operation("làm lại từ đầu"), "RESET_FLOW");
+  assert.equal(operation("chào bác sĩ Hùng cho tôi hỏi giá khám"), null);
+  assert.equal(operation("tôi bị đau đầu 3 ngày"), null);
 });
 
 test("câu hỏi tự nhiên nhiều từ đệm vẫn tìm được đoạn đúng nhờ trọng số từ hiếm", () => {

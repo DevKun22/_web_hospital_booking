@@ -6,8 +6,7 @@ import { foldVietnamese } from "../rules/text-normalizer.js";
 import { TtlCache } from "../../../utils/ttlCache.js";
 import FollowUp, { withFocus } from "./follow-up.js";
 import { vary } from "../rules/variants.js";
-import { namesNewSubject } from "../account/account.topics.js";
-import { routeByRules } from "../router/route.js";
+import { decide, understand } from "../language/understand.js";
 import type { ChatbotSource, RetrievedChunk } from "../rag/rag.types.js";
 import { buildFactCards } from "./fact-cards.js";
 import { loadSourceMeta, sourceMetaKey } from "../rag/source-meta.js";
@@ -110,10 +109,11 @@ const toSources = async (chunks: RetrievedChunk[], ids: string[]): Promise<Chatb
  * ghép câu trước vào để truy hồi và AI hiểu đang nói về gì; câu dài đủ ý hoặc đang giữa luồng đặt lịch thì giữ nguyên.
  */
 const FOLLOW_UP_MAX_WORDS = 5;
+const TALK_OPERATIONS = new Set<string>(["GREETING", "ASK_CAPABILITIES", "RESET_FLOW", "OPEN_SCREEN"]);
 export const withConversationTopic = (message: string, previous: { message: string | null; intent: string | null }) => {
   if (!previous.message || previous.intent !== "GENERAL_HOSPITAL_INFO") return message;
   // Nhắc tên một mục mới là đổi chủ đề; câu trước chỉ là chào hỏi thì không có chủ đề để ghép.
-  if (namesNewSubject(foldVietnamese(message)) || routeByRules(previous.message) !== "NEEDS_NLU") return message;
+  if (understand(message).subjects.length || TALK_OPERATIONS.has(decide(understand(previous.message))?.operation ?? "")) return message;
   const words = message.trim().split(/\s+/).filter(Boolean);
   if (words.length > FOLLOW_UP_MAX_WORDS) return message;
   return `${previous.message.trim().replace(/[?!.\s]+$/g, "")}. ${message.trim()}`;

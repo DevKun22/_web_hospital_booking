@@ -259,3 +259,13 @@ test("tóm tắt bài viết: dùng đúng bài đã xuất bản, kèm nguồn 
     assert.doesNotMatch(missing.body.data.reply, /không được tóm tắt/);
   }
 });
+
+test("xin nút: có thì đưa đúng nút, thông tin riêng thì mời đăng nhập, không có thì nói thẳng", async () => {
+  const page = await ask("cho tôi nút chuyên khoa");
+  assert.deepEqual(page.body.data.suggestedActions.map((action: { type: string }) => action.type), ["OPEN_LIST"]);
+  const guest = await ask("nút hóa đơn");
+  assert.equal(guest.body.data.suggestedActions[0].type, "LOGIN_REQUIRED");
+  assert.equal(guest.body.data.suggestedActions[0].payload.next, "/tai-khoan/hoa-don");
+  const missing = await ask("cho tôi nút gọi video");
+  assert.match(missing.body.data.reply, /không tìm thấy/);
+});
