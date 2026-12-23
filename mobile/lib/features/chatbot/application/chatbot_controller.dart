@@ -99,6 +99,18 @@ const chatbotStarterActions = [
   ChatbotAction(type: 'LOOKUP_APPOINTMENT', label: 'Tra cứu lịch'),
 ];
 
+/// Chip của người đã đăng nhập: việc cá nhân đứng trước.
+final chatbotAccountActions = [
+  chatbotStarterActions.first,
+  for (final name in ['Việc cần làm', 'Hóa đơn', 'Đơn thuốc', 'Lịch hẹn'])
+    ChatbotAction(
+      type: 'ASK_QUESTION',
+      label: name,
+      payload: {'question': name},
+    ),
+  chatbotStarterActions[1],
+];
+
 class ChatbotState {
   const ChatbotState({
     this.availability = ChatbotAvailability.checking,
@@ -243,6 +255,18 @@ class ChatbotController extends Notifier<ChatbotState> {
       ChatbotPendingRequest(message: action.label, action: action),
       appendMessage: true,
     );
+  }
+
+  /// Vừa mở trợ lý khi đã đăng nhập: nhắc việc đang chờ ngay, không hiện tin của người dùng và không báo lỗi nếu hỏng.
+  Future<void> showAccountOverview() async {
+    if (state.messages.length != 1) return;
+    const request = ChatbotPendingRequest(
+      message: 'Việc cần làm',
+      action: ChatbotAction(type: 'ACCOUNT_OVERVIEW', label: 'Việc cần làm'),
+    );
+    if (!await _send(request, appendMessage: false)) {
+      state = state.copyWith(clearError: true, clearLastFailedRequest: true);
+    }
   }
 
   Future<bool> retryLast() {
@@ -413,6 +437,7 @@ String? _flowStatus(String state, String nextStep) {
     'EMERGENCY_CARE' => 'Cần hỗ trợ khẩn cấp',
     'LOGIN_REQUIRED' => 'Cần đăng nhập',
     'SHOWING_APPOINTMENTS' => 'Lịch hẹn của Quý khách',
+    'SHOWING_ACCOUNT' => 'Tài khoản của Quý khách',
     'AWAITING_CONFIRMATION' => 'Chờ Quý khách xác nhận',
     _ => null,
   };

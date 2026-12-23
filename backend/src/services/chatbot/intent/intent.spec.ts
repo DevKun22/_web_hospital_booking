@@ -136,7 +136,7 @@ export const INTENT_SPECS: readonly IntentSpec[] = [
     operation: "LOOKUP_ACCOUNT",
     handler: "ACCOUNT",
     description:
-      "Hỏi về dữ liệu trong tài khoản của chính mình ngoài lịch hẹn: tiền phải trả hoặc được hoàn, đơn thuốc, kết quả khám, thông báo, việc cần làm. Hỏi giá hay quy định nói chung thì không phải ý định này.",
+      "Hỏi về dữ liệu trong tài khoản của chính mình ngoài lịch hẹn: tiền phải trả hoặc được hoàn, đơn thuốc, kết quả khám, thông báo, việc cần làm, kể cả chỉ gõ tên mục. Hỏi giá hay quy định nói chung thì không phải ý định này.",
     requiresAuth: true,
     mutates: false,
     examples: ["tôi còn phải trả gì không", "đơn thuốc hôm trước lấy chưa", "kết quả của mình có chưa", "mình có việc gì cần làm"],

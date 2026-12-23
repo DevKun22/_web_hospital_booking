@@ -1,6 +1,10 @@
 import type { AIChatbotOutput, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
 import { vary } from "../rules/variants.js";
 
+/** Người đã đăng nhập: việc cá nhân đứng trước. */
+const accountActions = (): SuggestedAction[] =>
+  ["Việc cần làm", "Hóa đơn", "Đơn thuốc", "Lịch hẹn"].map((label) => ({ type: "ASK_QUESTION", label, payload: { question: label } }));
+
 /** Mở đầu cuộc trò chuyện: các tình huống người khám hay gặp, mỗi nút dẫn tới một hướng khác nhau. */
 const starterActions = (): SuggestedAction[] => [
   { type: "VIEW_DEPARTMENTS", label: "Tìm khoa theo triệu chứng", payload: {} },
@@ -12,8 +16,10 @@ const starterActions = (): SuggestedAction[] => [
 // Câu trả lời cố định của hệ thống: chào, giới thiệu chức năng, làm lại, cấp cứu, và dự phòng khi không hiểu yêu cầu.
 // Không cần AI nên luôn dùng được, kể cả khi AI hoặc kho tri thức lỗi.
 
-export const greetingOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
-  reply: vary([
+export const greetingOutput = (draft: ChatBookingDraft, signedIn = false): AIChatbotOutput => ({
+  reply: signedIn
+    ? "Chào Quý khách, Kun đây. Quý khách muốn xem việc đang chờ, hóa đơn, đơn thuốc, lịch hẹn hay đặt lịch khám mới?"
+    : vary([
     "Chào Quý khách, Kun là trợ lý ảo của DevKunCare. Quý khách đang cần tìm bác sĩ, chọn gói khám hay xem lịch trống? Chọn một hướng bên dưới hoặc cứ nhắn cho Kun nhé.",
     "Xin chào, Kun đây. Kun giúp Quý khách tìm chuyên khoa, bác sĩ, gói khám, xem lịch trống và đặt lịch. Quý khách muốn bắt đầu từ đâu?",
   ]),
@@ -22,18 +28,22 @@ export const greetingOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
   nextStep: "SHOW_BOOKING_GUIDE",
   confidence: 1,
   draft,
-  suggestedActions: starterActions(),
+  suggestedActions: signedIn ? accountActions() : starterActions(),
 });
 
-export const capabilitiesOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
-  reply:
-    "Kun có thể gợi ý chuyên khoa từ triệu chứng, tìm bác sĩ và gói khám, xem lịch trống rồi giúp Quý khách đặt lịch. Kun cũng trả lời về giá, giờ làm việc và chính sách kèm nguồn để Quý khách kiểm tra lại; khi Quý khách đã đăng nhập, Kun xem và hủy lịch hẹn (luôn hỏi xác nhận trước khi hủy), tra khoản phải trả hay được hoàn, đơn thuốc, kết quả khám và thông báo. Kun không chẩn đoán bệnh hay kê đơn thay bác sĩ nhé. Quý khách muốn bắt đầu từ đâu?",
+const PUBLIC_ABILITIES =
+  "gợi ý chuyên khoa từ triệu chứng, tìm bác sĩ và gói khám, xem lịch trống rồi giúp Quý khách đặt lịch, trả lời về giá, giờ làm việc và chính sách kèm nguồn";
+
+export const capabilitiesOutput = (draft: ChatBookingDraft, signedIn = false): AIChatbotOutput => ({
+  reply: signedIn
+    ? `Với tài khoản của Quý khách, Kun cho biết việc đang chờ, tra hóa đơn và tiền hoàn, đơn thuốc, kết quả khám, thông báo, xem và hủy lịch hẹn (luôn hỏi xác nhận). Kun cũng ${PUBLIC_ABILITIES}. Kun không chẩn đoán hay kê đơn thay bác sĩ.`
+    : `Kun có thể ${PUBLIC_ABILITIES}. Kun không chẩn đoán hay kê đơn thay bác sĩ. Đăng nhập thì Kun tra thêm được lịch hẹn, hóa đơn, đơn thuốc và kết quả khám của Quý khách.`,
   intent: "GENERAL_HOSPITAL_INFO",
   state: "BOOKING_GUIDE",
   nextStep: "SHOW_BOOKING_GUIDE",
   confidence: 1,
   draft,
-  suggestedActions: starterActions(),
+  suggestedActions: signedIn ? accountActions() : starterActions(),
 });
 
 export const resetOutput = (): AIChatbotOutput => ({

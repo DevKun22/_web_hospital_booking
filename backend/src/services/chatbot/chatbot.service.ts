@@ -12,7 +12,7 @@ import ChatbotSettingsService from "./chatbot.settings.js";
 import { appendHistory, openChatSession, saveChatSession, type ChatSessionState, type PendingAction } from "./chatbot.session.js";
 import { createTrace, type ChatbotTrace, type OperationSource } from "./chatbot.trace.js";
 import AccountFlow from "./account/account.flow.js";
-import { matchAccountTopics } from "./account/account.topics.js";
+import { asksForRelative, directAccountTopics, matchAccountTopics, matchPeriod, matchStatuses, type AccountTopic } from "./account/account.topics.js";
 import AppointmentFlow from "./flows/appointment.flow.js";
 import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
@@ -65,6 +65,7 @@ const emptyNLUResult = (): NLUResult => ({
     packageName: null,
     doctorName: null,
     accountTopics: [],
+    accountStatuses: [],
     date: null,
     timePeriod: null,
     preferredTime: null,
@@ -83,8 +84,8 @@ const emptyNLUResult = (): NLUResult => ({
 
 const BOOKING_CODE = /\bBK\d{14}\b/i;
 /** Nội dung lưu thay cho câu trả lời có thông tin lịch hẹn cá nhân (phiên và nhật ký không giữ chi tiết lịch). */
-const PERSONAL_REPLY_PLACEHOLDER = "[Câu trả lời chứa thông tin lịch hẹn cá nhân, không lưu nội dung]";
-const PERSONAL_HISTORY_PLACEHOLDER = "[yêu cầu về lịch hẹn cá nhân]";
+const PERSONAL_REPLY_PLACEHOLDER = "[Câu trả lời chứa thông tin cá nhân, không lưu nội dung]";
+const PERSONAL_HISTORY_PLACEHOLDER = "[yêu cầu về dữ liệu cá nhân]";
 
 const hasSelection = (draft: ChatBookingDraft) => Boolean(draft.departmentId || draft.packageId || draft.doctorId || draft.timeSlotId);
 
@@ -167,6 +168,21 @@ class ChatbotService {
       }
     }
 
+    // Gọi thẳng tên mục trong tài khoản ("hóa đơn", "đơn thuốc chờ cấp"): trả ngay, không gọi AI.
+    const direct = operation || input.action ? [] : directAccountTopics(foldVietnamese(input.message));
+    if (direct.length) {
+      // Chỉ hỏi lịch hẹn, không kèm bộ lọc: giữ thẻ lịch hẹn (có hủy lịch) thay vì danh sách chung.
+      const spoken = foldVietnamese(input.message);
+      const plainAppointments =
+        direct.length === 1 &&
+        direct[0] === "APPOINTMENT" &&
+        !matchStatuses(spoken, direct).length &&
+        !matchPeriod(spoken, getVietnamNowParts().date) &&
+        !asksForRelative(spoken);
+      operation = plainAppointments ? "LOOKUP_APPOINTMENT" : "LOOKUP_ACCOUNT";
+      operationSource = "RULE";
+    }
+
     // 5. Ngữ cảnh hội thoại.
     const today = getVietnamNowParts().date;
     const parsed = input.action ? {} : parseVietnameseDateTime(input.message, today);
@@ -196,6 +212,7 @@ class ChatbotService {
     if (operation) {
       nlu.operation = operation;
       nlu.confidence = 1;
+      nlu.entities.accountTopics = direct;
     } else if (settings.aiEnabled) {
       const nluStartedAt = Date.now();
       try {
@@ -236,6 +253,12 @@ class ChatbotService {
       nlu.operation = "SEARCH_SLOT";
     }
     if (nlu.operation === "UNKNOWN" && bookingCode) nlu.operation = "LOOKUP_APPOINTMENT";
+    // AI xếp ý chính là xã giao còn ý phụ mới là tra dữ liệu: làm theo ý tra dữ liệu.
+    const secondaryHandler = nlu.secondaryOperation ? intentSpecOf(nlu.secondaryOperation).handler : null;
+    const primaryHandler = intentSpecOf(nlu.operation).handler;
+    if ((primaryHandler === "SYSTEM" || primaryHandler === "FALLBACK") && (secondaryHandler === "ACCOUNT" || secondaryHandler === "APPOINTMENT") && nlu.operation !== "RESET_FLOW") {
+      nlu.operation = nlu.secondaryOperation as ChatOperation;
+    }
     operation = nlu.operation;
     trace.operation = operation;
     trace.operationSource = operationSource;
@@ -246,8 +269,22 @@ class ChatbotService {
 
     // 8a. Câu cố định.
     if (operation === "RESET_FLOW") return finish({ output: resetOutput(), source: "SYSTEM", pendingAction: null });
-    if (operation === "GREETING") return finish({ output: greetingOutput(baseDraft), source: "SYSTEM" });
-    if (operation === "ASK_CAPABILITIES") return finish({ output: capabilitiesOutput(baseDraft), source: "SYSTEM" });
+    if (operation === "GREETING") return finish({ output: greetingOutput(baseDraft, Boolean(actor)), source: "SYSTEM" });
+    if (operation === "ASK_CAPABILITIES") return finish({ output: capabilitiesOutput(baseDraft, Boolean(actor)), source: "SYSTEM" });
+
+    // Lịch hẹn có kèm trạng thái, thời gian hoặc "của người thân" là câu lọc danh sách, do bộ tra cứu tài khoản trả.
+    const folded = foldVietnamese(input.message);
+    const filtersAppointments =
+      operation === "LOOKUP_APPOINTMENT" &&
+      !input.action &&
+      !bookingCode &&
+      Boolean(matchStatuses(folded, ["APPOINTMENT"]).length || matchPeriod(folded, today) || asksForRelative(folded));
+    if (spec.handler === "ACCOUNT" || (filtersAppointments && actor)) {
+      const topics: AccountTopic[] = filtersAppointments ? ["APPOINTMENT"] : input.action ? ["TODO"] : nlu.entities.accountTopics;
+      const result = await AccountFlow.handle({ actor, topics, statuses: nlu.entities.accountStatuses, message: input.message, draft: baseDraft });
+      mark("account");
+      return finish({ output: result.output, source: "SYSTEM", personal: result.personal });
+    }
 
     // 8b. Lịch hẹn cá nhân: không qua đối chiếu thực thể đặt lịch, không qua RAG, không gọi AI thêm.
     if (spec.handler === "APPOINTMENT") {
@@ -263,13 +300,6 @@ class ChatbotService {
       trace.mutated = Boolean(result.mutated);
       mark("appointment");
       return finish({ output: result.output, source: "SYSTEM", pendingAction: result.pendingAction, personal: result.personal });
-    }
-
-    // Dữ liệu tài khoản: AI chỉ chọn nguồn, máy chủ đọc theo danh tính trong token; câu trả lời không qua AI.
-    if (spec.handler === "ACCOUNT") {
-      const result = await AccountFlow.handle({ actor, topics: nlu.entities.accountTopics, draft: baseDraft });
-      mark("account");
-      return finish({ output: result.output, source: "SYSTEM", personal: result.personal });
     }
 
     // 7. Thực thể AI trích ra được đối chiếu với DB, chỉ giữ phần xác minh được.

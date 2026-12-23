@@ -20,6 +20,8 @@ export const operationFromAction = (action?: ChatAction): ChatOperation | null =
     return "SEARCH_SLOT";
   }
   if (action.type === "LOOKUP_APPOINTMENT") return "LOOKUP_APPOINTMENT";
+  // Mở khung chat khi đã đăng nhập: xin tổng quan việc đang chờ.
+  if (action.type === "ACCOUNT_OVERVIEW") return "LOOKUP_ACCOUNT";
   // Chọn lịch cần hủy, xác nhận hoặc bỏ hủy: thuộc luồng lịch hẹn cá nhân, kiểm quyền ở handler.
   if (action.type === "SELECT_APPOINTMENT" || action.type === "CONFIRM_CANCEL_APPOINTMENT" || action.type === "DISMISS_PENDING_ACTION") {
     return "CANCEL_APPOINTMENT";

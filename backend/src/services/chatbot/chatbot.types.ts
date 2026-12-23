@@ -9,6 +9,7 @@ const CHAT_INTENTS = [
   "BOOKING_START",
   "BOOKING_FORM_HELP",
   "APPOINTMENT_LOOKUP",
+  "ACCOUNT_LOOKUP",
   "APPOINTMENT_CANCEL",
   "APPOINTMENT_RESCHEDULE",
   "PAYMENT_GUIDE",
@@ -29,6 +30,7 @@ const CHAT_STATES = [
   "EMERGENCY_CARE",
   "LOGIN_REQUIRED",
   "SHOWING_APPOINTMENTS",
+  "SHOWING_ACCOUNT",
   "AWAITING_CONFIRMATION",
 ] as const;
 
@@ -195,6 +197,14 @@ type ChatbotResultItem =
       cancelDeadline: string | null;
     }
   | {
+      // Một mục trong tài khoản (hóa đơn, đơn thuốc...): client mở đúng màn chi tiết theo kind và id.
+      type: "record";
+      id: string;
+      kind: "appointment" | "invoice" | "prescription" | "medical_record" | "notification";
+      title: string;
+      subtitle: string;
+    }
+  | {
       type: "slot";
       id: string;
       doctorId: string;
@@ -207,7 +217,7 @@ type ChatbotResultItem =
     };
 
 export type ChatbotResultGroup = {
-  type: "departments" | "packages" | "doctors" | "slots" | "appointments";
+  type: "departments" | "packages" | "doctors" | "slots" | "appointments" | "records";
   title: string;
   description?: string;
   scopeLabel?: string;

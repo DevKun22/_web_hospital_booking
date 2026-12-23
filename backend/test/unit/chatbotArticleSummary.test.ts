@@ -20,8 +20,8 @@ const article = {
 
 test("bản tóm tắt không cần AI lấy đoạn mô tả và các mục của chính bài", () => {
   const summary = fallbackSummary(article);
-  assert.match(summary, /^• Tăng huyết áp là tình trạng/);
-  assert.match(summary, /Bài gồm các mục: Tăng huyết áp là gì, Khi nào cần đi khám\./);
+  assert.match(summary, /^• Tăng huyết áp là gì: Tăng huyết áp là tình trạng/);
+  assert.match(summary, /\n• Khi nào cần đi khám: Bạn nên đi khám khi huyết áp/);
 
   const withSummary = fallbackSummary({ ...article, summary: "Hiểu đúng về huyết áp cao." });
   assert.match(withSummary, /^• Hiểu đúng về huyết áp cao\./);

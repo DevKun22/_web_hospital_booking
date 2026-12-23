@@ -69,19 +69,22 @@ class ChatbotResultGroups extends StatelessWidget {
                   ...group.items.map(
                     (item) => Padding(
                       padding: const EdgeInsets.only(bottom: AppSpacing.xs),
-                      child: ChatbotResultCard(
-                        item: item,
-                        disabled: disabled,
-                        onAction: onAction,
-                      ),
+                      child: item.type == ChatbotResultType.record
+                          ? _RecordCard(item: item, onAction: onAction)
+                          : ChatbotResultCard(
+                              item: item,
+                              disabled: disabled,
+                              onAction: onAction,
+                            ),
                     ),
                   ),
-                  Text(
-                    'Hiển thị ${group.items.length}/${group.total} kết quả',
-                    style: Theme.of(context).textTheme.labelSmall?.copyWith(
-                      color: Theme.of(context).colorScheme.onSurfaceVariant,
+                  if (group.total > group.items.length &&
+                      _listAction(group) != null)
+                    TextButton(
+                      key: Key('chatbot-view-all-${group.type}'),
+                      onPressed: () => onAction(_listAction(group)!),
+                      child: Text(_listAction(group)!.label),
                     ),
-                  ),
                 ],
               ],
             ),
@@ -89,6 +92,79 @@ class ChatbotResultGroups extends StatelessWidget {
         )
         .toList(growable: false),
   );
+}
+
+/// Mở màn danh sách đầy đủ của đúng loại đang xem; loại không có màn danh sách thì không có nút.
+ChatbotAction? _listAction(ChatbotResultGroup group) {
+  final (kind, noun) = switch (group.type) {
+    'departments' => ('department', 'chuyên khoa'),
+    'packages' => ('package', 'gói khám'),
+    'doctors' => ('doctor', 'bác sĩ'),
+    'records' => (group.items.first.kind, 'mục'),
+    _ => (null, ''),
+  };
+  if (kind == null) return null;
+  final departments = group.items.map((item) => item.departmentId).toSet();
+  return ChatbotAction(
+    type: 'OPEN_LIST',
+    label: 'Xem tất cả ${group.total} $noun',
+    payload: {
+      'kind': kind,
+      if (kind == 'doctor' && departments.length == 1)
+        'departmentId': departments.first,
+    },
+  );
+}
+
+/// Một mục trong tài khoản: cả thẻ bấm được để mở đúng màn chi tiết, kể cả khi trợ lý đang bận.
+class _RecordCard extends StatelessWidget {
+  const _RecordCard({required this.item, required this.onAction});
+
+  final ChatbotResultItem item;
+  final ValueChanged<ChatbotAction> onAction;
+
+  @override
+  Widget build(BuildContext context) {
+    final scheme = Theme.of(context).colorScheme;
+    final text = Theme.of(context).textTheme;
+    final action = item.action;
+    return Material(
+      color: scheme.surfaceContainerLowest,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.md),
+        side: BorderSide(color: scheme.outlineVariant),
+      ),
+      clipBehavior: Clip.antiAlias,
+      child: InkWell(
+        key: Key('chatbot-record-${item.id}'),
+        onTap: action == null ? null : () => onAction(action),
+        child: Padding(
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          child: Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(item.displayName, style: text.labelLarge),
+                    if (item.subtitle != null)
+                      Text(
+                        item.subtitle!,
+                        style: text.bodySmall?.copyWith(
+                          color: scheme.onSurfaceVariant,
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              const SizedBox(width: AppSpacing.xs),
+              Icon(Icons.chevron_right_outlined, color: context.colors.primary),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
 }
 
 class _SlotResults extends StatelessWidget {
@@ -300,6 +376,7 @@ IconData chatbotResultIcon(ChatbotResultType type) => switch (type) {
   ChatbotResultType.doctor => Icons.person_outline_outlined,
   ChatbotResultType.slot => Icons.schedule_outlined,
   ChatbotResultType.appointment => Icons.event_note_outlined,
+  ChatbotResultType.record => Icons.description_outlined,
   ChatbotResultType.unknown => Icons.info_outline,
 };
 
@@ -309,6 +386,7 @@ String chatbotResultActionLabel(ChatbotResultType type) => switch (type) {
   ChatbotResultType.doctor => 'Chọn bác sĩ',
   ChatbotResultType.slot => 'Chọn khung giờ',
   ChatbotResultType.appointment => 'Xem chi tiết lịch',
+  ChatbotResultType.record => 'Mở',
   ChatbotResultType.unknown => 'Xem thêm',
 };
 

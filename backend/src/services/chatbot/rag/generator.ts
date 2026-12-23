@@ -164,7 +164,7 @@ export const composeTriageReply = async (input: {
 // ---- Tóm tắt một bài viết ----
 
 const MAX_ARTICLE_CHARS = 6000;
-const MAX_SUMMARY_CHARS = 800;
+const MAX_SUMMARY_CHARS = 1400;
 
 const summarySchema = z.object({ summary: z.string().trim().min(40).max(MAX_SUMMARY_CHARS) });
 
@@ -173,7 +173,7 @@ Bạn là Kun, trợ lý ảo thân thiện của cơ sở khám DevKunCare. Xư
 
 Quy tắc bắt buộc:
 - Chỉ dùng nội dung trong ARTICLE. Không thêm kiến thức ngoài, không thêm con số, liều thuốc, tên thuốc hay lời khuyên điều trị không có trong bài.
-- Viết 3 đến 5 ý ngắn, mỗi ý một dòng bắt đầu bằng "• ". Không dùng Markdown khác, không tiêu đề.
+- Viết một câu mở nói bài giúp được gì, rồi mỗi mục chính của bài một dòng bắt đầu bằng "• ", gồm tên mục và một đến hai câu trôi chảy nêu việc cụ thể trong mục đó. Tối đa 6 dòng. Không dùng Markdown khác, không tiêu đề.
 - Giữ đúng ý chính của bài, nhắc dấu hiệu cần đi khám nếu bài có nói.
 - Chỉ trả JSON hợp lệ: {"summary":"..."}.
 `;

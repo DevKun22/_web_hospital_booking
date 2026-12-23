@@ -26,7 +26,41 @@ type ChatbotResultCardsProps = {
 
 type SlotItem = Extract<ChatbotResultItem, { type: "slot" }>;
 type AppointmentItem = Extract<ChatbotResultItem, { type: "appointment" }>;
-type RegularItem = Exclude<ChatbotResultItem, { type: "slot" } | { type: "appointment" }>;
+type RecordItem = Extract<ChatbotResultItem, { type: "record" }>;
+type RegularItem = Exclude<ChatbotResultItem, { type: "slot" } | { type: "appointment" } | { type: "record" }>;
+
+const RECORD_PAGES: Record<RecordItem["kind"], { list: string; detail?: string }> = {
+  appointment: { list: "/tai-khoan/lich-hen", detail: "/tai-khoan/lich-hen" },
+  invoice: { list: "/tai-khoan/hoa-don", detail: "/tai-khoan/hoa-don" },
+  prescription: { list: "/tai-khoan/ho-so-suc-khoe", detail: "/tai-khoan/ho-so-suc-khoe/don-thuoc" },
+  medical_record: { list: "/tai-khoan/ho-so-suc-khoe", detail: "/tai-khoan/ho-so-suc-khoe/ket-qua" },
+  notification: { list: "/tai-khoan/thong-bao" },
+};
+
+/** Trang danh sách đầy đủ của nhóm đang xem. */
+const listPageOf = (group: ChatbotResultGroup) => {
+  if (group.type === "departments") return { href: "/chuyen-khoa", noun: "chuyên khoa" };
+  if (group.type === "packages") return { href: "/goi-kham", noun: "gói khám" };
+  if (group.type === "doctors") return { href: "/bac-si", noun: "bác sĩ" };
+  const first = group.items[0];
+  return first?.type === "record" ? { href: RECORD_PAGES[first.kind].list, noun: "mục" } : null;
+};
+
+function RecordCard({ item }: { item: RecordItem }) {
+  const page = RECORD_PAGES[item.kind];
+  return (
+    <Link
+      href={page.detail ? `${page.detail}/${encodeURIComponent(item.id)}` : page.list}
+      className="flex min-h-11 items-center justify-between gap-2 rounded-md border border-[var(--border)] bg-[var(--surface)] p-2.5 transition hover:border-[var(--primary)]"
+    >
+      <span className="min-w-0">
+        <span className="block text-xs font-semibold text-[var(--foreground)]">{item.title}</span>
+        <span className="block text-[11px] text-[var(--text-muted)]">{item.subtitle}</span>
+      </span>
+      <span aria-hidden="true" className="text-[var(--primary)]">›</span>
+    </Link>
+  );
+}
 
 const APPOINTMENT_STATUS: Record<string, string> = {
   PENDING_OTP: "Chờ xác thực OTP",
@@ -358,8 +392,10 @@ export function ChatbotResultCards({
         );
         const appointmentItems = group.items.filter((item): item is AppointmentItem => item.type === "appointment");
         const regularItems = group.items.filter(
-          (item): item is RegularItem => item.type !== "slot" && item.type !== "appointment",
+          (item): item is RegularItem => item.type !== "slot" && item.type !== "appointment" && item.type !== "record",
         );
+        const recordItems = group.items.filter((item): item is RecordItem => item.type === "record");
+        const listPage = group.type !== "slots" && group.total > group.items.length ? listPageOf(group) : null;
 
         return (
           <section key={`${group.type}-${groupIndex}`} className="space-y-2">
@@ -375,10 +411,6 @@ export function ChatbotResultCards({
               {group.type === "slots" ? (
                 <p className="mt-0.5 text-[11px] text-[var(--text-soft)]">
                   {[group.scopeLabel, `Đang gợi ý ${slotItems.length} khung giờ`].filter(Boolean).join(" · ")}
-                </p>
-              ) : group.total > group.items.length && group.type !== "appointments" ? (
-                <p className="mt-0.5 text-[11px] text-[var(--text-soft)]">
-                  Đang hiện {group.items.length}/{group.total} kết quả. Xem đầy đủ ở phần đặt lịch.
                 </p>
               ) : null}
             </div>
@@ -401,6 +433,14 @@ export function ChatbotResultCards({
               </div>
             ) : null}
 
+            {recordItems.length ? (
+              <div className="space-y-2">
+                {recordItems.map((item) => (
+                  <RecordCard key={`record-${item.id}-${item.title}`} item={item} />
+                ))}
+              </div>
+            ) : null}
+
             {regularItems.length ? (
               <div className="space-y-2">
                 {regularItems.map((item) => (
@@ -412,6 +452,12 @@ export function ChatbotResultCards({
                   />
                 ))}
               </div>
+            ) : null}
+
+            {listPage ? (
+              <Link href={listPage.href} className="inline-flex min-h-11 items-center text-xs font-semibold text-[var(--primary)] underline underline-offset-4">
+                Xem tất cả {group.total} {listPage.noun}
+              </Link>
             ) : null}
           </section>
         );

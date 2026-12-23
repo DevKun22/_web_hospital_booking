@@ -11,7 +11,7 @@ import 'package:hospital_booking_mobile/features/notifications/application/push_
 import 'package:hospital_booking_mobile/features/notifications/domain/push_permission_status.dart';
 import 'package:hospital_booking_mobile/features/profile/domain/patient_profile.dart';
 
-/// Hai khối danh sách của tab Tài khoản: "Hồ sơ" (cá nhân, BHYT, sức khỏe kèm chip trạng thái) và "Ứng dụng"
+/// Hai khối danh sách của tab Tài khoản: "Hồ sơ" (cá nhân, bảo hiểm và sức khỏe kèm chip trạng thái) và "Ứng dụng"
 /// (khóa ứng dụng bằng vân tay, thông báo, hỗ trợ).
 class ProfileMenuGroups extends ConsumerWidget {
   const ProfileMenuGroups({
@@ -27,14 +27,16 @@ class ProfileMenuGroups extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
     final lock = ref.watch(appLockControllerProvider);
-    final insurance = !profile.hasBhyt
-        ? ('Không dùng', colors.muted, colors.surfaceMuted)
-        : (profile.healthInsuranceCode == null
-              ? ('Thiếu mã', colors.warning, colors.warningContainer)
-              : ('Đã có', colors.success, colors.successContainer));
-    final health = profile.hasHealthInfo
+    final missing = [
+      if (profile.hasBhyt && profile.healthInsuranceCode == null) 'mã thẻ',
+      if (!profile.hasHealthInfo) 'chỉ số sức khỏe',
+    ];
+    final health = missing.isEmpty
         ? ('Đã có', colors.success, colors.successContainer)
-        : ('Thiếu', colors.warning, colors.warningContainer);
+        : ('Cần bổ sung', colors.warning, colors.warningContainer);
+    final healthNote = missing.isNotEmpty
+        ? 'Thiếu ${missing.join(', ')}'
+        : (profile.hasBhyt ? null : 'Không dùng BHYT');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
@@ -48,16 +50,10 @@ class ProfileMenuGroups extends ConsumerWidget {
               onTap: () => context.push('/profile/personal'),
             ),
             _MenuRow(
-              key: const Key('profile-insurance'),
-              icon: Icons.health_and_safety_outlined,
-              title: 'Bảo hiểm y tế',
-              chip: insurance,
-              onTap: () => context.push('/profile/health'),
-            ),
-            _MenuRow(
               key: const Key('profile-health'),
-              icon: Icons.monitor_heart_outlined,
-              title: 'Sức khỏe',
+              icon: Icons.health_and_safety_outlined,
+              title: 'Bảo hiểm và sức khỏe',
+              subtitle: healthNote,
               chip: health,
               onTap: () => context.push('/profile/health'),
             ),
@@ -116,6 +112,7 @@ class _MenuRow extends StatelessWidget {
     required this.icon,
     required this.title,
     this.onTap,
+    this.subtitle,
     this.chip,
     this.trailingText,
     this.highlight = false,
@@ -126,6 +123,7 @@ class _MenuRow extends StatelessWidget {
 
   final IconData icon;
   final String title;
+  final String? subtitle;
   final VoidCallback? onTap;
 
   /// Dòng có công tắc thay cho mũi tên: bấm cả dòng cũng đổi công tắc.
@@ -157,22 +155,37 @@ class _MenuRow extends StatelessWidget {
             children: [
               Icon(icon, size: 22, color: colors.primary),
               const SizedBox(width: AppSpacing.sm),
-              Expanded(child: Text(title, style: text.bodyLarge)),
+              Expanded(
+                child: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(title, style: text.bodyLarge),
+                    if (subtitle != null)
+                      Text(
+                        subtitle!,
+                        style: text.bodySmall?.copyWith(color: colors.muted),
+                      ),
+                  ],
+                ),
+              ),
               if (chip != null)
-                Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: AppSpacing.sm,
-                    vertical: AppSpacing.xxs,
-                  ),
-                  decoration: BoxDecoration(
-                    color: chip!.$3,
-                    borderRadius: BorderRadius.circular(AppRadius.pill),
-                  ),
-                  child: Text(
-                    chip!.$1,
-                    style: text.labelMedium?.copyWith(
-                      color: chip!.$2,
-                      fontWeight: AppFontWeight.strong,
+                Flexible(
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(
+                      horizontal: AppSpacing.sm,
+                      vertical: AppSpacing.xxs,
+                    ),
+                    decoration: BoxDecoration(
+                      color: chip!.$3,
+                      borderRadius: BorderRadius.circular(AppRadius.pill),
+                    ),
+                    child: Text(
+                      chip!.$1,
+                      style: text.labelMedium?.copyWith(
+                        color: chip!.$2,
+                        fontWeight: AppFontWeight.strong,
+                      ),
                     ),
                   ),
                 ),

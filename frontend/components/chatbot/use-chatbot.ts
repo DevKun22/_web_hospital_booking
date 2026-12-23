@@ -41,6 +41,13 @@ const STARTER_ACTIONS: ChatbotSuggestedAction[] = [
   { type: "LOOKUP_APPOINTMENT", label: "Tra cứu lịch hẹn", payload: {} },
 ];
 
+/** Đã đăng nhập: việc cá nhân đứng trước. */
+const ACCOUNT_ACTIONS: ChatbotSuggestedAction[] = ["Việc cần làm", "Hóa đơn", "Đơn thuốc", "Lịch hẹn"].map((label) => ({
+  type: "ASK_QUESTION",
+  label,
+  payload: { question: label },
+}));
+
 /** Lối đi thay thế khi Kun không trả lời được: không phụ thuộc máy chủ chatbot (đều là nút chuyển trang hoặc gửi lại sau). */
 const FALLBACK_ACTIONS: ChatbotSuggestedAction[] = [
   { type: "VIEW_DEPARTMENTS", label: "Xem chuyên khoa", payload: {} },
@@ -323,7 +330,8 @@ export function useChatbot({ online }: { online: boolean }) {
 
   return {
     ready, sessionError: sessionQuery.isError, recheckSession: sessionQuery.refetch,
-    messages: ready ? messages : [WELCOME],
+    signedIn: ready && ownerId !== null,
+    messages: !ready ? [WELCOME] : ownerId !== null && messages.length === 1 && messages[0].id === "welcome" ? [{ ...WELCOME, actions: ACCOUNT_ACTIONS }] : messages,
     draft: ready ? draft : undefined,
     draftSummary: ready ? draftSummary : undefined,
     sending: ready && sending,

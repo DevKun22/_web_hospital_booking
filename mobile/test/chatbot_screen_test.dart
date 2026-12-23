@@ -72,6 +72,44 @@ class _RecordingChatbotRepository extends _ScreenChatbotRepository {
 }
 
 void main() {
+  testWidgets('thẻ tài khoản bấm được và có nút xem tất cả', (tester) async {
+    final opened = <ChatbotAction>[];
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Scaffold(
+          body: ChatbotResultGroups(
+            groups: [
+              ChatbotResultGroup.fromJson({
+                'type': 'records',
+                'title': 'Chờ trả (5)',
+                'total': 5,
+                'limit': 3,
+                'items': [
+                  {
+                    'type': 'record',
+                    'id': 'inv-1',
+                    'kind': 'invoice',
+                    'title': '380.000 đ',
+                    'subtitle': 'INV1 · 23/12/2026',
+                  },
+                ],
+              }),
+            ],
+            disabled: true,
+            onAction: opened.add,
+          ),
+        ),
+      ),
+    );
+
+    await tester.tap(find.byKey(const Key('chatbot-record-inv-1')));
+    await tester.tap(find.text('Xem tất cả 5 mục'));
+
+    expect(opened.map((action) => action.type), ['OPEN_RECORD', 'OPEN_LIST']);
+    expect(opened.first.payload, {'kind': 'invoice', 'id': 'inv-1'});
+    expect(opened.last.payload, {'kind': 'invoice'});
+  });
+
   testWidgets('gộp giờ cùng bác sĩ và ngày, giữ bộ lọc khi xem lịch', (
     tester,
   ) async {

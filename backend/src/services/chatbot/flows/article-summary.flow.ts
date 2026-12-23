@@ -31,11 +31,32 @@ const plainLead = (markdown: string) => {
   return paragraph ? paragraph.slice(0, FALLBACK_LEAD_CHARS).trim() : "";
 };
 
+const MAX_POINT_CHARS = 200;
+
+/** Ý đầu của từng mục trong bài, để bản tóm tắt không cần AI vẫn có nội dung chứ không chỉ tên mục. */
+const sectionPoints = (markdown: string) =>
+  stripArticleImages(markdown)
+    .split(/^#{2,3}\s+/m)
+    .slice(1)
+    .flatMap((block) => {
+      const [heading, ...body] = block.split("\n");
+      const line = body.map((item) => item.replace(/^\s*([-*+]|\d+\.|>)\s*/, "").replace(/[*_`]/g, "").trim()).find(Boolean);
+      if (!line) return [];
+      const sentence = line.match(/^.*?[.!?](\s|$)/)?.[0].trim() ?? line;
+      const point = sentence.length > MAX_POINT_CHARS ? `${sentence.slice(0, MAX_POINT_CHARS - 1).trimEnd()}…` : sentence;
+      return [`• ${heading.replace(/#+\s*$/, "").trim()}: ${point}`];
+    });
+
 /** Bản tóm tắt không cần AI: đoạn mô tả của bài (hoặc đoạn mở đầu) và các mục chính. */
 export const fallbackSummary = (article: { title: string; summary: string | null; content: string }) => {
   const lead = article.summary?.trim() || plainLead(article.content);
   const headings = headingsOf(article.content).slice(0, MAX_FALLBACK_HEADINGS);
-  const parts = [lead ? `• ${lead}` : "", headings.length ? `• Bài gồm các mục: ${headings.join(", ")}.` : ""].filter(Boolean);
+  const sections = sectionPoints(article.content).slice(0, MAX_FALLBACK_HEADINGS);
+  const parts = [
+    // Bài không có phần mở riêng thì đoạn mô tả chính là câu đầu của một mục: không lặp lại.
+    lead && !sections.some((point) => point.includes(lead)) ? `• ${lead}` : "",
+    ...(sections.length ? sections : headings.length ? [`• Bài gồm các mục: ${headings.join(", ")}.`] : []),
+  ].filter(Boolean);
   return parts.length ? parts.join("\n") : `• Bài "${article.title}" chưa có đủ nội dung để tóm tắt, Quý khách mở bài để đọc nhé.`;
 };
 

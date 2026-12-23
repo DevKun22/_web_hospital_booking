@@ -6,6 +6,8 @@ import { foldVietnamese } from "../rules/text-normalizer.js";
 import { TtlCache } from "../../../utils/ttlCache.js";
 import FollowUp, { withFocus } from "./follow-up.js";
 import { vary } from "../rules/variants.js";
+import { namesNewSubject } from "../account/account.topics.js";
+import { routeByRules } from "../router/route.js";
 import type { ChatbotSource, RetrievedChunk } from "../rag/rag.types.js";
 import { buildFactCards } from "./fact-cards.js";
 import { loadSourceMeta, sourceMetaKey } from "../rag/source-meta.js";
@@ -110,6 +112,8 @@ const toSources = async (chunks: RetrievedChunk[], ids: string[]): Promise<Chatb
 const FOLLOW_UP_MAX_WORDS = 5;
 export const withConversationTopic = (message: string, previous: { message: string | null; intent: string | null }) => {
   if (!previous.message || previous.intent !== "GENERAL_HOSPITAL_INFO") return message;
+  // Nhắc tên một mục mới là đổi chủ đề; câu trước chỉ là chào hỏi thì không có chủ đề để ghép.
+  if (namesNewSubject(foldVietnamese(message)) || routeByRules(previous.message) !== "NEEDS_NLU") return message;
   const words = message.trim().split(/\s+/).filter(Boolean);
   if (words.length > FOLLOW_UP_MAX_WORDS) return message;
   return `${previous.message.trim().replace(/[?!.\s]+$/g, "")}. ${message.trim()}`;
