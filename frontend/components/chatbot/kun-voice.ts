@@ -8,6 +8,7 @@ type RecognitionResultEvent = { results: ArrayLike<ArrayLike<{ transcript: strin
 type Recognition = {
   lang: string;
   interimResults: boolean;
+  onstart: (() => void) | null;
   onresult: ((event: RecognitionResultEvent) => void) | null;
   onerror: ((event: { error: string }) => void) | null;
   onend: (() => void) | null;
@@ -32,55 +33,130 @@ function cancelListening() {
   current?.abort();
 }
 
+const NOT_ALLOWED = "Micro đang bị chặn. Quý khách bấm biểu tượng cạnh địa chỉ trang, cho phép Micro rồi bấm lại, hoặc gõ câu hỏi.";
+const NOT_SUPPORTED = "Trình duyệt này chưa nhận được giọng nói. Quý khách mở bằng Chrome hoặc gõ câu hỏi nhé.";
+const TRY_AGAIN = "Chưa nghe được. Quý khách thử lại hoặc gõ câu hỏi nhé.";
 const LISTEN_ERRORS: Record<string, string> = {
-  "not-allowed": "Trình duyệt chưa được phép dùng micro. Quý khách cấp quyền rồi thử lại, hoặc gõ câu hỏi.",
   "audio-capture": "Chưa tìm thấy micro. Quý khách kiểm tra thiết bị hoặc gõ câu hỏi.",
   "no-speech": "Kun chưa nghe thấy gì. Quý khách bấm micro và nói lại nhé.",
+  network: "Chưa kết nối được bộ nhận giọng nói. Quý khách thử lại hoặc gõ câu hỏi nhé.",
 };
+/** Chờ người dùng trả lời hộp xin quyền; và chờ lời nói đầu tiên sau khi micro đã mở. */
+const PERMISSION_WAIT_MS = 30_000;
+const SILENCE_WAIT_MS = 10_000;
+
+const queryMicrophone = async () => {
+  try {
+    return await navigator.permissions.query({ name: "microphone" as PermissionName });
+  } catch {
+    // Trình duyệt không cho hỏi trạng thái quyền.
+    return null;
+  }
+};
+
+/** `starting`: đang xin quyền, micro chưa mở. Chỉ `listening` mới là đang nghe thật. */
+type DictationStatus = "idle" | "starting" | "listening";
 
 /** Nói để nhập: lời nói đổ dần vào ô nhập qua `onText`, không tự gửi. */
 export function useDictation(onText: (text: string) => void) {
-  const [listening, setListening] = useState(false);
+  const [status, setStatus] = useState<DictationStatus>("idle");
   const [error, setError] = useState("");
+  const [denied, setDenied] = useState(false);
+  const [unusable, setUnusable] = useState(false);
+  const timerRef = useRef<number | undefined>(undefined);
   const onTextRef = useRef(onText);
   useEffect(() => { onTextRef.current = onText; }, [onText]);
 
   const cancel = useCallback(() => {
+    window.clearTimeout(timerRef.current);
     cancelListening();
-    setListening(false);
+    setStatus("idle");
+  }, []);
+
+  // Theo dõi quyền micro: bị chặn thì báo ngay, người dùng vừa cho phép lại thì tự gỡ thông báo.
+  useEffect(() => {
+    let permission: PermissionStatus | null = null;
+    let active = true;
+    const sync = () => {
+      const blocked = permission?.state === "denied";
+      setDenied(blocked);
+      if (!blocked) setError((current) => (current === NOT_ALLOWED ? "" : current));
+    };
+    void queryMicrophone().then((result) => {
+      if (!active || !result) return;
+      permission = result;
+      sync();
+      permission.addEventListener("change", sync);
+    });
+    return () => {
+      active = false;
+      permission?.removeEventListener("change", sync);
+    };
   }, []);
 
   const start = useCallback(() => {
     const Recognizer = recognitionClass();
     if (!Recognizer) return;
+    if (denied) {
+      setError(NOT_ALLOWED);
+      return;
+    }
     stopReading();
     cancelListening();
     const recognition = new Recognizer();
+    const isCurrent = () => activeRecognition === recognition;
+    const giveUpAfter = (ms: number, message: string) => {
+      window.clearTimeout(timerRef.current);
+      timerRef.current = window.setTimeout(() => {
+        if (!isCurrent()) return;
+        cancel();
+        setError(message);
+      }, ms);
+    };
     recognition.lang = LANG;
     recognition.interimResults = true;
+    recognition.onstart = () => {
+      if (!isCurrent()) return;
+      setStatus("listening");
+      giveUpAfter(SILENCE_WAIT_MS, LISTEN_ERRORS["no-speech"]);
+    };
     recognition.onresult = (event) => {
-      if (activeRecognition !== recognition) return;
+      if (!isCurrent()) return;
+      window.clearTimeout(timerRef.current);
+      setStatus("listening");
       onTextRef.current(Array.from(event.results, (result) => result[0].transcript).join("").trim());
     };
     recognition.onerror = (event) => {
-      if (activeRecognition === recognition && event.error !== "aborted") setError(LISTEN_ERRORS[event.error] ?? "Chưa nghe được. Quý khách thử lại hoặc gõ câu hỏi nhé.");
+      if (!isCurrent() || event.error === "aborted") return;
+      if (event.error !== "not-allowed" && event.error !== "service-not-allowed") {
+        setError(LISTEN_ERRORS[event.error] ?? TRY_AGAIN);
+        return;
+      }
+      // Cùng một mã lỗi cho hai chuyện: người dùng chưa cho phép, hoặc đã cho phép mà trình duyệt không có bộ nhận giọng.
+      void queryMicrophone().then((permission) => {
+        const unsupported = event.error === "service-not-allowed" || permission?.state === "granted";
+        setUnusable(unsupported);
+        setError(unsupported ? NOT_SUPPORTED : NOT_ALLOWED);
+      });
     };
     recognition.onend = () => {
       // Lượt đã bị thay hoặc hủy thì không động vào trạng thái của lượt mới.
-      if (activeRecognition && activeRecognition !== recognition) return;
+      if (activeRecognition && !isCurrent()) return;
+      window.clearTimeout(timerRef.current);
       activeRecognition = null;
-      setListening(false);
+      setStatus("idle");
     };
     activeRecognition = recognition;
     setError("");
-    setListening(true);
+    setStatus("starting");
+    giveUpAfter(PERMISSION_WAIT_MS, TRY_AGAIN);
     try {
       recognition.start();
     } catch {
       cancel();
-      setError("Chưa nghe được. Quý khách thử lại hoặc gõ câu hỏi nhé.");
+      setError(TRY_AGAIN);
     }
-  }, [cancel]);
+  }, [cancel, denied]);
 
   // Bấm dừng thì vẫn giữ những chữ đã nghe được.
   const stop = useCallback(() => activeRecognition?.stop(), []);
@@ -91,11 +167,12 @@ export function useDictation(onText: (text: string) => void) {
     document.addEventListener("visibilitychange", onHide);
     return () => {
       document.removeEventListener("visibilitychange", onHide);
+      window.clearTimeout(timerRef.current);
       cancelListening();
     };
   }, [cancel]);
 
-  return { supported: Boolean(recognitionClass()), listening, error, start, stop, cancel };
+  return { supported: Boolean(recognitionClass()) && !unusable, status, denied, error, start, stop, cancel };
 }
 
 // ---- Đọc câu trả lời ----

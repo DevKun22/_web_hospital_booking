@@ -72,19 +72,55 @@ class _RecordingChatbotRepository extends _ScreenChatbotRepository {
   }
 }
 
+class _LongReplyRepository extends _ScreenChatbotRepository {
+  @override
+  Future<ChatbotResponse> sendMessage({
+    required String message,
+    String? sessionId,
+    ChatbotAction? action,
+  }) async => ChatbotResponse(
+    sessionId: 'session-1',
+    source: ChatbotSource.system,
+    reply: List.filled(30, 'Dòng trả lời khá dài.').join('\n'),
+    intent: 'ASK_INFO',
+    state: 'IDLE',
+    nextStep: 'NONE',
+    confidence: 1,
+    draft: const ChatBookingDraft(),
+    results: const [],
+    suggestedActions: const [],
+  );
+}
+
 class _FakeVoice implements KunVoice {
   final spoken = <String>[];
+
+  /// Giữ lại ở bước xin quyền; test tự gọi `ready` hoặc `done`.
+  bool holdPermission = false;
+  void Function()? ready;
+  void Function(KunVoiceIssue? issue)? done;
+  int settingsOpened = 0;
+
+  @override
+  Future<bool> openSettings() async {
+    settingsOpened++;
+    return true;
+  }
 
   @override
   Future<bool> canSpeak() async => true;
 
   @override
-  Future<bool> listen({
+  Future<void> listen({
+    required void Function() onReady,
     required void Function(String text) onText,
-    required void Function() onDone,
+    required void Function(KunVoiceIssue? issue) onDone,
   }) async {
+    ready = onReady;
+    done = onDone;
+    if (holdPermission) return;
+    onReady();
     onText('tôi còn phải trả gì');
-    return true;
   }
 
   @override
@@ -150,6 +186,79 @@ void main() {
     await tester.pump();
     expect(voice.spoken, hasLength(1));
     expect(find.text('Dừng'), findsOneWidget);
+  });
+
+  testWidgets('chờ cấp quyền thì chưa báo đang nghe; bị chặn thì mở Cài đặt', (
+    tester,
+  ) async {
+    final voice = _FakeVoice()..holdPermission = true;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          fakeAuthOverride,
+          chatbotVoiceProvider.overrideWithValue(voice),
+          chatbotRepositoryProvider.overrideWithValue(
+            _RecordingChatbotRepository(),
+          ),
+        ],
+        child: const MaterialApp(home: ChatbotScreen(initialPrompt: ' ')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byTooltip('Nói để nhập'));
+    await tester.pump();
+    expect(find.byKey(const Key('chatbot-listening')), findsNothing);
+    expect(find.textContaining('Đang mở micro'), findsOneWidget);
+
+    voice.done!(KunVoiceIssue.denied);
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Micro đang bị chặn'), findsOneWidget);
+    await tester.tap(find.text('Mở Cài đặt'));
+    expect(voice.settingsOpened, 1);
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.byTooltip('Nói để nhập'));
+    await tester.pump();
+    voice.ready!();
+    await tester.pump();
+    expect(find.byKey(const Key('chatbot-listening')), findsOneWidget);
+  });
+
+  testWidgets('gửi xong hạ bàn phím và cuộn theo tin mới nhất', (tester) async {
+    tester.view.physicalSize = const Size(390, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          fakeAuthOverride,
+          chatbotVoiceProvider.overrideWithValue(_FakeVoice()),
+          chatbotRepositoryProvider.overrideWithValue(_LongReplyRepository()),
+        ],
+        child: const MaterialApp(home: ChatbotScreen(initialPrompt: ' ')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    for (final question in ['mấy giờ mở cửa', 'có khám chủ nhật không']) {
+      await tester.enterText(find.byType(TextField), question);
+      await tester.pump();
+      expect(tester.testTextInput.isVisible, isTrue);
+      await tester.tap(find.byTooltip('Gửi tin nhắn'));
+      await tester.pumpAndSettle();
+      expect(tester.testTextInput.isVisible, isFalse);
+      final position = tester
+          .state<ScrollableState>(
+            find
+                .descendant(
+                  of: find.byType(ListView),
+                  matching: find.byType(Scrollable),
+                )
+                .first,
+          )
+          .position;
+      expect(position.maxScrollExtent, greaterThan(0));
+      expect(position.extentAfter, lessThan(1));
+    }
   });
 
   testWidgets('thẻ tài khoản bấm được và có nút xem tất cả', (tester) async {
