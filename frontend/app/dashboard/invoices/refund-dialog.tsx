@@ -5,6 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { DsButton, DsDialog, DsField, DsInput, DsNotice, DsSelect } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
+import { liveQuery } from "@/lib/live-query";
 import type { Invoice } from "@/lib/types";
 
 // Một hộp thoại cho mọi kiểu hoàn tiền, theo đúng thứ tự nghiệp vụ: hoàn khoản nào, trả bằng cách nào, rồi mới ghi nhận.
@@ -49,6 +50,7 @@ export function RefundDialog({
   const query = useQuery({
     queryKey: ["dashboard", "invoices", invoice.id, "medicine-refund"],
     queryFn: () => apiRequest<RefundableMedicine>(`/dashboard/invoices/${invoice.id}/medicine-refund`),
+    ...liveQuery,
     gcTime: 0,
   });
   const [pickedWhat, setWhat] = useState<What | null>(null);
@@ -56,7 +58,8 @@ export function RefundDialog({
   const [reasonType, setReasonType] = useState("");
   const [note, setNote] = useState("");
   const [reference, setReference] = useState("");
-  const [confirmed, setConfirmed] = useState(false);
+  // Nhớ đúng câu đã đánh dấu: số tiền đổi trong lúc hộp đang mở thì phải xác nhận lại.
+  const [confirmedText, setConfirmedText] = useState("");
   const [busy, setBusy] = useState(false);
   const [problem, setProblem] = useState("");
 
@@ -85,7 +88,7 @@ export function RefundDialog({
   const needsReference = isVnpay && how !== "NET" && how !== "AUTO" && (what === "ALL" || lines.some((line) => line.source === "MAIN"));
 
   const reset = () => {
-    setConfirmed(false);
+    setConfirmedText("");
     setProblem("");
   };
   const chooseWhat = (value: What) => {
@@ -106,6 +109,7 @@ export function RefundDialog({
       : how === "AUTO"
         ? `Tôi hiểu yêu cầu chuyển ${formatCurrency(invoice.finalAmount)} gửi tới VNPay không hoàn tác được.`
         : `Đã trả ${formatCurrency(amount)} cho người khám.`;
+  const confirmed = confirmedText === confirmText;
   const submitLabel =
     how === "NET"
       ? collect > 0
@@ -167,7 +171,7 @@ export function RefundDialog({
       footer={
         <>
           <DsButton onClick={onClose}>Đóng</DsButton>
-          <DsButton variant={how === "AUTO" ? "danger" : "primary"} loading={busy} disabled={query.isLoading || locked} onClick={() => void submit()}>
+          <DsButton variant={how === "AUTO" ? "danger" : "primary"} loading={busy} disabled={query.isLoading || locked || invoice.status !== "PAID"} onClick={() => void submit()}>
             {submitLabel}
           </DsButton>
         </>
@@ -235,7 +239,7 @@ export function RefundDialog({
 
               <h4 style={heading}>3. Xác nhận</h4>
               <label style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
-                <input type="checkbox" checked={confirmed} onChange={(event) => { setConfirmed(event.target.checked); setProblem(""); }} style={{ marginTop: 3 }} />
+                <input type="checkbox" checked={confirmed} onChange={(event) => { setConfirmedText(event.target.checked ? confirmText : ""); setProblem(""); }} style={{ marginTop: 3 }} />
                 <span>{confirmText}</span>
               </label>
               {how !== "AUTO" ? <small style={{ color: "var(--ds-muted)" }}>Hệ thống chỉ ghi sổ, không tự chuyển tiền.</small> : null}

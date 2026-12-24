@@ -3,11 +3,9 @@ import 'dart:async';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/config/client_platform.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
-import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_data_refresh.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
-import 'package:hospital_booking_mobile/features/doctor/application/doctor_notifications_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_providers.dart';
-import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_push_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_notification.dart';
 import 'package:hospital_booking_mobile/features/notifications/data/push_messaging_gateway.dart';
@@ -226,13 +224,8 @@ class DoctorPushController extends Notifier<DoctorPushState> {
     }
   }
 
-  /// Push đến lúc app đang mở: làm mới huy hiệu, hộp thư, lịch hẹn và màn Hôm nay để mọi nơi cùng đúng.
-  void _refreshData() {
-    ref.invalidate(doctorUnreadCountProvider);
-    ref.invalidate(doctorWorkspaceProvider);
-    unawaited(ref.read(doctorAppointmentsControllerProvider.notifier).load());
-    unawaited(ref.read(doctorNotificationsControllerProvider.notifier).load());
-  }
+  /// Push đến lúc app đang mở: làm mới để mọi nơi cùng đúng.
+  void _refreshData() => unawaited(ref.read(doctorDataRefreshProvider).all());
 
   void _open(PushMessage message) {
     _refreshData();

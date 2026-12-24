@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildPatientInfoForm, buildPatientInfoPayload, canEditPatientInfoStatus, toDateInputValue } from "../../app/dashboard/appointments/appointment-model";
-import { buildLabPayload, buildRecordPayload, rebaseRecordForm } from "../../app/dashboard/medical-records/record-model";
+import { buildLabPayload, buildRecordChanges, buildRecordPayload, rebaseRecordForm } from "../../app/dashboard/medical-records/record-model";
 import { buildItemPayload, getIncludedItemsTotal } from "../../app/dashboard/packages/package-model";
 import type { Appointment, PackageItem } from "../types";
 
@@ -40,6 +40,9 @@ describe("lịch hẹn: thông tin người khám", () => {
 
 describe("hồ sơ khám: dữ liệu gửi đi", () => {
   it("chuỗi trống hoặc chỉ khoảng trắng thành null, còn lại được cắt khoảng trắng", () => {
+    const saved = { symptoms: "ho", diagnosis: "", treatment: "", doctorNotes: "", resultPdfUrl: "" };
+    assert.deepEqual(buildRecordChanges({ ...saved, symptoms: "ho ", diagnosis: "viêm" }, saved), { diagnosis: "viêm" });
+    assert.deepEqual(buildRecordChanges({ ...saved, symptoms: "" }, saved), { symptoms: null });
     const record = buildRecordPayload({ symptoms: "  ho  ", diagnosis: "   ", treatment: "", doctorNotes: "ghi chú", resultPdfUrl: "" });
     assert.deepEqual(record, { symptoms: "ho", diagnosis: null, treatment: null, doctorNotes: "ghi chú", resultPdfUrl: null });
     const lab = buildLabPayload({ testName: " Công thức máu ", resultValue: "7,2", unit: "", referenceRange: " ", conclusion: "", fileUrl: "" });

@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { liveQuery } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
 import type {
   Appointment,
@@ -72,9 +73,6 @@ export function useDoctorDashboardOverview(date: string, enabled: boolean) {
     queryKey: queryKeys.dashboardDoctorOverview({ date }),
     queryFn: () => fetchDoctorDashboardOverview(date),
     enabled,
-    staleTime: 15_000,
-    refetchInterval: 2 * 60_000,
-    refetchOnReconnect: true,
-    refetchOnWindowFocus: true,
+    ...liveQuery,
   });
 }

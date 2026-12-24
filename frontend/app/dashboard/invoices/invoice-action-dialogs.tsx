@@ -11,6 +11,7 @@ import {
   buildInsurancePayload,
   calculateInsuranceDiscount,
   manualPayments,
+  statusLabel,
   type InsuranceForm,
 } from "./invoice-model";
 
@@ -24,12 +25,22 @@ type ActionProps = {
   onError: (message: string) => void;
 };
 
+/** Hóa đơn đổi trạng thái ở nơi khác trong lúc hộp đang mở: nói rõ và khóa nút, không để bấm rồi mới bị từ chối. */
+function ChangedNotice({ invoice }: { invoice: Invoice }) {
+  return (
+    <DsNotice tone="warn">
+      Hóa đơn vừa chuyển sang &quot;{statusLabel[invoice.status]}&quot; ở nơi khác. Đóng hộp này để xem trạng thái mới.
+    </DsNotice>
+  );
+}
+
 const errorText = (err: unknown, fallback: string) => (err instanceof Error ? err.message : fallback);
 
 export function PayInvoiceDialog({ invoice, onClose, onDone, onError }: ActionProps) {
   const [method, setMethod] = useState<Exclude<PaymentMethod, "VNPAY">>("CASH");
   const [reference, setReference] = useState("");
   const [busy, setBusy] = useState(false);
+  const changed = invoice.status !== "UNPAID" && !busy;
 
   const submit = async () => {
     if (["CARD", "BANK_TRANSFER"].includes(method) && reference.trim().length < 3) {
@@ -63,12 +74,13 @@ export function PayInvoiceDialog({ invoice, onClose, onDone, onError }: ActionPr
       footer={
         <>
           <DsButton onClick={onClose}>Đóng</DsButton>
-          <DsButton variant="primary" loading={busy} onClick={() => void submit()}>
+          <DsButton variant="primary" loading={busy} disabled={changed} onClick={() => void submit()}>
             Xác nhận đã thu
           </DsButton>
         </>
       }
     >
+      {changed ? <ChangedNotice invoice={invoice} /> : null}
       {invoice.paymentTransactions.some((transaction) => transaction.status === "PENDING") ? (
         <DsNotice tone="warn">
           Có giao dịch trực tuyến đang chờ hoặc chưa đồng bộ hết hạn. Máy chủ sẽ kiểm tra lại và chặn thu tại quầy nếu giao dịch còn hiệu lực để tránh thu hai lần.
@@ -95,6 +107,7 @@ export function PayInvoiceDialog({ invoice, onClose, onDone, onError }: ActionPr
 
 export function CancelInvoiceDialog({ invoice, onClose, onDone, onError }: ActionProps) {
   const [busy, setBusy] = useState(false);
+  const changed = invoice.status !== "UNPAID" && !busy;
 
   const submit = async () => {
     setBusy(true);
@@ -121,12 +134,14 @@ export function CancelInvoiceDialog({ invoice, onClose, onDone, onError }: Actio
       footer={
         <>
           <DsButton onClick={onClose}>Giữ hóa đơn</DsButton>
-          <DsButton variant="danger" loading={busy} onClick={() => void submit()}>
+          <DsButton variant="danger" loading={busy} disabled={changed} onClick={() => void submit()}>
             Xác nhận hủy
           </DsButton>
         </>
       }
-    />
+    >
+      {changed ? <ChangedNotice invoice={invoice} /> : null}
+    </DsDialog>
   );
 }
 
@@ -134,6 +149,7 @@ export function AdjustInvoiceDialog({ invoice, onClose, onDone, onError }: Actio
   const [form, setForm] = useState<InsuranceForm>(() => buildInsuranceForm(invoice));
   const [busy, setBusy] = useState(false);
   const discount = calculateInsuranceDiscount(form);
+  const changed = !["UNPAID", "CANCELLED"].includes(invoice.status) && !busy;
   const tooMuch = discount > invoice.totalAmount;
   const finalAmount = Math.max(invoice.totalAmount - discount, 0);
 
@@ -166,12 +182,13 @@ export function AdjustInvoiceDialog({ invoice, onClose, onDone, onError }: Actio
       footer={
         <>
           <DsButton onClick={onClose}>Đóng</DsButton>
-          <DsButton variant="primary" disabled={busy || tooMuch} onClick={() => void submit()}>
+          <DsButton variant="primary" disabled={busy || tooMuch || changed} onClick={() => void submit()}>
             Lưu điều chỉnh
           </DsButton>
         </>
       }
     >
+      {changed ? <ChangedNotice invoice={invoice} /> : null}
       <InsuranceFields idPrefix="adjust" form={form} onChange={setForm} />
       <DsKeyValue
         items={[

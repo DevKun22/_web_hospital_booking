@@ -1,7 +1,6 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { DsButton, DsField, DsInput, DsNotice, DsSelect, useToast } from "@/components/ds";
 import { MedicineLineNote } from "@/components/dashboard/medicine-line-note";
 import { apiRequest } from "@/lib/api";
@@ -33,7 +32,6 @@ export function SupplementPanel({
   canCollect: boolean;
   onChanged: () => Promise<void>;
 }) {
-  const queryClient = useQueryClient();
   const [method, setMethod] = useState<Exclude<PaymentMethod, "VNPAY">>("CASH");
   const [reference, setReference] = useState("");
   const [busyId, setBusyId] = useState("");
@@ -51,7 +49,6 @@ export function SupplementPanel({
       });
       toast.success(`Đã thu ${formatCurrency(supplement.amount)} hóa đơn bổ sung ${supplement.supplementCode}.`);
       setReference("");
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "invoices"] });
       await onChanged();
     } catch (err) {
       toast.error(err instanceof Error ? err.message : "Không thu được hóa đơn bổ sung");

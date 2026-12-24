@@ -5,7 +5,6 @@ import { useWorkCounts } from "@/lib/use-work-counts";
 import { useEffect, useMemo, useState } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { useQueryClient } from "@tanstack/react-query";
 import {
   DsButton,
   DsDataTable,
@@ -32,13 +31,14 @@ import { completeExam } from "@/lib/exam-completion-guard";
 import { examRecordHref } from "@/lib/exam-navigation";
 import { useAuth } from "@/lib/auth";
 import {
+  useDashboardAppointment,
   useDashboardAppointmentDoctors,
   useDashboardAppointments,
 } from "@/lib/dashboard-appointments-query";
 import { formatVietnamDate, formatVietnamDateTime } from "@/lib/date";
 import { can } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/format";
-import { queryKeys } from "@/lib/query-keys";
+import { useRefreshVisitData } from "@/lib/live-query";
 import type { Appointment } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { CancelAppointmentDialog } from "./cancel-appointment-dialog";
@@ -65,7 +65,6 @@ export default function AppointmentsPage() {
   const { user } = useAuth();
   const router = useRouter();
   const confirm = useConfirm();
-  const queryClient = useQueryClient();
   const [status, setStatus] = useState(ACTIVE_TAB);
   const [doctorId, setDoctorId] = useState("");
   const [date, setDate] = useState("");
@@ -113,25 +112,17 @@ export default function AppointmentsPage() {
   const loading = appointmentsQuery.isLoading;
   const appointments = appointmentsQuery.data?.items ?? [];
   const doctors = doctorsQuery.data?.items ?? [];
-  const selected = selectedSnapshot ? appointments.find((appointment) => appointment.id === selectedSnapshot.id) ?? selectedSnapshot : null;
+  const selectedQuery = useDashboardAppointment(selectedSnapshot?.id);
+  const selected = selectedQuery.data ?? selectedSnapshot;
   const canEditSelectedPatientInfo =
     canStaffActions && Boolean(selected) && !selected?.invoice && Boolean(selected && canEditPatientInfoStatus(selected.status));
   const pagination = appointmentsQuery.data?.pagination ?? { page, limit: 20, total: 0, totalPages: 1 };
-  const queryError = appointmentsQuery.error || doctorsQuery.error;
+  const queryError = appointmentsQuery.error || doctorsQuery.error || selectedQuery.error;
   const queryErrorMessage = queryError ? (queryError instanceof Error ? queryError.message : "Không tải được dữ liệu lịch hẹn") : "";
   // Kết quả thao tác hiện thành thông báo nổi ngay chỗ đang làm việc (không nằm ở đầu trang).
   useActionToast({ notice, error, clear: () => { setNotice(""); setError(""); } });
 
-  const invalidateAppointments = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments"] }),
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "doctor-time-slots"] }),
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "medical-records"] }),
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "invoices"] }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardOverview }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.publicBootstrap() }),
-    ]);
-  };
+  const invalidateAppointments = useRefreshVisitData();
 
   useEffect(() => {
     if (!notice && !error) return;

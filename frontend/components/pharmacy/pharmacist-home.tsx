@@ -7,6 +7,7 @@ import { DsButton, DsEmptyState, DsNotice, DsPageHeader, DsPanel, DsStatusPill }
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { formatVietnamDateTime } from "@/lib/date";
+import { liveQuery } from "@/lib/live-query";
 import { can } from "@/lib/permissions";
 
 // Trang chủ của dược sĩ: đơn đang chờ cấp và thuốc sắp hết, mỗi mục bấm vào là tới đúng nơi xử lý.
@@ -43,20 +44,20 @@ export function PharmacistHome() {
   const queue = useQuery({
     queryKey: ["dashboard", "pharmacy", "home-queue"],
     queryFn: () => apiRequest<Paged<QueueItem>>("/dashboard/pharmacy/prescriptions", { query: { dispenseStatus: "NOT_DISPENSED", limit: 8 } }),
-    refetchInterval: 60_000,
+    ...liveQuery,
   });
   const low = useQuery({
     queryKey: ["dashboard", "pharmacy", "home-low-stock"],
     queryFn: () => apiRequest<Paged<LowMedicine>>("/dashboard/pharmacy/medicines", { query: { isActive: "true", lowStock: "true", limit: 8 } }),
     enabled: canMedicines,
-    refetchInterval: 60_000,
+    ...liveQuery,
   });
 
   const expiry = useQuery({
     queryKey: ["dashboard", "pharmacy", "home-expiry"],
     queryFn: () => apiRequest<ExpiryAlerts>("/dashboard/pharmacy/medicines/expiry-alerts"),
     enabled: canMedicines,
-    refetchInterval: 60_000,
+    ...liveQuery,
   });
 
   const waiting = queue.data?.items ?? [];

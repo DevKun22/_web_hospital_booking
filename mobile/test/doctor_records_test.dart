@@ -147,13 +147,9 @@ class _Records extends DoctorRecordsRepository {
     String id,
     DoctorRecordContent content,
   ) async {
-    world.log.add('content:${content.diagnosis}');
-    world.fields = {
-      'symptoms': content.symptoms,
-      'diagnosis': content.diagnosis,
-      'treatment': content.treatment,
-      'doctorNotes': content.doctorNotes,
-    };
+    final changes = content.toJson();
+    world.log.add('content:${changes['diagnosis']}');
+    world.fields = {...world.fields, ...changes};
     return getById(id);
   }
 
@@ -787,6 +783,34 @@ void main() {
     expect(find.text('Mọi thay đổi đã được lưu.'), findsOneWidget);
     expect(find.text('Viêm'), findsOneWidget);
   });
+
+  testWidgets(
+    'hồ sơ tải lại lúc đang ghi: ô đang gõ giữ, ô khác nhận bản mới',
+    (tester) async {
+      _bigScreen(tester);
+      final world = _World()..appointmentStatus = 'IN_PROGRESS';
+      await tester.pumpWidget(_app(world, initial: '/doctor/records/r1/edit'));
+      await tester.pumpAndSettle();
+      await tester.enterText(find.byKey(const Key('record-diagnosis')), 'Viêm');
+
+      // Nơi khác vừa sửa triệu chứng của cùng hồ sơ.
+      world.fields = {...world.fields, 'symptoms': 'Ho và sốt'};
+      ProviderScope.containerOf(
+        tester.element(find.byKey(const Key('record-diagnosis'))),
+      ).invalidate(doctorRecordDetailProvider);
+      await tester.pump(const Duration(milliseconds: 100));
+      expect(find.text('Ho và sốt'), findsOneWidget);
+      expect(find.text('Viêm'), findsOneWidget);
+
+      // Sửa tiếp ở nơi khác ngay trước lúc tự lưu, app chưa kịp tải lại.
+      world.fields = {...world.fields, 'treatment': 'Nghỉ ngơi'};
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pumpAndSettle();
+      expect(world.fields['symptoms'], 'Ho và sốt');
+      expect(world.fields['treatment'], 'Nghỉ ngơi');
+      expect(world.fields['diagnosis'], 'Viêm');
+    },
+  );
 
   testWidgets('hồ sơ có tệp kết quả chung thì mở xem được', (tester) async {
     _bigScreen(tester);

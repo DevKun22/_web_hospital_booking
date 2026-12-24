@@ -25,7 +25,6 @@ import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { apiRequest, uploadMedicalFile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
-  fetchDashboardMedicalRecord,
   useDashboardMedicalRecord,
   useDashboardMedicalRecordDoctors,
   useDashboardMedicalRecords,
@@ -36,6 +35,7 @@ import { completeExam, recordGapsText } from "@/lib/exam-completion-guard";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 import { can } from "@/lib/permissions";
+import { useRefreshVisitData } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
 import type { MedicalRecord } from "@/lib/types";
 import { LabResultsCard } from "./lab-results-card";
@@ -50,6 +50,7 @@ import {
   toRecordForm,
   rebaseRecordForm,
   changedFieldLabels,
+  buildRecordChanges,
   buildRecordPayload,
   statusTabs,
   textFields,
@@ -142,37 +143,31 @@ export default function MedicalRecordsPage() {
     return () => window.clearTimeout(timeoutId);
   }, [error, notice]);
 
-  const invalidateMedicalRecords = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "medical-records"] }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardPrescriptions }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardAppointments() }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardOverview }),
-    ]);
-  };
+  const invalidateMedicalRecords = useRefreshVisitData();
 
-  // Bản hồ sơ đã nạp gần nhất: mốc để biết ô nào bác sĩ đã sửa mà chưa lưu.
-  const baselineRef = useRef<MedicalRecord | null>(null);
-  useEffect(() => {
-    baselineRef.current = selected;
-  }, [selected]);
+  // Hồ sơ được tải lại định kỳ và sau mỗi thao tác. Ô chưa sửa nhận nội dung mới từ máy chủ, ô đang gõ dở giữ nguyên;
+  // thiếu bước này thì bản tự lưu sẽ ghi đè nội dung mới bằng chữ cũ.
+  const [formBase, setFormBase] = useState<MedicalRecord | null>(null);
+  if (selected !== formBase) {
+    setFormBase(selected);
+    if (selected) {
+      const fresh = toRecordForm(selected);
+      setRecordForm((current) => (formBase?.id === selected.id ? rebaseRecordForm(current, toRecordForm(formBase), fresh) : fresh));
+    }
+  }
 
-  // Nạp lại hồ sơ từ máy chủ nhưng giữ phần đang gõ dở (chẩn đoán, hướng điều trị, ghi chú, tệp kết quả chưa lưu).
-  const refreshSelectedRecord = async (id: string) => {
-    const baseline = baselineRef.current && baselineRef.current.id === id ? toRecordForm(baselineRef.current) : null;
-    const refreshed = await queryClient.fetchQuery({
-      queryKey: queryKeys.dashboardMedicalRecord(id),
-      staleTime: 0,
-      queryFn: () => fetchDashboardMedicalRecord(id),
-    });
-    setSelected(refreshed);
-    setRecordForm((current) => (baseline ? rebaseRecordForm(current, baseline, toRecordForm(refreshed)) : toRecordForm(refreshed)));
-    return refreshed;
+  const refreshSelectedRecord = (id: string) => queryClient.refetchQueries({ queryKey: queryKeys.dashboardMedicalRecord(id) });
+
+  // Máy chủ vừa trả bản mới sau khi lưu: bỏ lượt tải đang bay (có thể mang nội dung cũ) rồi mới ghi vào.
+  const storeRecord = async (updated: MedicalRecord) => {
+    const queryKey = queryKeys.dashboardMedicalRecord(updated.id);
+    await queryClient.cancelQueries({ queryKey });
+    queryClient.setQueryData(queryKey, updated);
+    setSelected(updated);
   };
 
   const openDetail = (record: MedicalRecord) => {
     setSelected(record);
-    setRecordForm(toRecordForm(record));
   };
 
   const [rxPending, setRxPending] = useState(false);
@@ -200,9 +195,8 @@ export default function MedicalRecordsPage() {
     if (!selected) return false;
     setSaving(true);
     try {
-      const updated = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${selected.id}`, { method: "PATCH", body: buildRecordPayload(recordForm) });
-      queryClient.setQueryData(queryKeys.dashboardMedicalRecord(updated.id), updated);
-      setSelected(updated);
+      const updated = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${selected.id}`, { method: "PATCH", body: buildRecordChanges(recordForm, toRecordForm(selected)) });
+      await storeRecord(updated);
       setAutoFailed("");
       return true;
     } catch (err) {
@@ -246,9 +240,9 @@ export default function MedicalRecordsPage() {
     try {
       const updated = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${selected.id}`, {
         method: "PATCH",
-        body: buildRecordPayload(recordForm),
+        body: buildRecordChanges(recordForm, toRecordForm(selected)),
       });
-      setSelected(updated);
+      await storeRecord(updated);
       setRecordForm(toRecordForm(updated));
       setNotice("Đã lưu hồ sơ khám");
       await invalidateMedicalRecords();
@@ -293,7 +287,7 @@ export default function MedicalRecordsPage() {
     setNotice("");
     try {
       const updated = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${record.id}${path}`, { method: "PATCH" });
-      setSelected(updated);
+      await storeRecord(updated);
       setRecordForm(toRecordForm(updated));
       setNotice(message);
       await invalidateMedicalRecords();
@@ -338,8 +332,8 @@ export default function MedicalRecordsPage() {
     try {
       let record = selected;
       if (dirty) {
-        record = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${selected.id}`, { method: "PATCH", body: buildRecordPayload(recordForm) });
-        setSelected(record);
+        record = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${selected.id}`, { method: "PATCH", body: buildRecordChanges(recordForm, toRecordForm(selected)) });
+        await storeRecord(record);
         setRecordForm(toRecordForm(record));
       }
       if (!(await completeExam(record.appointment, confirm, record.gaps))) return;

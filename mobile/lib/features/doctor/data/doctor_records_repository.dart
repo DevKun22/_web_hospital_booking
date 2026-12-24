@@ -14,23 +14,16 @@ enum DoctorRecordView { draft, published, archived }
 
 /// Nội dung khám bác sĩ ghi vào hồ sơ. Trường rỗng được gửi là `null` để xóa nội dung cũ.
 class DoctorRecordContent {
-  const DoctorRecordContent({
-    this.symptoms,
-    this.diagnosis,
-    this.treatment,
-    this.doctorNotes,
-  });
+  const DoctorRecordContent({required this.before, required this.after});
 
-  final String? symptoms;
-  final String? diagnosis;
-  final String? treatment;
-  final String? doctorNotes;
+  /// Bản đang lưu và bản vừa ghi, theo tên ô máy chủ dùng.
+  final Map<String, String?> before;
+  final Map<String, String?> after;
 
+  /// Chỉ gửi ô đã sửa: ô không đụng tới thì không ghi đè nội dung nơi khác vừa sửa.
   Map<String, dynamic> toJson() => {
-    'symptoms': _clean(symptoms),
-    'diagnosis': _clean(diagnosis),
-    'treatment': _clean(treatment),
-    'doctorNotes': _clean(doctorNotes),
+    for (final MapEntry(:key, :value) in after.entries)
+      if (_clean(value) != _clean(before[key])) key: _clean(value),
   };
 }
 
