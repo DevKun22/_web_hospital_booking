@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import { isHeldOnlinePayment } from "../services/invoice.shared.js";
 import PaymentService from "../services/payment.service.js";
 import { AppError } from "../utils/appError.js";
 
@@ -27,14 +28,15 @@ const idempotencyKey = (req: Request) => {
   return value;
 };
 
-const toPatientPayment = <T extends Record<string, unknown>>(payment: T) => {
+const toPatientPayment = <T extends Record<string, unknown> & Parameters<typeof isHeldOnlinePayment>[0]>(payment: T) => {
   const {
     activeKey: _activeKey,
     idempotencyKey: _idempotencyKey,
     rawResponse: _rawResponse,
     ...safePayment
   } = payment;
-  return safePayment;
+  // Ngân hàng có thể đã trừ tiền và VNPAY còn kiểm tra: ứng dụng không được mời thanh toán lại.
+  return { ...safePayment, underReview: isHeldOnlinePayment(payment) };
 };
 
 export const getPatientPaymentCapabilitiesHandler = (

@@ -1,10 +1,13 @@
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/features/invoices/application/invoice_payment_controller.dart';
 import 'package:hospital_booking_mobile/features/invoices/application/patient_payment_controller.dart';
 import 'package:hospital_booking_mobile/features/invoices/data/patient_payment_repository.dart';
+import 'package:hospital_booking_mobile/features/invoices/domain/patient_invoice.dart';
 import 'package:hospital_booking_mobile/features/invoices/domain/patient_payment.dart';
+import 'package:hospital_booking_mobile/features/invoices/presentation/widgets/invoice_pay_bar.dart';
 
 class _FakeRepository implements PatientPaymentRepository {
   _FakeRepository(this.status);
@@ -41,7 +44,9 @@ class _FakeRepository implements PatientPaymentRepository {
 
   @override
   Future<PatientPaymentCapabilities> getCapabilities() async =>
-      const PatientPaymentCapabilities(providers: []);
+      const PatientPaymentCapabilities(
+        providers: [PatientPaymentProvider(code: 'VNPAY', label: 'VNPay')],
+      );
 }
 
 class _MemoryStore implements PendingPaymentStore {
@@ -102,6 +107,68 @@ void main() {
     expect(state.isPending, isTrue);
     expect(store.values['inv-2'], 'pay-1');
   });
+
+  test('máy chủ báo đang kiểm tra thì thắng mọi trạng thái khác', () {
+    PatientPaymentStatus read(String status, {bool? underReview}) =>
+        PatientPaymentTransaction.fromJson({
+          'id': 'pay-1',
+          'status': status,
+          'underReview': ?underReview,
+        }).status;
+
+    expect(read('EXPIRED', underReview: true), PatientPaymentStatus.review);
+    expect(read('EXPIRED', underReview: false), PatientPaymentStatus.expired);
+    expect(read('PENDING'), PatientPaymentStatus.pending);
+  });
+
+  testWidgets(
+    'giao dịch đang kiểm tra: nói rõ như web, không mời trả lại, chữ lớn không vỡ',
+    (tester) async {
+      final repo = _FakeRepository(PatientPaymentStatus.review);
+      final store = _MemoryStore()..values['inv-9'] = 'pay-1';
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            patientPaymentRepositoryProvider.overrideWithValue(repo),
+            pendingPaymentStoreProvider.overrideWithValue(store),
+          ],
+          child: MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 800),
+                textScaler: TextScaler.linear(2),
+              ),
+              child: Scaffold(
+                body: const SizedBox.shrink(),
+                bottomNavigationBar: InvoicePayBar(
+                  invoice: PatientInvoice.fromJson(const {
+                    'id': 'inv-9',
+                    'status': 'UNPAID',
+                    'finalAmount': 250000,
+                  }),
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      expect(find.text('Giao dịch đang được kiểm tra'), findsOneWidget);
+      expect(find.textContaining('khoan thanh toán lại'), findsOneWidget);
+      expect(find.textContaining('TX1'), findsOneWidget);
+      expect(find.textContaining('Thanh toán lại'), findsNothing);
+      expect(find.text('Mở lại trang thanh toán'), findsNothing);
+      expect(store.values['inv-9'], 'pay-1');
+
+      // Cổng kết luận thất bại thì mới cho trả lại.
+      repo.status = PatientPaymentStatus.failed;
+      await tester.tap(find.text('Kiểm tra lại'));
+      await tester.pumpAndSettle();
+      expect(find.textContaining('Thanh toán lại'), findsOneWidget);
+      expect(tester.takeException(), isNull);
+    },
+  );
 
   test('giao dịch thất bại được quên để người dùng thanh toán lại', () async {
     final repo = _FakeRepository(PatientPaymentStatus.failed);
