@@ -51,14 +51,14 @@ export const capabilitiesOutput = (draft: ChatBookingDraft, signedIn = false): A
 });
 
 /** Nút mở một màn. Màn cá nhân mà chưa đăng nhập thì là nút đăng nhập, xong quay lại đúng màn đó. */
-export const screenAction = (key: SubjectKey, signedIn: boolean): SuggestedAction | null => {
+export const screenAction = (key: SubjectKey, signedIn: boolean, tab?: string): SuggestedAction | null => {
   const { title, screen, signIn } = subjectOf(key);
   if (key === "LOGIN") return signedIn ? null : loginAction();
   if (!screen) return null;
   if (signIn && !signedIn) return { type: "LOGIN_REQUIRED", label: `Đăng nhập để xem ${title.toLowerCase()}`, payload: { next: screen.web } };
   if (key === "BOOKING") return { type: "START_BOOKING", label: title, payload: {} };
   if (key === "SUPPORT") return { type: "CONTACT_STAFF", label: "Liên hệ hỗ trợ", payload: {} };
-  return { type: "OPEN_LIST", label: `Mở ${title.toLowerCase()}`, payload: { ...screen } };
+  return { type: "OPEN_LIST", label: `Mở ${title.toLowerCase()}`, payload: { ...screen, ...(tab ? { tab } : {}) } };
 };
 
 const MAX_SCREENS = 3;

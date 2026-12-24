@@ -415,14 +415,17 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
             ),
             Positioned(
               left: AppSpacing.md,
-              right: AppSpacing.md,
+              right: 0,
               bottom: AppSpacing.sm,
               child: Align(
                 alignment: Alignment.bottomRight,
                 child: ValueListenableBuilder<double>(
                   valueListenable: _offset,
-                  builder: (context, offset, _) =>
-                      KunFloatingButton(quiet: offset > 40, onTap: openAsk),
+                  builder: (context, offset, _) => KunFloatingButton(
+                    docked: true,
+                    quiet: offset > 40,
+                    onTap: openAsk,
+                  ),
                 ),
               ),
             ),

@@ -25,6 +25,8 @@ export type Understanding = {
   general: boolean;
   /** Hỏi số lượng ("có mấy bác sĩ"). */
   count: boolean;
+  /** Chỉ hỏi mục gần nhất. "3 hóa đơn gần nhất" thì không: người dùng muốn nhiều hơn một. */
+  latest: boolean;
   /** Từ không có trong từ điển. */
   unknown: string[];
   /** Có cụm được hiểu nhờ nghe gần giống. */
@@ -87,6 +89,8 @@ const hasNegation = (words: string[]) => words.some((word, index) => word === "k
 /** "Đừng hủy", "không muốn đổi": lời phủ định đứng ngay trước việc, chỉ cách các từ như "muốn", "cần". */
 const NEGATIVE_WORDS = new Set(["khong", "dung", "khoi", "chua"]);
 const WISH_WORDS = new Set(["muon", "can", "dinh", "phai", "co", "tu", "bao", "gio", "ai"]);
+/** Số viết bằng chữ đã bỏ dấu; "ba", "nam" trùng từ khác nên không tính. */
+const NUMBER_WORDS = new Set(["hai", "bon", "sau", "bay", "muoi"]);
 const isRefused = (words: string[], index: number) => {
   let before = index - 1;
   while (before >= 0 && WISH_WORDS.has(words[before])) before -= 1;
@@ -158,6 +162,7 @@ export const understand = (message: string): Understanding => {
     reference: has("reference"),
     general: has("general"),
     count: has("count"),
+    latest: has("latest") && !words.some((word) => /^\d+$/.test(word) || NUMBER_WORDS.has(word)),
     unknown: unknown.map((index) => words[index]).filter((word) => word !== "khong" || negated),
     guessed,
   };
@@ -219,7 +224,7 @@ export const decide = (u: Understanding): Decision | null => {
   if (account.length && !u.subjects.includes("BOOKING")) {
     const sure = plain && !u.acts.length && account.length === u.subjects.length;
     if (!sure && !u.aboutMe && !u.statuses.length) return null;
-    const plainAppointments = account.length === 1 && account[0] === "APPOINTMENT" && !u.statuses.length && !u.period && !u.relative;
+    const plainAppointments = account.length === 1 && account[0] === "APPOINTMENT" && !u.statuses.length && !u.period && !u.relative && !u.latest;
     return { operation: plainAppointments ? "LOOKUP_APPOINTMENT" : "LOOKUP_ACCOUNT", subjects: account, sure };
   }
 

@@ -52,25 +52,57 @@ class MainBottomNavigationBar extends StatelessWidget {
       top: false,
       child: SizedBox(
         height: 64,
-        child: Row(
-          children: List.generate(
-            _destinations.length,
-            (index) => Expanded(
-              child: MainNavigationItem(
-                key: ValueKey('main-navigation-item-$index'),
-                destination: _destinations[index],
-                selected: currentIndex == index,
-                onTap: () => onDestinationSelected(index),
+        child: Stack(
+          children: [
+            Row(
+              children: List.generate(
+                _destinations.length,
+                (index) => Expanded(
+                  child: MainNavigationItem(
+                    key: ValueKey('main-navigation-item-$index'),
+                    destination: _destinations[index],
+                    selected: currentIndex == index,
+                    onTap: () => onDestinationSelected(index),
+                  ),
+                ),
               ),
             ),
-          ),
+            // Vạch ngang sát mép trên, trượt sang mục đang chọn.
+            IgnorePointer(
+              child: AnimatedAlign(
+                duration: AppMotion.responsive(context, AppMotion.standard),
+                curve: AppMotion.emphasized,
+                alignment: Alignment(
+                  -1 + 2 * currentIndex / (_destinations.length - 1),
+                  -1,
+                ),
+                child: FractionallySizedBox(
+                  widthFactor: 1 / _destinations.length,
+                  child: Align(
+                    heightFactor: 1,
+                    child: Container(
+                      key: const Key('main-navigation-indicator'),
+                      width: 36,
+                      height: 3,
+                      decoration: BoxDecoration(
+                        color: context.colors.primary,
+                        borderRadius: const BorderRadius.vertical(
+                          bottom: Radius.circular(3),
+                        ),
+                      ),
+                    ),
+                  ),
+                ),
+              ),
+            ),
+          ],
         ),
       ),
     ),
   );
 }
 
-/// Một mục của thanh dưới. Chọn hay nhấn chỉ đổi icon và chữ, không có nền phủ phía sau; riêng "Đặt lịch" là nút tròn
+/// Một mục của thanh dưới. Chọn hay nhấn chỉ đổi icon, chữ và vạch ở mép trên thanh, không có nền phủ phía sau; riêng "Đặt lịch" là nút tròn
 /// đặc nằm gọn trong thanh.
 class MainNavigationItem extends StatelessWidget {
   const MainNavigationItem({

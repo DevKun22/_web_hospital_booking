@@ -126,9 +126,10 @@ ChatbotAction? _listAction(ChatbotResultGroup group) {
   final departments = group.items.map((item) => item.departmentId).toSet();
   return ChatbotAction(
     type: 'OPEN_LIST',
-    label: 'Xem tất cả ${group.total} $noun',
+    label: group.viewAllLabel ?? 'Xem tất cả ${group.total} $noun',
     payload: {
       'kind': kind,
+      'tab': ?group.viewAllTab,
       if (kind == 'doctor' && departments.length == 1)
         'departmentId': departments.first,
     },

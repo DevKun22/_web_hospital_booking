@@ -165,7 +165,7 @@ export const buildDoctorResults = (
   return [
     {
       type: "doctors",
-      title: "Bác sĩ phù hợp",
+      title: "Danh sách bác sĩ",
       description: "Chọn bác sĩ để xem lịch trống và tiếp tục đặt khám.",
       items: doctors.map((doctor) => ({
         type: "doctor" as const,

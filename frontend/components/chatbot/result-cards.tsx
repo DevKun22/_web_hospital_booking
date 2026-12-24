@@ -8,7 +8,7 @@ import {
 import Link from "next/link";
 import { CatalogCard, type CatalogItem } from "@/components/chatbot/catalog-card";
 import { RECORD_PAGES, RecordCard, type RecordItem } from "@/components/chatbot/record-card";
-import { buildBrowseBookingHref, formatChatbotDate } from "@/lib/chatbot-ui";
+import { buildBrowseBookingHref, formatChatbotDate, withTab } from "@/lib/chatbot-ui";
 import type {
   ChatBookingDraft,
   ChatbotResultGroup,
@@ -35,7 +35,7 @@ const listPageOf = (group: ChatbotResultGroup) => {
   if (group.type === "doctors") return { href: "/bac-si", noun: "bác sĩ" };
   if (group.type === "articles") return { href: "/kien-thuc", noun: "bài viết" };
   const first = group.items[0];
-  return first?.type === "record" ? { href: RECORD_PAGES[first.kind].list, noun: "mục" } : null;
+  return first?.type === "record" ? { href: withTab(RECORD_PAGES[first.kind].list, group.viewAll?.tab), noun: "mục" } : null;
 };
 
 /** Thẻ lịch hẹn của chính người dùng: chỉ để nhận ra lịch; hủy hay xem chi tiết đi qua nút gợi ý và trang lịch hẹn. */
@@ -271,7 +271,7 @@ export function ChatbotResultCards({
 
             {listPage ? (
               <Link href={listPage.href} className="inline-flex min-h-11 items-center text-xs font-semibold text-[var(--primary)] underline underline-offset-4">
-                Xem tất cả {group.total} {listPage.noun}
+                {group.viewAll?.label ?? `Xem tất cả ${group.total} ${listPage.noun}`}
               </Link>
             ) : null}
           </section>

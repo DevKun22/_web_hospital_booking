@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { shouldRetryQuery } from "@/lib/query-retry";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { PersonFilter, usePersonFilter } from "@/components/patient/person-filter";
 import { PersonName } from "@/components/patient/person-tag";
 import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading, PatientRefreshButton } from "@/components/patient/patient-page-ui";
@@ -10,6 +10,7 @@ import { usePatientInvoices } from "@/features/portal/hooks";
 import { formatMoney, formatShortDate } from "@/lib/format";
 import type { PatientInvoice } from "@/lib/patient-portal-types";
 import { invoiceStatusDisplay } from "@/lib/patient-status";
+import { useTabParam } from "@/lib/use-tab-param";
 
 type Tab = "pending" | "paid" | "other";
 
@@ -18,6 +19,7 @@ const TABS: { key: Tab; label: string; empty: string }[] = [
   { key: "paid", label: "Đã thanh toán", empty: "Chưa có hóa đơn đã thanh toán" },
   { key: "other", label: "Hủy / hoàn", empty: "Không có hóa đơn đã hủy hoặc hoàn tiền" },
 ];
+const TAB_KEYS = TABS.map((item) => item.key);
 
 const dueOf = (invoice: PatientInvoice) => (invoice.status === "UNPAID" ? invoice.finalAmount : invoice.supplementDue || 0);
 const tabOf = (invoice: PatientInvoice): Tab => (invoice.status === "UNPAID" || dueOf(invoice) > 0 ? "pending" : invoice.status === "PAID" ? "paid" : "other");
@@ -26,7 +28,7 @@ const personKey = (invoice: PatientInvoice) => invoice.appointment.dependentProf
 const personName = (invoice: PatientInvoice) => invoice.appointment.patientName || "";
 
 export default function PatientInvoicesPage() {
-  const [tab, setTab] = useState<Tab>("pending");
+  const [tab, setTab] = useTabParam(TAB_KEYS, "pending");
   const query = usePatientInvoices();
   const refreshFailed = query.isError && query.data !== undefined && shouldRetryQuery(0, query.error);
   const invoices = useMemo(() => query.data ?? [], [query.data]);

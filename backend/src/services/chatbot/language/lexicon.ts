@@ -6,12 +6,13 @@ import { foldVietnamese } from "../rules/text-normalizer.js";
 // Thêm mục, trạng thái hay cách gọi mới: chỉ sửa tệp này. Viết có dấu, bộ hiểu câu tự bỏ dấu.
 
 /** Màn hình của một mục. `kind` cho app bản cũ; `web`, `app` là đường dẫn nội bộ. */
-export type Screen = { kind: string; web: string; app: string };
+export type Screen = { kind: string; web: string; app: string; tab?: string };
 
 /** Màu của thẻ trên web và app: việc cần làm, sắp tới, đã xong hoặc được nhận tiền, đã hủy. */
 export type StatusTone = "TODO" | "UPCOMING" | "DONE" | "CANCELLED";
 
-type StatusDef = { label: string; tone?: StatusTone; phrases: readonly string[] };
+/** `attention`: việc còn chờ người khám, đứng trước và có viền màu. `tab`: phần của màn danh sách chứa trạng thái này (web và app dùng chung khóa). */
+type StatusDef = { label: string; tone?: StatusTone; attention?: true; tab?: string; phrases: readonly string[] };
 
 export type SubjectDef = {
   title: string;
@@ -20,13 +21,15 @@ export type SubjectDef = {
   description: string;
   phrases: readonly string[];
   statuses?: Readonly<Record<string, StatusDef>>;
+  /** Tên nhóm các mục không còn chờ gì, khi "Đã xong" không đúng nghĩa. */
+  restTitle?: string;
   /** Gọi thẳng tên mục thì làm việc này. */
   operation?: ChatOperation;
   screen?: Screen;
   signIn?: boolean;
 };
 
-const CANCELLED: StatusDef = { label: "Đã hủy", tone: "CANCELLED", phrases: ["đã hủy", "bị hủy"] };
+const CANCELLED: StatusDef = { label: "Đã hủy", tone: "CANCELLED", tab: "cancelled", phrases: ["đã hủy", "bị hủy"] };
 /** "Lịch đã qua" là mọi lịch không còn chờ khám, cùng nghĩa với tab "Đã qua" trên web và app. */
 const PAST = ["đã qua", "đã qua ngày"];
 
@@ -37,14 +40,15 @@ export const SUBJECTS = {
     description: "lịch khám đã đặt của chính người hỏi: sắp tới, đã khám, đã hủy",
     phrases: ["lịch hẹn", "lịch khám", "cuộc hẹn", "lịch đã đặt"],
     statuses: {
-      UPCOMING: { label: "Sắp tới", tone: "UPCOMING", phrases: ["sắp tới", "sắp đến", "chưa khám", "chờ khám"] },
-      OVERDUE: { label: "Chưa ghi nhận đến khám", phrases: [...PAST, "quá hạn", "quá giờ", "lỡ hẹn"] },
-      UNCLOSED: { label: "Đã đến, chưa ghi nhận khám xong", phrases: PAST },
-      NO_SHOW: { label: "Không đến khám", phrases: [...PAST, "lỡ hẹn", "vắng mặt"] },
-      DONE: { label: "Đã khám xong", tone: "DONE", phrases: [...PAST, "đã khám", "hoàn thành", "đã hoàn thành", "khám xong"] },
-      MOVED: { label: "Đã đổi lịch", phrases: ["đã dời", "đã đổi"] },
+      UPCOMING: { label: "Sắp tới", tone: "UPCOMING", attention: true, tab: "upcoming", phrases: ["sắp tới", "sắp đến", "chưa khám", "chờ khám"] },
+      OVERDUE: { label: "Chưa ghi nhận đến khám", tab: "history", phrases: [...PAST, "quá hạn", "quá giờ", "lỡ hẹn"] },
+      UNCLOSED: { label: "Đã đến, chưa ghi nhận khám xong", tab: "history", phrases: PAST },
+      NO_SHOW: { label: "Không đến khám", tab: "history", phrases: [...PAST, "lỡ hẹn", "vắng mặt"] },
+      DONE: { label: "Đã khám xong", tab: "history", phrases: [...PAST, "đã khám", "hoàn thành", "đã hoàn thành", "khám xong"] },
+      MOVED: { label: "Đã đổi lịch", tab: "cancelled", phrases: ["đã dời", "đã đổi"] },
       CANCELLED,
     },
+    restTitle: "Đã qua",
     screen: { kind: "appointment", web: "/tai-khoan/lich-hen", app: "/appointments" },
     signIn: true,
   },
@@ -57,12 +61,14 @@ export const SUBJECTS = {
       UNPAID: {
         label: "Chờ trả",
         tone: "TODO",
+        attention: true,
+        tab: "pending",
         phrases: ["chưa trả", "chưa thanh toán", "chưa đóng", "chờ trả", "chờ thanh toán", "còn nợ", "phải trả", "thanh toán chưa"],
       },
-      PAID: { label: "Đã thanh toán", tone: "DONE", phrases: ["đã trả", "đã thanh toán", "đã đóng", "trả rồi", "đóng rồi", "đóng tiền rồi", "thanh toán rồi"] },
-      REFUND_PENDING: { label: "Chờ hoàn", tone: "DONE", phrases: ["chờ hoàn", "chờ hoàn tiền", "được hoàn", "được hoàn tiền", "hoàn tiền", "hoàn lại", "tiền hoàn"] },
-      REFUNDED: { label: "Đã hoàn", tone: "DONE", phrases: ["đã hoàn", "đã hoàn tiền"] },
-      CANCELLED,
+      PAID: { label: "Đã thanh toán", tab: "paid", phrases: ["đã trả", "đã thanh toán", "đã đóng", "trả rồi", "đóng rồi", "đóng tiền rồi", "thanh toán rồi"] },
+      REFUND_PENDING: { label: "Chờ hoàn", tone: "DONE", attention: true, tab: "paid", phrases: ["chờ hoàn", "chờ hoàn tiền", "được hoàn", "được hoàn tiền", "hoàn tiền", "hoàn lại", "tiền hoàn"] },
+      REFUNDED: { label: "Đã hoàn", tab: "other", phrases: ["đã hoàn", "đã hoàn tiền"] },
+      CANCELLED: { ...CANCELLED, tab: "other" },
     },
     screen: { kind: "invoice", web: "/tai-khoan/hoa-don", app: "/invoices" },
     signIn: true,
@@ -73,10 +79,10 @@ export const SUBJECTS = {
     description: "đơn thuốc bác sĩ đã kê cho chính người hỏi, đã cấp hay chưa (không phải xin tư vấn uống thuốc gì)",
     phrases: ["đơn thuốc", "toa thuốc", "thuốc bác sĩ kê", "thuốc bác sĩ cho"],
     statuses: {
-      WAITING: { label: "Chờ cấp", tone: "TODO", phrases: ["chưa cấp", "chưa lấy", "chưa nhận", "chờ cấp", "chờ lấy", "chờ nhận"] },
-      DISPENSED: { label: "Đã cấp", tone: "DONE", phrases: ["đã cấp", "đã lấy", "đã nhận", "cấp rồi", "lấy rồi", "nhận rồi"] },
+      WAITING: { label: "Chờ cấp", tone: "TODO", attention: true, phrases: ["chưa cấp", "chưa lấy", "chưa nhận", "chờ cấp", "chờ lấy", "chờ nhận"] },
+      DISPENSED: { label: "Đã cấp", phrases: ["đã cấp", "đã lấy", "đã nhận", "cấp rồi", "lấy rồi", "nhận rồi"] },
     },
-    screen: { kind: "prescription", web: "/tai-khoan/ho-so-suc-khoe", app: "/prescriptions" },
+    screen: { kind: "prescription", web: "/tai-khoan/ho-so-suc-khoe", app: "/prescriptions", tab: "prescriptions" },
     signIn: true,
   },
   MEDICAL_RECORD: {
@@ -92,7 +98,7 @@ export const SUBJECTS = {
     group: "ACCOUNT",
     description: "thông báo gửi cho tài khoản, có gì mới",
     phrases: ["thông báo"],
-    statuses: { UNREAD: { label: "Chưa đọc", tone: "UPCOMING", phrases: ["chưa đọc", "chưa xem"] } },
+    statuses: { UNREAD: { label: "Chưa đọc", tone: "UPCOMING", attention: true, phrases: ["chưa đọc", "chưa xem"] } },
     screen: { kind: "notification", web: "/tai-khoan/thong-bao", app: "/notifications" },
     signIn: true,
   },
@@ -242,6 +248,9 @@ const ME = ["tôi", "mình", "em", "của tôi", "của mình", "của em"];
 const BOT = ["kun", "bạn", "chatbot", "trợ lý", "bot"];
 const REFERENCE = ["khoa này", "khoa đó", "khoa ấy", "này", "đó", "kia", "ấy", "vừa rồi", "trên"];
 
+/** Chỉ hỏi một mục: lần gần đây nhất, hoặc lịch sắp tới gần nhất. */
+const LATEST = ["gần nhất", "mới nhất", "gần đây nhất", "vừa xong", "lần cuối"];
+
 /** Hỏi số lượng. "Bao nhiêu" đứng một mình thường là hỏi giá nên phải đi liền thứ cần đếm. */
 const COUNT = ["bao nhiêu người", "mấy người", "bao nhiêu cái", "mấy cái", "số lượng", "tổng số"];
 const COUNT_WORDS = ["bao nhiêu", "mấy", "số lượng", "tổng số", "số", "có đông", "có nhiều"];
@@ -258,7 +267,7 @@ const COUNT_NOUNS: { key: SubjectKey; nouns: string[] }[] = [
 /** Từ đệm: có hay không cũng không đổi ý câu. */
 const FILLERS = [
   "cho", "xem", "coi", "tra cứu", "kiểm tra", "liệt kê", "danh sách", "các", "những", "nhiều", "anh", "chị", "ơi", "của", "giúp", "giùm", "hộ", "với", "nhé", "nha", "nhỉ", "ạ", "à", "đi", "dạ",
-  "có", "nào", "gì", "đang", "muốn", "cần", "xin", "gần nhất", "mới nhất", "tất cả", "khoản", "cái", "con", "còn", "ở", "và", "admin", "ad", "đâu", "lại", "tìm", "là", "thì", "có chưa", "vậy", "thế", "để xem", "gì mới", "cho hỏi", "xin hỏi", "tổng cộng", "ở đây", "bên mình",
+  "có", "nào", "gì", "đang", "muốn", "cần", "xin", "tất cả", "khoản", "cái", "con", "còn", "ở", "và", "admin", "ad", "đâu", "lại", "tìm", "là", "thì", "có chưa", "vậy", "thế", "để xem", "gì mới", "cho hỏi", "xin hỏi", "tổng cộng", "ở đây", "bên mình",
 ];
 
 export type Tag =
@@ -267,7 +276,7 @@ export type Tag =
   | { type: "act"; key: Act }
   | { type: "talk"; key: Talk }
   | { type: "period"; key: Period }
-  | { type: "count" | "general" | "relative" | "me" | "bot" | "reference" | "filler" };
+  | { type: "count" | "general" | "relative" | "me" | "bot" | "reference" | "latest" | "filler" };
 
 /** `spoken`: cách viết có dấu, dùng khi câu có dấu để "tim" (tim mạch) không thành "tìm", "già" không thành "giá". */
 export type Phrase = { words: string[]; tags: Tag[]; spoken?: Set<string> };
@@ -308,6 +317,7 @@ const build = (): Phrase[] => {
   add(ME, { type: "me" });
   add(BOT, { type: "bot" });
   add(REFERENCE, { type: "reference" });
+  add(LATEST, { type: "latest" });
   add(FILLERS, { type: "filler" });
   return [...table.values()]
     .map((phrase) => (phrase.words.length === 1 || phrase.words.some((word) => AMBIGUOUS_UNACCENTED.has(word)) || phrase.tags.some((tag) => tag.type === "relative") ? phrase : { words: phrase.words, tags: phrase.tags }))

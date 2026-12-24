@@ -426,10 +426,16 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
-        path: '/notification-appointments',
-        builder: (_, _) => const AppRouteBackScope(
-          fallbackLocation: '/notifications',
-          child: AuthGate(title: 'lịch hẹn', child: AppointmentsScreen()),
+        // Danh sách lịch hẹn mở chồng lên màn đang xem (từ thông báo, từ Kun), khác tab Lịch hẹn ở thanh dưới.
+        path: '/appointment-list',
+        builder: (_, state) => AppRouteBackScope(
+          fallbackLocation: '/home',
+          child: AuthGate(
+            title: 'lịch hẹn',
+            child: AppointmentsScreen(
+              initialTab: state.uri.queryParameters['tab'],
+            ),
+          ),
         ),
       ),
       GoRoute(
@@ -510,8 +516,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/invoices',
-        builder: (_, _) =>
-            const AuthGate(title: 'hóa đơn', child: InvoicesScreen()),
+        builder: (_, state) => AuthGate(
+          title: 'hóa đơn',
+          child: InvoicesScreen(initialTab: state.uri.queryParameters['tab']),
+        ),
         routes: [
           GoRoute(
             path: ':invoiceId',

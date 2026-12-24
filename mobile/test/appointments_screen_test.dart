@@ -148,24 +148,53 @@ void main() {
     expect(find.byKey(const Key('appointment-next-qr')), findsOneWidget);
     expect(find.text('Bạn đã hủy'), findsNothing);
 
+    // Lịch đã hủy không lẫn trong "Đã qua" (giống web) mà nằm ở phần riêng.
     await tester.tap(find.text('Đã qua'));
     await tester.pumpAndSettle();
+    expect(find.text('Bạn đã hủy'), findsNothing);
+    expect(find.text('Chưa có lịch đã qua'), findsOneWidget);
 
+    await tester.tap(find.text('Đã hủy'));
+    await tester.pumpAndSettle();
     expect(find.text('Bạn đã hủy'), findsOneWidget);
     expect(find.text('Đã xác nhận'), findsNothing);
 
-    // Vuốt ngang về tab trước (Sắp tới) rồi sang tab sau (Tất cả).
-    await tester.fling(find.text('Bạn đã hủy'), const Offset(400, 0), 1500);
-    await tester.pumpAndSettle();
-    expect(find.text('Đã xác nhận'), findsOneWidget);
-    expect(find.text('Bạn đã hủy'), findsNothing);
-
-    await tester.fling(find.text('Đã xác nhận'), const Offset(-400, 0), 1500);
-    await tester.pumpAndSettle();
+    // Vuốt ngang sang tab sau (Tất cả).
     await tester.fling(find.text('Bạn đã hủy'), const Offset(-400, 0), 1500);
     await tester.pumpAndSettle();
     expect(find.text('Đã xác nhận'), findsOneWidget);
     expect(find.text('Bạn đã hủy'), findsOneWidget);
+  });
+
+  testWidgets('mở từ Kun với phần đã hủy thì vào thẳng phần đó', (
+    tester,
+  ) async {
+    await tester.binding.setSurfaceSize(const Size(900, 1400));
+    addTearDown(() => tester.binding.setSurfaceSize(null));
+    final router = GoRouter(
+      initialLocation: '/appointment-list?tab=cancelled',
+      routes: [
+        GoRoute(
+          path: '/appointment-list',
+          builder: (_, state) =>
+              AppointmentsScreen(initialTab: state.uri.queryParameters['tab']),
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appointmentsControllerProvider.overrideWith(
+            _LoadedAppointmentsController.new,
+          ),
+        ],
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.text('Bạn đã hủy'), findsOneWidget);
+    expect(find.text('Đã xác nhận'), findsNothing);
   });
 
   testWidgets('không vỡ bố cục ở cỡ chữ lớn trên màn hẹp', (tester) async {

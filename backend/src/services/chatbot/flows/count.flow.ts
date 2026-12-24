@@ -10,6 +10,7 @@ import { buildDepartmentResults, buildDoctorResults, buildPackageResults } from 
 
 const COUNTABLE = ["DOCTOR", "PACKAGE", "DEPARTMENT"] as const satisfies readonly (SubjectKey & CatalogSubject)[];
 type Countable = CatalogSubject;
+const SHOWN = 3;
 
 const NOUN: Record<Countable, string> = { DOCTOR: "bác sĩ", PACKAGE: "gói khám", DEPARTMENT: "chuyên khoa" };
 const NEXT: Record<Countable, string> = {
@@ -67,7 +68,8 @@ class CountFlow {
   private async count(subject: Countable, department: { id: string; name: string; slug: string | null } | null, draft: ChatBookingDraft): Promise<AIChatbotOutput> {
     const context = await ChatbotContextService.load(subject === "DOCTOR" ? "DOCTOR_LIST" : subject === "PACKAGE" ? "PACKAGE_LIST" : "DEPARTMENT_LIST", { departmentId: department?.id });
     const build = { DOCTOR: buildDoctorResults, PACKAGE: buildPackageResults, DEPARTMENT: (data: typeof context) => buildDepartmentResults(data) }[subject];
-    const results = build(context, department?.id);
+    // Câu hỏi chính là con số: thẻ chỉ để xem qua, phần còn lại ở nút "Xem tất cả".
+    const results = build(context, department?.id, SHOWN);
     const total = results[0]?.total ?? 0;
     const shown = results[0]?.items.length ?? 0;
     const place = department?.name ?? "Cơ sở khám";

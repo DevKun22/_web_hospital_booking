@@ -23,7 +23,7 @@ for (const width of [390, 1280]) {
         json: envelope({
           sessionId: "cong-session", source: "SYSTEM", state: "SHOWING_ACCOUNT", reply: "Đây là việc đang chờ Quý khách. Ngoài ra có 2 thông báo chưa đọc.",
           results: [
-            { type: "records", title: "Chờ trả (4)", total: 4, items: [
+            { type: "records", title: "Chờ trả (4)", total: 4, viewAll: { label: "Xem 4 hóa đơn thử", tab: "paid" }, items: [
               { type: "record", id: ID, kind: "invoice", title: "100.000 đ", subtitle: "INV-KUN-CONG", statusLabel: "Chờ trả", tone: "TODO" },
               { type: "record", id: "khac", kind: "invoice", title: "50.000 đ", subtitle: "INV-THU-HAI", statusLabel: "Chờ trả", tone: "TODO" },
             ] },
@@ -61,10 +61,13 @@ for (const width of [390, 1280]) {
     await dialog.getByRole("button", { name: "Xem thêm 3 việc" }).click();
     await expect(dialog.getByText("INV-THU-HAI")).toBeVisible();
 
-    // Liên kết tới đúng trang đang mở: đường dẫn không đổi nhưng khung chat vẫn phải đóng.
-    await dialog.getByRole("link", { name: /^Xem tất cả 4/ }).click();
+    // Liên kết tới chính trang đang mở: khung chat đóng và trang chuyển sang đúng phần máy chủ khai báo.
+    await dialog.getByRole("link", { name: "Xem 4 hóa đơn thử" }).click();
     await expect(dialog).toHaveCount(0);
-    await expect(page).toHaveURL(/\/tai-khoan\/hoa-don$/);
+    await expect(page).toHaveURL(/\/tai-khoan\/hoa-don\?tab=paid$/);
+    await expect(page.getByRole("tab", { name: "Đã thanh toán" })).toHaveAttribute("aria-selected", "true");
+    await page.getByRole("tab", { name: "Chờ trả" }).click();
+    await expect(page.getByRole("tab", { name: "Chờ trả" })).toHaveAttribute("aria-selected", "true");
 
     await launcher.click();
     await dialog.getByRole("link", { name: /INV-KUN-CONG/ }).click();

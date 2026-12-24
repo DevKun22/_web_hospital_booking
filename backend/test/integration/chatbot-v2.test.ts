@@ -320,6 +320,29 @@ test("tra cứu tài khoản: khách phải đăng nhập; chỉ thấy hóa đ�
   assert.doesNotMatch(JSON.stringify(other.body.data), /INV-KUN-21|380\.000/);
 });
 
+test("lịch đã hủy: nút mở đúng phần đã hủy; gần nhất tính theo lúc hủy và chỉ một thẻ", async () => {
+  const phone = "0911000041";
+  // Lịch khám ngày xa hơn nhưng bị hủy trước.
+  const first = await createStoredAppointment({ status: "CONFIRMED", phone, bookingCode: "BK20261223000041" });
+  await prisma.appointment.update({ where: { id: first.id }, data: { status: "CANCELLED_BY_PATIENT", appointmentDate: new Date("2026-12-20T00:00:00Z"), cancelledAt: new Date("2026-12-01T03:00:00Z") } });
+  const second = await createStoredAppointment({ status: "CONFIRMED", phone: "0911000042", bookingCode: "BK20261223000042" });
+  await prisma.appointment.update({ where: { id: second.id }, data: { patientId: first.patientId, status: "CANCELLED_BY_PATIENT", appointmentDate: new Date("2026-12-10T00:00:00Z"), cancelledAt: new Date("2026-12-05T03:00:00Z") } });
+  const authorization = await bearerFor(phone);
+
+  const all = await ask("lịch hẹn đã hủy", {}, authorization);
+  const [group] = all.body.data.results;
+  assert.equal(group.total, 2);
+  assert.deepEqual(group.viewAll, { label: "Xem 2 lịch hẹn đã hủy", tab: "cancelled" });
+  const open = all.body.data.suggestedActions.find((action: { type: string }) => action.type === "OPEN_LIST");
+  assert.equal(open.payload.tab, "cancelled");
+  // Tài khoản không có lịch sắp tới thì không gợi ý bộ lọc rỗng.
+  assert.ok(!all.body.data.suggestedActions.some((action: { label: string }) => action.label === "Sắp tới"));
+
+  const latest = await ask("lịch hẹn đã hủy gần nhất", {}, authorization);
+  assert.deepEqual(latest.body.data.results[0].items.map((item: { id: string }) => item.id), [second.id]);
+  assert.equal(latest.body.data.results[0].viewAll.tab, "cancelled");
+});
+
 test("quyền theo từng mục: khách luôn được mời đăng nhập và không nhận dữ liệu, người có tài khoản thì được trả lời", async () => {
   const authorization = await bearerFor("0911000031");
   for (const message of ["hóa đơn", "đơn thuốc", "kết quả khám", "thông báo", "việc cần làm", "lịch hẹn"]) {
