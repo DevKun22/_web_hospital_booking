@@ -205,7 +205,7 @@ export function DoctorHome() {
         </>
       }
     >
-      {selected.allergies ? <DsNotice tone="bad">Dị ứng đã khai báo: {selected.allergies}</DsNotice> : null}
+      {selected.allergyAlert ? <DsNotice tone="bad">Dị ứng đã khai báo: {selected.allergyAlert}</DsNotice> : null}
       <DsKeyValue
         items={[
           { label: "Mã lịch hẹn", value: <span className="ds-mono">{selected.bookingCode}</span> },

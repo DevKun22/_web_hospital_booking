@@ -53,6 +53,25 @@ export const allocateFefo = (
   return { allocations, fromUnbatched: remaining };
 };
 
+/**
+ * Chia lô cho nhiều dòng đơn cùng một thuốc, dòng trước lấy trước. Trả về null nếu tổng tồn còn hạn không đủ.
+ * Lúc xem trước và lúc trừ kho thật dùng chung phép chia này nên lô hiện trên màn hình đúng là lô sẽ lấy.
+ */
+export const allocateLines = (batches: BatchLike[], stockQuantity: number, quantities: number[], today: string) => {
+  const left = batches.map((batch) => ({ ...batch }));
+  if (quantities.reduce((sum, quantity) => sum + quantity, 0) > sellableQuantity(stockQuantity, left, today)) return null;
+  let unbatchedLeft = unbatchedQuantity(stockQuantity, left);
+  const plans: NonNullable<ReturnType<typeof allocateFefo>>[] = [];
+  for (const quantity of quantities) {
+    const plan = allocateFefo(left, unbatchedLeft, quantity, today);
+    if (!plan) return null;
+    unbatchedLeft -= plan.fromUnbatched;
+    for (const { batchId, quantity: taken } of plan.allocations) left.find((batch) => batch.id === batchId)!.quantity -= taken;
+    plans.push(plan);
+  }
+  return plans;
+};
+
 // Mức khả dụng của một thuốc để bác sĩ biết khi kê đơn. Cố ý không lộ số tồn, giá hay lô:
 // chỉ ba mức và việc số lượng kê có vượt khả năng cấp hay không.
 export type AvailabilityLevel = "IN_STOCK" | "LOW" | "OUT";

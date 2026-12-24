@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import PharmacyService from "../services/pharmacy.service.js";
+import PharmacyQueueService, { QUEUE_GROUPS } from "../services/pharmacyQueue.service.js";
 import PharmacyDispenseService from "../services/pharmacyDispense.service.js";
 import PharmacyImportService, { type ImportKind } from "../services/pharmacyImport.service.js";
 import { getClientIp } from "../utils/clientIp.js";
@@ -23,6 +24,7 @@ export const listMedicinesHandler = async (req: Request, res: Response) =>
     data: await PharmacyService.listMedicines({
       q: parseStringQuery(req.query.q),
       lowStock: parseBooleanQuery(req.query.lowStock),
+      expiring: parseBooleanQuery(req.query.expiring),
       isActive: parseBooleanQuery(req.query.isActive),
       page: parseNumberQuery(req.query.page),
       limit: parseNumberQuery(req.query.limit),
@@ -88,12 +90,11 @@ export const expiryAlertsHandler = async (req: Request, res: Response) =>
   res.json({ success: true, data: await PharmacyService.expiryAlerts(parseNumberQuery(req.query.days)) });
 
 export const listPrescriptionsHandler = async (req: Request, res: Response) => {
-  const status = parseStringQuery(req.query.dispenseStatus);
+  const group = parseStringQuery(req.query.group);
   res.json({
     success: true,
-    data: await PharmacyDispenseService.listPrescriptions({
-      dispenseStatus:
-        status === "DISPENSED" || status === "NOT_DISPENSED" ? status : undefined,
+    data: await PharmacyQueueService.list({
+      group: QUEUE_GROUPS.find((key) => key === group),
       q: parseStringQuery(req.query.q),
       page: parseNumberQuery(req.query.page),
       limit: parseNumberQuery(req.query.limit),
@@ -104,7 +105,7 @@ export const listPrescriptionsHandler = async (req: Request, res: Response) => {
 export const getPrescriptionHandler = async (req: Request, res: Response) =>
   res.json({
     success: true,
-    data: await PharmacyDispenseService.getPrescription(getRequiredPathParam(req.params.id)),
+    data: await PharmacyQueueService.get(getRequiredPathParam(req.params.id)),
   });
 
 export const dispensePrescriptionHandler = async (req: Request, res: Response) =>
