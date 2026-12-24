@@ -233,6 +233,13 @@
       "cases": [
         { "message": "tôi bị đau đầu chóng mặt mấy ngày nay nên khám khoa nào", "operation": "SEARCH_DEPARTMENT" },
         { "message": "có những chuyên khoa nào", "operation": "SEARCH_DEPARTMENT" },
+        { "message": "có những khoa nào", "operation": "SEARCH_DEPARTMENT" },
+        { "message": "danh sách khoa", "operation": "SEARCH_DEPARTMENT" },
+        { "message": "kể tên các khoa giúp mình", "operation": "SEARCH_DEPARTMENT" },
+        { "message": "ben minh co khoa gi", "operation": "SEARCH_DEPARTMENT" },
+        { "message": "danh sách các gói khám", "operation": "SEARCH_PACKAGE" },
+        { "message": "liệt kê các bác sĩ", "operation": "SEARCH_DOCTOR" },
+        { "message": "các khoa có làm việc chủ nhật không", "operation": "ASK_INFORMATION" },
         {
           "message": "bác sĩ nào khám tim mạch",
           "operation": "SEARCH_DOCTOR",

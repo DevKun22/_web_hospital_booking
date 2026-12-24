@@ -10,7 +10,7 @@ import { findByName } from "../../src/services/chatbot/retrieval/entity.resolver
 import { INTENT_SPECS } from "../../src/services/chatbot/intent/intent.spec.js";
 import { PERIOD_KEYS, SCREEN_KEYS, SUBJECT_KEYS, subjectOf } from "../../src/services/chatbot/language/lexicon.js";
 import { asksWhereToStart, isSymptomOnly, matchSymptoms, saidSymptoms } from "../../src/services/chatbot/language/symptoms.js";
-import { countedSubject, soundsLikeCounting } from "../../src/services/chatbot/flows/count.flow.js";
+import { countedSubject, listedSubject, soundsLikeCounting } from "../../src/services/chatbot/flows/count.flow.js";
 import { ungroundedTotal } from "../../src/services/chatbot/rag/generator.js";
 import { decide, isKeepingAppointment, understand } from "../../src/services/chatbot/language/understand.js";
 import { foldVietnamese } from "../../src/services/chatbot/rules/text-normalizer.js";
@@ -181,6 +181,14 @@ test("AI bận thì vẫn đọc được lời than; câu hỏi, lời phủ đ
   // AI vẫn chạy thì chỉ thêm triệu chứng có căn cứ trong dữ liệu của khoa.
   assert.deepEqual(hear("tôi bị đau dạ dày", false), []);
   assert.deepEqual(hear("dạo này hay chóng mặt", false), ["chóng mặt"]);
+});
+
+test("xin liệt kê danh mục: nhận ra mọi cách nói, không giành câu của luồng khác", () => {
+  const listed = (message: string) => listedSubject(understand(message));
+  for (const message of ["có những khoa nào", "co nhung khoa nao", "danh sách khoa", "kể tên các khoa", "bên mình có khoa gì", "cho tôi xem các chuyên khoa", "liệt kê các khoa giúp mình"]) assert.equal(listed(message), "DEPARTMENT", message);
+  for (const message of ["có những gói khám nào", "danh sách các gói khám", "có gói khám gì"]) assert.equal(listed(message), "PACKAGE", message);
+  for (const message of ["có những bác sĩ nào", "danh sách bác sĩ", "khoa mắt có những bác sĩ nào"]) assert.equal(listed(message), "DOCTOR", message);
+  for (const message of ["có mấy khoa", "các bác sĩ nữ", "hôm nay có những bác sĩ nào", "có những bác sĩ nào còn trống", "các khoa mở cửa lúc mấy giờ", "gói khám này gồm những gì", "đặt lịch với các bác sĩ", "khoa nào khám dạ dày"]) assert.equal(listed(message), null, message);
 });
 
 test("số lượng bác sĩ, gói khám, khoa: nhận ra câu hỏi và chặn con số AI tự đếm", () => {

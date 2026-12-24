@@ -451,3 +451,22 @@ test("lọc bác sĩ theo kinh nghiệm và giá khám từ hồ sơ, không c�
   fakeNlu("SEARCH_DOCTOR");
   assert.match((await names("bác sĩ trên 5 năm kinh nghiệm biết tiếng Pháp")).reply, /chưa lọc theo chi tiết khác/);
 });
+
+test("xin liệt kê khoa: kể đủ tên từ danh mục, không qua AI", async () => {
+  geminiAdapter.generateReply = async () => {
+    throw new Error("không được gọi AI");
+  };
+  const names = Array.from({ length: 6 }, (_, index) => `Khoa thử ${index + 1}`);
+  await prisma.department.createMany({ data: names.map((name, index) => ({ name, slug: `khoa-thu-${index + 1}`, isActive: true })) });
+  await prisma.department.create({ data: { name: "Khoa đã đóng", slug: "khoa-da-dong", isActive: false } });
+  ChatbotContextService.invalidate();
+  const open = await prisma.department.findMany({ where: { isActive: true }, select: { name: true } });
+
+  for (const message of ["có những khoa nào", "danh sách khoa"]) {
+    const { reply, results } = (await ask(message)).body.data;
+    for (const { name } of open) assert.ok(reply.includes(name), `${message}: thiếu ${name}`);
+    assert.doesNotMatch(reply, /Khoa đã đóng/);
+    assert.ok(reply.includes(`${open.length} chuyên khoa`));
+    assert.equal(results[0].total, open.length);
+  }
+});
