@@ -1,4 +1,3 @@
-import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/booking_patient_form_model.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/birth_date_picker.dart';
@@ -36,7 +35,6 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
   final _form = BookingPatientFormModel();
   bool _termsAccepted = false;
   bool _prefilled = false;
-  bool _isRevalidatingSlot = false;
   BookingPatientType _patientType = BookingPatientType.self;
   DependentProfile? _selectedDependent;
 
@@ -144,7 +142,7 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
 
     final isSubmitting =
         submission.status == BookingSubmissionStatus.submitting;
-    final isBusy = isSubmitting || _isRevalidatingSlot;
+    final isBusy = isSubmitting;
     return Scaffold(
       appBar: AppBar(title: const Text('Thông tin người khám')),
       body: SafeArea(
@@ -308,7 +306,6 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
                 onReselectSlot: _reselectSlot,
                 isBusy: isBusy,
                 isSubmitting: isSubmitting,
-                isRevalidatingSlot: _isRevalidatingSlot,
                 onSubmit: _submit,
                 skipsOtp: skipsOtp,
                 termsConsent: skipsOtp
@@ -417,31 +414,8 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
     );
     final terms = requiredTerms(ref, authenticated: !needsOtp);
     if (terms != null && !_termsAccepted) return showTermsRequired(context);
-    setState(() => _isRevalidatingSlot = true);
-    final slotValidation = await ref
-        .read(bookingFlowControllerProvider.notifier)
-        .revalidateSelectedSlot();
-    if (!mounted) return;
-    setState(() => _isRevalidatingSlot = false);
-
-    if (slotValidation == SelectedSlotValidation.failed) {
-      showAppToast(
-        context,
-        'Chưa thể kiểm tra khung giờ. Vui lòng kiểm tra mạng và thử lại.',
-        tone: AppStatusTone.danger,
-      );
-      return;
-    }
-    if (slotValidation == SelectedSlotValidation.unavailable) {
-      showAppToast(
-        context,
-        'Khung giờ vừa chọn không còn khả dụng. Vui lòng chọn giờ khác.',
-        tone: AppStatusTone.warning,
-      );
-      context.go('/booking');
-      return;
-    }
-
+    // Không tự kiểm giờ trống trước khi gửi: giờ có thể đang do chính người này giữ (lần gửi trước mất phản hồi).
+    // Máy chủ quyết định; giờ đã có người khác đặt thì khung lỗi mời chọn giờ khác.
     final selection = ref.read(bookingFlowControllerProvider).selection;
     await ref
         .read(bookingSubmissionControllerProvider.notifier)

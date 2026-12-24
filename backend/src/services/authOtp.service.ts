@@ -443,6 +443,23 @@ class AuthOtpService {
     };
   }
 
+  /**
+   * Mã này có đúng là mã đã dùng để xác nhận tại thời điểm `usedFor` không. Chỉ để trả lại kết quả cũ khi người dùng gửi lại;
+   * nhập sai vẫn tính vào giới hạn thử mã.
+   */
+  async matchesUsedOtp(targetInput: string, otp: string, purpose: OtpPurpose, usedFor: Date, ipAddress?: string) {
+    const target = normalizeEmail(targetInput);
+    await this.assertNotBlocked(target, purpose, ipAddress);
+    await this.enforceVerifyFailLimits(target, purpose, ipAddress);
+    const used = await prisma.otpCode.findMany({
+      where: { email: target, purpose, usedAt: { gte: new Date(usedFor.getTime() - 60_000), lte: usedFor } },
+      select: { code: true },
+    });
+    if (used.some((item) => isSameOtp(otp, item.code))) return true;
+    await this.recordVerifyAttempt({ target, purpose, ipAddress, success: false });
+    return false;
+  }
+
   async verifyOtp(
     targetInput: string,
     otp: string,

@@ -420,22 +420,6 @@ class BookingFlowController extends Notifier<BookingFlowState> {
     await _loadSlots(doctorId, date);
   }
 
-  Future<SelectedSlotValidation> revalidateSelectedSlot() async {
-    final selectedSlotId = state.selection.slotId;
-    final doctorId = state.selection.doctorId;
-    final date = state.selection.date;
-    if (selectedSlotId == null || doctorId == null || date == null) {
-      return SelectedSlotValidation.unavailable;
-    }
-
-    await _loadSlots(doctorId, date);
-    if (state.error != null) return SelectedSlotValidation.failed;
-    return state.selection.slotId == selectedSlotId &&
-            state.slots.any((slot) => slot.id == selectedSlotId)
-        ? SelectedSlotValidation.available
-        : SelectedSlotValidation.unavailable;
-  }
-
   Future<void> clearSelection() async {
     _slotRequestVersion += 1;
     state = BookingFlowState(

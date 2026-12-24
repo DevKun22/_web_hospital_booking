@@ -74,15 +74,16 @@ export const verifyAppointmentOtpHandler = async (
   req: Request,
   res: Response,
 ) => {
-  const appointment = await AppointmentService.verifyOtp(
+  const { appointment, repeated } = await AppointmentService.verifyOtp(
     getParam(req.params.id),
     req.body.otp,
     getIpAddress(req),
   );
 
+  // Mã gửi lại chỉ để nhận lại kết quả, không cấp thêm phiên: mỗi mã chỉ đăng nhập được một lần.
   // Chỉ cấp phiên khi client yêu cầu; lỗi cấp phiên không làm hỏng việc xác nhận lịch đã thành công.
   let session = null;
-  if (req.body.issueSession === true) {
+  if (req.body.issueSession === true && !repeated) {
     session = await PatientAuthService.issueSessionForVerifiedAppointment(
       appointment.id,
       {

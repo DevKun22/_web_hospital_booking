@@ -16,7 +16,6 @@ class BookingPatientSubmitSection extends StatelessWidget {
     required this.onReselectSlot,
     required this.isBusy,
     required this.isSubmitting,
-    required this.isRevalidatingSlot,
     required this.onSubmit,
     required this.priceLabel,
     required this.price,
@@ -33,7 +32,6 @@ class BookingPatientSubmitSection extends StatelessWidget {
   final VoidCallback onReselectSlot;
   final bool isBusy;
   final bool isSubmitting;
-  final bool isRevalidatingSlot;
   final VoidCallback onSubmit;
 
   /// Không có bước OTP: nút ghi "Đặt lịch" và ghi chú nói cơ sở khám sẽ xác nhận.
@@ -146,9 +144,7 @@ class BookingPatientSubmitSection extends StatelessWidget {
                       )
                     : const Icon(Icons.lock_clock_outlined),
                 label: Text(
-                  isRevalidatingSlot
-                      ? 'Đang kiểm tra giờ…'
-                      : isSubmitting
+                  isSubmitting
                       ? (skipsOtp ? 'Đang đặt lịch…' : 'Đang giữ lịch…')
                       : (skipsOtp ? 'Đặt lịch' : 'Giữ lịch, gửi OTP'),
                 ),
