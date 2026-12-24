@@ -85,8 +85,6 @@ const userTable = qualifiedTable("User");
 const departmentTable = qualifiedTable("Department");
 const packageTable = qualifiedTable("Package");
 const facilityTable = qualifiedTable("Facility");
-const invoiceTable = qualifiedTable("Invoice");
-const medicalRecordTable = qualifiedTable("MedicalRecord");
 const appointmentStatusType = qualifiedTable("AppointmentStatus");
 const patientInfoTable = qualifiedTable("AppointmentPatientInfo");
 
@@ -181,27 +179,14 @@ class PatientAppointmentReadRepository {
   }
 
   async findById(patientId: string, appointmentId: string) {
-    // Hóa đơn và phiếu khám cùng lần khám lấy luôn trong một câu truy vấn.
-    const rows = await prisma.$queryRaw<
-      (AppointmentReadRow & { invoiceId: string | null; invoiceStatus: string | null; recordId: string | null })[]
-    >(Prisma.sql`
-      SELECT ${appointmentProjection},
-        invoice."id" AS "invoiceId",
-        invoice."status"::text AS "invoiceStatus",
-        record."id" AS "recordId"
+    const rows = await prisma.$queryRaw<AppointmentReadRow[]>(Prisma.sql`
+      SELECT ${appointmentProjection}
       ${appointmentJoins}
-      LEFT JOIN ${invoiceTable} AS invoice ON invoice."appointmentId" = a."id" AND invoice."patientId" = a."patientId"
-      LEFT JOIN ${medicalRecordTable} AS record
-        ON record."appointmentId" = a."id" AND record."patientId" = a."patientId" AND record."status" = 'PUBLISHED'
       WHERE a."patientId" = ${patientId}
         AND a."id" = ${appointmentId}
       LIMIT 1
     `);
-
-    const row = rows[0];
-    if (!row) return null;
-    const related = { appointmentId: row.id, invoiceId: row.invoiceId, invoiceStatus: row.invoiceStatus, recordId: row.recordId };
-    return { ...mapAppointment(row), related };
+    return rows[0] ? mapAppointment(rows[0]) : null;
   }
 }
 

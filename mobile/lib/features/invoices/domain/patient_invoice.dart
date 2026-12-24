@@ -116,6 +116,7 @@ class PatientInvoiceItem {
 /// Một dòng tiền thuốc không được cấp: đang chờ hoàn (chưa có [refundedAt]) hoặc đã hoàn.
 class PatientInvoiceRefundLine {
   const PatientInvoiceRefundLine({
+    this.id = '',
     required this.description,
     required this.amount,
     this.reason,
@@ -124,12 +125,15 @@ class PatientInvoiceRefundLine {
 
   factory PatientInvoiceRefundLine.fromJson(Map<String, dynamic> json) =>
       PatientInvoiceRefundLine(
+        id: jsonText(json['id']),
         description: jsonText(json['description']),
         amount: jsonInt(json['amount']),
         reason: jsonNullableString(json['reason']),
         refundedAt: jsonDateTime(json['refundedAt']),
       );
 
+  /// Trùng mã của dòng thuốc trên hóa đơn.
+  final String id;
   final String description;
   final int amount;
   final String? reason;
@@ -317,6 +321,20 @@ class PatientInvoice {
   /// Tiền cơ sở khám đang phải hoàn lại cho người khám.
   final int refundPending;
   final List<PatientInvoiceRefundLine> refundLines;
+
+  int get refunded => refundLines
+      .where((line) => line.refundedAt != null)
+      .fold(0, (sum, line) => sum + line.amount);
+
+  /// Tổng đã trả, kể cả tiền thuốc bổ sung trả tại quầy.
+  int get paidTotal =>
+      finalAmount +
+      supplements
+          .where((item) => !item.isUnpaid)
+          .fold(0, (sum, item) => sum + item.amount);
+
+  PatientInvoiceRefundLine? refundOf(String itemId) =>
+      refundLines.where((line) => line.id == itemId).firstOrNull;
 
   /// Số tiền còn phải trả: cả hóa đơn khi chưa thanh toán, hoặc phần bổ sung.
   int get amountDue =>

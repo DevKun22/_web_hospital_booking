@@ -273,7 +273,9 @@ class PatientAppointment {
 
   String get statusLabel => status.labelAt(activeUntil, DateTime.now());
 
-  String get statusGuidance => isOverdue
+  String get statusGuidance => related?.recordId != null
+      ? 'Kết quả khám đã có trong "Hồ sơ lần khám".'
+      : isOverdue
       ? 'Lịch đã qua giờ khám. Nếu bạn đã đến khám, vui lòng liên hệ cơ sở khám để được ghi nhận.'
       : status.guidance;
 

@@ -19,14 +19,16 @@ class InvoiceHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               AppStatusBadge(
                 label: invoice.status.label,
                 tone: invoice.status.tone,
                 icon: invoice.status.icon,
               ),
-              const Spacer(),
               Text(
                 invoice.invoiceCode,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
@@ -110,6 +112,8 @@ class InvoicePaymentSummary extends StatelessWidget {
                                     ).colorScheme.onSurfaceVariant,
                                   ),
                             ),
+                          if (invoice.refundOf(item.id) case final line?)
+                            InvoiceRefundState(line: line),
                         ],
                       ),
                     ),
@@ -125,20 +129,22 @@ class InvoicePaymentSummary extends StatelessWidget {
             const Divider(height: 20),
           ],
           InvoiceMoneyRow(label: 'Tổng chi phí', amount: invoice.totalAmount),
-          InvoiceMoneyRow(
-            label: 'BHYT giảm trừ',
-            amount: -invoice.bhytDiscount,
-            highlight: invoice.bhytDiscount > 0,
-          ),
+          if (invoice.bhytDiscount > 0)
+            InvoiceMoneyRow(
+              label: 'BHYT giảm trừ',
+              amount: -invoice.bhytDiscount,
+              highlight: true,
+            ),
           const Divider(height: 24),
-          Row(
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            crossAxisAlignment: WrapCrossAlignment.center,
+            spacing: AppSpacing.sm,
             children: [
-              Expanded(
-                child: Text(
-                  'Thành tiền',
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: AppFontWeight.strong,
-                  ),
+              Text(
+                'Thành tiền',
+                style: Theme.of(context).textTheme.titleMedium?.copyWith(
+                  fontWeight: AppFontWeight.strong,
                 ),
               ),
               Text(
@@ -152,14 +158,25 @@ class InvoicePaymentSummary extends StatelessWidget {
           ),
           if (invoice.paymentMethod != null) ...[
             const Divider(height: 24),
-            Text(
-              'Biên nhận thanh toán',
-              style: Theme.of(context).textTheme.titleSmall?.copyWith(
-                fontWeight: AppFontWeight.strong,
-              ),
-            ),
-            const SizedBox(height: AppSpacing.xs),
-            InvoiceTextRow(label: 'Mã biên nhận', value: invoice.invoiceCode),
+            if (invoice.status == PatientInvoiceStatus.paid) ...[
+              InvoiceMoneyRow(label: 'Đã trả', amount: invoice.paidTotal),
+              if (invoice.refunded > 0)
+                InvoiceMoneyRow(label: 'Đã hoàn', amount: -invoice.refunded),
+              if (invoice.refundPending > 0)
+                InvoiceMoneyRow(
+                  label: 'Chờ hoàn',
+                  amount: -invoice.refundPending,
+                  highlight: true,
+                ),
+              if (invoice.refunded + invoice.refundPending > 0)
+                InvoiceMoneyRow(
+                  label: 'Còn lại sau hoàn',
+                  amount:
+                      invoice.paidTotal -
+                      invoice.refunded -
+                      invoice.refundPending,
+                ),
+            ],
             InvoiceTextRow(
               label: 'Phương thức',
               value: invoice.paymentMethod!.label,
@@ -196,6 +213,7 @@ class InvoicePaymentSummary extends StatelessWidget {
 class InvoiceSupplementSection extends StatelessWidget {
   const InvoiceSupplementSection({
     super.key,
+    required this.invoice,
     required this.supplement,
     this.onDecline,
   });
@@ -203,6 +221,7 @@ class InvoiceSupplementSection extends StatelessWidget {
   /// Người khám bỏ khoản chưa thu; null khi không được bỏ.
   final VoidCallback? onDecline;
 
+  final PatientInvoice invoice;
   final PatientInvoiceSupplement supplement;
 
   @override
@@ -240,11 +259,14 @@ class InvoiceSupplementSection extends StatelessWidget {
               style: theme.textTheme.bodySmall,
             ),
             const SizedBox(height: AppSpacing.sm),
-            for (final item in supplement.items)
+            for (final item in supplement.items) ...[
               InvoiceTextRow(
                 label: '${item.description} × ${item.quantity}',
                 value: formatVnd(item.amount),
               ),
+              if (invoice.refundOf(item.id) case final line?)
+                InvoiceRefundState(line: line),
+            ],
             const Divider(height: 20),
             InvoiceTextRow(
               label: supplement.isUnpaid ? 'Cần trả tại quầy' : 'Đã thu',
@@ -272,51 +294,53 @@ class InvoiceSupplementSection extends StatelessWidget {
   }
 }
 
-/// Tiền thuốc đã thu mà không được cấp: còn chờ hoàn hay đã hoàn, và cách nhận.
-class InvoiceRefundSection extends StatelessWidget {
-  const InvoiceRefundSection({super.key, required this.invoice});
+/// Dòng thuốc không được cấp: đang chờ hoàn hay đã hoàn, ghi ngay dưới tên thuốc.
+class InvoiceRefundState extends StatelessWidget {
+  const InvoiceRefundState({super.key, required this.line});
+
+  final PatientInvoiceRefundLine line;
+
+  @override
+  Widget build(BuildContext context) => Text(
+    line.refundedAt == null
+        ? 'Chờ hoàn · ${line.reasonLabel}'
+        : 'Đã hoàn ${formatDateTimeVi(line.refundedAt!)}',
+    style: Theme.of(
+      context,
+    ).textTheme.bodySmall?.copyWith(color: context.colors.success),
+  );
+}
+
+/// Số tiền được nhận lại và cách nhận, đặt trên đầu hóa đơn.
+class InvoiceRefundNotice extends StatelessWidget {
+  const InvoiceRefundNotice({super.key, required this.invoice});
 
   final PatientInvoice invoice;
 
   @override
   Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Card(
-      margin: EdgeInsets.zero,
-      color: theme.colorScheme.primaryContainer,
-      child: Padding(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            Text(
-              'Tiền hoàn cho bạn',
-              style: theme.textTheme.titleMedium?.copyWith(
-                fontWeight: AppFontWeight.strong,
-              ),
-            ),
-            for (final line in invoice.refundLines) ...[
-              const SizedBox(height: AppSpacing.sm),
-              InvoiceTextRow(
-                label: line.description,
-                value: formatVnd(line.amount),
-              ),
-              Text(
-                line.refundedAt == null
-                    ? 'Chờ hoàn · ${line.reasonLabel}'
-                    : 'Đã hoàn ${formatDateTimeVi(line.refundedAt!)}',
-                style: theme.textTheme.bodySmall,
-              ),
-            ],
-            if (invoice.refundPending > 0) ...[
-              const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Đến quầy thu ngân và đọc mã hóa đơn để nhận lại ${formatVnd(invoice.refundPending)}.',
-                style: const TextStyle(fontWeight: AppFontWeight.strong),
-              ),
-            ],
-          ],
-        ),
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    return Container(
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: colors.success, width: 1.5),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Text(
+            'Nhận lại ${formatVnd(invoice.refundPending)}',
+            style: text.titleMedium?.copyWith(color: colors.success),
+          ),
+          const SizedBox(height: AppSpacing.xxs),
+          Text(
+            'Đến quầy thu ngân và đọc mã hóa đơn ${invoice.invoiceCode}.',
+            style: text.bodyMedium,
+          ),
+        ],
       ),
     );
   }
@@ -409,9 +433,7 @@ class InvoiceStatusGuidance extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  invoice.supplementDue > 0
-                      ? 'Hóa đơn chính đã thanh toán. Còn ${formatVnd(invoice.supplementDue)} tiền thuốc bổ sung chưa trả.'
-                      : invoice.status.guidance,
+                  invoice.status.guidance,
                   style: const TextStyle(fontWeight: AppFontWeight.strong),
                 ),
               ],

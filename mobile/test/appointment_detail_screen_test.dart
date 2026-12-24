@@ -145,6 +145,8 @@ void main() {
         350,
         scrollable: find.byType(Scrollable).first,
       );
+      await tester.ensureVisible(find.text('Yêu cầu hủy lịch'));
+      await tester.pumpAndSettle();
       await tester.tap(find.text('Yêu cầu hủy lịch'));
       await tester.pumpAndSettle();
       expect(find.text('Xác nhận hủy lịch'), findsOneWidget);
@@ -206,6 +208,8 @@ void main() {
       350,
       scrollable: find.byType(Scrollable).first,
     );
+    await tester.ensureVisible(button);
+    await tester.pumpAndSettle();
     await tester.tap(button);
     await tester.pumpAndSettle();
     expect(find.text('Chọn ngày mới'), findsOneWidget);

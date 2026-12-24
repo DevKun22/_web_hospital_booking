@@ -3,6 +3,7 @@ import { writeAppointmentLog } from "./appointmentLog.service.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
 import { desiredMedicineLine, diffMedicineLines, type BillableItem } from "../utils/medicineBilling.js";
+import { NO_BILLING } from "../utils/prescriptionState.js";
 import { CODE_PREFIX, generateDatedCode } from "../utils/datedCode.js";
 import { normalizeOptionalString } from "../utils/text.js";
 import { generateUniqueCode } from "../utils/uniqueCode.js";
@@ -438,44 +439,53 @@ class InvoiceMedicineService {
 
   /** Tiền của một đơn thuốc: đã thu, còn phải thu, chờ hoàn, đã hoàn. */
   async prescriptionBilling(prescriptionId: string) {
-    const prescription = await prisma.prescription.findUniqueOrThrow({
-      where: { id: prescriptionId },
-      select: { status: true, items: { select: { id: true, fulfillmentStatus: true } } },
-    });
-    const notDelivered = new Set(
-      prescription.items
-        .filter((item) => prescription.status === "CANCELLED" || item.fulfillmentStatus === "OUTSIDE" || item.fulfillmentStatus === "OUT_OF_STOCK")
-        .map((item) => item.id),
-    );
-    const ids = prescription.items.map((item) => item.id);
-    const [mainLines, supplementLines] = await Promise.all([
-      prisma.invoiceItem.findMany({
-        where: { prescriptionItemId: { in: ids } },
-        select: { prescriptionItemId: true, amount: true, refundedAt: true, invoice: { select: { status: true, invoiceCode: true } } },
-      }),
-      prisma.invoiceSupplementItem.findMany({
-        where: { prescriptionItemId: { in: ids } },
-        select: { prescriptionItemId: true, amount: true, refundedAt: true, supplement: { select: { status: true, supplementCode: true } } },
-      }),
-    ]);
+    return (await this.prescriptionBillings([prescriptionId])).get(prescriptionId) ?? { ...NO_BILLING };
+  }
+
+  /** Như trên cho nhiều đơn, chỉ một lượt truy vấn. */
+  async prescriptionBillings(prescriptionIds: string[]) {
+    const items = prescriptionIds.length
+      ? await prisma.prescriptionItem.findMany({
+          where: { prescriptionId: { in: prescriptionIds } },
+          select: { id: true, prescriptionId: true, fulfillmentStatus: true, prescription: { select: { status: true } } },
+        })
+      : [];
+    const results = new Map(prescriptionIds.map((id) => [id, { ...NO_BILLING, documents: [] as string[] }]));
+    const owner = new Map(items.map((item) => [item.id, item]));
+    const ids = [...owner.keys()];
+    const [mainLines, supplementLines] = ids.length
+      ? await Promise.all([
+          prisma.invoiceItem.findMany({
+            where: { prescriptionItemId: { in: ids } },
+            select: { prescriptionItemId: true, amount: true, refundedAt: true, invoice: { select: { status: true, invoiceCode: true } } },
+          }),
+          prisma.invoiceSupplementItem.findMany({
+            where: { prescriptionItemId: { in: ids } },
+            select: { prescriptionItemId: true, amount: true, refundedAt: true, supplement: { select: { status: true, supplementCode: true } } },
+          }),
+        ])
+      : [[], []];
     const lines = [
-      ...mainLines.map((line) => ({ ...line, code: line.invoice.invoiceCode, status: line.invoice.status as string })),
-      ...supplementLines.map((line) => ({ ...line, code: line.supplement.supplementCode, status: line.supplement.status as string })),
+      ...mainLines.map((line) => ({ ...line, code: line.invoice.invoiceCode, status: line.invoice.status as string, atCounter: false })),
+      // Hóa đơn bổ sung chỉ thu tại quầy.
+      ...supplementLines.map((line) => ({ ...line, code: line.supplement.supplementCode, status: line.supplement.status as string, atCounter: true })),
     ];
-    const result = { collected: 0, unpaid: 0, unpaidAtCounter: 0, refundPending: 0, refunded: 0, documents: [...new Set(lines.map((line) => line.code))] };
     for (const line of lines) {
+      const item = line.prescriptionItemId ? owner.get(line.prescriptionItemId) : undefined;
+      const result = item && results.get(item.prescriptionId);
+      if (!item || !result) continue;
+      if (!result.documents.includes(line.code)) result.documents.push(line.code);
       if (line.refundedAt || line.status === "REFUNDED") result.refunded += line.amount;
       else if (line.status === "UNPAID") {
         result.unpaid += line.amount;
-        // Hóa đơn bổ sung chỉ thu tại quầy.
-        if ("supplement" in line) result.unpaidAtCounter += line.amount;
-      }
-      else if (line.status === "PAID") {
+        if (line.atCounter) result.unpaidAtCounter += line.amount;
+      } else if (line.status === "PAID") {
         result.collected += line.amount;
-        if (line.prescriptionItemId && notDelivered.has(line.prescriptionItemId)) result.refundPending += line.amount;
+        const notDelivered = item.prescription.status === "CANCELLED" || item.fulfillmentStatus === "OUTSIDE" || item.fulfillmentStatus === "OUT_OF_STOCK";
+        if (notDelivered) result.refundPending += line.amount;
       }
     }
-    return result;
+    return results;
   }
 
   /** Các dòng tiền thuốc đang chờ hoàn của một hóa đơn đã thanh toán, kèm tổng tiền. */

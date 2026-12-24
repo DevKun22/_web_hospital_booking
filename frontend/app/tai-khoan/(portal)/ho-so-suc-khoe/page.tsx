@@ -2,13 +2,16 @@
 
 import Link from "next/link";
 import { shouldRetryQuery } from "@/lib/query-retry";
+import { useSearchParams } from "next/navigation";
 import { useMemo } from "react";
 import { Paperclip } from "lucide-react";
 import { PersonFilter, usePersonFilter } from "@/components/patient/person-filter";
 import { PersonName } from "@/components/patient/person-tag";
 import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading, PatientRefreshButton } from "@/components/patient/patient-page-ui";
+import { PrescriptionRow } from "@/components/patient/prescription-row";
 import { useHealthRecords } from "@/features/portal/hooks";
 import { formatShortDate } from "@/lib/format";
+import type { PatientPrescription } from "@/lib/patient-portal-types";
 import { useTabParam } from "@/lib/use-tab-param";
 
 type Tab = "records" | "prescriptions";
@@ -28,6 +31,16 @@ type PersonRef = { patientName?: string; dependentProfileId?: string | null };
 const personKey = (appointment?: PersonRef) => appointment?.dependentProfileId || "";
 const personName = (appointment?: PersonRef) => appointment?.patientName || "";
 
+const groupByVisit = (items: PatientPrescription[]) => {
+  const visits = new Map<string, { appointment: PatientPrescription["appointment"]; prescriptions: PatientPrescription[] }>();
+  for (const item of items) {
+    const visit = visits.get(item.appointment.id);
+    if (visit) visit.prescriptions.push(item);
+    else visits.set(item.appointment.id, { appointment: item.appointment, prescriptions: [item] });
+  }
+  return [...visits.values()];
+};
+
 export default function HealthRecordsPage() {
   const [tab, setTab] = useTabParam(TAB_KEYS, "records");
   const query = useHealthRecords();
@@ -38,7 +51,11 @@ export default function HealthRecordsPage() {
   const refs = useMemo(() => [...records.map((item) => item.appointment), ...prescriptions.map((item) => item.appointment)], [records, prescriptions]);
   const { people, active, setPerson, matches } = usePersonFilter(refs, personKey, personName);
   const visibleRecords = records.filter((item) => matches(item.appointment));
-  const visiblePrescriptions = prescriptions.filter((item) => matches(item.appointment));
+  // Mỗi lần khám một thẻ; máy chủ đã xếp lịch mới nhất trước và đơn cần làm gì đó đứng đầu trong thẻ.
+  const allVisits = groupByVisit(prescriptions.filter((item) => matches(item.appointment)));
+  const wantedVisit = useSearchParams().get("lich");
+  const onlyVisit = allVisits.find((visit) => visit.appointment.id === wantedVisit);
+  const visits = onlyVisit ? [onlyVisit] : allVisits;
 
   return (
     <div className="space-y-5">
@@ -93,28 +110,29 @@ export default function HealthRecordsPage() {
             ) : (
               <PatientEmptyState title="Chưa có kết quả khám" description="Kết quả xuất hiện sau khi bác sĩ hoàn tất và cơ sở khám công bố hồ sơ." />
             )
-          ) : visiblePrescriptions.length ? (
-            <ul className={LIST_CLASS}>
-              {visiblePrescriptions.map((prescription) => {
-                const buyOutside = prescription.items.filter((item) => item.fulfillmentStatus === "OUT_OF_STOCK" || item.fulfillmentStatus === "OUTSIDE").length;
-                const appointment = prescription.appointment;
-                return (
-                  <li key={prescription.id}>
-                    <Link href={`/tai-khoan/ho-so-suc-khoe/don-thuoc/${prescription.id}`} className={ROW_CLASS}>
-                      <span className="min-w-0 flex-1">
-                        {appointment?.patientName ? <span className="block text-sm font-semibold"><PersonName item={{ patientName: appointment.patientName, dependentProfileId: appointment.dependentProfileId }} /></span> : null}
-                        <span className="block truncate text-xs text-[var(--public-muted)]">{formatShortDate(prescription.issuedAt || prescription.createdAt)} · {doctorLabel(prescription.doctor)} · {prescription.prescriptionCode}</span>
-                        <span className="mt-0.5 block truncate text-sm text-[var(--public-text-soft)]">{prescription.items.map((item) => item.medicineName).join(", ")}</span>
-                      </span>
-                      <span className="flex shrink-0 flex-col items-end gap-1">
-                        <span className="text-xs text-[var(--public-muted)]">{prescription.items.length} thuốc</span>
-                        {buyOutside ? <span className={`${BADGE} bg-[var(--public-warning-soft)] text-[var(--public-warning)]`}>{buyOutside} cần mua ngoài</span> : null}
-                      </span>
-                    </Link>
-                  </li>
-                );
-              })}
-            </ul>
+          ) : visits.length ? (
+            <div className="space-y-4">
+              {onlyVisit ? (
+                <p className="flex flex-wrap items-center justify-between gap-2 text-sm text-[var(--public-text-soft)]">
+                  Đang xem đơn thuốc của một lần khám.
+                  <Link href="/tai-khoan/ho-so-suc-khoe?tab=prescriptions" className="inline-flex min-h-11 items-center font-semibold text-[var(--public-primary)]">Xem tất cả đơn thuốc</Link>
+                </p>
+              ) : null}
+              {visits.map(({ appointment, prescriptions: items }) => (
+                <section key={appointment.id} aria-label={`Đơn thuốc lịch khám ${formatShortDate(appointment.appointmentDate)} ${appointment.startTime}`} className="overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
+                  <header className="flex flex-wrap items-center justify-between gap-x-4 gap-y-1 border-b border-[var(--public-divider)] bg-[var(--public-surface-muted)] px-4 py-3">
+                    <div className="min-w-0">
+                      <h2 className="text-sm font-bold">Lịch khám {formatShortDate(appointment.appointmentDate)} · {appointment.startTime}</h2>
+                      <p className="text-xs text-[var(--public-muted)]"><PersonName item={{ patientName: personName(appointment), dependentProfileId: appointment.dependentProfileId }} /> · {doctorLabel(items[0].doctor)} · {items.length} đơn</p>
+                    </div>
+                    <Link href={`/tai-khoan/lich-hen/${appointment.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--public-primary)]">Xem lịch</Link>
+                  </header>
+                  <ul className="divide-y divide-[var(--public-divider)]">
+                    {items.map((item) => <li key={item.id}><PrescriptionRow prescription={item} /></li>)}
+                  </ul>
+                </section>
+              ))}
+            </div>
           ) : (
             <PatientEmptyState title="Chưa có đơn thuốc" description="Đơn thuốc xuất hiện sau khi bác sĩ phát hành chính thức." />
           )}

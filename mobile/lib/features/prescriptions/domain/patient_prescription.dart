@@ -65,9 +65,54 @@ class PrescriptionMedicine {
     return unit == null ? '$quantity' : '$quantity $unit';
   }
 
+  String get nameWithQuantity =>
+      quantityLabel == null ? medicineName : '$medicineName · $quantityLabel';
+
+  /// "Mỗi lần 1 viên, 2 lần/ngày, 2 ngày": ghép đúng chữ bác sĩ đã ghi.
   String? get usageSummary {
-    final parts = [dosage, frequency, duration].whereType<String>().toList();
-    return parts.isEmpty ? null : parts.join(' · ');
+    final parts = [
+      if (dosage != null) 'Mỗi lần $dosage',
+      ?frequency,
+      ?duration,
+    ];
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+}
+
+/// Màu của tình trạng đơn: việc cần làm, đã xong, trung tính, đã hủy.
+enum PrescriptionTone {
+  todo('TODO'),
+  done('DONE'),
+  neutral('NEUTRAL'),
+  cancelled('CANCELLED');
+
+  const PrescriptionTone(this.apiValue);
+
+  factory PrescriptionTone.fromApi(dynamic value) =>
+      PrescriptionTone.values.firstWhere(
+        (tone) => tone.apiValue == value,
+        orElse: () => PrescriptionTone.neutral,
+      );
+
+  final String apiValue;
+}
+
+/// Các đơn thuốc của một lần khám.
+class PrescriptionVisit {
+  const PrescriptionVisit(this.prescriptions);
+
+  final List<PatientPrescription> prescriptions;
+
+  PatientPrescription get first => prescriptions.first;
+  String get appointmentId => first.appointmentId;
+
+  /// Máy chủ đã xếp lịch mới nhất trước và đơn cần làm gì đó đứng đầu; ở đây chỉ gom lại.
+  static List<PrescriptionVisit> group(List<PatientPrescription> items) {
+    final visits = <String, List<PatientPrescription>>{};
+    for (final item in items) {
+      visits.putIfAbsent(item.appointmentId, () => []).add(item);
+    }
+    return visits.values.map(PrescriptionVisit.new).toList(growable: false);
   }
 }
 
@@ -89,7 +134,13 @@ class PatientPrescription {
     this.createdAt,
     this.doctorId,
     this.doctorAvatar,
-    this.specialization,
+    this.departmentName,
+    this.stateLabel = '',
+    this.tone = PrescriptionTone.neutral,
+    this.stateNote,
+    this.refundPending = 0,
+    this.awaitingPayment = false,
+    this.cancelledAt,
     this.patientName,
     this.dependentProfileId,
   });
@@ -122,7 +173,13 @@ class PatientPrescription {
         fullName: jsonText(doctorUser['fullName']),
       ),
       doctorAvatar: jsonNullableString(doctorUser['avatar']),
-      specialization: jsonNullableString(doctor['specialization']),
+      departmentName: jsonNullableString(jsonMap(doctor['department'])['name']),
+      stateLabel: jsonText(json['stateLabel']),
+      tone: PrescriptionTone.fromApi(json['stateTone']),
+      stateNote: jsonNullableString(json['stateNote']),
+      refundPending: jsonInt(jsonMap(json['billing'])['refundPending']),
+      awaitingPayment: json['state'] == 'UNPAID',
+      cancelledAt: jsonDateTime(json['cancelledAt']),
       items: rawItems is List
           ? rawItems
                 .whereType<Map>()
@@ -152,9 +209,20 @@ class PatientPrescription {
   final String? doctorId;
   final String doctorName;
   final String? doctorAvatar;
-  final String? specialization;
+  final String? departmentName;
+
+  /// Tình trạng của đơn do máy chủ tính: chờ nhận, đã nhận, tự mua, đã hủy...
+  final String stateLabel;
+  final PrescriptionTone tone;
+
+  /// Tiền của đơn trong một dòng.
+  final String? stateNote;
+  final int refundPending;
+  final bool awaitingPayment;
+  final DateTime? cancelledAt;
   final List<PrescriptionMedicine> items;
 
+  bool get isCancelled => status == 'CANCELLED';
   bool get isDependentPrescription => dependentProfileId != null;
 }
 

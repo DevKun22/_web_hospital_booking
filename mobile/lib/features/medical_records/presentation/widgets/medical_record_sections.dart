@@ -4,6 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/medical_records/domain/patient_medical_record.dart';
+import 'package:hospital_booking_mobile/features/prescriptions/presentation/widgets/prescription_row.dart';
 
 class MedicalRecordDetailContent extends StatelessWidget {
   const MedicalRecordDetailContent({super.key, required this.record});
@@ -55,12 +56,14 @@ class MedicalRecordDetailContent extends StatelessWidget {
           icon: Icons.receipt_long_outlined,
           children: [
             for (final prescription in record.prescriptions)
-              RecordPrescriptionTile(prescription: prescription),
+              PrescriptionRow(prescription: prescription),
           ],
         ),
       ],
-      const SizedBox(height: AppSpacing.md),
-      LabResultsSection(record: record),
+      if (record.labResults.isNotEmpty) ...[
+        const SizedBox(height: AppSpacing.md),
+        LabResultsSection(record: record),
+      ],
       if (record.resultFile.available) ...[
         const SizedBox(height: AppSpacing.md),
         Card(
@@ -120,14 +123,16 @@ class MedicalRecordHeader extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
+          Wrap(
+            spacing: AppSpacing.sm,
+            runSpacing: AppSpacing.xs,
+            crossAxisAlignment: WrapCrossAlignment.center,
             children: [
               const AppStatusBadge(
                 label: 'Đã công bố',
                 tone: AppStatusTone.success,
                 icon: Icons.verified_outlined,
               ),
-              const Spacer(),
               Text(
                 record.recordCode,
                 style: Theme.of(context).textTheme.labelLarge?.copyWith(
@@ -176,66 +181,6 @@ class MedicalRecordHeader extends StatelessWidget {
   );
 }
 
-/// Một đơn thuốc của phiếu khám: tên thuốc và tiền của đơn.
-class RecordPrescriptionTile extends StatelessWidget {
-  const RecordPrescriptionTile({super.key, required this.prescription});
-
-  final RecordPrescription prescription;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final paid = prescription.collected - prescription.refundPending;
-    final money = [
-      if (prescription.unpaid > 0)
-        '${prescription.unpaidAtCounter == prescription.unpaid ? 'Cần trả tại quầy' : 'Chưa thanh toán'} ${formatVnd(prescription.unpaid)}',
-      if (prescription.refundPending > 0)
-        'Cơ sở khám sẽ hoàn ${formatVnd(prescription.refundPending)}',
-      if (prescription.refunded > 0)
-        'Đã hoàn ${formatVnd(prescription.refunded)}',
-      if (paid > 0) 'Đã thanh toán ${formatVnd(paid)}',
-    ];
-    return Padding(
-      padding: const EdgeInsets.only(bottom: AppSpacing.md),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            prescription.cancelled
-                ? '${prescription.code} · đã huỷ'
-                : prescription.code,
-            style: theme.textTheme.titleSmall?.copyWith(
-              fontWeight: AppFontWeight.strong,
-            ),
-          ),
-          for (final medicine in prescription.medicines)
-            Text(
-              medicine,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                decoration: prescription.cancelled
-                    ? TextDecoration.lineThrough
-                    : null,
-              ),
-            ),
-          for (final line in money)
-            Text(
-              line,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                fontWeight: AppFontWeight.strong,
-              ),
-            ),
-          if (!prescription.cancelled)
-            TextButton(
-              onPressed: () =>
-                  context.push('/prescriptions/${prescription.id}'),
-              child: const Text('Xem cách dùng'),
-            ),
-        ],
-      ),
-    );
-  }
-}
-
 class LabResultsSection extends StatelessWidget {
   const LabResultsSection({super.key, required this.record});
 
@@ -268,22 +213,14 @@ class LabResultsSection extends StatelessWidget {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          if (record.labResults.isEmpty)
-            Text(
-              'Hồ sơ này không có kết quả xét nghiệm đính kèm.',
-              style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                color: Theme.of(context).colorScheme.onSurfaceVariant,
-              ),
-            )
-          else
-            for (var index = 0; index < record.labResults.length; index++) ...[
-              LabResultTile(
-                recordId: record.id,
-                result: record.labResults[index],
-              ),
-              if (index != record.labResults.length - 1)
-                const Divider(height: 24),
-            ],
+          for (var index = 0; index < record.labResults.length; index++) ...[
+            LabResultTile(
+              recordId: record.id,
+              result: record.labResults[index],
+            ),
+            if (index != record.labResults.length - 1)
+              const Divider(height: 24),
+          ],
         ],
       ),
     ),
