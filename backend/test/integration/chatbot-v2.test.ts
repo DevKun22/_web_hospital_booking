@@ -243,6 +243,8 @@ test("kịch bản 11: quá mốc tự hủy thì không cho hủy và hướng 
   const appointment = await createStoredAppointment({ status: "CONFIRMED", phone: "0911000007", bookingCode: BOOKING_CODE });
   // Còn 30 phút là tới giờ khám, mốc tự hủy mặc định 2 giờ.
   await moveAppointmentStart(appointment.id, 30 * 60_000);
+  // Giờ kết thúc phải còn ở phía trước, nếu không lịch thành quá giờ khi test chạy buổi trưa.
+  await prisma.appointment.update({ where: { id: appointment.id }, data: { endTime: "23:59" } });
   const authorization = await bearerFor("0911000007");
   const response = await ask("hủy lịch hẹn giúp tôi", {}, authorization);
   assert.equal(response.body.data.pendingAction, null);
@@ -325,7 +327,7 @@ test("lịch đã hủy: nút mở đúng phần đã hủy; gần nhất tính 
   // Lịch khám ngày xa hơn nhưng bị hủy trước.
   const first = await createStoredAppointment({ status: "CONFIRMED", phone, bookingCode: "BK20261223000041" });
   await prisma.appointment.update({ where: { id: first.id }, data: { status: "CANCELLED_BY_PATIENT", appointmentDate: new Date("2026-12-20T00:00:00Z"), cancelledAt: new Date("2026-12-01T03:00:00Z") } });
-  const second = await createStoredAppointment({ status: "CONFIRMED", phone: "0911000042", bookingCode: "BK20261223000042" });
+  const second = await createStoredAppointment({ status: "CONFIRMED", phone: "0911000042", bookingCode: "BK20261223000042", timeSlotId: fixture.slotOne.id });
   await prisma.appointment.update({ where: { id: second.id }, data: { patientId: first.patientId, status: "CANCELLED_BY_PATIENT", appointmentDate: new Date("2026-12-10T00:00:00Z"), cancelledAt: new Date("2026-12-05T03:00:00Z") } });
   const authorization = await bearerFor(phone);
 
