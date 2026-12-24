@@ -2,42 +2,36 @@
 
 import Link from "next/link";
 import { useParams } from "next/navigation";
-import { useState } from "react";
-import { ArrowLeft, Loader2, ShieldCheck } from "lucide-react";
+import { ArrowLeft, CircleCheck } from "lucide-react";
 import { RelatedLinks } from "@/components/patient/related-links";
 import { DeclineSupplement } from "@/components/patient/decline-supplement";
+import { InvoicePayPanel } from "@/components/patient/invoice-pay-panel";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
-import { useMutationToast } from "@/components/patient/patient-toast";
-import { usePatientInvoice, usePayInvoice, usePaymentProviders } from "@/features/portal/hooks";
-import { formatMoney, formatShortDate } from "@/lib/format";
+import { usePatientInvoice } from "@/features/portal/hooks";
+import { formatMoney, formatShortDate, formatShortDateTime } from "@/lib/format";
 import { invoiceStatusDisplay } from "@/lib/patient-status";
 
+const paymentMethodText: Record<string, string> = { CASH: "Tiền mặt", CARD: "Thẻ", BANK_TRANSFER: "Chuyển khoản", VNPAY: "VNPay" };
 const refundReasonText = { CANCELLED: "bác sĩ hủy đơn thuốc", OUTSIDE: "bạn tự mua thuốc", OUT_OF_STOCK: "kho hết thuốc" } as const;
 
 export default function InvoiceDetailPage() {
   const id = String(useParams<{ id: string }>().id || "");
-  const [selected, setSelected] = useState<string | null>(null);
   const query = usePatientInvoice(id);
-  const payment = usePayInvoice();
-  const providersQuery = usePaymentProviders(query.data?.status === "UNPAID");
-  useMutationToast(payment, { fallbackError: "Không tạo được giao dịch." });
   if (query.isLoading) return <PatientPageLoading label="Đang tải hóa đơn..." />;
   if (query.isError || !query.data) return <PatientPageError message={query.error instanceof Error ? query.error.message : "Không tìm thấy hóa đơn."} onRetry={() => query.refetch()} />;
 
   const invoice = query.data;
-  const providers = providersQuery.data ?? [];
   const status = invoiceStatusDisplay(invoice.status);
   const discount = invoice.bhytDiscount || 0;
   const { appointment } = invoice;
   const meta = [
     appointment.patientName ? `Khám cho ${appointment.patientName}` : null,
     appointment.department.name,
-    `lịch ${appointment.bookingCode}`,
     appointment.appointmentDate ? formatShortDate(appointment.appointmentDate) : null,
   ].filter(Boolean).join(" · ");
 
   const renderSupplement = (supplement: NonNullable<typeof invoice.supplements>[number]) => (
-            <div key={supplement.id} className={`rounded-lg p-4 ${supplement.status === "UNPAID" ? "border-2 border-[var(--public-warning)] bg-[var(--public-warning-soft)]" : "mt-4 border border-[var(--public-border)]"}`}>
+            <div key={supplement.id} className={`rounded-lg p-4 ${supplement.status === "UNPAID" ? "border-2 border-[var(--public-warning)] bg-[var(--public-surface)]" : "mt-4 border border-[var(--public-border)]"}`}>
               <div className="flex flex-wrap items-center justify-between gap-2">
                 <h3 className="text-sm font-bold">{supplement.status === "UNPAID" ? "Cần trả thêm tại quầy · " : ""}Tiền thuốc bổ sung {supplement.supplementCode}</h3>
                 <span className={`inline-flex rounded-md px-2 py-0.5 text-xs font-semibold ${invoiceStatusDisplay(supplement.status).style}`}>{supplement.status === "UNPAID" ? "Trả tại quầy" : invoiceStatusDisplay(supplement.status).label}</span>
@@ -72,7 +66,8 @@ export default function InvoiceDetailPage() {
     if (!line) return null;
     return line.refundedAt ? `Đã hoàn ngày ${formatShortDate(line.refundedAt)}` : `Chờ hoàn · ${refundReasonText[line.reason ?? "CANCELLED"]}`;
   };
-  const paid = invoice.status === "PAID" ? invoice.finalAmount + (invoice.supplements ?? []).filter((item) => item.status === "PAID").reduce((sum, item) => sum + item.amount, 0) : 0;
+  const isPaid = invoice.status === "PAID";
+  const paid = isPaid ? invoice.finalAmount + (invoice.supplements ?? []).filter((item) => item.status === "PAID").reduce((sum, item) => sum + item.amount, 0) : 0;
   const pending = invoice.refundPending ?? 0;
   const returned = invoice.refunded ?? 0;
 
@@ -82,14 +77,6 @@ export default function InvoiceDetailPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Quay lại hóa đơn
       </Link>
 
-      <header className="flex flex-wrap items-start justify-between gap-3 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5">
-        <div className="min-w-0">
-          <h1 className="text-2xl font-bold">{invoice.invoiceCode}</h1>
-          <p className="mt-1 text-sm text-[var(--public-muted)]">{meta}</p>
-        </div>
-        <span className={`inline-flex rounded-md px-2.5 py-1 text-xs font-semibold ${status.style}`}>{status.label}</span>
-      </header>
-
       {pending ? (
         <section className="rounded-xl border-2 border-[var(--public-success)] bg-[var(--public-surface)] p-5" aria-label="Tiền chờ hoàn">
           <h2 className="text-lg font-bold text-[var(--public-success)]">Nhận lại {formatMoney(pending)}</h2>
@@ -98,9 +85,23 @@ export default function InvoiceDetailPage() {
       ) : null}
       {invoice.supplements?.filter((supplement) => supplement.status === "UNPAID").map(renderSupplement)}
 
-      <div className="grid gap-5 lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)]">
-        <section className="rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5">
-          <h2 className="text-base font-bold">Chi phí</h2>
+      <header className={`rounded-xl bg-[var(--public-surface)] p-5 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-center lg:gap-6 ${isPaid ? "border-2 border-[var(--public-success)]" : "border border-[var(--public-border)]"}`}>
+        <div className="min-w-0">
+          <p className={`flex items-center gap-1.5 text-sm font-bold ${isPaid ? "text-[var(--public-success)]" : "text-[var(--public-muted)]"}`}>
+            {isPaid ? <CircleCheck className="h-5 w-5" aria-hidden="true" /> : null}
+            {invoice.status === "UNPAID" ? "Cần thanh toán" : isPaid && invoice.supplementDue ? "Hóa đơn chính đã thanh toán" : status.label}
+          </p>
+          <p className="mt-1 text-3xl font-bold tabular-nums">{formatMoney(invoice.finalAmount)}</p>
+          {isPaid ? <p className="mt-1 text-sm">{[paymentMethodText[invoice.paymentMethod ?? ""], invoice.paidAt ? formatShortDateTime(invoice.paidAt) : null].filter(Boolean).join(" · ")}</p> : null}
+          {invoice.paymentReference ? <p className="mt-1 break-all text-sm text-[var(--public-muted)]">Mã tham chiếu {invoice.paymentReference}</p> : null}
+          <h1 className="mt-2 text-sm font-semibold">Mã hóa đơn {invoice.invoiceCode}</h1>
+          <p className="mt-1 text-sm text-[var(--public-muted)]">{meta}</p>
+        </div>
+        {invoice.status === "UNPAID" ? <div className="mt-4 lg:mt-0"><InvoicePayPanel invoice={invoice} /></div> : null}
+      </header>
+
+      <details open={!invoice.onlinePayment && !invoice.supplementDue} className="rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5">
+        <summary className="cursor-pointer text-base font-bold">Chi phí{invoice.items?.length ? ` · ${invoice.items.length} mục` : ""}</summary>
           {invoice.items?.length ? (
             <ul className="mt-3 divide-y divide-[var(--public-divider)]">
               {invoice.items.map((item) => (
@@ -119,64 +120,20 @@ export default function InvoiceDetailPage() {
           )}
 
           {invoice.supplements?.filter((supplement) => supplement.status !== "UNPAID").map(renderSupplement)}
-        </section>
-
-        <aside className="h-fit rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5">
-          <h2 className="text-base font-bold">Thanh toán</h2>
-          <dl className="mt-3 space-y-2 text-sm">
-            {discount > 0 ? <div className="flex justify-between gap-3"><dt className="text-[var(--public-muted)]">Tổng chi phí</dt><dd className="font-semibold tabular-nums">{formatMoney(invoice.totalAmount)}</dd></div> : null}
-            {discount > 0 ? <div className="flex justify-between gap-3 text-[var(--public-success)]"><dt>Giảm trừ BHYT</dt><dd className="font-semibold tabular-nums">−{formatMoney(discount)}</dd></div> : null}
-            <div className="flex justify-between gap-3 border-t border-[var(--public-divider)] pt-3 text-base">
-              <dt className="font-bold">{invoice.status === "UNPAID" ? "Cần thanh toán" : "Thành tiền"}</dt>
-              <dd className="font-bold tabular-nums text-[var(--public-primary-dark)]">{formatMoney(invoice.finalAmount)}</dd>
-            </div>
+          <dl className="mt-3 space-y-2 border-t border-[var(--public-divider)] pt-3 text-sm">
+            {([
+              discount > 0 ? ["Tổng chi phí", formatMoney(invoice.totalAmount)] : null,
+              discount > 0 ? ["BHYT giảm trừ", `−${formatMoney(discount)}`] : null,
+              ["Thành tiền", formatMoney(invoice.finalAmount)],
+              isPaid && paid !== invoice.finalAmount ? ["Đã trả, gồm thuốc bổ sung", formatMoney(paid)] : null,
+              isPaid && returned ? ["Đã hoàn", `−${formatMoney(returned)}`] : null,
+              isPaid && pending ? ["Chờ hoàn", `−${formatMoney(pending)}`] : null,
+              isPaid && (pending || returned) ? ["Còn lại sau hoàn", formatMoney(paid - pending - returned)] : null,
+            ] as Array<[string, string] | null>).filter((row) => row !== null).map(([label, value]) => (
+              <div key={label} className="flex justify-between gap-3"><dt className="text-[var(--public-muted)]">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>
+            ))}
           </dl>
-
-          {invoice.status === "PAID" ? (
-            <dl className="mt-4 space-y-2 border-t border-[var(--public-divider)] pt-3 text-sm">
-              {([
-                ["Đã trả", formatMoney(paid)],
-                returned ? ["Đã hoàn", `−${formatMoney(returned)}`] : null,
-                pending ? ["Chờ hoàn", `−${formatMoney(pending)}`] : null,
-                pending || returned ? ["Còn lại sau hoàn", formatMoney(paid - pending - returned)] : null,
-                ["Trả lúc", [formatShortDate(invoice.paidAt), invoice.paymentMethod].filter(Boolean).join(" · ")],
-              ] as Array<[string, string] | null>).filter((row) => row !== null).map(([label, value]) => (
-                <div key={label} className="flex justify-between gap-3"><dt className="text-[var(--public-muted)]">{label}</dt><dd className="font-semibold tabular-nums">{value}</dd></div>
-              ))}
-            </dl>
-          ) : invoice.status === "UNPAID" ? (
-            <div className="mt-4 space-y-2">
-              {providersQuery.isLoading ? (
-                <p className="flex items-center gap-2 text-sm text-[var(--public-muted)]" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Đang tải phương thức thanh toán...</p>
-              ) : providers.length ? (
-                providers.map((provider) => (
-                  <button
-                    key={provider.provider}
-                    type="button"
-                    disabled={payment.isPending}
-                    onClick={() => {
-                      setSelected(provider.provider);
-                      payment.mutate({ invoiceId: id, provider: provider.provider });
-                    }}
-                    className="public-button-primary flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-60"
-                  >
-                    {payment.isPending && selected === provider.provider ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-                    Thanh toán {formatMoney(invoice.finalAmount)} qua {provider.label}
-                  </button>
-                ))
-              ) : (
-                <p className="rounded-lg bg-[var(--public-surface-muted)] p-4 text-sm text-[var(--public-text-soft)]">Chưa có cổng thanh toán trực tuyến. Thanh toán trực tiếp theo hướng dẫn của cơ sở khám.</p>
-              )}
-              <p className="flex items-start gap-2 pt-1 text-xs leading-5 text-[var(--public-muted)]">
-                <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-                Không chuyển khoản theo đường dẫn nhận qua tin nhắn hoặc tên miền không thuộc cơ sở khám.
-              </p>
-            </div>
-          ) : (
-            <p className={`mt-4 rounded-lg p-4 text-sm font-semibold ${status.style}`}>{status.label}{invoice.status === "REFUNDED" && invoice.paidAt ? ` · đã thanh toán ${formatShortDate(invoice.paidAt)}` : ""}</p>
-          )}
-        </aside>
-      </div>
+      </details>
       <RelatedLinks related={invoice.related} current="invoice" />
     </div>
   );

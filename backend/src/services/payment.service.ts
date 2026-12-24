@@ -97,6 +97,7 @@ const paymentTransactionSelect = {
 
 const providerTransactionSelect = {
   id: true,
+  idempotencyKey: true,
   status: true,
   amount: true,
   transactionCode: true,
@@ -392,7 +393,14 @@ class PaymentService {
       transaction.status === "SUCCESS" ||
       (callback.outcome === "FAILED" && ["FAILED", "CANCELLED"].includes(transaction.status));
     // Khoản không ghi được vào hóa đơn cũng báo "đã xác nhận" để VNPAY không gửi lại.
-    return { transaction: result, callback, alreadyConfirmed: alreadyConfirmed || unapplied };
+    return {
+      transaction: result,
+      callback,
+      alreadyConfirmed: alreadyConfirmed || unapplied,
+      invoiceId: transaction.invoiceId,
+      // App đặt khóa chống trùng bắt đầu bằng "mobile:", nhờ đó trang kết quả biết nên dẫn về app hay web.
+      startedInApp: transaction.idempotencyKey?.startsWith("mobile:") ?? false,
+    };
   }
 
   // Áp kết quả đã xác thực từ cổng thanh toán vào giao dịch + hóa đơn.

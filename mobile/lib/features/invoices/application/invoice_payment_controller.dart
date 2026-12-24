@@ -6,62 +6,40 @@ import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 import 'package:hospital_booking_mobile/features/invoices/application/invoices_controller.dart';
 import 'package:hospital_booking_mobile/features/invoices/application/patient_payment_controller.dart';
 import 'package:hospital_booking_mobile/features/invoices/domain/patient_payment.dart';
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:url_launcher/url_launcher.dart';
 import 'package:uuid/uuid.dart';
 
-/// Lưu mã giao dịch đang chờ của từng hóa đơn để mở lại ứng dụng vẫn thấy kết quả.
-abstract interface class PendingPaymentStore {
-  Future<String?> read(String invoiceId);
-  Future<void> write(String invoiceId, String paymentId);
-  Future<void> clear(String invoiceId);
-}
-
-class SharedPendingPaymentStore implements PendingPaymentStore {
-  SharedPendingPaymentStore({SharedPreferencesAsync? preferences})
-    : _preferences = preferences ?? SharedPreferencesAsync();
-
-  final SharedPreferencesAsync _preferences;
-
-  String _key(String invoiceId) => 'pending_payment_v1_$invoiceId';
-
-  @override
-  Future<String?> read(String invoiceId) =>
-      _preferences.getString(_key(invoiceId));
-
-  @override
-  Future<void> write(String invoiceId, String paymentId) =>
-      _preferences.setString(_key(invoiceId), paymentId);
-
-  @override
-  Future<void> clear(String invoiceId) => _preferences.remove(_key(invoiceId));
-}
-
-final pendingPaymentStoreProvider = Provider<PendingPaymentStore>(
-  (ref) => SharedPendingPaymentStore(),
-);
-
-/// Mở trang thanh toán của cổng; tách ra để kiểm thử không phải gọi nền tảng thật.
+/// Mở trang thanh toán của cổng ngay trong app (thẻ trình duyệt), đóng lại là về đúng hóa đơn; máy không hỗ trợ thì mở
+/// trình duyệt. Tách ra để kiểm thử không phải gọi nền tảng thật.
 final paymentUrlLauncherProvider = Provider<Future<bool> Function(Uri)>(
-  (ref) =>
-      (uri) => launchUrl(uri, mode: LaunchMode.externalApplication),
+  (ref) => (uri) async {
+    final inApp = await supportsLaunchMode(LaunchMode.inAppBrowserView);
+    return launchUrl(
+      uri,
+      mode: inApp
+          ? LaunchMode.inAppBrowserView
+          : LaunchMode.externalApplication,
+    );
+  },
 );
 
 class InvoicePaymentState {
   const InvoicePaymentState({
     this.transaction,
     this.isCreating = false,
-    this.isRefreshing = false,
-    this.resumePending = false,
+    this.isChecking = false,
+    this.stillWaiting = false,
     this.errorMessage,
   });
 
   final PatientPaymentTransaction? transaction;
   final bool isCreating;
-  final bool isRefreshing;
 
-  /// Có giao dịch đang chờ đã lưu nhưng chưa kiểm tra được (mất mạng): chưa cho tạo giao dịch mới.
-  final bool resumePending;
+  /// Người dùng vừa bấm kiểm tra hoặc thanh toán tiếp; lần hỏi định kỳ chạy ngầm không bật cờ này.
+  final bool isChecking;
+
+  /// Đã bấm kiểm tra mà cổng vẫn chưa gửi kết quả.
+  final bool stillWaiting;
   final String? errorMessage;
 
   bool get isPending => transaction?.status == PatientPaymentStatus.pending;
@@ -69,16 +47,15 @@ class InvoicePaymentState {
 
   InvoicePaymentState copyWith({
     PatientPaymentTransaction? transaction,
-    bool? isCreating,
-    bool? isRefreshing,
-    bool? resumePending,
+    bool? isChecking,
+    bool? stillWaiting,
     String? errorMessage,
     bool clearError = false,
   }) => InvoicePaymentState(
     transaction: transaction ?? this.transaction,
-    isCreating: isCreating ?? this.isCreating,
-    isRefreshing: isRefreshing ?? this.isRefreshing,
-    resumePending: resumePending ?? this.resumePending,
+    isCreating: isCreating,
+    isChecking: isChecking ?? this.isChecking,
+    stillWaiting: stillWaiting ?? this.stillWaiting,
     errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
   );
 }
@@ -89,7 +66,7 @@ final invoicePaymentProvider = NotifierProvider.autoDispose
     );
 
 /// Thanh toán trực tuyến của một hóa đơn: tạo giao dịch, mở cổng, hỏi kết quả định kỳ và khi app quay lại.
-/// Giữ trạng thái ở đây (không ở widget) nên rời màn rồi quay lại vẫn thấy giao dịch đang chờ.
+/// Giao dịch còn dở lấy từ chính hóa đơn máy chủ trả về, nên mở lại app hay đổi máy vẫn thấy.
 class InvoicePaymentController extends Notifier<InvoicePaymentState> {
   InvoicePaymentController(this.invoiceId);
 
@@ -100,83 +77,79 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
 
   Timer? _timer;
   DateTime? _pollStartedAt;
+  bool _polling = false;
 
   @override
   InvoicePaymentState build() {
     ref.onDispose(() => _timer?.cancel());
-    Future<void>.microtask(_resume);
-    return const InvoicePaymentState();
+    ref.listen(
+      invoiceDetailProvider(
+        invoiceId,
+      ).select((detail) => detail.value?.onlinePayment),
+      (_, ongoing) {
+        final current = state.transaction?.status;
+        // Đang theo dõi một giao dịch thì trạng thái ở đây mới hơn bản đi kèm hóa đơn.
+        final free =
+            current == null ||
+            (current.isFinal && current != PatientPaymentStatus.success);
+        if (ongoing != null && free && !state.isCreating) _apply(ongoing);
+      },
+    );
+    final ongoing = ref
+        .read(invoiceDetailProvider(invoiceId))
+        .value
+        ?.onlinePayment;
+    if (ongoing != null) {
+      Future<void>.microtask(() {
+        if (ref.mounted) _startPolling();
+      });
+    }
+    return InvoicePaymentState(transaction: ongoing);
   }
 
-  Future<void> _resume() async {
-    String? paymentId;
-    try {
-      paymentId = await ref.read(pendingPaymentStoreProvider).read(invoiceId);
-    } catch (error) {
-      logSwallowedError('invoice_payment_controller', error);
-    }
-    if (paymentId == null || state.transaction != null) return;
-    try {
-      final payment = await ref
-          .read(patientPaymentControllerProvider)
-          .refresh(paymentId);
-      if (ref.mounted) _apply(payment);
-    } on ApiException catch (error) {
-      if (error.kind == ApiErrorKind.notFound ||
-          error.kind == ApiErrorKind.forbidden) {
-        // Máy chủ không còn giao dịch này (hoặc không thuộc tài khoản này): quên để thanh toán lại.
-        await _forget();
-        return;
-      }
-      // Mất mạng hoặc máy chủ lỗi tạm thời: giữ mã giao dịch. Quên lúc này thì người dùng tưởng chưa trả và
-      // có thể trả lần hai trong khi giao dịch cũ vẫn đang chờ ở cổng thanh toán.
-      if (ref.mounted) {
-        state = state.copyWith(
-          resumePending: true,
-          errorMessage:
-              'Chưa kiểm tra được giao dịch thanh toán đang chờ. Kiểm tra mạng rồi thử lại.',
-        );
-      }
-    }
-  }
-
-  /// Gọi khi ứng dụng quay lại từ trình duyệt hoặc khi người dùng bấm kiểm tra.
-  Future<void> refresh() async {
+  /// Hỏi máy chủ kết quả của giao dịch đang theo dõi; trả false khi chưa hỏi được.
+  Future<bool> _lookup() async {
     final current = state.transaction;
-    if (current == null && state.resumePending && !state.isRefreshing) {
-      state = state.copyWith(
-        isRefreshing: true,
-        resumePending: false,
-        clearError: true,
-      );
-      try {
-        await _resume();
-      } finally {
-        if (ref.mounted) state = state.copyWith(isRefreshing: false);
-      }
-      return;
-    }
-    if (current == null || state.isRefreshing) return;
-    state = state.copyWith(isRefreshing: true);
+    if (current == null) return false;
     try {
       final payment = await ref
           .read(patientPaymentControllerProvider)
           .refresh(current.id);
-      if (ref.mounted) _apply(payment);
+      if (!ref.mounted) return false;
+      // Trong lúc chờ mà đã sang giao dịch mới thì bỏ câu trả lời của giao dịch cũ.
+      if (state.transaction?.id == current.id) _apply(payment);
+      return true;
     } on ApiException catch (error) {
       if (ref.mounted) state = state.copyWith(errorMessage: error.message);
-    } finally {
-      if (ref.mounted) state = state.copyWith(isRefreshing: false);
+      return false;
     }
+  }
+
+  /// Gọi định kỳ và khi ứng dụng quay lại từ cổng thanh toán.
+  Future<void> refresh() async {
+    if (_polling || state.transaction == null || state.isCreating) return;
+    _polling = true;
+    try {
+      await _lookup();
+    } finally {
+      _polling = false;
+    }
+  }
+
+  /// Người dùng bấm kiểm tra: phải có câu trả lời, kể cả khi cổng chưa gửi kết quả.
+  Future<void> check() async {
+    if (state.isChecking) return;
+    state = state.copyWith(isChecking: true, clearError: true);
+    final answered = await _lookup();
+    if (!ref.mounted) return;
+    state = state.copyWith(
+      isChecking: false,
+      stillWaiting: answered && state.isPending,
+    );
   }
 
   Future<void> start(String provider) async {
     if (state.isCreating) return;
-    if (state.resumePending) {
-      // Còn giao dịch đang chờ chưa kiểm tra được: kiểm tra lại trước, không tạo giao dịch thứ hai.
-      await refresh();
-      return;
-    }
     _timer?.cancel();
     state = const InvoicePaymentState(isCreating: true);
     try {
@@ -189,11 +162,10 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
           );
       if (!ref.mounted) return;
       state = InvoicePaymentState(transaction: payment);
-      await ref.read(pendingPaymentStoreProvider).write(invoiceId, payment.id);
       try {
         await _open(payment);
       } on ApiException catch (error) {
-        // Giao dịch đã tạo: giữ lại để người dùng bấm "Mở lại trang thanh toán" thay vì tạo giao dịch mới.
+        // Giao dịch đã tạo: giữ lại để người dùng bấm "Thanh toán tiếp".
         if (ref.mounted) {
           state = state.copyWith(errorMessage: error.message);
           _startPolling();
@@ -216,22 +188,13 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
   /// trả xong), còn chờ thì xin mã mới như web thay vì mở link cũ.
   Future<void> reopen() async {
     final current = state.transaction;
-    if (current == null || !state.isPending || state.isRefreshing) return;
-    state = state.copyWith(isRefreshing: true, clearError: true);
-    try {
-      final payment = await ref
-          .read(patientPaymentControllerProvider)
-          .refresh(current.id);
-      if (!ref.mounted) return;
-      _apply(payment);
-    } on ApiException catch (error) {
-      // Chưa biết đã trả hay chưa thì không mở giao dịch thứ hai.
-      if (ref.mounted) state = state.copyWith(errorMessage: error.message);
-      return;
-    } finally {
-      if (ref.mounted) state = state.copyWith(isRefreshing: false);
-    }
-    if (state.isPending) await start(current.provider);
+    if (current == null || !state.isPending || state.isChecking) return;
+    state = state.copyWith(isChecking: true, clearError: true);
+    // Chưa biết đã trả hay chưa (mất mạng) thì không mở giao dịch thứ hai.
+    final answered = await _lookup();
+    if (!ref.mounted) return;
+    state = state.copyWith(isChecking: false);
+    if (answered && state.isPending) await start(current.provider);
   }
 
   Future<void> _open(PatientPaymentTransaction payment) async {
@@ -267,26 +230,20 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
   }
 
   void _apply(PatientPaymentTransaction payment) {
-    state = state.copyWith(transaction: payment, clearError: true);
+    state = state.copyWith(
+      transaction: payment,
+      clearError: true,
+      stillWaiting:
+          state.stillWaiting && payment.status == PatientPaymentStatus.pending,
+    );
     if (payment.status == PatientPaymentStatus.pending) {
       if (_timer?.isActive != true) _startPolling();
       return;
     }
     _timer?.cancel();
-    // Còn chờ cổng kết luận: giữ mã giao dịch để mở lại app vẫn thấy, không mời trả lần hai.
-    if (payment.status == PatientPaymentStatus.review) return;
-    unawaited(_forget());
     if (payment.status == PatientPaymentStatus.success) {
       ref.invalidate(invoiceDetailProvider(invoiceId));
       unawaited(ref.read(invoicesControllerProvider.notifier).refresh());
-    }
-  }
-
-  Future<void> _forget() async {
-    try {
-      await ref.read(pendingPaymentStoreProvider).clear(invoiceId);
-    } catch (error) {
-      logSwallowedError('invoice_payment_controller', error);
     }
   }
 }

@@ -100,39 +100,38 @@ class _InvoicePayBarState extends ConsumerState<InvoicePayBar>
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             if (payment != null) ...[
-              _StatusPanel(payment: payment, isRefreshing: state.isRefreshing),
+              _StatusPanel(payment: payment, isChecking: state.isChecking),
               const SizedBox(height: AppSpacing.xs),
             ],
-            if (state.errorMessage != null) ...[
+            if (state.errorMessage ??
+                    (state.stillWaiting
+                        ? 'VNPay chưa gửi kết quả. Nếu đã bị trừ tiền, hãy đợi vài phút rồi kiểm tra lại hoặc hỏi quầy thu ngân.'
+                        : null)
+                case final message?) ...[
               Text(
-                state.errorMessage!,
+                message,
                 style: Theme.of(
                   context,
                 ).textTheme.bodySmall?.copyWith(color: colors.danger),
               ),
               const SizedBox(height: AppSpacing.xs),
             ],
-            if (state.isPending)
-              Row(
-                children: [
-                  Expanded(
-                    child: FilledButton.tonalIcon(
-                      onPressed: state.isRefreshing ? null : notifier.reopen,
-                      icon: const Icon(Icons.open_in_new_outlined, size: 18),
-                      label: const Text('Mở lại trang thanh toán'),
-                    ),
-                  ),
-                  const SizedBox(width: AppSpacing.xs),
-                  IconButton.outlined(
-                    tooltip: 'Kiểm tra trạng thái',
-                    onPressed: state.isRefreshing ? null : notifier.refresh,
-                    icon: const Icon(Icons.refresh_outlined),
-                  ),
-                ],
-              )
-            else if (state.isUnderReview)
+            if (state.isPending) ...[
+              FilledButton.icon(
+                key: const Key('invoice-pay-continue'),
+                onPressed: state.isChecking ? null : notifier.reopen,
+                icon: const Icon(Icons.credit_card_outlined),
+                label: const Text('Thanh toán tiếp'),
+              ),
+              const SizedBox(height: AppSpacing.xs),
+              OutlinedButton(
+                key: const Key('invoice-pay-check'),
+                onPressed: state.isChecking ? null : notifier.check,
+                child: const Text('Tôi đã trả, kiểm tra lại'),
+              ),
+            ] else if (state.isUnderReview)
               OutlinedButton.icon(
-                onPressed: state.isRefreshing ? null : notifier.refresh,
+                onPressed: state.isChecking ? null : notifier.check,
                 icon: const Icon(Icons.refresh_outlined),
                 label: const Text('Kiểm tra lại'),
               )
@@ -175,6 +174,16 @@ class _InvoicePayBarState extends ConsumerState<InvoicePayBar>
                         ),
                       ),
               ),
+            if (payment == null && !state.isCreating) ...[
+              const SizedBox(height: AppSpacing.xs),
+              Text(
+                'Hoặc trả tại quầy, đọc mã hóa đơn ${widget.invoice.invoiceCode}.',
+                textAlign: TextAlign.center,
+                style: Theme.of(
+                  context,
+                ).textTheme.bodySmall?.copyWith(color: colors.muted),
+              ),
+            ],
           ],
         ),
       ),
@@ -183,75 +192,62 @@ class _InvoicePayBarState extends ConsumerState<InvoicePayBar>
 }
 
 class _StatusPanel extends StatelessWidget {
-  const _StatusPanel({required this.payment, required this.isRefreshing});
+  const _StatusPanel({required this.payment, required this.isChecking});
 
   final PatientPaymentTransaction payment;
-  final bool isRefreshing;
+  final bool isChecking;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final pending = payment.status == PatientPaymentStatus.pending;
-    final (
-      title,
-      detail,
-      icon,
-      background,
-      foreground,
-    ) = switch (payment.status) {
+    final (title, detail, icon, foreground) = switch (payment.status) {
       PatientPaymentStatus.success => (
         'Thanh toán thành công',
         'Mã giao dịch ${payment.transactionCode}',
         Icons.check_circle_outlined,
-        colors.successContainer,
         colors.success,
       ),
       PatientPaymentStatus.review => (
         'Giao dịch đang được kiểm tra',
         'Ngân hàng có thể đã trừ tiền nhưng VNPay chưa xác nhận. Vui lòng khoan thanh toán lại; cần gấp hãy liên hệ quầy thu ngân và đọc mã ${payment.transactionCode}.',
         Icons.policy_outlined,
-        colors.infoContainer,
         colors.info,
       ),
       PatientPaymentStatus.failed => (
         'Chưa thanh toán được',
         'Bạn có thể thử lại.',
         Icons.error_outline_outlined,
-        colors.dangerContainer,
         colors.danger,
       ),
       PatientPaymentStatus.cancelled => (
         'Giao dịch đã hủy',
         'Bạn có thể thanh toán lại.',
         Icons.cancel_outlined,
-        colors.dangerContainer,
         colors.danger,
       ),
       PatientPaymentStatus.expired => (
-        'Giao dịch đã hết hạn',
-        'Hãy tạo giao dịch mới.',
+        'Mã thanh toán đã hết hạn',
+        'Hóa đơn vẫn giữ nguyên. Bấm thanh toán lại để lấy mã mới.',
         Icons.timer_off_outlined,
-        colors.dangerContainer,
-        colors.danger,
+        colors.warning,
       ),
       _ => (
-        'Đang chờ cổng thanh toán xác nhận',
-        'Hoàn tất ở trình duyệt rồi quay lại, ứng dụng tự cập nhật.',
-        Icons.hourglass_top_outlined,
-        colors.infoContainer,
-        colors.info,
+        'Chưa nhận được kết quả thanh toán',
+        'Chưa trả thì bấm thanh toán tiếp. Đã bị trừ tiền thì bấm kiểm tra lại, đừng trả lần nữa.',
+        Icons.schedule_outlined,
+        colors.warning,
       ),
     };
     return Container(
       padding: const EdgeInsets.all(AppSpacing.sm),
       decoration: BoxDecoration(
-        color: background,
         borderRadius: BorderRadius.circular(AppRadius.md),
+        border: Border.all(color: foreground),
       ),
       child: Row(
         children: [
-          !payment.status.isFinal && isRefreshing
+          !payment.status.isFinal && isChecking
               ? SizedBox.square(
                   dimension: 22,
                   child: CircularProgressIndicator(
@@ -273,59 +269,10 @@ class _StatusPanel extends StatelessWidget {
                   detail,
                   style: text.bodySmall?.copyWith(color: colors.ink),
                 ),
-                if (pending && payment.expiredAt != null)
-                  _Countdown(until: payment.expiredAt!, color: foreground),
               ],
             ),
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Countdown extends StatefulWidget {
-  const _Countdown({required this.until, required this.color});
-
-  final DateTime until;
-  final Color color;
-
-  @override
-  State<_Countdown> createState() => _CountdownState();
-}
-
-class _CountdownState extends State<_Countdown> {
-  Timer? _timer;
-
-  @override
-  void initState() {
-    super.initState();
-    _timer = Timer.periodic(
-      const Duration(seconds: 1),
-      (_) => mounted ? setState(() {}) : null,
-    );
-  }
-
-  @override
-  void dispose() {
-    _timer?.cancel();
-    super.dispose();
-  }
-
-  @override
-  Widget build(BuildContext context) {
-    final left = widget.until.difference(DateTime.now());
-    final label = left.isNegative
-        ? 'Giao dịch đã quá hạn'
-        : 'Hết hạn sau ${left.inMinutes.toString().padLeft(2, '0')}:'
-              '${(left.inSeconds % 60).toString().padLeft(2, '0')}';
-    return Padding(
-      padding: const EdgeInsets.only(top: AppSpacing.hair),
-      child: Text(
-        label,
-        style: Theme.of(
-          context,
-        ).textTheme.labelMedium?.copyWith(color: widget.color),
       ),
     );
   }

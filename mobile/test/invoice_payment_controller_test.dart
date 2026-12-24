@@ -63,33 +63,43 @@ class _NoInvoices extends InvoicesController {
   Future<void> refresh() async {}
 }
 
-class _MemoryStore implements PendingPaymentStore {
-  final values = <String, String>{};
+PatientInvoice _invoice(PatientPaymentTransaction? ongoing) => PatientInvoice(
+  id: 'inv',
+  invoiceCode: 'INV-1',
+  totalAmount: 250000,
+  bhytDiscount: 0,
+  finalAmount: 250000,
+  insuranceEligibleAmount: 0,
+  insuranceCoverageRate: 0,
+  items: const [],
+  status: PatientInvoiceStatus.unpaid,
+  appointmentId: 'a',
+  bookingCode: 'HB-1',
+  appointmentDate: '2026-12-24',
+  startTime: '08:00',
+  endTime: '08:30',
+  doctorName: '',
+  departmentName: '',
+  onlinePayment: ongoing,
+);
 
-  @override
-  Future<void> clear(String invoiceId) async => values.remove(invoiceId);
-
-  @override
-  Future<String?> read(String invoiceId) async => values[invoiceId];
-
-  @override
-  Future<void> write(String invoiceId, String paymentId) async =>
-      values[invoiceId] = paymentId;
-}
-
+/// [ongoing] là giao dịch còn dở mà máy chủ báo kèm hóa đơn.
 ProviderContainer _container(
-  _FakeRepository repo,
-  _MemoryStore store, {
+  _FakeRepository repo, {
   List<Uri>? opened,
+  bool canOpen = true,
+  bool ongoing = false,
 }) {
   final container = ProviderContainer(
     overrides: [
       patientPaymentRepositoryProvider.overrideWithValue(repo),
-      pendingPaymentStoreProvider.overrideWithValue(store),
+      invoiceDetailProvider.overrideWith(
+        (ref, id) async => _invoice(ongoing ? repo._tx() : null),
+      ),
       invoicesControllerProvider.overrideWith(_NoInvoices.new),
       paymentUrlLauncherProvider.overrideWithValue((uri) async {
         opened?.add(uri);
-        return true;
+        return canOpen;
       }),
     ],
   );
@@ -100,8 +110,7 @@ ProviderContainer _container(
 void main() {
   test('tạo giao dịch, mở cổng và nhớ mã giao dịch đang chờ', () async {
     final repo = _FakeRepository(PatientPaymentStatus.pending);
-    final store = _MemoryStore();
-    final container = _container(repo, store);
+    final container = _container(repo);
     final sub = container.listen(invoicePaymentProvider('inv-1'), (_, _) {});
     addTearDown(sub.close);
 
@@ -112,16 +121,14 @@ void main() {
     final state = container.read(invoicePaymentProvider('inv-1'));
     expect(state.isPending, isTrue);
     expect(state.transaction?.transactionCode, 'TX1');
-    expect(store.values['inv-1'], 'pay-1');
     expect(repo.created, 1);
   });
 
   test('bỏ dở rồi mở lại cổng: lấy mã mới, không mở lại link cũ', () async {
     final repo = _FakeRepository(PatientPaymentStatus.pending)
       ..newCodeEachTime = true;
-    final store = _MemoryStore();
     final opened = <Uri>[];
-    final container = _container(repo, store, opened: opened);
+    final container = _container(repo, opened: opened);
     final provider = invoicePaymentProvider('inv-1');
     final sub = container.listen(provider, (_, _) {});
     addTearDown(sub.close);
@@ -130,7 +137,6 @@ void main() {
     await notifier.start('VNPAY');
     await notifier.reopen();
     expect(opened.map((uri) => uri.path), ['/pay-1', '/pay-2']);
-    expect(store.values['inv-1'], 'pay-2');
 
     // Mất mạng, chưa biết đã trả hay chưa: giữ giao dịch, không tạo thêm.
     repo.lookupError = const ApiException(
@@ -155,18 +161,24 @@ void main() {
     );
   });
 
-  test('mở lại màn thấy giao dịch đang chờ đã lưu', () async {
+  test('mở lại màn thấy giao dịch còn dở máy chủ báo kèm hóa đơn', () async {
     final repo = _FakeRepository(PatientPaymentStatus.pending);
-    final store = _MemoryStore()..values['inv-2'] = 'pay-1';
-    final container = _container(repo, store);
-    final sub = container.listen(invoicePaymentProvider('inv-2'), (_, _) {});
+    final container = _container(repo, ongoing: true);
+    final provider = invoicePaymentProvider('inv-2');
+    final sub = container.listen(provider, (_, _) {});
     addTearDown(sub.close);
+    await container.read(invoiceDetailProvider('inv-2').future);
+    await Future<void>.delayed(const Duration(milliseconds: 10));
+    expect(container.read(provider).isPending, isTrue);
+    expect(repo.created, 0);
 
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-
-    final state = container.read(invoicePaymentProvider('inv-2'));
-    expect(state.isPending, isTrue);
-    expect(store.values['inv-2'], 'pay-1');
+    // Bấm kiểm tra mà cổng chưa gửi kết quả thì phải nói rõ, không im lặng.
+    await container.read(provider.notifier).check();
+    expect(container.read(provider).stillWaiting, isTrue);
+    repo.status = PatientPaymentStatus.failed;
+    await container.read(provider.notifier).check();
+    expect(container.read(provider).stillWaiting, isFalse);
+    expect(container.read(provider).isPending, isFalse);
   });
 
   test('máy chủ báo đang kiểm tra thì thắng mọi trạng thái khác', () {
@@ -186,12 +198,13 @@ void main() {
     'giao dịch đang kiểm tra: nói rõ như web, không mời trả lại, chữ lớn không vỡ',
     (tester) async {
       final repo = _FakeRepository(PatientPaymentStatus.review);
-      final store = _MemoryStore()..values['inv-9'] = 'pay-1';
       await tester.pumpWidget(
         ProviderScope(
           overrides: [
             patientPaymentRepositoryProvider.overrideWithValue(repo),
-            pendingPaymentStoreProvider.overrideWithValue(store),
+            invoiceDetailProvider.overrideWith(
+              (ref, id) async => _invoice(repo._tx()),
+            ),
           ],
           child: MaterialApp(
             home: MediaQuery(
@@ -219,8 +232,7 @@ void main() {
       expect(find.textContaining('khoan thanh toán lại'), findsOneWidget);
       expect(find.textContaining('TX1'), findsOneWidget);
       expect(find.textContaining('Thanh toán lại'), findsNothing);
-      expect(find.text('Mở lại trang thanh toán'), findsNothing);
-      expect(store.values['inv-9'], 'pay-1');
+      expect(find.text('Thanh toán tiếp'), findsNothing);
 
       // Cổng kết luận thất bại thì mới cho trả lại.
       repo.status = PatientPaymentStatus.failed;
@@ -231,99 +243,17 @@ void main() {
     },
   );
 
-  test('giao dịch thất bại được quên để người dùng thanh toán lại', () async {
-    final repo = _FakeRepository(PatientPaymentStatus.failed);
-    final store = _MemoryStore()..values['inv-3'] = 'pay-1';
-    final container = _container(repo, store);
-    final sub = container.listen(invoicePaymentProvider('inv-3'), (_, _) {});
-    addTearDown(sub.close);
-
-    await Future<void>.delayed(const Duration(milliseconds: 50));
-
-    final state = container.read(invoicePaymentProvider('inv-3'));
-    expect(state.transaction?.status, PatientPaymentStatus.failed);
-    expect(state.isPending, isFalse);
-    expect(store.values.containsKey('inv-3'), isFalse);
-  });
-
   test(
-    'mất mạng khi mở lại màn: giữ giao dịch chờ, không cho trả lần hai',
+    'không mở được cổng thì vẫn giữ giao dịch vừa tạo để trả tiếp',
     () async {
-      final repo = _FakeRepository(PatientPaymentStatus.pending)
-        ..lookupError = const ApiException(
-          kind: ApiErrorKind.network,
-          code: 'NETWORK_ERROR',
-          message: 'Mất mạng',
-        );
-      final store = _MemoryStore()..values['inv-4'] = 'pay-1';
-      final container = _container(repo, store);
-      final sub = container.listen(invoicePaymentProvider('inv-4'), (_, _) {});
+      final repo = _FakeRepository(PatientPaymentStatus.pending);
+      final container = _container(repo, canOpen: false);
+      final provider = invoicePaymentProvider('inv-6');
+      final sub = container.listen(provider, (_, _) {});
       addTearDown(sub.close);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-
-      expect(store.values['inv-4'], 'pay-1');
-      expect(
-        container.read(invoicePaymentProvider('inv-4')).resumePending,
-        isTrue,
-      );
-
-      // Bấm thanh toán khi chưa kiểm tra được: chỉ kiểm tra lại, không tạo giao dịch mới.
-      repo.lookupError = null;
-      await container
-          .read(invoicePaymentProvider('inv-4').notifier)
-          .start('VNPAY');
-
-      final state = container.read(invoicePaymentProvider('inv-4'));
-      expect(repo.created, 0);
-      expect(state.isPending, isTrue);
-      expect(state.resumePending, isFalse);
+      await container.read(provider.notifier).start('VNPAY');
+      expect(container.read(provider).isPending, isTrue);
+      expect(container.read(provider).errorMessage, isNotNull);
     },
   );
-
-  test(
-    'máy chủ không còn giao dịch đã lưu thì quên để thanh toán lại',
-    () async {
-      final repo = _FakeRepository(PatientPaymentStatus.pending)
-        ..lookupError = const ApiException(
-          kind: ApiErrorKind.notFound,
-          code: 'NOT_FOUND',
-          message: 'Không tìm thấy',
-        );
-      final store = _MemoryStore()..values['inv-5'] = 'pay-1';
-      final container = _container(repo, store);
-      final sub = container.listen(invoicePaymentProvider('inv-5'), (_, _) {});
-      addTearDown(sub.close);
-      await Future<void>.delayed(const Duration(milliseconds: 50));
-
-      expect(store.values.containsKey('inv-5'), isFalse);
-      expect(
-        container.read(invoicePaymentProvider('inv-5')).resumePending,
-        isFalse,
-      );
-    },
-  );
-
-  test('không mở được cổng thì vẫn giữ giao dịch vừa tạo để mở lại', () async {
-    final repo = _FakeRepository(PatientPaymentStatus.pending);
-    final store = _MemoryStore();
-    final container = ProviderContainer(
-      overrides: [
-        patientPaymentRepositoryProvider.overrideWithValue(repo),
-        pendingPaymentStoreProvider.overrideWithValue(store),
-        paymentUrlLauncherProvider.overrideWithValue((_) async => false),
-      ],
-    );
-    addTearDown(container.dispose);
-    final sub = container.listen(invoicePaymentProvider('inv-6'), (_, _) {});
-    addTearDown(sub.close);
-
-    await container
-        .read(invoicePaymentProvider('inv-6').notifier)
-        .start('VNPAY');
-
-    final state = container.read(invoicePaymentProvider('inv-6'));
-    expect(state.isPending, isTrue);
-    expect(state.errorMessage, isNotNull);
-    expect(store.values['inv-6'], 'pay-1');
-  });
 }

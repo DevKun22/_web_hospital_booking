@@ -127,7 +127,10 @@ export type PatientInvoice = {
   bhytDiscount?: number;
   status: string;
   paymentMethod?: string | null;
+  paymentReference?: string | null;
   paidAt?: string | null;
+  /** Giao dịch online còn dở, chỉ có ở màn chi tiết. */
+  onlinePayment?: { id: string; provider: string; transactionCode: string; underReview: boolean } | null;
   createdAt: string;
   appointment: { id?: string; bookingCode: string; patientName?: string; dependentProfileId?: string | null; appointmentDate?: string; startTime?: string; endTime?: string; department: { name: string }; doctor?: { title: string | null; user: { fullName: string } }; package?: { name: string } | null };
   items?: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number }>;

@@ -10,6 +10,10 @@ const firstValue = (value: string | string[] | undefined) => (Array.isArray(valu
 export default async function PaymentReturnPage({ searchParams }: PaymentReturnPageProps) {
   const params = await searchParams;
   const orderId = firstValue(params.orderId)?.slice(0, 80);
+  // Mở đúng hóa đơn vừa trả; mã lạ thì về danh sách. Giao dịch bắt đầu từ app thì ưu tiên quay lại app.
+  const invoiceId = firstValue(params.invoice);
+  const invoicePath = invoiceId && /^[0-9a-f-]{36}$/i.test(invoiceId) ? `/${invoiceId}` : "";
+  const fromApp = firstValue(params.app) === "1";
   // Trạng thái do backend gắn vào sau khi đã xác thực chữ ký cổng thanh toán.
   // Đây chỉ là gợi ý hiển thị; trạng thái chuẩn nằm ở mục Hóa đơn.
   const status = firstValue(params.status);
@@ -48,14 +52,17 @@ export default async function PaymentReturnPage({ searchParams }: PaymentReturnP
         ) : null}
 
         <div className="mt-6 grid gap-3">
-          <Link href="/tai-khoan/hoa-don" className="public-button-primary inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold">
-            Xem hóa đơn trên website
-            <ArrowRight className="h-4 w-4" aria-hidden="true" />
-          </Link>
-          <a href="devkuncare://app/invoices" className="public-button-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold md:hidden">
-            <Smartphone className="h-5 w-5" aria-hidden="true" />
-            Quay lại ứng dụng
-          </a>
+          {fromApp ? (
+            <a href={`devkuncare://app/invoices${invoicePath}`} className="public-button-primary inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold">
+              <Smartphone className="h-5 w-5" aria-hidden="true" />
+              Quay lại ứng dụng
+            </a>
+          ) : (
+            <Link href={`/tai-khoan/hoa-don${invoicePath}`} className="public-button-primary inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold">
+              Xem hóa đơn
+              <ArrowRight className="h-4 w-4" aria-hidden="true" />
+            </Link>
+          )}
         </div>
 
         <p className="mt-6 border-t border-[var(--public-divider)] pt-4 text-sm leading-6 text-[var(--public-muted)]">

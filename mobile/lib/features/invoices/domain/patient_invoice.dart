@@ -3,6 +3,7 @@ import 'package:hospital_booking_mobile/core/formatters/professional_name_format
 
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
 import 'package:hospital_booking_mobile/core/state/patient_list_page.dart';
+import 'package:hospital_booking_mobile/features/invoices/domain/patient_payment.dart';
 
 enum PatientInvoiceStatus {
   unpaid('UNPAID'),
@@ -216,6 +217,7 @@ class PatientInvoice {
     this.supplements = const [],
     this.refundPending = 0,
     this.refundLines = const [],
+    this.onlinePayment,
   });
 
   final RelatedRecords? related;
@@ -258,6 +260,9 @@ class PatientInvoice {
                 )
                 .toList(growable: false)
           : const [],
+      onlinePayment: json['onlinePayment'] is Map
+          ? PatientPaymentTransaction.fromJson(jsonMap(json['onlinePayment']))
+          : null,
       insuranceRouteType: json['insuranceRouteType'] == null
           ? null
           : PatientInsuranceRoute.fromApi(json['insuranceRouteType']),
@@ -314,6 +319,9 @@ class PatientInvoice {
   final String doctorName;
   final String departmentName;
   final String? packageName;
+
+  /// Giao dịch online còn dở (đang chờ hoặc đang kiểm tra) do máy chủ cho biết; null là không có.
+  final PatientPaymentTransaction? onlinePayment;
 
   final int supplementDue;
   final List<PatientInvoiceSupplement> supplements;
