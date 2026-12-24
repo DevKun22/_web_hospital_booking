@@ -262,6 +262,8 @@ export type ChatbotResultGroup = {
   items: ChatbotResultItem[];
   total: number;
   limit: number;
+  /** Nút xem đủ danh sách: nhãn ghi rõ nơi đến, `tab` là phần cần mở sẵn trên màn đó. */
+  viewAll?: { label: string; tab?: string };
 };
 export type ChatbotRequestInput = {
   sessionId?: string;

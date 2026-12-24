@@ -67,6 +67,12 @@ const parseAccountChangePayload = (payload: Prisma.JsonValue) => {
 };
 
 class OutboxEventService {
+  /** Mỗi khóa chỉ xếp một lần, kể cả khi hai giao dịch xếp cùng lúc: bản đến sau bỏ qua thay vì làm hỏng giao dịch. */
+  private async insertOnce(client: DatabaseClient, data: Prisma.OutboxEventCreateManyInput & { dedupeKey: string }) {
+    await client.outboxEvent.createMany({ data, skipDuplicates: true });
+    return client.outboxEvent.findUniqueOrThrow({ where: { dedupeKey: data.dedupeKey } });
+  }
+
   enqueueAccountChangeNotice(
     input: {
       email: string | null | undefined;
@@ -76,14 +82,10 @@ class OutboxEventService {
     client: DatabaseClient,
   ) {
     if (!input.email || input.changes.length === 0) return null;
-    return client.outboxEvent.upsert({
-      where: { dedupeKey: input.dedupeKey },
-      update: {},
-      create: {
-        type: ACCOUNT_CHANGE_NOTICE,
-        dedupeKey: input.dedupeKey,
-        payload: { email: input.email, changes: input.changes },
-      },
+    return this.insertOnce(client, {
+      type: ACCOUNT_CHANGE_NOTICE,
+      dedupeKey: input.dedupeKey,
+      payload: { email: input.email, changes: input.changes },
     });
   }
 
@@ -92,15 +94,11 @@ class OutboxEventService {
     input: AppointmentEmailPayload & { dedupeKey: string; availableAt?: Date },
     client: DatabaseClient,
   ) {
-    return client.outboxEvent.upsert({
-      where: { dedupeKey: input.dedupeKey },
-      update: {},
-      create: {
-        type: APPOINTMENT_EMAIL,
-        dedupeKey: input.dedupeKey,
-        payload: { appointmentId: input.appointmentId, kind: input.kind },
-        ...(input.availableAt ? { availableAt: input.availableAt } : {}),
-      },
+    return this.insertOnce(client, {
+      type: APPOINTMENT_EMAIL,
+      dedupeKey: input.dedupeKey,
+      payload: { appointmentId: input.appointmentId, kind: input.kind },
+      ...(input.availableAt ? { availableAt: input.availableAt } : {}),
     });
   }
 
@@ -108,19 +106,14 @@ class OutboxEventService {
     input: { target: "PRESCRIPTION" | "APPOINTMENT"; targetId: string; actor?: InvoiceActor; dedupeKey: string },
     client: DatabaseClient,
   ) {
-    return client.outboxEvent.upsert({
-      where: { dedupeKey: input.dedupeKey },
-      update: {},
-      create: {
-        type: MEDICINE_SYNC,
-        dedupeKey: input.dedupeKey,
-        payload: {
-          target: input.target,
-          targetId: input.targetId,
-          ...(input.actor ? { actor: { userId: input.actor.userId, role: input.actor.role } } : {}),
-        },
+    return this.insertOnce(client, {
+      type: MEDICINE_SYNC,
+      dedupeKey: input.dedupeKey,
+      payload: {
+        target: input.target,
+        targetId: input.targetId,
+        ...(input.actor ? { actor: { userId: input.actor.userId, role: input.actor.role } } : {}),
       },
-      select: { id: true },
     });
   }
 

@@ -434,6 +434,11 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     // /appointments là một tab của StatefulShellRoute: phải `go` (chuyển tab), KHÔNG `push` — push một nhánh của
     // thanh tab chồng lên màn trợ lý dựng ra vỏ tab thứ hai có thân trống (màn trắng, thấy trên máy thật).
     // Khách thì AuthGate của tab hiện lời mời đăng nhập rồi quay lại đúng tab.
+    // Đã đăng nhập thì mở danh sách ở màn riêng, quay lại vẫn về đoạn chat.
+    if (action.type == 'LOOKUP_APPOINTMENT' && _signedIn) {
+      unawaited(context.push('/appointment-list'));
+      return;
+    }
     if (action.type == 'LOGIN_REQUIRED' ||
         action.type == 'LOOKUP_APPOINTMENT') {
       context.go('/appointments');
@@ -486,9 +491,11 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     final kind = action.payload['kind']?.toString();
     final id = Uri.encodeComponent(action.payload['id']?.toString() ?? '');
     final single = action.type == 'OPEN_RECORD';
-    // Lịch hẹn dạng danh sách là một tab: phải chuyển tab thay vì chồng màn.
+    final tab = action.payload['tab']?.toString();
+    final query = tab == null ? '' : '?tab=${Uri.encodeQueryComponent(tab)}';
+    // Mở danh sách lịch hẹn ở màn riêng ngoài thanh tab, để quay lại về đúng đoạn chat.
     if (kind == 'appointment' && !single) {
-      context.go('/appointments');
+      unawaited(context.push('/appointment-list$query'));
       return;
     }
     // Màn do máy chủ khai báo cho nút "Mở ..."; hồ sơ là một tab nên phải chuyển tab.
@@ -515,7 +522,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     final path = single && kind != 'notification'
         ? '$base/$id'
         : departmentId == null
-        ? base
+        ? '$base$query'
         : '$base?departmentId=${Uri.encodeQueryComponent(departmentId)}';
     unawaited(context.push(path));
   }

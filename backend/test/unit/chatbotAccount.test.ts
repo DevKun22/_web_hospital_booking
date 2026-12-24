@@ -3,7 +3,7 @@ import { readFileSync } from "node:fs";
 import path from "node:path";
 import test from "node:test";
 import { scoreSituation, scoreSymptoms, type Situation, type SymptomSet } from "../../src/scripts/evalSituations.js";
-import { countOf } from "../../src/services/chatbot/account/account.flow.js";
+import { onePerRecord } from "../../src/services/chatbot/account/account.flow.js";
 import { periodRange } from "../../src/services/chatbot/account/account.topics.js";
 import { nluResultSchema } from "../../src/services/chatbot/ai/nlu.schema.js";
 import { findByName } from "../../src/services/chatbot/retrieval/entity.resolver.js";
@@ -90,8 +90,17 @@ test("nguồn lạ do AI trả về bị bỏ, không làm hỏng kết quả ph
   assert.deepEqual(parsed.entities.accountTopics, ["INVOICE"]);
 });
 
-test("hóa đơn vừa đã thanh toán vừa chờ hoàn chỉ đếm một lần", () => {
-  assert.equal(countOf([{ id: "a" }, { id: "b" }, { id: "a" }]), 2);
+test("hóa đơn vừa đã thanh toán vừa chờ hoàn chỉ còn một thẻ, giữ dòng cần chú ý", () => {
+  const rows = [{ id: "a", status: "REFUND_PENDING" }, { id: "a", status: "PAID" }, { id: "b", status: "PAID" }];
+  assert.deepEqual(onePerRecord(rows), [rows[0], rows[2]]);
+});
+
+test("hỏi mục gần nhất: chỉ một mục, trừ khi người dùng nói số lượng", () => {
+  for (const message of ["Lịch hẹn đã hủy gần nhất", "đơn thuốc mới nhất", "hóa đơn gần đây nhất", "lich hen gan nhat"]) {
+    assert.equal(understand(message).latest, true, message);
+    assert.deepEqual([decide(understand(message))?.operation, decide(understand(message))?.sure], ["LOOKUP_ACCOUNT", true], message);
+  }
+  for (const message of ["3 hóa đơn gần nhất", "hai đơn thuốc mới nhất", "hóa đơn"]) assert.equal(understand(message).latest, false, message);
 });
 
 test("kể triệu chứng thì chỉ một lời gợi ý khoa; có hỏi thêm giá thì vẫn trả lời cả hai ý", () => {

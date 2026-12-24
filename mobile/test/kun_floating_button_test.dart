@@ -46,6 +46,38 @@ void main() {
     expect(tester.hasRunningAnimations, isFalse);
   });
 
+  testWidgets(
+    'nép mép: chỉ lộ một mẩu nhỏ, lúc nhắc mới trượt ra rồi thu lại',
+    (tester) async {
+      var taps = 0;
+      await tester.pumpWidget(
+        MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: Align(
+              alignment: Alignment.bottomRight,
+              child: KunFloatingButton(docked: true, onTap: () => taps++),
+            ),
+          ),
+        ),
+      );
+      double width() => tester.getSize(find.byType(KunFloatingButton)).width;
+      // Ô lối tắt ngoài cùng cách mép 29 điểm ở màn rộng 360.
+      expect(width(), lessThanOrEqualTo(28));
+      await tester.tap(find.byType(KunFloatingButton));
+      expect(taps, 1);
+
+      await tester.pump(KunFloatingButton.firstDelay);
+      await tester.pump(const Duration(seconds: 1));
+      expect(find.text(KunFloatingButton.hint), findsOneWidget);
+      expect(width(), greaterThan(100));
+
+      await tester.pump(KunFloatingButton.visibleFor);
+      await tester.pump(const Duration(seconds: 1));
+      expect(width(), lessThanOrEqualTo(28));
+    },
+  );
+
   testWidgets('đang cuộn thì không hiện chữ nhắc', (tester) async {
     await tester.pumpWidget(host(quiet: true));
     await tester.pump(KunFloatingButton.firstDelay);

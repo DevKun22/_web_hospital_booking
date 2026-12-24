@@ -882,6 +882,8 @@ export type ChatbotResultGroup = {
   items: ChatbotResultItem[];
   total: number;
   limit: number;
+  /** Nhãn và phần cần mở sẵn của trang danh sách, do máy chủ khai báo. */
+  viewAll?: { label: string; tab?: string };
 };
 export type ChatbotResponseSource = "SYSTEM" | "FAQ" | "AI" | "FALLBACK" | "EMERGENCY";
 

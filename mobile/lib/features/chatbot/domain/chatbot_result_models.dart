@@ -254,6 +254,8 @@ class ChatbotResultGroup {
     required this.limit,
     this.description,
     this.scopeLabel,
+    this.viewAllLabel,
+    this.viewAllTab,
   });
 
   factory ChatbotResultGroup.fromJson(Map<String, dynamic> json) =>
@@ -267,7 +269,14 @@ class ChatbotResultGroup {
         ).map(ChatbotResultItem.fromJson).toList(growable: false),
         total: jsonInt(json['total']),
         limit: jsonInt(json['limit']),
+        viewAllLabel: jsonNullableString(_viewAll(json)?['label']),
+        viewAllTab: jsonNullableString(_viewAll(json)?['tab']),
       );
+
+  static Map<String, dynamic>? _viewAll(Map<String, dynamic> json) =>
+      json['viewAll'] is Map<String, dynamic>
+      ? json['viewAll'] as Map<String, dynamic>
+      : null;
 
   final String type;
   final String title;
@@ -276,6 +285,10 @@ class ChatbotResultGroup {
   final List<ChatbotResultItem> items;
   final int total;
   final int limit;
+
+  /// Nhãn nút xem đủ và phần cần mở sẵn của màn danh sách, do máy chủ khai báo.
+  final String? viewAllLabel;
+  final String? viewAllTab;
 }
 
 String _formatDate(String value) {

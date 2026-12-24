@@ -2,13 +2,14 @@
 
 import Link from "next/link";
 import { shouldRetryQuery } from "@/lib/query-retry";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { Paperclip } from "lucide-react";
 import { PersonFilter, usePersonFilter } from "@/components/patient/person-filter";
 import { PersonName } from "@/components/patient/person-tag";
 import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading, PatientRefreshButton } from "@/components/patient/patient-page-ui";
 import { useHealthRecords } from "@/features/portal/hooks";
 import { formatShortDate } from "@/lib/format";
+import { useTabParam } from "@/lib/use-tab-param";
 
 type Tab = "records" | "prescriptions";
 
@@ -16,6 +17,7 @@ const TABS: Array<{ key: Tab; label: string }> = [
   { key: "records", label: "Kết quả khám" },
   { key: "prescriptions", label: "Đơn thuốc" },
 ];
+const TAB_KEYS = TABS.map((item) => item.key);
 
 const doctorLabel = (doctor: { title?: string | null; user: { fullName: string } }) => `${doctor.title ? `${doctor.title} ` : ""}${doctor.user.fullName}`;
 const LIST_CLASS = "divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]";
@@ -27,7 +29,7 @@ const personKey = (appointment?: PersonRef) => appointment?.dependentProfileId |
 const personName = (appointment?: PersonRef) => appointment?.patientName || "";
 
 export default function HealthRecordsPage() {
-  const [tab, setTab] = useState<Tab>("records");
+  const [tab, setTab] = useTabParam(TAB_KEYS, "records");
   const query = useHealthRecords();
   const refreshFailed = query.isError && query.data !== undefined && shouldRetryQuery(0, query.error);
   const records = useMemo(() => query.data?.records ?? [], [query.data]);

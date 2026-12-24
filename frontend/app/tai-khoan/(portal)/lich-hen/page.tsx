@@ -2,7 +2,7 @@
 
 import Link from "next/link";
 import { shouldRetryQuery } from "@/lib/query-retry";
-import { useMemo, useState } from "react";
+import { useMemo } from "react";
 import { CalendarPlus, ChevronRight } from "lucide-react";
 import { PersonFilter, usePersonFilter } from "@/components/patient/person-filter";
 import { DateBlock, doctorLine, StatusChip, timeRange } from "@/components/patient/appointment-parts";
@@ -12,6 +12,7 @@ import { appointmentStart, isOverdueAppointment, isUpcomingAppointment } from "@
 import { formatWeekdayDate } from "@/lib/format";
 import type { PatientAppointment } from "@/lib/patient-portal-types";
 import { CANCELLED_APPOINTMENT_STATUSES } from "@/lib/patient-status";
+import { useTabParam } from "@/lib/use-tab-param";
 
 type Filter = "upcoming" | "history" | "cancelled";
 
@@ -20,6 +21,7 @@ const TABS: { key: Filter; label: string; empty: string }[] = [
   { key: "history", label: "Đã qua", empty: "Chưa có lịch đã qua" },
   { key: "cancelled", label: "Đã hủy, đổi", empty: "Không có lịch đã hủy hoặc đã đổi" },
 ];
+const TAB_KEYS = TABS.map((item) => item.key);
 
 // Lịch cũ chưa gắn hồ sơ người thân tính là của bản thân.
 const personKey = (item: PatientAppointment) => item.dependentProfileId || "";
@@ -38,7 +40,7 @@ function applyFilter(items: PatientAppointment[], filter: Filter) {
 }
 
 export default function PatientAppointmentsPage() {
-  const [filter, setFilter] = useState<Filter>("upcoming");
+  const [filter, setFilter] = useTabParam(TAB_KEYS, "upcoming");
   const query = usePatientAppointments();
   const refreshFailed = query.isError && query.data !== undefined && shouldRetryQuery(0, query.error);
   const appointments = query.data ?? NONE;

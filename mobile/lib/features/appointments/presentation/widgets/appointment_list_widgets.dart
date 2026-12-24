@@ -17,11 +17,23 @@ import 'package:hospital_booking_mobile/features/appointments/presentation/widge
 enum AppointmentListFilter {
   upcoming('Sắp tới'),
   history('Đã qua'),
+  cancelled('Đã hủy'),
   all('Tất cả');
 
   const AppointmentListFilter(this.label);
 
   final String label;
+
+  /// Phần cần mở sẵn theo khóa trên đường dẫn (?tab=), dùng chung khóa với web.
+  static AppointmentListFilter fromTab(String? tab) =>
+      values.asNameMap()[tab] ?? upcoming;
+
+  bool matches(PatientAppointment item) => switch (this) {
+    upcoming => !item.isHistory,
+    history => item.isHistory && !item.status.isCancelled,
+    cancelled => item.status.isCancelled,
+    all => true,
+  };
 }
 
 String appointmentMonthKey(PatientAppointment item) =>
@@ -297,12 +309,20 @@ class AppointmentsEmpty extends StatelessWidget {
     title: switch (filter) {
       AppointmentListFilter.upcoming => 'Chưa có lịch sắp tới',
       AppointmentListFilter.history => 'Chưa có lịch đã qua',
+      AppointmentListFilter.cancelled => 'Không có lịch đã hủy',
       AppointmentListFilter.all => 'Chưa có lịch khám',
     },
-    message: filter == AppointmentListFilter.history
-        ? 'Các lịch hoàn tất hoặc đã hủy sẽ xuất hiện tại đây.'
-        : 'Đặt lịch với bác sĩ phù hợp và theo dõi trạng thái ngay trên ứng dụng.',
-    action: filter == AppointmentListFilter.history
+    message: switch (filter) {
+      AppointmentListFilter.history =>
+        'Các lịch đã qua ngày khám sẽ xuất hiện tại đây.',
+      AppointmentListFilter.cancelled =>
+        'Các lịch đã hủy hoặc đã đổi sẽ xuất hiện tại đây.',
+      _ =>
+        'Đặt lịch với bác sĩ phù hợp và theo dõi trạng thái ngay trên ứng dụng.',
+    },
+    action:
+        filter == AppointmentListFilter.history ||
+            filter == AppointmentListFilter.cancelled
         ? null
         : FilledButton.icon(
             onPressed: () => openBookingFromCurrentRoute(context, '/booking'),

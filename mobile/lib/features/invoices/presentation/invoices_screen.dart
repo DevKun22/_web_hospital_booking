@@ -21,6 +21,14 @@ enum _InvoiceFilter {
 
   final String label;
 
+  /// Khóa phần trên đường dẫn (?tab=), dùng chung với web; phần hủy và hoàn của web nằm trong "Tất cả" ở app.
+  static _InvoiceFilter? fromTab(String? tab) => switch (tab) {
+    'pending' => due,
+    'paid' => paid,
+    'other' => all,
+    _ => null,
+  };
+
   bool matches(PatientInvoice invoice) => switch (this) {
     _InvoiceFilter.due => invoice.isDue,
     _InvoiceFilter.paid =>
@@ -31,15 +39,17 @@ enum _InvoiceFilter {
 
 /// Hóa đơn: khung tổng tiền còn phải trả, ba bộ lọc và thẻ hóa đơn có vạch màu theo trạng thái.
 class InvoicesScreen extends ConsumerStatefulWidget {
-  const InvoicesScreen({super.key});
+  const InvoicesScreen({super.key, this.initialTab});
+
+  final String? initialTab;
 
   @override
   ConsumerState<InvoicesScreen> createState() => _InvoicesScreenState();
 }
 
 class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
-  _InvoiceFilter? _filter;
-  final _pager = AppTabPagerController();
+  late _InvoiceFilter? _filter = _InvoiceFilter.fromTab(widget.initialTab);
+  late final _pager = AppTabPagerController(initialPage: _filter?.index ?? 0);
 
   @override
   void dispose() {

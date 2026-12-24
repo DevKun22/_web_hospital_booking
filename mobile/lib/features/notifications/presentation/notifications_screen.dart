@@ -129,7 +129,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
                     : 'Kiểm tra kết nối mạng rồi thử tải lại.',
                 action: OutlinedButton.icon(
                   onPressed: state.error == null
-                      ? () => context.push('/notification-appointments')
+                      ? () => context.push('/appointment-list')
                       : controller.refresh,
                   icon: Icon(
                     state.error == null

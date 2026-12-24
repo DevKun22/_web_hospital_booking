@@ -212,6 +212,9 @@ export const buildKunBookingHref = (draft?: ChatBookingDraft, prefill?: Partial<
   return selection.doctorId && selection.date && selection.timeSlotId ? `${href}&continueKun=1` : href;
 };
 
+/** Thêm phần cần mở sẵn (?tab=) vào đường dẫn trang danh sách; khóa lạ thì bỏ. */
+export const withTab = (page: string, tab: unknown) => (typeof tab === "string" && /^[a-z-]+$/.test(tab) ? `${page}?tab=${tab}` : page);
+
 /** Đường dẫn trang đích của nút gợi ý chuyển trang (không cần hỏi máy chủ); null nếu là nút trao đổi với Kun. */
 export const getNavigationTarget = (action: ChatbotSuggestedAction, draft?: ChatBookingDraft, signedIn = false) => {
   // Đã đăng nhập thì vào thẳng lịch hẹn; chưa thì qua đăng nhập rồi quay lại.
@@ -224,7 +227,7 @@ export const getNavigationTarget = (action: ChatbotSuggestedAction, draft?: Chat
   // Mở thẳng một trang: chỉ nhận đường dẫn trong chính trang web này.
   if (action.type === "OPEN_LIST") {
     const page = action.payload?.web;
-    return typeof page === "string" && /^\/[a-z0-9]/.test(page) ? page : null;
+    return typeof page === "string" && /^\/[a-z0-9]/.test(page) ? withTab(page, action.payload?.tab) : null;
   }
   if (action.type === "START_BOOKING") {
     const prefill = action.payload?.prefill as Partial<ChatBookingDraft> | undefined;

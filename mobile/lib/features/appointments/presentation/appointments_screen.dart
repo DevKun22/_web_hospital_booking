@@ -17,7 +17,10 @@ import 'package:hospital_booking_mobile/features/appointments/domain/patient_app
 import 'package:hospital_booking_mobile/core/lifecycle/foreground_poller.dart';
 
 class AppointmentsScreen extends ConsumerStatefulWidget {
-  const AppointmentsScreen({super.key});
+  const AppointmentsScreen({super.key, this.initialTab});
+
+  /// Phần mở sẵn, ví dụ `cancelled`; bỏ trống hoặc khóa lạ thì mở "Sắp tới".
+  final String? initialTab;
 
   @override
   ConsumerState<AppointmentsScreen> createState() => _AppointmentsScreenState();
@@ -41,8 +44,10 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
   static const _pollInterval = Duration(seconds: 60);
   static const _pollFreshness = Duration(seconds: 55);
 
-  AppointmentListFilter _filter = AppointmentListFilter.upcoming;
-  final _pager = AppTabPagerController();
+  late AppointmentListFilter _filter = AppointmentListFilter.fromTab(
+    widget.initialTab,
+  );
+  late final _pager = AppTabPagerController(initialPage: _filter.index);
   late final ForegroundPoller _poller = ForegroundPoller(
     interval: _pollInterval,
     onTick: _pollIfVisible,
@@ -81,15 +86,7 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
     final next = _nextAppointment(state.items);
     // Một trang của bộ chọn: thẻ lịch gần nhất rồi danh sách đã lọc theo [filter], cuộn và kéo làm mới riêng.
     Widget page(AppointmentListFilter filter) {
-      final visibleItems = state.items
-          .where(
-            (item) => switch (filter) {
-              AppointmentListFilter.upcoming => !item.isHistory,
-              AppointmentListFilter.history => item.isHistory,
-              AppointmentListFilter.all => true,
-            },
-          )
-          .toList();
+      final visibleItems = state.items.where(filter.matches).toList();
       // Máy chủ trả ngày mới nhất trước; riêng "Sắp tới" cần lịch gần nhất lên đầu như trên web.
       if (filter == AppointmentListFilter.upcoming) {
         visibleItems.sort(_byStart);

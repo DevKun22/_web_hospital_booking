@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -9,10 +10,18 @@ import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 /// Nút trợ lý Kun nổi ở góc Trang chủ và các màn chi tiết. Thỉnh thoảng một dòng chữ nhắc nổi lên bên cạnh rồi tự ẩn; đang cuộn xem
 /// nội dung ([quiet]) thì không nhắc. Quanh nút có vòng sóng tỏa ra theo nhịp.
 class KunFloatingButton extends StatefulWidget {
-  const KunFloatingButton({super.key, required this.onTap, this.quiet = false});
+  const KunFloatingButton({
+    super.key,
+    required this.onTap,
+    this.quiet = false,
+    this.docked = false,
+  });
 
   final VoidCallback onTap;
   final bool quiet;
+
+  /// Nép vào mép phải để không che nội dung; lúc nhắc thì trượt ra kèm chữ rồi thu lại. Vòng sóng thay bằng biểu tượng nhịp nhẹ.
+  final bool docked;
 
   static const hint = 'Cần giúp gì? Hỏi Kun nhé';
   static const firstDelay = Duration(seconds: 2);
@@ -73,6 +82,9 @@ class _KunFloatingButtonState extends State<KunFloatingButton>
     final tint = colors.zone(AppZone.violet);
     final visible = _showHint && !widget.quiet;
     final duration = AppMotion.responsive(context, AppMotion.deliberate);
+    if (widget.docked) {
+      return _docked(context, tint.foreground, visible, duration);
+    }
     return Semantics(
       button: true,
       label: 'Hỏi Kun',
@@ -172,6 +184,73 @@ class _KunFloatingButtonState extends State<KunFloatingButton>
               ],
             ),
           ],
+        ),
+      ),
+    );
+  }
+
+  Widget _docked(
+    BuildContext context,
+    Color fill,
+    bool visible,
+    Duration duration,
+  ) {
+    final surface = context.colors.surface;
+    return Semantics(
+      button: true,
+      label: 'Hỏi Kun',
+      excludeSemantics: true,
+      onTap: widget.onTap,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: widget.onTap,
+        child: DecoratedBox(
+          decoration: BoxDecoration(
+            color: fill,
+            borderRadius: const BorderRadius.horizontal(
+              left: Radius.circular(AppRadius.lg),
+            ),
+            boxShadow: AppShadow.floating,
+          ),
+          child: AnimatedSize(
+            duration: duration,
+            curve: AppMotion.emphasized,
+            alignment: Alignment.centerRight,
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(minHeight: 52),
+              child: Padding(
+                padding: EdgeInsets.symmetric(
+                  horizontal: visible ? AppSpacing.sm : AppSpacing.xxs,
+                ),
+                child: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    AnimatedBuilder(
+                      animation: _wave,
+                      builder: (context, child) => Transform.scale(
+                        scale: 1 + 0.2 * math.sin(_wave.value * math.pi),
+                        child: child,
+                      ),
+                      child: KunMark(size: 20, color: surface, twoTone: false),
+                    ),
+                    if (visible) ...[
+                      const SizedBox(width: AppSpacing.xs),
+                      Flexible(
+                        child: Text(
+                          KunFloatingButton.hint,
+                          maxLines: 2,
+                          overflow: TextOverflow.ellipsis,
+                          style: Theme.of(
+                            context,
+                          ).textTheme.labelMedium?.copyWith(color: surface),
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ),
+            ),
+          ),
         ),
       ),
     );

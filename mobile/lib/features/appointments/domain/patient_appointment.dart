@@ -89,6 +89,15 @@ enum PatientAppointmentStatus {
       this == PatientAppointmentStatus.pendingConfirm ||
       this == PatientAppointmentStatus.confirmed;
 
+  /// Đã hủy hoặc đã thay bằng lịch mới: phần "Đã hủy" trên web và app.
+  bool get isCancelled => switch (this) {
+    PatientAppointmentStatus.cancelledByPatient ||
+    PatientAppointmentStatus.cancelledByDoctor ||
+    PatientAppointmentStatus.cancelledByAdmin ||
+    PatientAppointmentStatus.rescheduled => true,
+    _ => false,
+  };
+
   bool get isHistory => switch (this) {
     PatientAppointmentStatus.completed ||
     PatientAppointmentStatus.cancelledByPatient ||
