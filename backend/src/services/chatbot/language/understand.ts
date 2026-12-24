@@ -29,6 +29,8 @@ export type Understanding = {
   latest: boolean;
   /** Hỏi còn giờ trống, còn chỗ, bác sĩ có rảnh không. */
   available: boolean;
+  /** Muốn tìm bác sĩ theo giới tính. Hồ sơ bác sĩ không ghi giới tính nên chỉ dùng để nói rõ là chưa lọc được, không đoán theo tên. */
+  doctorGender: boolean;
   /** Từ không có trong từ điển. */
   unknown: string[];
   /** Có cụm được hiểu nhờ nghe gần giống. */
@@ -99,6 +101,26 @@ const isRefused = (words: string[], index: number) => {
   return before >= 0 && NEGATIVE_WORDS.has(words[before]);
 };
 
+/** "Nữ", "nam" nói về người khám hoặc chuyên ngành ("phụ nữ", "khám cho nam", "nam khoa", "Việt Nam"), không nói về bác sĩ. */
+const NOT_DOCTOR_BEFORE = new Set(["phu", "cho", "benh", "sinh", "viet", "mien", "phia"]);
+const NOT_DOCTOR_AFTER = new Set(["hoc", "kinh"]);
+/** "Bác sĩ nam khoa" là chuyên ngành; "bác sĩ nữ khoa sản" thì "khoa" thuộc tên khoa đứng sau. */
+const AFTER_SPECIALTY = new Set(["", "gioi", "tot", "nao", "khong", "o"]);
+/** Vị trí từ chỉ giới tính của bác sĩ: đứng sau "bác sĩ" ("bác sĩ da liễu nữ") hoặc ngay trước ("nữ bác sĩ"); -1 khi không hỏi. */
+const doctorGenderAt = ({ words, spoken, accented }: Heard, message: string) => {
+  const original = message.normalize("NFC").match(/[\p{L}\p{N}]+/gu) ?? [];
+  const doctor = words.findIndex((word, index) => (word === "bac" && words[index + 1] === "si") || word === "bs");
+  if (doctor < 0) return -1;
+  return words.findIndex((word, index) => {
+    if (word !== "nu" && word !== "nam") return false;
+    // "Năm" là số hoặc năm tháng; "Nam" viết hoa là tên người.
+    if (accented && spoken[index] !== "nữ" && spoken[index] !== word) return false;
+    if (word === "nam" && original[index] === "Nam") return false;
+    if (index < doctor) return index === doctor - 1;
+    return !NOT_DOCTOR_BEFORE.has(words[index - 1]) && !NOT_DOCTOR_AFTER.has(words[index + 1] ?? "") && !(words[index + 1] === "khoa" && AFTER_SPECIALTY.has(words[index + 2] ?? "")) && !/^\d+$/.test(words[index - 1]);
+  });
+};
+
 export const understand = (message: string): Understanding => {
   const heard = wordsOf(message);
   const { words } = heard;
@@ -150,6 +172,9 @@ export const understand = (message: string): Understanding => {
       if (statuses.filter((item) => item.key === status.key).length === 1 && status.subject === "INVOICE" && !subjects.includes("INVOICE")) subjects.push("INVOICE");
     }
   }
+  const gender = doctorGenderAt(heard, message);
+  // Đã hiểu từ này nên không còn là chữ lạ; "nam hay nữ" thì hiểu cả hai.
+  if (gender >= 0) unknown = unknown.filter((index) => !["nu", "nam"].includes(words[index]));
   const has = (type: Tag["type"]) => tags.some((tag) => tag.type === type);
   const negated = hasNegation(words);
   return {
@@ -166,6 +191,7 @@ export const understand = (message: string): Understanding => {
     count: has("count"),
     latest: has("latest") && !words.some((word) => /^\d+$/.test(word) || NUMBER_WORDS.has(word)),
     available: AVAILABILITY.some((phrase) => ` ${words.join(" ")} `.includes(` ${phrase} `)),
+    doctorGender: gender >= 0,
     unknown: unknown.map((index) => words[index]).filter((word) => word !== "khong" || negated),
     guessed,
   };
@@ -184,6 +210,8 @@ export const isKeepingAppointment = (u: Understanding) =>
  * thì đưa danh sách bác sĩ. Đã nêu tên bác sĩ thì giữ ý AI đọc được.
  */
 export const settleDoctorOrSlot = (operation: ChatOperation, heard: Understanding, said: { time: boolean; doctorName: boolean }): ChatOperation => {
+  // Kho tri thức không có giới tính bác sĩ: đưa danh sách kèm lời nói rõ, không để AI suy từ tên.
+  if (operation === "ASK_INFORMATION" && heard.doctorGender) return said.time ? "SEARCH_SLOT" : "SEARCH_DOCTOR";
   if (operation === "SEARCH_DOCTOR" && said.time) return "SEARCH_SLOT";
   const onlyDoctor = heard.subjects.includes("DOCTOR") && !heard.available && !heard.acts.includes("BOOK") && !said.time && !said.doctorName;
   return operation === "SEARCH_SLOT" && onlyDoctor ? "SEARCH_DOCTOR" : operation;
