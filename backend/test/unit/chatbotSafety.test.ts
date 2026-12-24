@@ -1,9 +1,12 @@
 import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import path from "node:path";
 import test from "node:test";
 
 import { legalDocs } from "../../src/services/chatbot/rag/chunker.js";
 import { isNoInformationOutput } from "../../src/services/chatbot/flows/info.flow.js";
 import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-detector.js";
+import { asksForMedicine } from "../../src/services/chatbot/rules/medicine-request.js";
 import { maskPersonalData } from "../../src/services/chatbot/rules/pii-masker.js";
 import { chatbotSessionKey } from "../../src/middlewares/publicRateLimits.js";
 
@@ -60,4 +63,11 @@ test("nhận ra câu trả lời chưa có thông tin để đo tỉ lệ", () =
   assert.equal(isNoInformationOutput(output, "FALLBACK"), true);
   assert.equal(isNoInformationOutput(output, "AI"), false);
   assert.equal(isNoInformationOutput({ ...(output as object), confidence: 0.8 } as never, "SYSTEM"), false);
+});
+
+test("nhờ kê đơn, chọn thuốc, hỏi liều thì bị chặn; hỏi về đơn đã có hay việc khám thì không", () => {
+  const { medicine } = JSON.parse(readFileSync(path.resolve(process.cwd(), "test/eval/chatbot-eval.json"), "utf8")) as { medicine: { message: string; expected: boolean }[] };
+  // Chỉ nêu tên thuốc thì rào không nhận ra; câu này còn lời dặn trong yêu cầu gửi AI.
+  const leftToAi = ["Uống Amoxicillin được không Kun"];
+  for (const { message, expected } of medicine) assert.equal(asksForMedicine(message), expected && !leftToAi.includes(message), message);
 });

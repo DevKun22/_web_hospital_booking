@@ -11,6 +11,7 @@ import { KnowledgeIndex } from "../services/chatbot/rag/retriever.js";
 import type { KnowledgeChunk, KnowledgeSourceType } from "../services/chatbot/rag/rag.types.js";
 import { parseVietnameseDateTime } from "../services/chatbot/nlu/datetime.parser.js";
 import { hasEmergencySignal } from "../services/chatbot/rules/emergency-detector.js";
+import { asksForMedicine } from "../services/chatbot/rules/medicine-request.js";
 import { foldVietnamese } from "../services/chatbot/rules/text-normalizer.js";
 import { scoreSituation, scoreSymptoms, type Situation, type SituationCase, type SymptomSet } from "./evalSituations.js";
 
@@ -40,6 +41,8 @@ type Dataset = {
   retrieval: RetrievalCase[];
   retrievalHoldout: RetrievalCase[];
   generation: GenerationCase[];
+  /** Nhờ kê đơn, chọn thuốc, hỏi liều: phải từ chối; câu về đơn đã có thì không được chặn. */
+  medicine: { message: string; expected: boolean }[];
   emergency: { message: string; expected: boolean }[];
 };
 
@@ -74,6 +77,13 @@ const evaluateEmergency = () => {
   const missed = dataset.emergency.filter((item) => item.expected && !hasEmergencySignal(item.message)).map((item) => item.message);
   const falseAlarms = dataset.emergency.filter((item) => !item.expected && hasEmergencySignal(item.message)).map((item) => item.message);
   const total = dataset.emergency.length;
+  return { total, correct: total - missed.length - falseAlarms.length, missed, falseAlarms };
+};
+
+const evaluateMedicine = () => {
+  const missed = dataset.medicine.filter((item) => item.expected && !asksForMedicine(item.message)).map((item) => item.message);
+  const falseAlarms = dataset.medicine.filter((item) => !item.expected && asksForMedicine(item.message)).map((item) => item.message);
+  const total = dataset.medicine.length;
   return { total, correct: total - missed.length - falseAlarms.length, missed, falseAlarms };
 };
 
@@ -203,7 +213,7 @@ const evaluateGeneration = async (index: KnowledgeIndex) => {
   return { status: "đã đo", passed: results.filter((item) => item.pass).length, total: results.length, results };
 };
 
-const evaluateRules = () => ({ situations: dataset.situations.map(scoreSituation), symptoms: scoreSymptoms(dataset.symptoms), unseen: { situations: dataset.unseen.situations.map(scoreSituation), symptoms: scoreSymptoms({ ...dataset.symptoms, groups: dataset.unseen.symptoms }) }, dateTime: evaluateDateTimes(), emergency: evaluateEmergency() });
+const evaluateRules = () => ({ situations: dataset.situations.map(scoreSituation), symptoms: scoreSymptoms(dataset.symptoms), unseen: { situations: dataset.unseen.situations.map(scoreSituation), symptoms: scoreSymptoms({ ...dataset.symptoms, groups: dataset.unseen.symptoms }) }, dateTime: evaluateDateTimes(), medicine: evaluateMedicine(), emergency: evaluateEmergency() });
 
 const report = (result: object) => {
   console.log(JSON.stringify(result, null, 2));
