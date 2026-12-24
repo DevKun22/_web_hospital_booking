@@ -171,6 +171,7 @@ class DoctorRecord {
     this.treatment,
     this.doctorNotes,
     this.publishedAt,
+    this.hasResultFile = false,
     this.labResults = const [],
     this.prescriptions = const [],
     this.gaps = const [],
@@ -198,6 +199,7 @@ class DoctorRecord {
       treatment: jsonNullableString(json['treatment']),
       doctorNotes: jsonNullableString(json['doctorNotes']),
       publishedAt: jsonDateTime(json['publishedAt']),
+      hasResultFile: jsonNullableString(json['resultPdfUrl']) != null,
       labResults: decodeJsonList(json['labResults'], DoctorLabResult.fromJson),
       prescriptions: decodeJsonList(
         json['prescriptions'],
@@ -227,6 +229,9 @@ class DoctorRecord {
   final String? treatment;
   final String? doctorNotes;
   final DateTime? publishedAt;
+
+  /// Có tệp kết quả chung của hồ sơ (tải lên trên web).
+  final bool hasResultFile;
   final List<DoctorLabResult> labResults;
   final List<DoctorPrescription> prescriptions;
 
@@ -238,6 +243,9 @@ class DoctorRecord {
 
   bool get isDraft => status == 'DRAFT';
   bool get isPublished => status == 'PUBLISHED';
+
+  /// Đang khám và hồ sơ còn nháp thì nội dung tự lưu, giống web. Hồ sơ khác phải bấm Lưu để tránh sửa nhầm.
+  bool get autoSaves => isDraft && appointmentStatus == 'IN_PROGRESS';
 
   /// Công bố được khi hồ sơ còn nháp và buổi khám đã bắt đầu (máy chủ cũng kiểm tra lại).
   bool get canPublish =>

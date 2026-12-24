@@ -23,7 +23,7 @@ import {
 } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { examRecordHref } from "@/lib/exam-navigation";
-import { confirmCompleteWithRecordCheck, recordGapsText } from "@/lib/exam-completion-guard";
+import { completeExam, recordGapsText } from "@/lib/exam-completion-guard";
 import { useAuth } from "@/lib/auth";
 import { useDoctorDashboardOverview } from "@/lib/dashboard-overview-query";
 import { formatVietnamDate, getVietnamDateInput } from "@/lib/date";
@@ -128,12 +128,15 @@ export function DoctorHome() {
   ].slice(0, 6);
 
   const runExamAction = async (appointment: Appointment, path: "/start" | "/complete", message: string) => {
-    if (path === "/complete" && !(await confirmCompleteWithRecordCheck(appointment.bookingCode, confirm))) return;
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      await apiRequest<Appointment>(`/dashboard/appointments/${appointment.id}${path}`, { method: "PATCH" });
+      if (path === "/complete") {
+        if (!(await completeExam(appointment, confirm))) return;
+      } else {
+        await apiRequest<Appointment>(`/dashboard/appointments/${appointment.id}${path}`, { method: "PATCH" });
+      }
       setNotice(message);
       await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
       // Bắt đầu khám thì vào thẳng hồ sơ khám của ca đó.

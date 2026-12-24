@@ -7,6 +7,7 @@ import InvoiceService from "../invoice.service.js";
 import MedicalRecordService from "../medicalRecord.service.js";
 import NotificationService from "../notification.service.js";
 import OutboxEventService from "../outboxEvent.service.js";
+import PrescriptionService from "../prescription.service.js";
 import StaffNotificationService from "../staffNotification.service.js";
 import {
   DASHBOARD_CANCEL_ALLOWED_STATUSES,
@@ -60,7 +61,8 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
       await this.claimAppointmentTransition(tx, {
         id,
         actor,
-        expectedStatuses: DASHBOARD_CANCEL_ALLOWED_STATUSES,
+        // Đang khám thì đã có hồ sơ: chỉ lễ tân, quản trị được hủy; bác sĩ kết thúc ca bằng "Hoàn tất khám".
+        expectedStatuses: DASHBOARD_CANCEL_ALLOWED_STATUSES.filter((status) => actor.role !== "DOCTOR" || status !== "IN_PROGRESS"),
         nextStatus: cancelStatus,
         data: {
           cancelledAt: new Date(),
@@ -355,7 +357,23 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
     return transition.appointment;
   }
 
-  async complete(id: string, actor: Actor) {
+  // Bác sĩ hoàn tất khám thì đơn nháp đã có thuốc được phát hành luôn, để dược sĩ thấy đơn và tiền thuốc vào hóa đơn.
+  // Kho không đủ thì báo STOCK_SHORT_ACK_REQUIRED, web và app hỏi lại rồi gửi kèm xác nhận. Lỗi ở đơn thì chưa hoàn tất.
+  private async issueDraftBeforeComplete(id: string, actor: Actor, acknowledgeShortage: boolean) {
+    if (actor.role !== "DOCTOR") return;
+    const draft = await prisma.prescription.findFirst({
+      where: {
+        status: "DRAFT",
+        items: { some: {} },
+        medicalRecord: { appointment: { ...this.getActorScopedAppointmentWhere(id, actor), status: "IN_PROGRESS" } },
+      },
+      select: { id: true },
+    });
+    if (draft) await PrescriptionService.issue(draft.id, actor, { acknowledgeShortage });
+  }
+
+  async complete(id: string, actor: Actor, options: { acknowledgeShortage?: boolean } = {}) {
+    await this.issueDraftBeforeComplete(id, actor, options.acknowledgeShortage === true);
     const transition = await prisma.$transaction(async (tx) => {
       await this.claimAppointmentTransition(tx, {
         id,

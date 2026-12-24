@@ -20,6 +20,7 @@ import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dar
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_appointment_card.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_info_row.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_previous_records.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_action_guard.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_publish.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_record_card.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_record_menu.dart';
@@ -206,6 +207,7 @@ class _Body extends ConsumerWidget {
       DoctorRecordContentSection(record: value, editable: editable),
       gap,
       DoctorLabSection(record: value, editable: editable),
+      if (value.hasResultFile) ...[gap, DoctorResultFileSection(record: value)],
       if (value.prescriptionAccess) ...[
         gap,
         DoctorPrescriptionsSection(
@@ -262,20 +264,33 @@ class _ActionsState extends ConsumerState<_Actions> {
   }
 
   Future<void> _complete() async {
-    final missing = widget.record?.missingLabel;
+    final gaps = widget.record?.gaps ?? const [];
+    final noConclusion = gaps.contains('CONCLUSION');
     final ok = await showAppConfirmDialog(
       context,
       title: 'Hoàn tất khám?',
-      message:
-          '${missing == null ? '' : 'Còn thiếu: $missing. '}Lịch chuyển sang Đã khám xong và hóa đơn được lập cho lễ tân thu tiền. Không hoàn tác được.',
-      confirmLabel: missing == null ? 'Hoàn tất' : 'Vẫn hoàn tất',
+      message: [
+        if (noConclusion) 'Còn thiếu: chẩn đoán hoặc hướng điều trị.',
+        if (gaps.contains('DRAFT_PRESCRIPTION'))
+          'Đơn thuốc nháp đã có thuốc sẽ được phát hành cho dược sĩ.',
+        'Lịch chuyển sang Đã khám xong và hóa đơn được lập cho lễ tân thu tiền. Không hoàn tác được.',
+      ].join(' '),
+      confirmLabel: noConclusion ? 'Vẫn hoàn tất' : 'Hoàn tất',
     );
-    if (ok && mounted) {
-      await _run(
-        (actions) => actions.complete(widget.item.id),
-        'Đã hoàn tất buổi khám.',
-      );
-    }
+    if (!ok || !mounted) return;
+    setState(() => _busy = true);
+    final actions = ref.read(doctorAppointmentActionsProvider);
+    await runDoctorAction(
+      context,
+      () => sendWithStockCheck(
+        context,
+        (acknowledge) =>
+            actions.complete(widget.item.id, acknowledgeShortage: acknowledge),
+        confirmLabel: 'Vẫn hoàn tất',
+      ),
+      'Đã hoàn tất buổi khám.',
+    );
+    if (mounted) setState(() => _busy = false);
   }
 
   Future<void> _cancel() async {

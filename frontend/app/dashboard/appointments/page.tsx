@@ -28,7 +28,7 @@ import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { appointmentStatusLabel, appointmentStatusTone } from "@/lib/appointment-status";
 import { apiRequest } from "@/lib/api";
 import { useOpenFromLink } from "@/lib/use-open-from-link";
-import { confirmCompleteWithRecordCheck } from "@/lib/exam-completion-guard";
+import { completeExam } from "@/lib/exam-completion-guard";
 import { examRecordHref } from "@/lib/exam-navigation";
 import { useAuth } from "@/lib/auth";
 import {
@@ -172,13 +172,16 @@ export default function AppointmentsPage() {
   };
 
   const runAction = async (appointment: Appointment, path: string, message: string, body?: unknown) => {
-    if (path === "/complete" && !(await confirmCompleteWithRecordCheck(appointment.bookingCode, confirm))) return false;
     setBusy(true);
     setBusyId(appointment.id);
     setError("");
     setNotice("");
     try {
-      const updated = await apiRequest<Appointment>(`/dashboard/appointments/${appointment.id}${path}`, { method: "PATCH", body });
+      const updated =
+        path === "/complete"
+          ? await completeExam(appointment, confirm)
+          : await apiRequest<Appointment>(`/dashboard/appointments/${appointment.id}${path}`, { method: "PATCH", body });
+      if (!updated) return false;
       setSelected(updated);
       setNotice(message);
       await invalidateAppointments();
@@ -470,7 +473,7 @@ export default function AppointmentsPage() {
             </DsButton>
           ) : null}
           <span style={{ flex: 1 }} />
-          {selected.status !== "PENDING_OTP" && selected.status !== "COMPLETED" ? (
+          {selected.status !== "PENDING_OTP" && selected.status !== "COMPLETED" && !(isDoctor && selected.status === "IN_PROGRESS") ? (
             <DsButton variant="ghost" loading={busy} onClick={() => startCancel(selected)}>
               Hủy lịch
             </DsButton>

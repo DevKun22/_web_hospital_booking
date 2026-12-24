@@ -57,14 +57,37 @@ class _FormState extends ConsumerState<_Form> {
   bool _saving = false;
   ApiException? _error;
 
+  /// Đang khám thì ngừng gõ một chút là tự lưu, giống web. Lưu lỗi thì chờ bác sĩ gõ tiếp hoặc bấm Lưu.
+  Timer? _autoSave;
+
+  void _changed(String _) {
+    setState(() {});
+    _scheduleAutoSave();
+  }
+
+  void _scheduleAutoSave() {
+    _autoSave?.cancel();
+    if (!widget.record.autoSaves || !_dirty) return;
+    _autoSave = Timer(const Duration(milliseconds: 1500), () async {
+      // Trong lúc gửi mà bác sĩ gõ thêm thì lưu tiếp phần mới.
+      if (await _send() && mounted) _scheduleAutoSave();
+    });
+  }
+
   bool get _dirty =>
       _symptoms.text != (widget.record.symptoms ?? '') ||
       _diagnosis.text != (widget.record.diagnosis ?? '') ||
       _treatment.text != (widget.record.treatment ?? '') ||
       _notes.text != (widget.record.doctorNotes ?? '');
 
-  Future<void> _confirmLeave() async {
+  Future<void> _leave() async {
     final navigator = Navigator.of(context);
+    _autoSave?.cancel();
+    if (widget.record.autoSaves && _dirty && !_saving && await _send()) {
+      if (mounted) navigator.pop();
+      return;
+    }
+    if (!mounted) return;
     final leave = await showAppConfirmDialog(
       context,
       title: 'Bỏ nội dung chưa lưu?',
@@ -78,6 +101,7 @@ class _FormState extends ConsumerState<_Form> {
 
   @override
   void dispose() {
+    _autoSave?.cancel();
     _symptoms.dispose();
     _diagnosis.dispose();
     _treatment.dispose();
@@ -85,7 +109,9 @@ class _FormState extends ConsumerState<_Form> {
     super.dispose();
   }
 
-  Future<void> _save() async {
+  /// Gửi nội dung lên máy chủ; trả true khi lưu được.
+  Future<bool> _send() async {
+    if (_saving) return false;
     setState(() {
       _saving = true;
       _error = null;
@@ -102,18 +128,20 @@ class _FormState extends ConsumerState<_Form> {
               doctorNotes: _notes.text,
             ),
           );
-      if (!mounted) return;
-      showAppToast(
-        context,
-        'Đã lưu nội dung khám.',
-        tone: AppStatusTone.success,
-      );
-      Navigator.of(context).pop();
+      return true;
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error);
+      return false;
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  Future<void> _save() async {
+    _autoSave?.cancel();
+    if (!await _send() || !mounted) return;
+    showAppToast(context, 'Đã lưu nội dung khám.', tone: AppStatusTone.success);
+    Navigator.of(context).pop();
   }
 
   Widget _field(String label, TextEditingController controller, {Key? key}) =>
@@ -122,6 +150,7 @@ class _FormState extends ConsumerState<_Form> {
         child: TextField(
           key: key,
           controller: controller,
+          onChanged: _changed,
           minLines: 3,
           maxLines: 8,
           keyboardType: TextInputType.multiline,
@@ -139,7 +168,7 @@ class _FormState extends ConsumerState<_Form> {
     onPopInvokedWithResult: (didPop, _) {
       if (didPop) return;
       if (_dirty) {
-        unawaited(_confirmLeave());
+        unawaited(_leave());
       } else {
         Navigator.of(context).pop();
       }
@@ -160,6 +189,16 @@ class _FormState extends ConsumerState<_Form> {
             key: const Key('record-treatment'),
           ),
           _field('Ghi chú của bác sĩ', _notes, key: const Key('record-notes')),
+          if (widget.record.autoSaves)
+            Text(
+              _saving
+                  ? 'Đang lưu...'
+                  : _dirty
+                  ? 'Chưa lưu, sẽ tự lưu khi bạn ngừng gõ.'
+                  : 'Mọi thay đổi đã được lưu.',
+              key: const Key('record-autosave'),
+              style: Theme.of(context).textTheme.bodySmall,
+            ),
           const SizedBox(height: AppSpacing.sm),
           AppPrimaryButton(
             key: const Key('record-save'),

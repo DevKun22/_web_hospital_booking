@@ -72,7 +72,8 @@ final doctorPreviousRecordsProvider = FutureProvider.autoDispose
     );
 
 /// Tệp đính kèm của một kết quả xét nghiệm, tải về để xem; lỗi đường truyền thì tự tải lại khi có mạng.
-typedef DoctorLabFileKey = ({String recordId, String labId});
+/// [labId] null là tệp kết quả chung của hồ sơ.
+typedef DoctorLabFileKey = ({String recordId, String? labId});
 
 final doctorLabFileProvider = FutureProvider.autoDispose
     .family<MedicalDocument, DoctorLabFileKey>(
@@ -80,7 +81,7 @@ final doctorLabFileProvider = FutureProvider.autoDispose
         ref,
         () => ref
             .watch(doctorRecordsRepositoryProvider)
-            .fetchLabFile(key.recordId, key.labId),
+            .fetchFile(key.recordId, labId: key.labId),
       ),
     );
 
@@ -201,11 +202,29 @@ class DoctorRecordActions {
   ) =>
       _runRx(recordId, () => _prescriptions.deleteItem(prescriptionId, itemId));
 
-  Future<void> issue(String recordId, String prescriptionId) =>
-      _runRx(recordId, () => _prescriptions.issue(prescriptionId));
+  Future<void> issue(
+    String recordId,
+    String prescriptionId, {
+    bool acknowledgeShortage = false,
+  }) => _runRx(
+    recordId,
+    () => _prescriptions.issue(
+      prescriptionId,
+      acknowledgeShortage: acknowledgeShortage,
+    ),
+  );
 
-  Future<void> cancelPrescription(String recordId, String prescriptionId) =>
-      _runRx(recordId, () => _prescriptions.cancel(prescriptionId));
+  Future<int> collectedOf(String prescriptionId) =>
+      _prescriptions.collected(prescriptionId);
+
+  Future<void> cancelPrescription(
+    String recordId,
+    String prescriptionId, {
+    String? reason,
+  }) => _runRx(
+    recordId,
+    () => _prescriptions.cancel(prescriptionId, reason: reason),
+  );
 
   Future<void> resolveItem(
     String recordId,

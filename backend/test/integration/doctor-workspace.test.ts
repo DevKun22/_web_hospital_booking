@@ -60,3 +60,53 @@ test("bác sĩ báo nghỉ không phải gửi mã bác sĩ, quản trị thì p
   const admin = await dashboardCall("POST", path, await authCookie(fixture.adminUser.id, "ADMIN"), range);
   assert.equal(admin.status, 400);
 });
+
+// Ca đang khám có hồ sơ và một đơn nháp lấy thuốc kho.
+const examWithDraft = async (code: string, phone: string, stock: number, quantity: number) => {
+  const appointment = await storeOn(0, "IN_PROGRESS", phone, code);
+  const medicine = await prisma.medicine.create({ data: { code: `M-${code}`, name: `Thuốc ${code}`, unit: "viên", unitPrice: 1000, stockQuantity: stock } });
+  const record = await prisma.medicalRecord.create({
+    data: { recordCode: `R-${code}`, appointmentId: appointment.id, doctorId: appointment.doctorId, patientId: appointment.patientId, diagnosis: "Viêm họng" },
+  });
+  const cookie = await authCookie(fixture.doctorOneUser.id, "DOCTOR");
+  const created = await dashboardCall("POST", `/api/v1/dashboard/medical-records/${record.id}/prescription`, cookie, {
+    items: [{ medicineId: medicine.id, medicineName: medicine.name, quantity, unit: "viên" }],
+  });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  const path = `/api/v1/dashboard/appointments/${appointment.id}`;
+  return {
+    call: (action: string, body: Record<string, unknown> = {}) => dashboardCall("PATCH", `${path}/${action}`, cookie, body),
+    state: async () => {
+      const [visit, prescription] = await Promise.all([
+        prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } }),
+        prisma.prescription.findUniqueOrThrow({ where: { id: created.body.data.id }, include: { items: true } }),
+      ]);
+      return [visit.status, prescription.status, prescription.items[0].fulfillmentStatus];
+    },
+  };
+};
+
+test("hoàn tất khám thì đơn nháp có thuốc được phát hành luôn", async () => {
+  const exam = await examWithDraft("DW-RX", "0911200006", 100, 10);
+  const done = await exam.call("complete");
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  assert.deepEqual(await exam.state(), ["COMPLETED", "ISSUED", "PENDING"]);
+});
+
+test("hoàn tất khám khi kho thiếu thuốc phải xác nhận, chưa xác nhận thì không đổi gì", async () => {
+  const exam = await examWithDraft("DW-SHORT", "0911200007", 2, 10);
+  const refused = await exam.call("complete");
+  assert.deepEqual([refused.status, refused.body.code], [409, "STOCK_SHORT_ACK_REQUIRED"]);
+  assert.deepEqual(await exam.state(), ["IN_PROGRESS", "DRAFT", "PENDING"]);
+  const done = await exam.call("complete", { acknowledgeShortage: true });
+  assert.equal(done.status, 200, JSON.stringify(done.body));
+  assert.deepEqual(await exam.state(), ["COMPLETED", "ISSUED", "OUT_OF_STOCK"]);
+});
+
+test("đang khám thì bác sĩ không hủy được lịch, quản trị vẫn hủy được", async () => {
+  const appointment = await storeOn(0, "IN_PROGRESS", "0911200008", "DW-CANCEL");
+  const path = `/api/v1/dashboard/appointments/${appointment.id}/cancel`;
+  const body = { reason: "Người khám xin dừng" };
+  assert.equal((await dashboardCall("PATCH", path, await authCookie(fixture.doctorOneUser.id, "DOCTOR"), body)).status, 409);
+  assert.equal((await dashboardCall("PATCH", path, await authCookie(fixture.adminUser.id, "ADMIN"), body)).status, 200);
+});

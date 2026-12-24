@@ -453,7 +453,7 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
         );
     if (!mounted) return;
     final code = ref.read(bookingSubmissionControllerProvider).error?.code;
-    if (refreshIfTermsOutdated(ref, code)) {
+    if (refreshIfTermsRejected(ref, code)) {
       setState(() => _termsAccepted = false);
     }
   }

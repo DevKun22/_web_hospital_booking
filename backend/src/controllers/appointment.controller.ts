@@ -253,6 +253,7 @@ export const completeDashboardAppointmentHandler = async (
   const appointment = await AppointmentService.complete(
     getParam(req.params.id),
     getActor(req),
+    { acknowledgeShortage: req.body?.acknowledgeShortage === true },
   );
 
   return res.json({

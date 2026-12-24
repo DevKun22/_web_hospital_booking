@@ -51,6 +51,24 @@ class DoctorRecordContentSection extends StatelessWidget {
   );
 }
 
+/// Khối "Tệp kết quả": tệp chung của hồ sơ, mở xem trong app.
+class DoctorResultFileSection extends StatelessWidget {
+  const DoctorResultFileSection({required this.record, super.key});
+
+  final DoctorRecord record;
+
+  @override
+  Widget build(BuildContext context) => AppDetailSection(
+    title: 'Tệp kết quả',
+    actionLabel: 'Xem',
+    onAction: () => context.push('/doctor/records/${record.id}/file'),
+    child: Text(
+      'Hồ sơ có tệp kết quả kèm theo.',
+      style: Theme.of(context).textTheme.bodyMedium,
+    ),
+  );
+}
+
 /// Khối "Xét nghiệm": các kết quả đã nhập; chạm một dòng để sửa (khi được phép).
 class DoctorLabSection extends StatelessWidget {
   const DoctorLabSection({

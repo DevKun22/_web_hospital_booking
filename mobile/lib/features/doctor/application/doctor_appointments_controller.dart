@@ -73,8 +73,13 @@ class DoctorAppointmentActions {
   Future<DoctorAppointment> start(String id) =>
       _run(id, () => _repository.start(id));
 
-  Future<DoctorAppointment> complete(String id) =>
-      _run(id, () => _repository.complete(id));
+  Future<DoctorAppointment> complete(
+    String id, {
+    bool acknowledgeShortage = false,
+  }) => _run(
+    id,
+    () => _repository.complete(id, acknowledgeShortage: acknowledgeShortage),
+  );
 
   Future<DoctorAppointment> cancel(String id, String reason) =>
       _run(id, () => _repository.cancel(id, reason));

@@ -121,15 +121,26 @@ class DoctorPrescriptionsRepository {
   );
 
   /// Phát hành đơn: từ đây dược sĩ thấy đơn để cấp thuốc, bác sĩ không sửa dòng thuốc được nữa.
-  Future<void> issue(String id) => _send(
+  /// [acknowledgeShortage]: bác sĩ đã đồng ý để người khám tự mua phần kho không đủ.
+  Future<void> issue(String id, {bool acknowledgeShortage = false}) => _send(
     () => _dio.patch<dynamic>(
       '/dashboard/prescriptions/${Uri.encodeComponent(id)}/issue',
+      data: {if (acknowledgeShortage) 'acknowledgeShortage': true},
     ),
   );
 
-  Future<void> cancel(String id) => _send(
+  /// Tiền thuốc của đơn đã thu; lớn hơn 0 thì hủy đơn phải ghi lý do.
+  Future<int> collected(String id) => guardApi(() async {
+    final response = await _dio.get<dynamic>(
+      '/dashboard/prescriptions/${Uri.encodeComponent(id)}/billing',
+    );
+    return jsonNullableInt(requireDataMap(response.data)['collected']) ?? 0;
+  });
+
+  Future<void> cancel(String id, {String? reason}) => _send(
     () => _dio.patch<dynamic>(
       '/dashboard/prescriptions/${Uri.encodeComponent(id)}/cancel',
+      data: {'reason': ?_clean(reason)},
     ),
   );
 
