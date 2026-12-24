@@ -463,7 +463,8 @@ class InvoiceMedicineService {
             select: { prescriptionItemId: true, amount: true, refundedAt: true, invoice: { select: { status: true, invoiceCode: true } } },
           }),
           prisma.invoiceSupplementItem.findMany({
-            where: { prescriptionItemId: { in: ids } },
+            // Quầy chỉ thu hóa đơn bổ sung khi hóa đơn chính đã thanh toán: khoản chưa thu của hóa đơn đã hoàn không còn phải trả.
+            where: { prescriptionItemId: { in: ids }, supplement: { OR: [{ status: { not: "UNPAID" } }, { invoice: { status: "PAID" } }] } },
             select: { prescriptionItemId: true, amount: true, refundedAt: true, supplement: { select: { status: true, supplementCode: true } } },
           }),
         ])
