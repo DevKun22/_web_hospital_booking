@@ -95,6 +95,33 @@ const factNumbersIn = (text: string) => {
   return [...multiDigit, ...unitDigits];
 };
 
+const WEEKDAY = String.raw`(?:thứ\s*(?:hai|ba|tư|năm|sáu|bảy|[2-7])|t[2-7]|chủ\s*nhật|cn)(?![\p{L}\d])`;
+const WEEKDAY_WORDS = ["hai", "ba", "tư", "năm", "sáu", "bảy"];
+/** Thứ hai là 2 ... thứ bảy là 7, chủ nhật là 8 để khoảng ngày luôn tăng. */
+const weekdayNumber = (text: string) => {
+  const digit = text.match(/[2-7]/)?.[0];
+  const word = WEEKDAY_WORDS.findIndex((item) => text.endsWith(item));
+  return digit ? Number(digit) : word >= 0 ? word + 2 : 8;
+};
+const weekdayRangesIn = (text: string) =>
+  [...text.normalize("NFC").toLowerCase().matchAll(new RegExp(`(${WEEKDAY})\\s*(?:-|–|đến|tới)\\s*(?:hết\\s+)?(${WEEKDAY})`, "gu"))].map(
+    (match) => [weekdayNumber(match[1]), weekdayNumber(match[2])] as const,
+  );
+
+/** "Thứ 2 đến thứ 6" chỉ đúng khi nguồn viết đúng khoảng đó, hoặc nguồn kể đủ từng ngày trong khoảng. */
+const weekdayRangesAreGrounded = (reply: string, sources: string[]) => {
+  const said = weekdayRangesIn(reply);
+  if (!said.length) return true;
+  const known = sources.flatMap(weekdayRangesIn);
+  const days = new Set(sources.flatMap((source) => [...source.normalize("NFC").toLowerCase().matchAll(new RegExp(WEEKDAY, "gu"))].map((match) => weekdayNumber(match[0]))));
+  return said.every(([from, to]) => {
+    if (known.some((range) => range[0] === from && range[1] === to)) return true;
+    // Có khoảng viết sẵn mà khác khoảng AI nói thì AI đã đổi ngày.
+    if (known.length) return false;
+    return Array.from({ length: Math.max(0, to - from + 1) }, (_, step) => from + step).every((day) => days.has(day));
+  });
+};
+
 /**
  * Kiểm số liệu của câu trả lời: mọi con số mang thông tin (giá, giờ, số điện thoại, số ngày, số giờ khóa hủy) phải xuất hiện
  * trong các đoạn nguồn đã dùng. AI diễn đạt đúng ý nhưng tự đổi một con số là lỗi nguy hiểm nhất của RAG ở đây, nên câu trả lời
@@ -104,7 +131,7 @@ export const numbersAreGrounded = (reply: string, sources: string[]) => {
   // So theo giá trị, bỏ số 0 đứng đầu: "07:00" trong câu trả lời khớp "7:00" trong nguồn.
   const canonical = (value: string) => value.replace(/^0+(?=\d)/, "");
   const known = new Set(sources.flatMap((source) => (withoutThousands(source).match(/\d+/g) ?? []).map(canonical)));
-  return factNumbersIn(reply).every((value) => known.has(canonical(value)));
+  return factNumbersIn(reply).every((value) => known.has(canonical(value))) && weekdayRangesAreGrounded(reply, sources);
 };
 
 export type CatalogSubject = "DOCTOR" | "PACKAGE" | "DEPARTMENT";

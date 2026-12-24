@@ -83,7 +83,7 @@ const knowledgeActions = (): AIChatbotOutput["suggestedActions"] => [
 ];
 
 /** Nhiều đoạn của cùng một bài viết chỉ hiện một nguồn (đoạn đầu tiên được dùng, trỏ đúng mục đó); nguồn là nội dung được duyệt kèm người duyệt và ngày cập nhật. */
-const toSources = async (chunks: RetrievedChunk[], ids: string[]): Promise<ChatbotSource[]> => {
+export const toSources = async (chunks: RetrievedChunk[], ids: string[]): Promise<ChatbotSource[]> => {
   const seen = new Set<string>();
   const picked = ids
     .map((id) => chunks.find((item) => item.chunk.id === id))

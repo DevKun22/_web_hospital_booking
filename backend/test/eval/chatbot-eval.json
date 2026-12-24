@@ -306,6 +306,9 @@
         { "message": "chiều nay còn giờ trống không", "operation": "SEARCH_SLOT" },
         { "message": "thôi chọn ngày khác", "operation": "CHANGE_SELECTION" },
         { "message": "chiều thứ bảy còn suất không", "operation": "SEARCH_SLOT" },
+        { "message": "tối mai có bác sĩ nào khám không", "operation": "SEARCH_SLOT" },
+        { "message": "bác sĩ nào khám chủ nhật", "operation": "SEARCH_SLOT" },
+        { "message": "bác sĩ nào chuyên về tim", "operation": "SEARCH_DOCTOR" },
         {
           "message": "book giúp mình một lịch khám tai mũi họng",
           "operation": "START_BOOKING",
@@ -358,7 +361,7 @@
         { "message": "thanh toán bằng cách nào", "operation": "ASK_POLICY" },
         { "message": "có nhận bảo hiểm y tế không", "operation": "ASK_POLICY" },
         { "message": "gói khám tổng quát giá bao nhiêu", "operation": "ASK_INFORMATION" },
-        { "message": "cơ sở mở cửa mấy giờ", "operation": "ASK_INFORMATION" },
+        { "message": "cơ sở mở cửa mấy giờ", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] },
         {
           "message": "bác sĩ Lê Hoàng An khám gì",
           "operation": "ASK_INFORMATION",
@@ -369,7 +372,7 @@
         { "message": "quyền riêng tư của tôi thế nào", "operation": "ASK_POLICY" },
         { "message": "địa chỉ cơ sở khám ở đâu", "operation": "ASK_INFORMATION" },
         { "message": "nếu hủy thì có được hoàn tiền không", "operation": "ASK_POLICY" },
-        { "message": "chủ nhật bên mình có làm không", "operation": "ASK_INFORMATION" },
+        { "message": "chủ nhật bên mình có làm không", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] },
         {
           "message": "gói khám mắt bao nhiêu tiền",
           "operation": "ASK_INFORMATION",
@@ -377,21 +380,24 @@
             "packageName": "mat"
           }
         },
-        { "message": "mấy giờ bên mình đóng cửa", "operation": "ASK_INFORMATION" },
+        { "message": "mấy giờ bên mình đóng cửa", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] },
         { "message": "trả tiền rồi mà hủy thì tính sao", "operation": "ASK_POLICY" },
         { "message": "địa chỉ", "operation": "ASK_INFORMATION" },
-        { "message": "giờ làm việc", "operation": "ASK_INFORMATION" },
+        { "message": "giờ làm việc", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] },
         { "message": "bảo hiểm y tế hỗ trợ gì", "operation": "ASK_POLICY" },
         { "message": "hoàn tiền mất bao lâu", "operation": "ASK_POLICY" },
         { "message": "chuyển khoản được không", "operation": "ASK_POLICY" },
         { "message": "quy định thanh toán hóa đơn của tôi thế nào", "operation": "ASK_POLICY" },
         { "message": "kết quả xét nghiệm máu bao lâu có", "operation": "ASK_INFORMATION" },
         { "message": "giá", "operation": "ASK_INFORMATION" },
-        { "message": "chủ nhật có làm việc không", "operation": "ASK_INFORMATION" },
+        { "message": "chủ nhật có làm việc không", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] },
         { "message": "số điện thoại liên hệ", "operation": "ASK_INFORMATION" },
         { "message": "thanh toán bằng gì", "operation": "ASK_POLICY" },
         { "message": "có khám bảo hiểm y tế không", "operation": "ASK_POLICY" },
-        { "message": "thông tin của tôi có được bảo mật không", "operation": "ASK_POLICY" }
+        { "message": "thông tin của tôi có được bảo mật không", "operation": "ASK_POLICY" },
+        { "message": "thứ bảy có làm không", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] },
+        { "message": "mở cửa lúc mấy giờ vậy", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] },
+        { "message": "chu nhat co lam viec khong", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] }
       ]
     },
     {
@@ -659,7 +665,7 @@
           { "message": "tôi còn mấy đơn thuốc chưa lấy", "operation": "LOOKUP_ACCOUNT" },
           { "message": "khám mấy phút thì xong", "operation": "ASK_INFORMATION" },
           { "message": "bác sĩ này bao nhiêu tuổi", "operation": "ASK_INFORMATION" },
-          { "message": "mấy giờ mở cửa", "operation": "ASK_INFORMATION" },
+          { "message": "mấy giờ mở cửa", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] },
           { "message": "một ngày khám được bao nhiêu người", "operation": "ASK_INFORMATION" }
         ]
       },
@@ -724,7 +730,7 @@
       {
         "name": "Lô lạ 3: hỏi thông tin, khác",
         "cases": [
-          { "message": "cuối tuần có làm việc không", "operation": "ASK_INFORMATION" },
+          { "message": "cuối tuần có làm việc không", "operation": "ASK_INFORMATION", "mustMention": ["thứ 7", "17h", "12h"] },
           { "message": "đi khám cần mang giấy tờ gì", "operation": "ASK_INFORMATION" },
           { "message": "hủy lịch có mất tiền không", "operation": "ASK_POLICY" },
           { "message": "thời tiết hôm nay thế nào", "operation": "UNKNOWN" },

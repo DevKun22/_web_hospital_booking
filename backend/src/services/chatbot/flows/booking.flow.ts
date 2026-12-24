@@ -18,6 +18,7 @@ import {
   getPackageActions,
   getSlotActions,
   hasExactDateSlot,
+  missedPeriod,
   preferredTimeReply,
   resolveBookingDraft,
 } from "./booking.builders.js";
@@ -473,12 +474,19 @@ class BookingFlow {
     });
   }
 
-  private resolveDoctorAndSlotStep(input: WorkflowInput, draft: ChatBookingDraft) {
+  private resolveDoctorAndSlotStep(input: WorkflowInput, draft: ChatBookingDraft): AIChatbotOutput {
     const selectedDoctor = draft.doctorId
       ? input.context.doctors.find((doctor) => doctor.id === draft.doctorId)
       : undefined;
     const departmentId = draft.departmentId || selectedDoctor?.departmentId;
     const slotActions = getSlotActions(input.context, draft.doctorId);
+
+    // Hỏi "bác sĩ nào" mà không nói ngày giờ: đưa danh sách bác sĩ, không thay bằng giờ trống.
+    if (input.detectedIntent === "DOCTOR_LIST" && !draft.doctorId && !draft.date && !draft.preferredTime && !draft.timePeriod) {
+      const output = this.handleDoctorChange(input, draft);
+      const department = input.context.departments.find((item) => item.id === departmentId);
+      return output.results?.length ? { ...output, reply: chatbotReplies.doctorList(department?.name) } : output;
+    }
 
     if (draft.doctorId && draft.timeSlotId) {
       return createOutput({
@@ -489,6 +497,13 @@ class BookingFlow {
         draft,
         suggestedActions: [],
       });
+    }
+
+    const missed = missedPeriod(input.context, draft);
+    if (missed) {
+      const nearestDate = getNearestSlotDate(input.context, draft.doctorId)!;
+      const output = this.resolveDoctorAndSlotStep(input, { ...draft, timePeriod: undefined, date: nearestDate });
+      return { ...output, reply: chatbotReplies.slotLookupAfterPeriodMiss(missed, formatDateLabel(nearestDate)) };
     }
 
     if (slotActions.length) {

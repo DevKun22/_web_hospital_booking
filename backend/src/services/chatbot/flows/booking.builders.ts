@@ -243,6 +243,8 @@ export const getSlotActions = (
       };
     });
 
+const PERIOD_LABELS = { MORNING: "Buổi sáng", AFTERNOON: "Buổi chiều", EVENING: "Buổi tối" } as const;
+
 const getMatchingSlots = (
   context: ChatbotContext,
   doctorId?: string,
@@ -273,8 +275,8 @@ export const buildSlotResults = (
   });
   const department = items[0].departmentName;
   const day = items[0].date;
-  const period = !draft.preferredTime ? draft.timePeriod : undefined;
-  const periodLabel = period && { MORNING: "Buổi sáng", AFTERNOON: "Buổi chiều", EVENING: "Buổi tối" }[period];
+  const period = !draft.preferredTime && !missedPeriod(context, draft) ? draft.timePeriod : undefined;
+  const periodLabel = period && PERIOD_LABELS[period];
   const scopeLabel = [
     items.every((item) => item.departmentName === department) ? department : undefined,
     periodLabel,
@@ -321,6 +323,14 @@ export const hasExactDateSlot = (
         slot.date === draft.date && (!draft.doctorId || slot.doctorId === draft.doctorId),
       ),
   );
+
+/** Buổi người dùng hỏi không có giờ nào, các giờ tìm được thuộc buổi khác. */
+export const missedPeriod = (context: ChatbotContext, draft: ChatBookingDraft) => {
+  if (draft.preferredTime || !draft.timePeriod) return null;
+  const [from, to] = { MORNING: ["00:00", "12:00"], AFTERNOON: ["12:00", "18:00"], EVENING: ["18:00", "24:00"] }[draft.timePeriod];
+  const slots = getMatchingSlots(context, draft.doctorId);
+  return slots.length && slots.every((slot) => slot.startTime < from || slot.startTime >= to) ? PERIOD_LABELS[draft.timePeriod] : null;
+};
 
 export const getNearestSlotDate = (
   context: ChatbotContext,

@@ -1,6 +1,6 @@
 import type { ChatOperation } from "../chatbot.types.js";
 import { foldVietnamese } from "../rules/text-normalizer.js";
-import { isAmbiguous, PHRASES, subjectOf, type Act, type Period, type Phrase, type SubjectKey, type Tag, type Talk } from "./lexicon.js";
+import { AVAILABILITY, isAmbiguous, PHRASES, subjectOf, type Act, type Period, type Phrase, type SubjectKey, type Tag, type Talk } from "./lexicon.js";
 
 // Bộ hiểu câu duy nhất của Kun, chạy ngay khi nhận câu hỏi (sau bước che thông tin cá nhân và rào cấp cứu):
 //   1. Làm sạch: tách từ, đưa từ đồng nghĩa về một từ ("đợi" thành "chờ"), bỏ dấu.
@@ -27,6 +27,8 @@ export type Understanding = {
   count: boolean;
   /** Chỉ hỏi mục gần nhất. "3 hóa đơn gần nhất" thì không: người dùng muốn nhiều hơn một. */
   latest: boolean;
+  /** Hỏi còn giờ trống, còn chỗ, bác sĩ có rảnh không. */
+  available: boolean;
   /** Từ không có trong từ điển. */
   unknown: string[];
   /** Có cụm được hiểu nhờ nghe gần giống. */
@@ -163,6 +165,7 @@ export const understand = (message: string): Understanding => {
     general: has("general"),
     count: has("count"),
     latest: has("latest") && !words.some((word) => /^\d+$/.test(word) || NUMBER_WORDS.has(word)),
+    available: AVAILABILITY.some((phrase) => ` ${words.join(" ")} `.includes(` ${phrase} `)),
     unknown: unknown.map((index) => words[index]).filter((word) => word !== "khong" || negated),
     guessed,
   };
@@ -175,6 +178,16 @@ export const isKeepingAppointment = (u: Understanding) =>
   u.acts.every((act) => (act === "CANCEL" || act === "RESCHEDULE") && u.refused.includes(act)) &&
   u.subjects.every((key) => key === "APPOINTMENT") &&
   u.unknown.every((word) => NEGATIVE_WORDS.has(word));
+
+/**
+ * AI hay lẫn "tìm bác sĩ" với "hỏi giờ trống". Có ngày giờ thì phải tra giờ trống; chỉ hỏi bác sĩ nào, không nói ngày giờ hay còn chỗ,
+ * thì đưa danh sách bác sĩ. Đã nêu tên bác sĩ thì giữ ý AI đọc được.
+ */
+export const settleDoctorOrSlot = (operation: ChatOperation, heard: Understanding, said: { time: boolean; doctorName: boolean }): ChatOperation => {
+  if (operation === "SEARCH_DOCTOR" && said.time) return "SEARCH_SLOT";
+  const onlyDoctor = heard.subjects.includes("DOCTOR") && !heard.available && !heard.acts.includes("BOOK") && !said.time && !said.doctorName;
+  return operation === "SEARCH_SLOT" && onlyDoctor ? "SEARCH_DOCTOR" : operation;
+};
 
 export type Decision = {
   operation: ChatOperation;
