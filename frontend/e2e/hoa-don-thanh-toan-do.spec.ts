@@ -59,6 +59,12 @@ for (const width of [390, 1280]) {
   });
 }
 
+test("chưa trả: nút chỉ ghi việc và số tiền, tên cổng ở dòng dưới", async ({ page }) => {
+  await open(page, { ongoing: null });
+  await expect(page.getByRole("button", { name: "Thanh toán online · 810.000 đ" })).toBeVisible();
+  await expect(page.getByText("Qua VNPay.")).toBeVisible();
+});
+
 test("đang bị giữ để kiểm tra thì không mời trả lại", async ({ page }) => {
   await open(page, { ongoing: { ...pending!, underReview: true } });
   await expect(page.getByText("Giao dịch đang được kiểm tra")).toBeVisible();

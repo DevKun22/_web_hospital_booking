@@ -181,6 +181,25 @@ void main() {
     expect(container.read(provider).isPending, isFalse);
   });
 
+  testWidgets('nút thanh toán chỉ ghi việc và số tiền, tên cổng ở dòng dưới', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: _container(_FakeRepository(PatientPaymentStatus.pending)),
+        child: MaterialApp(
+          home: Scaffold(
+            bottomNavigationBar: InvoicePayBar(invoice: _invoice(null)),
+          ),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Thanh toán online · 250.000'), findsOneWidget);
+    expect(find.textContaining('Qua VNPay.'), findsOneWidget);
+    expect(find.textContaining('INV-1'), findsOneWidget);
+  });
+
   test('máy chủ báo đang kiểm tra thì thắng mọi trạng thái khác', () {
     PatientPaymentStatus read(String status, {bool? underReview}) =>
         PatientPaymentTransaction.fromJson({
