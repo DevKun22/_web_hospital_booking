@@ -167,9 +167,7 @@ class _InvoicePayBarState extends ConsumerState<InvoicePayBar>
                             : const Icon(Icons.credit_card_outlined),
                         label: Text(
                           payment == null
-                              ? (data.providers.length == 1
-                                    ? 'Thanh toán ${data.providers.first.label} · $amount'
-                                    : 'Thanh toán · $amount')
+                              ? 'Thanh toán online · $amount'
                               : 'Thanh toán lại · $amount',
                         ),
                       ),
@@ -177,7 +175,12 @@ class _InvoicePayBarState extends ConsumerState<InvoicePayBar>
             if (payment == null && !state.isCreating) ...[
               const SizedBox(height: AppSpacing.xs),
               Text(
-                'Hoặc trả tại quầy, đọc mã hóa đơn ${widget.invoice.invoiceCode}.',
+                [
+                  // Tên cổng dài nên ghi ở đây, nút chỉ nói việc và số tiền.
+                  if (capabilities.value?.providers case [final only])
+                    'Qua ${only.label}.',
+                  'Hoặc trả tại quầy, đọc mã hóa đơn ${widget.invoice.invoiceCode}.',
+                ].join('\n'),
                 textAlign: TextAlign.center,
                 style: Theme.of(
                   context,

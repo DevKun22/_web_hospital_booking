@@ -84,11 +84,13 @@ export function InvoicePayPanel({ invoice }: { invoice: PatientInvoice }) {
         <p className="flex items-center gap-2 text-sm text-[var(--public-muted)]" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> Đang tải phương thức thanh toán...</p>
       ) : providers.length ? (
         providers.map((item) =>
-          payButton(item.provider, `Thanh toán ${item.label} · ${formatMoney(invoice.finalAmount)}`, () => payment.mutate({ invoiceId: invoice.id, provider: item.provider })),
+          payButton(item.provider, `Thanh toán ${providers.length === 1 ? "online" : item.label} · ${formatMoney(invoice.finalAmount)}`, () => payment.mutate({ invoiceId: invoice.id, provider: item.provider })),
         )
       ) : (
         <p className="text-sm text-[var(--public-text-soft)]">Chưa có cổng thanh toán trực tuyến. Bạn có thể thanh toán tại cơ sở khám.</p>
       )}
+      {/* Tên cổng dài nên ghi ở đây, nút chỉ nói việc và số tiền. */}
+      {providers.length === 1 ? <p className="text-center text-xs text-[var(--public-muted)]">Qua {providers[0].label}.</p> : null}
       <p className="text-center text-xs text-[var(--public-muted)]">Hoặc trả tại quầy, đọc mã hóa đơn {invoice.invoiceCode}.</p>
     </div>
   );
