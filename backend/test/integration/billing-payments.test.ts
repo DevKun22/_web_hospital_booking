@@ -1707,8 +1707,24 @@ test("prescriptions are paged by visit, keep one visit together and tell the pat
   assert.equal(await queries(), queriesBefore);
 
   // Hoàn tiền cả hóa đơn khi thuốc chưa cấp: chỉ về quầy, không đoán là còn được nhận.
+  const extraItem = await prisma.prescriptionItem.findFirstOrThrow({ where: { prescription: { prescriptionCode: "RX-VISIT-THEM" } } });
+  await prisma.invoiceSupplement.create({
+    data: {
+      supplementCode: "SUP-VISIT", invoiceId: created.body.data.id, amount: 3000,
+      items: { create: [{ prescriptionItemId: extraItem.id, description: "Thuốc thử", quantity: 1, unitPrice: 3000, amount: 3000 }] },
+    },
+  });
+  const added = async () => (await list()).data.find((item: { prescriptionCode: string }) => item.prescriptionCode === "RX-VISIT-THEM");
+  assert.equal((await added()).state, "UNPAID");
+  assert.equal((await added()).stateNote, "Cần trả 3.000 đ tại quầy");
+
+  // Hóa đơn chính đã hoàn thì quầy không thu hóa đơn bổ sung nữa: không được bảo người khám trả tiền.
   await prisma.invoice.update({ where: { id: created.body.data.id }, data: { status: "REFUNDED" } });
-  assert.equal((await list()).data[0].state, "CONTACT");
+  assert.deepEqual((await list()).data.filter((item: { state: string }) => item.state === "CONTACT").length, 2);
+  assert.equal((await added()).billing.unpaid, 0);
+  assert.equal((await added()).stateNote, "Hóa đơn lần khám này đã hoàn tiền");
+  const refundedVisit = await http.request(`/api/v1/me/appointments/${appointment.id}`, { headers });
+  assert.deepEqual(refundedVisit.body.data.related.todos.map((todo: { kind: string }) => todo.kind), ["CONTACT", "CONTACT"]);
 });
 
 test("a VNPAY invoice needs a refund reference for the partial medicine refund, and then no longer refunds in full automatically", async () => {

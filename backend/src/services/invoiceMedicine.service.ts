@@ -464,14 +464,16 @@ class InvoiceMedicineService {
           }),
           prisma.invoiceSupplementItem.findMany({
             where: { prescriptionItemId: { in: ids } },
-            select: { prescriptionItemId: true, amount: true, refundedAt: true, supplement: { select: { status: true, supplementCode: true } } },
+            select: { prescriptionItemId: true, amount: true, refundedAt: true, supplement: { select: { status: true, supplementCode: true, invoice: { select: { status: true } } } } },
           }),
         ])
       : [[], []];
     const lines = [
-      ...mainLines.map((line) => ({ ...line, code: line.invoice.invoiceCode, status: line.invoice.status as string, atCounter: false })),
-      // Hóa đơn bổ sung chỉ thu tại quầy.
-      ...supplementLines.map((line) => ({ ...line, code: line.supplement.supplementCode, status: line.supplement.status as string, atCounter: true })),
+      ...mainLines.map((line) => ({ ...line, code: line.invoice.invoiceCode, status: line.invoice.status as string, atCounter: false, open: true })),
+      // Hóa đơn bổ sung chỉ thu tại quầy, và chỉ thu hay hoàn được khi hóa đơn chính đang ở trạng thái đã thanh toán.
+      ...supplementLines.map((line) => ({
+        ...line, code: line.supplement.supplementCode, status: line.supplement.status as string, atCounter: true, open: line.supplement.invoice.status === "PAID",
+      })),
     ];
     for (const line of lines) {
       const item = line.prescriptionItemId ? owner.get(line.prescriptionItemId) : undefined;
@@ -480,12 +482,13 @@ class InvoiceMedicineService {
       if (!result.documents.includes(line.code)) result.documents.push(line.code);
       if (line.refundedAt || line.status === "REFUNDED") result.refunded += line.amount;
       else if (line.status === "UNPAID") {
+        if (!line.open) continue;
         result.unpaid += line.amount;
         if (line.atCounter) result.unpaidAtCounter += line.amount;
       } else if (line.status === "PAID") {
         result.collected += line.amount;
         const notDelivered = item.prescription.status === "CANCELLED" || item.fulfillmentStatus === "OUTSIDE" || item.fulfillmentStatus === "OUT_OF_STOCK";
-        if (notDelivered) result.refundPending += line.amount;
+        if (notDelivered && line.open) result.refundPending += line.amount;
       }
     }
     return results;
