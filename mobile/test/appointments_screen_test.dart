@@ -153,10 +153,13 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('Bạn đã hủy'), findsNothing);
     expect(find.text('Chưa có lịch đã qua'), findsOneWidget);
+    // Thẻ lịch sắp tới không chen vào phần không chứa lịch đó.
+    expect(find.byKey(const Key('appointment-next-qr')), findsNothing);
 
-    await tester.tap(find.text('Đã hủy'));
+    await tester.tap(find.text('Đã hủy, đổi'));
     await tester.pumpAndSettle();
     expect(find.text('Bạn đã hủy'), findsOneWidget);
+    expect(find.byKey(const Key('appointment-next-qr')), findsNothing);
     expect(find.text('Đã xác nhận'), findsNothing);
 
     // Vuốt ngang sang tab sau (Tất cả).

@@ -17,7 +17,7 @@ import 'package:hospital_booking_mobile/features/appointments/presentation/widge
 enum AppointmentListFilter {
   upcoming('Sắp tới'),
   history('Đã qua'),
-  cancelled('Đã hủy'),
+  cancelled('Đã hủy, đổi'),
   all('Tất cả');
 
   const AppointmentListFilter(this.label);
@@ -309,7 +309,7 @@ class AppointmentsEmpty extends StatelessWidget {
     title: switch (filter) {
       AppointmentListFilter.upcoming => 'Chưa có lịch sắp tới',
       AppointmentListFilter.history => 'Chưa có lịch đã qua',
-      AppointmentListFilter.cancelled => 'Không có lịch đã hủy',
+      AppointmentListFilter.cancelled => 'Không có lịch đã hủy hoặc đã đổi',
       AppointmentListFilter.all => 'Chưa có lịch khám',
     },
     message: switch (filter) {

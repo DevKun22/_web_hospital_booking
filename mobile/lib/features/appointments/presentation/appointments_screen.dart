@@ -105,7 +105,8 @@ class _AppointmentsScreenState extends ConsumerState<AppointmentsScreen> {
               ),
               sliver: SliverList.list(
                 children: [
-                  if (next != null) ...[
+                  // Thẻ lịch sắp tới chỉ đứng đầu phần có chứa chính lịch đó, không chen vào "Đã qua" hay "Đã hủy, đổi".
+                  if (next != null && filter.matches(next)) ...[
                     // Thẻ dày nút và chữ: giới hạn cỡ chữ để nút không tràn ở máy đặt chữ rất lớn.
                     MediaQuery.withClampedTextScaling(
                       maxScaleFactor: 1.3,
