@@ -143,94 +143,88 @@ class DoctorScheduleService {
       throw new AppError("Không tìm thấy bác sĩ", 404);
     }
 
-    if (input.isActive !== false) {
-      await this.ensureNoOverlap({
-        doctorId: input.doctorId,
-        dayOfWeek: input.dayOfWeek,
-        startTime: input.startTime,
-        endTime: input.endTime,
+    const facilityId = await FacilityService.resolveId(input.facilityId);
+    const { created, generated } = await SlotPlannerService.withDoctorLock(input.doctorId, async (tx) => {
+      if (input.isActive !== false) await this.ensureNoOverlap(input, tx);
+      const created = await tx.doctorSchedule.create({
+        data: {
+          doctorId: input.doctorId,
+          dayOfWeek: input.dayOfWeek,
+          startTime: input.startTime,
+          endTime: input.endTime,
+          slotDuration: input.slotDuration ?? 30,
+          isActive: input.isActive ?? true,
+          facilityId,
+        },
+        select: doctorScheduleSelect,
       });
-    }
-
-    const created = await prisma.doctorSchedule.create({
-      data: {
-        doctorId: input.doctorId,
-        dayOfWeek: input.dayOfWeek,
-        startTime: input.startTime,
-        endTime: input.endTime,
-        slotDuration: input.slotDuration ?? 30,
-        isActive: input.isActive ?? true,
-        facilityId: await FacilityService.resolveId(input.facilityId),
-      },
-      select: doctorScheduleSelect,
+      // Ca mới có hiệu lực ngay: sinh khung giờ cho các ngày tới để người khám đặt được.
+      return { created, generated: created.isActive ? await SlotPlannerService.refreshDoctor(input.doctorId, tx) : null };
     });
-    // Ca mới có hiệu lực ngay: sinh khung giờ cho các ngày tới để người khám đặt được.
-    const generated = created.isActive ? await SlotPlannerService.refreshDoctor(created.doctor.id) : null;
     return { ...created, impact: { generatedSlots: generated?.generatedCount ?? 0, removedSlots: 0, affected: [] } };
   }
 
   async update(id: string, input: UpdateDoctorScheduleInput) {
-    const current = await prisma.doctorSchedule.findUnique({
-      where: { id },
-    });
-
-    if (!current) {
-      throw new AppError("Không tìm thấy lịch làm việc", 404);
-    }
-
-    const next = {
-      doctorId: current.doctorId,
-      dayOfWeek: input.dayOfWeek ?? current.dayOfWeek,
-      startTime: input.startTime ?? current.startTime,
-      endTime: input.endTime ?? current.endTime,
-      isActive: input.isActive ?? current.isActive,
-    };
-
-    validateTimeRange(next.startTime, next.endTime);
-    if (next.isActive) {
-      await this.ensureNoOverlap({ ...next, excludeId: id });
-    }
-
-    const structural =
-      next.dayOfWeek !== current.dayOfWeek ||
-      next.startTime !== current.startTime ||
-      next.endTime !== current.endTime ||
-      next.isActive !== current.isActive ||
-      (input.slotDuration !== undefined && input.slotDuration !== current.slotDuration);
-    // Gỡ khung giờ trống của ca cũ trước khi đổi để người khám không đặt được giờ đã bỏ.
-    const released = structural
-      ? await SlotPlannerService.releaseSchedule(id)
-      : { removedSlots: 0, affected: [] };
-
+    const { doctorId } = await this.ownerOf(id);
     // Đổi cơ sở: phải là cơ sở đang hoạt động; null nghĩa là về cơ sở mặc định.
     const nextFacilityId = input.facilityId === undefined ? undefined : await FacilityService.resolveId(input.facilityId);
-    const updated = await prisma.doctorSchedule.update({
-      where: { id },
-      data: { ...input, facilityId: nextFacilityId },
-      select: doctorScheduleSelect,
-    });
-    if (nextFacilityId !== undefined && nextFacilityId !== current.facilityId) {
-      // Khung giờ trống sắp tới đi theo cơ sở mới; khung giờ đã có người đặt hoặc bị khóa giữ nguyên để lịch hẹn không đổi nơi khám.
-      await prisma.doctorTimeSlot.updateMany({
-        where: { scheduleId: id, status: "AVAILABLE", date: { gte: getVietnamToday() } },
-        data: { facilityId: nextFacilityId },
+
+    const { updated, released, generated } = await SlotPlannerService.withDoctorLock(doctorId, async (tx) => {
+      const current = await tx.doctorSchedule.findUnique({ where: { id } });
+      if (!current) throw new AppError("Không tìm thấy lịch làm việc", 404);
+      const next = {
+        doctorId,
+        dayOfWeek: input.dayOfWeek ?? current.dayOfWeek,
+        startTime: input.startTime ?? current.startTime,
+        endTime: input.endTime ?? current.endTime,
+        isActive: input.isActive ?? current.isActive,
+      };
+      validateTimeRange(next.startTime, next.endTime);
+      if (next.isActive) await this.ensureNoOverlap({ ...next, excludeId: id }, tx);
+
+      const structural =
+        next.dayOfWeek !== current.dayOfWeek ||
+        next.startTime !== current.startTime ||
+        next.endTime !== current.endTime ||
+        next.isActive !== current.isActive ||
+        (input.slotDuration !== undefined && input.slotDuration !== current.slotDuration);
+      const released = structural ? await SlotPlannerService.releaseSchedule(id, tx) : { removedSlots: 0, affected: [] };
+      const updated = await tx.doctorSchedule.update({
+        where: { id },
+        data: { ...input, facilityId: nextFacilityId },
+        select: doctorScheduleSelect,
       });
-    }
-    const generated = structural && updated.isActive ? await SlotPlannerService.refreshDoctor(updated.doctor.id) : null;
-    await SlotPlannerService.notifyAffected(updated.doctor.id, released.affected, "đổi lịch làm việc theo tuần");
+      if (nextFacilityId !== undefined && nextFacilityId !== current.facilityId) {
+        // Khung giờ trống sắp tới đi theo cơ sở mới; khung giờ đã có người đặt hoặc bị khóa giữ nguyên để lịch hẹn không đổi nơi khám.
+        await tx.doctorTimeSlot.updateMany({
+          where: { scheduleId: id, status: "AVAILABLE", date: { gte: getVietnamToday() } },
+          data: { facilityId: nextFacilityId },
+        });
+      }
+      return { updated, released, generated: structural && updated.isActive ? await SlotPlannerService.refreshDoctor(doctorId, tx) : null };
+    });
+    await SlotPlannerService.notifyAffected(doctorId, released.affected, "đổi lịch làm việc theo tuần");
     return { ...updated, impact: { generatedSlots: generated?.generatedCount ?? 0, ...released } };
   }
 
   async delete(id: string) {
-    const schedule = await this.getById(id, { userId: "", role: "ADMIN" });
-
-    const released = await SlotPlannerService.releaseSchedule(id);
-    await prisma.doctorSchedule.delete({
-      where: { id },
+    const { doctorId } = await this.ownerOf(id);
+    const { schedule, released } = await SlotPlannerService.withDoctorLock(doctorId, async (tx) => {
+      const schedule = await tx.doctorSchedule.findUnique({ where: { id }, select: doctorScheduleSelect });
+      if (!schedule) throw new AppError("Không tìm thấy lịch làm việc", 404);
+      const released = await SlotPlannerService.releaseSchedule(id, tx);
+      await tx.doctorSchedule.delete({ where: { id } });
+      return { schedule, released };
     });
-    await SlotPlannerService.notifyAffected(schedule.doctor.id, released.affected, "xóa lịch làm việc theo tuần");
+    await SlotPlannerService.notifyAffected(doctorId, released.affected, "xóa lịch làm việc theo tuần");
 
     return { ...schedule, impact: { generatedSlots: 0, ...released } };
+  }
+
+  private async ownerOf(id: string) {
+    const schedule = await prisma.doctorSchedule.findUnique({ where: { id }, select: { doctorId: true } });
+    if (!schedule) throw new AppError("Không tìm thấy lịch làm việc", 404);
+    return schedule;
   }
 
   private async ensureNoOverlap(input: {
@@ -239,8 +233,8 @@ class DoctorScheduleService {
     startTime: string;
     endTime: string;
     excludeId?: string;
-  }) {
-    const schedules = await prisma.doctorSchedule.findMany({
+  }, tx: Prisma.TransactionClient) {
+    const schedules = await tx.doctorSchedule.findMany({
       where: {
         doctorId: input.doctorId,
         dayOfWeek: input.dayOfWeek,

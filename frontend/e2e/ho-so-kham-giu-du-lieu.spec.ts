@@ -46,7 +46,12 @@ async function mockWorkspace(page: Page) {
     if (path === "/dashboard/medical-records/r1" && method === "GET") return reply(state.record);
     if (path === "/dashboard/medical-records/r1" && method === "PATCH") {
       state.recordPatches += 1;
-      Object.assign(state.record, req.postDataJSON());
+      const { previous = {}, ...changes } = req.postDataJSON() as Record<string, string | null> & { previous?: Record<string, string | null> };
+      const stored = state.record as unknown as Record<string, string | null>;
+      if (Object.keys(changes).some((key) => stored[key] !== previous[key] && stored[key] !== changes[key])) {
+        return route.fulfill({ status: 409, json: { success: false, code: "RECORD_FIELD_CHANGED", message: "Chẩn đoán vừa được sửa ở nơi khác nên chưa lưu." }, headers: CORS });
+      }
+      Object.assign(state.record, changes);
       return reply(state.record);
     }
     if (path === "/dashboard/medical-records/r1/prescription" && method === "POST") {
@@ -96,6 +101,25 @@ test("hồ sơ được sửa ở nơi khác: ô đang gõ giữ nguyên, ô kh�
   await expect.poll(() => state.record.diagnosis).toBe("viêm họng");
   expect(state.record.symptoms).toBe("ho và sốt");
   expect(state.record.treatment).toBe("nghỉ ngơi");
+});
+
+test("ô đang gõ vừa bị nơi khác sửa: hỏi trước khi thay, không tự ghi đè", async ({ page }) => {
+  const state = await mockWorkspace(page);
+  await page.goto("/dashboard/medical-records?recordCode=BK1");
+  await expect(page.getByLabel("Chẩn đoán")).toBeVisible();
+
+  state.record.diagnosis = "cảm cúm";
+  await page.getByLabel("Chẩn đoán").fill("viêm họng");
+  const question = page.getByRole("dialog", { name: "Hồ sơ vừa được sửa ở nơi khác" }).or(page.getByRole("alertdialog", { name: "Hồ sơ vừa được sửa ở nơi khác" }));
+  await expect(question).toContainText("Chẩn đoán đang lưu: cảm cúm");
+  expect(state.record.diagnosis).toBe("cảm cúm");
+  await question.getByRole("button", { name: "Lưu nội dung của tôi" }).click();
+  await expect.poll(() => state.record.diagnosis).toBe("viêm họng");
+
+  // Gõ tiếp sau lần lưu của chính mình thì không bị hỏi lại.
+  await page.getByLabel("Chẩn đoán").fill("viêm họng cấp");
+  await expect.poll(() => state.record.diagnosis).toBe("viêm họng cấp");
+  await expect(question).toHaveCount(0);
 });
 
 test("màn khám tự lưu bệnh án, giữ nguyên chữ đã gõ khi kê đơn, thêm kết quả cận lâm sàng và phát hành đơn", async ({ page }) => {

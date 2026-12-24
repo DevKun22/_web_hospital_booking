@@ -146,10 +146,9 @@ class ScheduleChangeRequestService {
     if (request.status !== "PENDING") throw new AppError("Yêu cầu này đã được xử lý", 409);
 
     if (input.status === "REJECTED") {
-      const rejected = await prisma.scheduleChangeRequest.update({
-        where: { id },
-        data: { status: "REJECTED", reviewerNote: input.reviewerNote?.trim() || null, reviewedById: actor.userId, reviewedAt: new Date() },
-        select: requestSelect,
+      const rejected = await prisma.$transaction(async (tx) => {
+        await this.claimPending(tx, id, { status: "REJECTED", reviewerNote: input.reviewerNote?.trim() || null, reviewedById: actor.userId, reviewedAt: new Date() });
+        return tx.scheduleChangeRequest.findUniqueOrThrow({ where: { id }, select: requestSelect });
       });
       await this.notifyReviewed(request.id, request.requestedById, "REJECTED", input.reviewerNote, actor.userId);
       return rejected;
@@ -164,7 +163,8 @@ class ScheduleChangeRequestService {
       );
     }
 
-    const approved = await prisma.$transaction(async (tx) => {
+    const { approved, released, generated } = await SlotPlannerService.withDoctorLock(request.doctorId, async (tx) => {
+      await this.claimPending(tx, id, { status: "APPROVED", reviewerNote: input.reviewerNote?.trim() || null, reviewedById: actor.userId, reviewedAt: new Date() });
       let scheduleId = request.scheduleId;
       if (request.type === "CREATE_WEEKLY_SCHEDULE") {
         if (request.isActive) {
@@ -208,18 +208,15 @@ class ScheduleChangeRequestService {
         tx,
       );
 
-      return tx.scheduleChangeRequest.update({
-        where: { id },
-        data: { status: "APPROVED", scheduleId, reviewerNote: input.reviewerNote?.trim() || null, reviewedById: actor.userId, reviewedAt: new Date() },
-        select: requestSelect,
-      });
+      // Áp ca mới vào khung giờ: gỡ khung giờ trống của ca cũ, sinh lại cửa sổ ngày tới; lịch đã đặt bị ảnh hưởng thì báo sau.
+      const released =
+        request.scheduleId && request.type !== "CREATE_WEEKLY_SCHEDULE"
+          ? await SlotPlannerService.releaseSchedule(request.scheduleId, tx)
+          : { removedSlots: 0, affected: [] };
+      const generated = request.type === "DEACTIVATE_WEEKLY_SCHEDULE" ? null : await SlotPlannerService.refreshDoctor(request.doctorId, tx);
+      const approved = await tx.scheduleChangeRequest.update({ where: { id }, data: { scheduleId }, select: requestSelect });
+      return { approved, released, generated };
     });
-    // Áp ca mới vào khung giờ: gỡ khung giờ trống của ca cũ, sinh lại cửa sổ ngày tới, báo lịch đã đặt bị ảnh hưởng.
-    const released =
-      request.scheduleId && request.type !== "CREATE_WEEKLY_SCHEDULE"
-        ? await SlotPlannerService.releaseSchedule(request.scheduleId)
-        : { removedSlots: 0, affected: [] };
-    const generated = request.type === "DEACTIVATE_WEEKLY_SCHEDULE" ? null : await SlotPlannerService.refreshDoctor(request.doctorId);
     await SlotPlannerService.notifyAffected(request.doctorId, released.affected, "duyệt đổi lịch làm việc", actor);
     await this.notifyReviewed(request.id, request.requestedById, "APPROVED", input.reviewerNote, actor.userId);
     return { ...approved, impact: { generatedSlots: generated?.generatedCount ?? 0, ...released } };
@@ -249,7 +246,16 @@ class ScheduleChangeRequestService {
     const request = await prisma.scheduleChangeRequest.findFirst({ where: { id, requestedById: actor.userId }, select: { id: true, status: true } });
     if (!request) throw new AppError("Không tìm thấy yêu cầu đổi lịch", 404);
     if (request.status !== "PENDING") throw new AppError("Chỉ có thể hủy yêu cầu đang chờ duyệt", 409);
-    return prisma.scheduleChangeRequest.update({ where: { id }, data: { status: "CANCELLED" }, select: requestSelect });
+    return prisma.$transaction(async (tx) => {
+      await this.claimPending(tx, id, { status: "CANCELLED" });
+      return tx.scheduleChangeRequest.findUniqueOrThrow({ where: { id }, select: requestSelect });
+    });
+  }
+
+  /** Duyệt, từ chối và hủy đều đi qua đây: chỉ một thao tác xử lý được yêu cầu đang chờ. */
+  private async claimPending(tx: Prisma.TransactionClient, id: string, data: Prisma.ScheduleChangeRequestUncheckedUpdateManyInput) {
+    const claimed = await tx.scheduleChangeRequest.updateMany({ where: { id, status: "PENDING" }, data });
+    if (claimed.count !== 1) throw new AppError("Yêu cầu này đã được xử lý", 409);
   }
 
   private async ensureNoOverlap(input: { doctorId: string; dayOfWeek: number; startTime: string; endTime: string; excludeId?: string }, client: Prisma.TransactionClient | typeof prisma = prisma) {

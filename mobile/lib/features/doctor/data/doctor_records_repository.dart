@@ -14,17 +14,36 @@ enum DoctorRecordView { draft, published, archived }
 
 /// Nội dung khám bác sĩ ghi vào hồ sơ. Trường rỗng được gửi là `null` để xóa nội dung cũ.
 class DoctorRecordContent {
-  const DoctorRecordContent({required this.before, required this.after});
+  const DoctorRecordContent({
+    required this.before,
+    required this.after,
+    this.editStart = const {},
+  });
 
   /// Bản đang lưu và bản vừa ghi, theo tên ô máy chủ dùng.
   final Map<String, String?> before;
   final Map<String, String?> after;
 
-  /// Chỉ gửi ô đã sửa: ô không đụng tới thì không ghi đè nội dung nơi khác vừa sửa.
-  Map<String, dynamic> toJson() => {
-    for (final MapEntry(:key, :value) in after.entries)
-      if (_clean(value) != _clean(before[key])) key: _clean(value),
-  };
+  /// Nội dung lúc bác sĩ bắt đầu sửa, của những ô máy chủ đã đổi trong lúc đang gõ.
+  final Map<String, String?> editStart;
+
+  /// Chỉ gửi ô đã sửa, kèm nội dung ô đó trước khi sửa để máy chủ không ghi đè nội dung nơi khác vừa sửa.
+  Map<String, dynamic> toJson() {
+    final changes = {
+      for (final MapEntry(:key, :value) in after.entries)
+        if (_clean(value) != _clean(before[key])) key: _clean(value),
+    };
+    return {
+      ...changes,
+      if (changes.isNotEmpty)
+        'previous': {
+          for (final key in changes.keys)
+            key: _clean(
+              editStart.containsKey(key) ? editStart[key] : before[key],
+            ),
+        },
+    };
+  }
 }
 
 /// Kết quả xét nghiệm bác sĩ nhập tay (tên, giá trị, đơn vị, khoảng tham chiếu, kết luận) và tệp đính kèm.

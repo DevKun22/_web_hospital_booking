@@ -59,6 +59,31 @@ class _FormState extends ConsumerState<_Form> {
   bool _saving = false;
   ApiException? _error;
 
+  /// Nội dung lúc bắt đầu sửa của ô máy chủ đã đổi trong lúc đang gõ, và bản vừa gửi (để nhận ra lần lưu của chính mình).
+  final _editStart = <String, String?>{};
+  Map<String, String?> _sent = const {};
+
+  static const _labels = {
+    'symptoms': 'Triệu chứng',
+    'diagnosis': 'Chẩn đoán',
+    'treatment': 'Hướng điều trị',
+    'doctorNotes': 'Ghi chú',
+  };
+
+  Map<String, TextEditingController> get _fields => {
+    'symptoms': _symptoms,
+    'diagnosis': _diagnosis,
+    'treatment': _treatment,
+    'doctorNotes': _notes,
+  };
+
+  static Map<String, String?> _contentOf(DoctorRecord record) => {
+    'symptoms': record.symptoms,
+    'diagnosis': record.diagnosis,
+    'treatment': record.treatment,
+    'doctorNotes': record.doctorNotes,
+  };
+
   /// Đang khám thì ngừng gõ một chút là tự lưu, giống web. Lưu lỗi thì chờ bác sĩ gõ tiếp hoặc bấm Lưu.
   Timer? _autoSave;
 
@@ -76,11 +101,10 @@ class _FormState extends ConsumerState<_Form> {
     });
   }
 
-  bool get _dirty =>
-      _symptoms.text != (widget.record.symptoms ?? '') ||
-      _diagnosis.text != (widget.record.diagnosis ?? '') ||
-      _treatment.text != (widget.record.treatment ?? '') ||
-      _notes.text != (widget.record.doctorNotes ?? '');
+  bool get _dirty {
+    final saved = _contentOf(widget.record);
+    return _fields.entries.any((it) => it.value.text != (saved[it.key] ?? ''));
+  }
 
   Future<void> _leave() async {
     final navigator = Navigator.of(context);
@@ -105,18 +129,19 @@ class _FormState extends ConsumerState<_Form> {
   @override
   void didUpdateWidget(_Form old) {
     super.didUpdateWidget(old);
-    void rebase(TextEditingController field, String? before, String? after) {
-      final fresh = after ?? '';
-      if (field.text == (before ?? '') && field.text != fresh) {
-        field.text = fresh;
+    final before = _contentOf(old.record);
+    final after = _contentOf(widget.record);
+    for (final MapEntry(:key, value: field) in _fields.entries) {
+      final fresh = after[key] ?? '';
+      if (field.text == (before[key] ?? '')) {
+        _editStart.remove(key);
+        if (field.text != fresh) field.text = fresh;
+      } else if (fresh == _sent[key]?.trim()) {
+        _editStart.remove(key);
+      } else if (fresh != (before[key] ?? '')) {
+        _editStart.putIfAbsent(key, () => before[key]);
       }
     }
-
-    final (before, after) = (old.record, widget.record);
-    rebase(_symptoms, before.symptoms, after.symptoms);
-    rebase(_diagnosis, before.diagnosis, after.diagnosis);
-    rebase(_treatment, before.treatment, after.treatment);
-    rebase(_notes, before.doctorNotes, after.doctorNotes);
   }
 
   @override
@@ -137,25 +162,26 @@ class _FormState extends ConsumerState<_Form> {
       _error = null;
     });
     try {
-      await ref
+      final before = _contentOf(widget.record);
+      _sent = _fields.map((key, field) => MapEntry(key, field.text));
+      Future<void> save(Map<String, String?> editStart) => ref
           .read(doctorRecordActionsProvider)
           .saveContent(
             widget.record.id,
             DoctorRecordContent(
-              before: {
-                'symptoms': widget.record.symptoms,
-                'diagnosis': widget.record.diagnosis,
-                'treatment': widget.record.treatment,
-                'doctorNotes': widget.record.doctorNotes,
-              },
-              after: {
-                'symptoms': _symptoms.text,
-                'diagnosis': _diagnosis.text,
-                'treatment': _treatment.text,
-                'doctorNotes': _notes.text,
-              },
+              before: before,
+              after: _sent,
+              editStart: editStart,
             ),
           );
+      try {
+        await save({..._editStart});
+      } on ApiException catch (error) {
+        if (error.code != 'RECORD_FIELD_CHANGED') rethrow;
+        final latest = await _askToReplace(before);
+        if (latest == null) rethrow;
+        await save(latest);
+      }
       return true;
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error);
@@ -163,6 +189,38 @@ class _FormState extends ConsumerState<_Form> {
     } finally {
       if (mounted) setState(() => _saving = false);
     }
+  }
+
+  /// Nơi khác vừa sửa ô đang ghi: cho xem nội dung mới rồi hỏi. Trả nội dung mới nhất khi bác sĩ đồng ý thay, null khi không.
+  Future<Map<String, String?>?> _askToReplace(
+    Map<String, String?> before,
+  ) async {
+    final latest = _contentOf(
+      await ref.read(doctorRecordsRepositoryProvider).getById(widget.record.id),
+    );
+    if (!mounted) return null;
+    final changed = _labels.entries.where((it) {
+      final seen = _editStart.containsKey(it.key)
+          ? _editStart[it.key]
+          : before[it.key];
+      final mine = _sent[it.key]?.trim() ?? '';
+      return mine != (before[it.key] ?? '') &&
+          (latest[it.key] ?? '') != (seen ?? '') &&
+          (latest[it.key] ?? '') != mine;
+    });
+    final agreed = await showAppConfirmDialog(
+      context,
+      title: 'Hồ sơ vừa được sửa ở nơi khác',
+      message: [
+        for (final it in changed)
+          '${it.value} đang lưu: ${latest[it.key] ?? '(trống)'}',
+        'Lưu sẽ thay bằng nội dung bạn đang ghi.',
+      ].join('\n'),
+      confirmLabel: 'Lưu nội dung của tôi',
+      cancelLabel: 'Chưa lưu',
+      danger: true,
+    );
+    return agreed ? latest : null;
   }
 
   Future<void> _save() async {

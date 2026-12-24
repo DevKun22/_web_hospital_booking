@@ -1,5 +1,6 @@
 import { randomUUID } from "node:crypto";
 import AuditLogService from "./auditLog.service.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
 import {
@@ -64,23 +65,38 @@ class SlotPlannerService {
   }
 
   /**
+   * Chạy một thay đổi ca làm việc hoặc khung giờ của bác sĩ trong một giao dịch, lần lượt từng thay đổi một: gỡ giờ cũ,
+   * đổi ca và sinh giờ mới cùng thành công hoặc cùng không có gì. Khóa này không cản người khám đặt lịch.
+   */
+  async withDoctorLock<T>(doctorId: string, work: (tx: Prisma.TransactionClient) => Promise<T>, client?: Prisma.TransactionClient): Promise<T> {
+    const run = async (tx: Prisma.TransactionClient) => {
+      await tx.$queryRaw`SELECT "id" FROM "DoctorProfile" WHERE "id" = ${doctorId} FOR NO KEY UPDATE`;
+      return work(tx);
+    };
+    return client ? run(client) : prisma.$transaction(run, { timeout: 20_000 });
+  }
+
+  /**
    * Sinh khung giờ cho một bác sĩ trong khoảng ngày từ các ca mẫu đang bật. Không sinh cho ngày đã qua,
    * không sinh khung giờ đã qua giờ trong hôm nay, không đè lên khung giờ hiện có (kể cả khung giờ
    * còn giữ lại vì đã có người đặt).
    */
-  async generateRange(doctorId: string, fromInput: Date, toInput: Date) {
+  async generateRange(doctorId: string, fromInput: Date, toInput: Date, client?: Prisma.TransactionClient) {
     const today = getVietnamToday();
     const from = fromInput < today ? today : fromInput;
     if (toInput < from) return { generatedCount: 0, days: 0 };
     const days = this.assertRange(from, toInput);
+    return this.withDoctorLock(doctorId, (tx) => this.fillRange(tx, doctorId, from, toInput, days), client);
+  }
 
-    const schedules = await prisma.doctorSchedule.findMany({
+  private async fillRange(tx: Prisma.TransactionClient, doctorId: string, from: Date, toInput: Date, days: number) {
+    const schedules = await tx.doctorSchedule.findMany({
       where: { doctorId, isActive: true },
       orderBy: { startTime: "asc" },
     });
     if (!schedules.length) return { generatedCount: 0, days };
 
-    const existing = await prisma.doctorTimeSlot.findMany({
+    const existing = await tx.doctorTimeSlot.findMany({
       where: { doctorId, date: { gte: from, lte: toInput } },
       select: { date: true, startTime: true, endTime: true },
     });
@@ -117,7 +133,7 @@ class SlotPlannerService {
       }
     }
     if (!data.length) return { generatedCount: 0, days };
-    const created = await prisma.doctorTimeSlot.createMany({ data, skipDuplicates: true });
+    const created = await tx.doctorTimeSlot.createMany({ data, skipDuplicates: true });
     return { generatedCount: created.count, days };
   }
 
@@ -163,40 +179,30 @@ class SlotPlannerService {
     return this.generateRange(input.doctorId, from, to);
   }
 
-  private async futureSlotsOfSchedule(scheduleId: string) {
-    return prisma.doctorTimeSlot.findMany({
-      where: { scheduleId, date: { gte: getVietnamToday() } },
-      select: {
-        id: true,
-        status: true,
-        date: true,
-        startTime: true,
-        appointment: { select: { id: true, bookingCode: true, patientName: true } },
-      },
-    });
-  }
-
   /**
    * Gỡ các khung giờ tương lai còn trống thuộc ca mẫu (để người khám không đặt được giờ đã bỏ) và trả về
    * các lịch đã đặt đang nằm trong ca này. Lịch đã đặt KHÔNG bị hủy: nhân viên liên hệ người khám để đổi.
    */
-  async releaseSchedule(scheduleId: string): Promise<{ removedSlots: number; affected: AffectedAppointment[] }> {
-    const slots = await this.futureSlotsOfSchedule(scheduleId);
-    const removable = slots.filter((slot) => slot.status !== "BOOKED" && !slot.appointment).map((slot) => slot.id);
-    const affected = slots
-      .filter((slot) => slot.appointment)
-      .map((slot) => ({
-        appointmentId: slot.appointment!.id,
-        bookingCode: slot.appointment!.bookingCode,
-        patientName: slot.appointment!.patientName,
-        date: toDateOnly(slot.date),
-        startTime: slot.startTime,
-      }))
-      .sort((a, b) => `${a.date} ${a.startTime}`.localeCompare(`${b.date} ${b.startTime}`));
-    if (removable.length) {
-      await prisma.doctorTimeSlot.deleteMany({ where: { id: { in: removable } } });
-    }
-    return { removedSlots: removable.length, affected };
+  async releaseSchedule(scheduleId: string, tx: Prisma.TransactionClient): Promise<{ removedSlots: number; affected: AffectedAppointment[] }> {
+    const upcoming = { scheduleId, date: { gte: getVietnamToday() } };
+    const removed = await tx.doctorTimeSlot.deleteMany({ where: { ...upcoming, status: { not: "BOOKED" }, appointment: { is: null } } });
+    // Đọc sau khi gỡ để lịch vừa được đặt cũng có trong danh sách cần báo.
+    return { removedSlots: removed.count, affected: await this.bookedIn(tx, upcoming) };
+  }
+
+  private async bookedIn(tx: Prisma.TransactionClient, where: Prisma.DoctorTimeSlotWhereInput): Promise<AffectedAppointment[]> {
+    const booked = await tx.doctorTimeSlot.findMany({
+      where: { ...where, appointment: { isNot: null } },
+      select: { date: true, startTime: true, appointment: { select: { id: true, bookingCode: true, patientName: true } } },
+      orderBy: [{ date: "asc" }, { startTime: "asc" }],
+    });
+    return booked.map((slot) => ({
+      appointmentId: slot.appointment!.id,
+      bookingCode: slot.appointment!.bookingCode,
+      patientName: slot.appointment!.patientName,
+      date: toDateOnly(slot.date),
+      startTime: slot.startTime,
+    }));
   }
 
   /** Báo nhân viên, quản trị (và bác sĩ nếu người thao tác không phải bác sĩ) khi có lịch đã đặt bị ảnh hưởng. */
@@ -227,10 +233,10 @@ class SlotPlannerService {
   }
 
   /** Sau khi tạo/sửa ca mẫu: sinh lại cửa sổ khung giờ cho bác sĩ đó. */
-  async refreshDoctor(doctorId: string) {
+  async refreshDoctor(doctorId: string, client?: Prisma.TransactionClient) {
     const today = getVietnamToday();
     const { bookingOpenDays } = await PolicyService.get();
-    return this.generateRange(doctorId, today, addDays(today, bookingOpenDays - 1));
+    return this.generateRange(doctorId, today, addDays(today, bookingOpenDays - 1), client);
   }
 
   private assertDoctorScope(doctorUserId: string, actor: Actor) {
@@ -265,40 +271,25 @@ class SlotPlannerService {
     const reason = input.reason.trim();
     if (!reason) throw new AppError("Vui lòng nhập lý do nghỉ", 400);
 
-    // Sinh trước để các ngày chưa có khung giờ cũng được khóa, tránh tự mở lại khi sinh sau này.
-    await this.generateRange(input.doctorId, from, to);
-
-    const locked = await prisma.doctorTimeSlot.updateMany({
-      where: {
-        doctorId: input.doctorId,
-        date: { gte: from, lte: to },
-        status: "AVAILABLE",
-        appointment: { is: null },
-      },
-      data: { status: "LOCKED", lockReason: reason },
-    });
-    const booked = await prisma.doctorTimeSlot.findMany({
-      where: { doctorId: input.doctorId, date: { gte: from, lte: to }, appointment: { isNot: null } },
-      select: {
-        date: true,
-        startTime: true,
-        appointment: { select: { id: true, bookingCode: true, patientName: true } },
-      },
-      orderBy: [{ date: "asc" }, { startTime: "asc" }],
-    });
-    const affected: AffectedAppointment[] = booked.map((slot) => ({
-      appointmentId: slot.appointment!.id,
-      bookingCode: slot.appointment!.bookingCode,
-      patientName: slot.appointment!.patientName,
-      date: toDateOnly(slot.date),
-      startTime: slot.startTime,
-    }));
-    await AuditLogService.record({
-      actor,
-      action: "SCHEDULE_SLOT_LOCKED",
-      targetType: "DOCTOR",
-      targetId: input.doctorId,
-      meta: { from: input.from, to: input.to, lockedSlots: locked.count, note: `Nghỉ ${input.from} đến ${input.to}: ${reason}` },
+    const { locked, affected } = await this.withDoctorLock(input.doctorId, async (tx) => {
+      // Sinh trước để các ngày chưa có khung giờ cũng được khóa, tránh tự mở lại khi sinh sau này.
+      await this.generateRange(input.doctorId, from, to, tx);
+      const range = { doctorId: input.doctorId, date: { gte: from, lte: to } };
+      const locked = await tx.doctorTimeSlot.updateMany({
+        where: { ...range, status: "AVAILABLE", appointment: { is: null } },
+        data: { status: "LOCKED", lockReason: reason },
+      });
+      await AuditLogService.record(
+        {
+          actor,
+          action: "SCHEDULE_SLOT_LOCKED",
+          targetType: "DOCTOR",
+          targetId: input.doctorId,
+          meta: { from: input.from, to: input.to, lockedSlots: locked.count, note: `Nghỉ ${input.from} đến ${input.to}: ${reason}` },
+        },
+        tx,
+      );
+      return { locked, affected: await this.bookedIn(tx, range) };
     });
     await this.notifyAffected(input.doctorId, affected, `nghỉ ${input.from} đến ${input.to}`, actor);
     return { lockedSlots: locked.count, affected };

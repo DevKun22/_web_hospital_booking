@@ -14,11 +14,14 @@ import AppointmentEmailService, { parseAppointmentEmailPayload, type Appointment
 import type { AccountChangeKind } from "./emailTemplates/accountChange.template.js";
 import { logger } from "../observability/logger.js";
 import InvoiceMedicineService from "./invoiceMedicine.service.js";
+import InvoiceService from "./invoice.service.js";
 import PharmacyQueueService from "./pharmacyQueue.service.js";
 import type { InvoiceActor } from "./invoice.shared.js";
 import { signalWork } from "../utils/workSignal.js";
 
 const MEDICINE_SYNC = "MEDICINE_SYNC";
+const APPOINTMENT_INVOICE = "APPOINTMENT_INVOICE";
+const appointmentInvoicePayload = z.object({ appointmentId: z.uuid() });
 const medicineSyncPayload = z.object({
   target: z.enum(["PRESCRIPTION", "APPOINTMENT"]),
   targetId: z.uuid(),
@@ -118,6 +121,15 @@ class OutboxEventService {
     });
   }
 
+  /** Lập hóa đơn cho lịch vừa khám xong, xếp trong cùng giao dịch hoàn tất khám. */
+  enqueueAppointmentInvoice(appointmentId: string, client: DatabaseClient) {
+    return this.insertOnce(client, {
+      type: APPOINTMENT_INVOICE,
+      dedupeKey: `appointment:${appointmentId}:completed:invoice`,
+      payload: { appointmentId },
+    });
+  }
+
   private async claimDue(limit: number, now: Date, eventId?: string) {
     const leaseExpiredBefore = new Date(now.getTime() - getOutboxLeaseMs());
     return prisma.$transaction(async (tx) => {
@@ -167,6 +179,14 @@ class OutboxEventService {
         await InvoiceMedicineService.syncAppointmentMedicine(payload.targetId, payload.actor);
         await PharmacyQueueService.notifyReady({ appointmentId: payload.targetId });
       }
+      return;
+    }
+    if (event.type === APPOINTMENT_INVOICE) {
+      const { appointmentId } = appointmentInvoicePayload.parse(event.payload);
+      await InvoiceService.createForAppointment(appointmentId, {}).catch((error) => {
+        // Đã có hóa đơn (lập tay hoặc lần chạy trước) là đã xong việc.
+        if ((error as { code?: string }).code !== "INVOICE_ALREADY_EXISTS") throw error;
+      });
       return;
     }
     throw new Error(`Unsupported outbox event type: ${event.type}`);

@@ -148,6 +148,19 @@ class _Records extends DoctorRecordsRepository {
     DoctorRecordContent content,
   ) async {
     final changes = content.toJson();
+    final previous = changes.remove('previous') as Map<String, dynamic>? ?? {};
+    // Như máy chủ: ô vừa bị nơi khác đổi thì từ chối.
+    if (changes.keys.any(
+      (key) =>
+          (world.fields[key] ?? '') != (previous[key] ?? '') &&
+          world.fields[key] != changes[key],
+    )) {
+      throw const ApiException(
+        kind: ApiErrorKind.conflict,
+        code: 'RECORD_FIELD_CHANGED',
+        message: 'Chẩn đoán vừa được sửa ở nơi khác nên chưa lưu.',
+      );
+    }
     world.log.add('content:${changes['diagnosis']}');
     world.fields = {...world.fields, ...changes};
     return getById(id);
@@ -783,6 +796,40 @@ void main() {
     expect(find.text('Mọi thay đổi đã được lưu.'), findsOneWidget);
     expect(find.text('Viêm'), findsOneWidget);
   });
+
+  testWidgets(
+    'ô đang gõ vừa bị nơi khác sửa: hỏi trước khi thay, kể cả khi app đã tải lại',
+    (tester) async {
+      _bigScreen(tester);
+      final world = _World()..appointmentStatus = 'IN_PROGRESS';
+      await tester.pumpWidget(_app(world, initial: '/doctor/records/r1/edit'));
+      await tester.pumpAndSettle();
+      final field = find.byKey(const Key('record-diagnosis'));
+      await tester.enterText(field, 'Viêm');
+      world.fields = {...world.fields, 'diagnosis': 'Cảm cúm'};
+      ProviderScope.containerOf(
+        tester.element(field),
+      ).invalidate(doctorRecordDetailProvider);
+      await tester.pump(const Duration(milliseconds: 100));
+      await tester.pump(const Duration(milliseconds: 1600));
+      // Nút Lưu quay trong lúc chờ trả lời nên không đợi hết chuyển động được.
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(
+        find.textContaining('Chẩn đoán đang lưu: Cảm cúm'),
+        findsOneWidget,
+      );
+      expect(world.fields['diagnosis'], 'Cảm cúm');
+
+      await tester.tap(find.text('Lưu nội dung của tôi'));
+      await tester.pumpAndSettle();
+      expect(world.fields['diagnosis'], 'Viêm');
+      await tester.enterText(field, 'Viêm họng');
+      await tester.pump(const Duration(milliseconds: 1600));
+      await tester.pumpAndSettle();
+      expect(world.fields['diagnosis'], 'Viêm họng');
+      expect(find.text('Lưu nội dung của tôi'), findsNothing);
+    },
+  );
 
   testWidgets(
     'hồ sơ tải lại lúc đang ghi: ô đang gõ giữ, ô khác nhận bản mới',

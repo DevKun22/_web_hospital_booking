@@ -70,6 +70,9 @@ const doctorTimeSlotMutationSelect = {
   updatedAt: true,
 } satisfies Prisma.DoctorTimeSlotSelect;
 
+const unbookedSlot = (id: string) => ({ id, status: { not: "BOOKED" as const }, appointment: { is: null } });
+const slotJustTaken = () => new AppError("Khung giờ vừa có người đặt hoặc đã đổi ở nơi khác. Vui lòng tải lại.", 409, "SLOT_STATE_CONFLICT");
+
 class DoctorTimeSlotService {
   async list(
     query: {
@@ -241,13 +244,9 @@ class DoctorTimeSlotService {
       throw new AppError("Không thể đặt trạng thái BOOKED thủ công", 400);
     }
 
-    return prisma.doctorTimeSlot.update({
-      where: { id },
-      data: {
-        status,
-        lockReason: status === "LOCKED" ? lockReason || slot.lockReason : null,
-      },
-      select: doctorTimeSlotSelect,
+    return prisma.$transaction(async (tx) => {
+      await this.changeUnbooked(tx, id, { status, lockReason: status === "LOCKED" ? lockReason || slot.lockReason : null });
+      return tx.doctorTimeSlot.findUniqueOrThrow({ where: { id }, select: doctorTimeSlotSelect });
     });
   }
 
@@ -266,11 +265,8 @@ class DoctorTimeSlotService {
 
     const mutationStartedAt = performance.now();
     const updated = await prisma.$transaction(async (tx) => {
-      const locked = await tx.doctorTimeSlot.update({
-        where: { id },
-        data: { status: "LOCKED", lockReason },
-        select: doctorTimeSlotMutationSelect,
-      });
+      await this.changeUnbooked(tx, id, { status: "LOCKED", lockReason });
+      const locked = await tx.doctorTimeSlot.findUniqueOrThrow({ where: { id }, select: doctorTimeSlotMutationSelect });
       await AuditLogService.record(
         {
           actor,
@@ -299,11 +295,8 @@ class DoctorTimeSlotService {
     }
 
     return prisma.$transaction(async (tx) => {
-      const unlocked = await tx.doctorTimeSlot.update({
-        where: { id },
-        data: { status: "AVAILABLE", lockReason: null },
-        select: doctorTimeSlotMutationSelect,
-      });
+      await this.changeUnbooked(tx, id, { status: "AVAILABLE", lockReason: null });
+      const unlocked = await tx.doctorTimeSlot.findUniqueOrThrow({ where: { id }, select: doctorTimeSlotMutationSelect });
       await AuditLogService.record(
         {
           actor,
@@ -324,9 +317,8 @@ class DoctorTimeSlotService {
       throw new AppError("Không thể xóa slot đã được đặt", 409);
     }
 
-    await prisma.doctorTimeSlot.delete({
-      where: { id },
-    });
+    const removed = await prisma.doctorTimeSlot.deleteMany({ where: unbookedSlot(id) });
+    if (removed.count !== 1) throw slotJustTaken();
 
     return slot;
   }
@@ -399,6 +391,12 @@ class DoctorTimeSlotService {
     if (isSlotStartInPastVietnamTime(slot.date, slot.startTime)) {
       throw new AppError("Chỉ có thể thao tác slot chưa qua giờ khám", 409);
     }
+  }
+
+  /** Mọi thay đổi khung giờ đi qua đây: điều kiện "chưa có người đặt" được xét ngay trong câu lệnh ghi. */
+  private async changeUnbooked(tx: Prisma.TransactionClient, id: string, data: { status: TimeSlotStatus; lockReason: string | null }) {
+    const changed = await tx.doctorTimeSlot.updateMany({ where: unbookedSlot(id), data });
+    if (changed.count !== 1) throw slotJustTaken();
   }
 
   private async getSlotForMutation(id: string) {
