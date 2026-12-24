@@ -17,7 +17,6 @@ export type OtpDeliveryJobData = {
   email: string;
   purpose: OtpPurpose;
   otp: string;
-  expiresInSeconds: number;
 };
 
 export type SendOtpJobData = Omit<OtpDeliveryJobData, "otp"> & { sealedOtp: string };

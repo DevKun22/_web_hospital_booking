@@ -2,7 +2,7 @@ import "dotenv/config";
 import { Worker } from "bullmq";
 import { shouldLogWorkerNoop, validateRuntimeEnvironment } from "../config/environment.js";
 import { prisma } from "../config/prisma.js";
-import OtpSenderService from "../services/otpSender.service.js";
+import OtpDeliveryService from "../services/otpDelivery.service.js";
 import AppointmentService from "../services/appointment.service.js";
 import { BACKGROUND_QUEUE_NAME, type BackgroundJobData } from "../queues/background.queue.js";
 import { getRedisConnectionOptions, idleRedisOptions } from "../queues/redis.js";
@@ -28,21 +28,9 @@ const createWorker = () => {
       return result;
     }
 
-    const { otpCodeId, email, purpose, sealedOtp, expiresInSeconds } = job.data;
-    try {
-      await OtpSenderService.send({ email, purpose, otp: unsealOtp(sealedOtp), expiresInSeconds });
-      await prisma.otpCode.update({
-        where: { id: otpCodeId },
-        data: { deliveryStatus: "SENT", deliveryError: null, deliveredAt: new Date() },
-      });
-    } catch (error) {
-      const message = error instanceof Error ? error.message : "Không gửi được OTP";
-      await prisma.otpCode.update({
-        where: { id: otpCodeId },
-        data: { deliveryStatus: "FAILED", deliveryError: message.slice(0, 1000) },
-      });
-      throw error;
-    }
+    const { otpCodeId, email, purpose, sealedOtp } = job.data;
+    const outcome = await OtpDeliveryService.deliver({ otpCodeId, email, purpose, otp: unsealOtp(sealedOtp) });
+    if (outcome === "SKIPPED") logger.info(`[OTP_QUEUE] otp=${otpCodeId} skipped: expired, used or already handled`);
   },
   {
     connection: getRedisConnectionOptions(),
