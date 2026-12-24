@@ -55,5 +55,6 @@ export {
 export type {
   VerifiedVnpayCallback,
   VerifiedVnpayQuery,
+  VnpayPaymentOutcome,
   VnpayRefundResult,
 } from "./vnpay.provider.js";

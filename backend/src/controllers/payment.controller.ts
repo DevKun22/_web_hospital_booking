@@ -15,7 +15,7 @@ export const vnpayReturnHandler = async (req: Request, res: Response) => {
     const query = req.query as Record<string, unknown>;
     const { callback } = await PaymentService.handleVnpayCallback(query);
     resultUrl.searchParams.set("orderId", callback.txnRef);
-    resultUrl.searchParams.set("status", callback.isSuccess ? "success" : "failed");
+    resultUrl.searchParams.set("status", { PAID: "success", FAILED: "failed", HELD: "review" }[callback.outcome]);
   } catch (error) {
     logger.warn("[VNPAY_RETURN]", error instanceof Error ? error.message : error);
     resultUrl.searchParams.set("status", "error");
@@ -42,9 +42,7 @@ export const vnpayIpnHandler = async (req: Request, res: Response) => {
           ? "01"
           : code === "VNPAY_AMOUNT_MISMATCH"
             ? "04"
-            : code === "PAYMENT_STATE_CONFLICT" || code === "INVOICE_STATE_CONFLICT"
-              ? "02"
-              : "99";
+            : "99";
     logger.warn("[VNPAY_IPN]", rspCode, error instanceof Error ? error.message : error);
     return res.status(200).json({ RspCode: rspCode, Message: "Not confirmed" });
   }

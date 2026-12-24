@@ -126,7 +126,7 @@ export const buildVnpayRefundResponse = (input: {
     vnp_PayDate: "20261108130000",
     vnp_TransactionNo: "16000001",
     vnp_TransactionType: "02",
-    vnp_TransactionStatus: input.transactionStatus ?? "05",
+    vnp_TransactionStatus: input.transactionStatus ?? "00",
     vnp_OrderInfo: "Hoan tien",
   };
   const vnp_SecureHash = crypto

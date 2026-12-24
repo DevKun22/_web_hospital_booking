@@ -104,7 +104,7 @@ export function RefundDialog({
         ? `Đã thu đủ ${formatCurrency(collect)} tiền chênh lệch từ người khám.`
         : "Đã giải thích với người khám: hai khoản bằng nhau, không thu thêm."
       : how === "AUTO"
-        ? `Tôi hiểu VNPay sẽ chuyển ${formatCurrency(invoice.finalAmount)} ngay và không hoàn tác được.`
+        ? `Tôi hiểu yêu cầu chuyển ${formatCurrency(invoice.finalAmount)} gửi tới VNPay không hoàn tác được.`
         : `Đã trả ${formatCurrency(amount)} cho người khám.`;
   const submitLabel =
     how === "NET"
@@ -141,7 +141,8 @@ export function RefundDialog({
         }
         await onDone(await apiRequest<Invoice>(base), how === "NET" ? "Đã bù trừ tiền thuốc" : "Đã ghi nhận hoàn tiền thuốc");
       } else if (how === "AUTO") {
-        await onDone(await apiRequest<Invoice>(`${base}/refund/vnpay`, { method: "POST", body: { refundReason } }), "VNPay đã nhận yêu cầu hoàn tiền");
+        const updated = await apiRequest<Invoice>(`${base}/refund/vnpay`, { method: "POST", body: { refundReason } });
+        await onDone(updated, updated.status === "REFUNDED" ? "VNPay đã hoàn tiền" : "VNPay đang xử lý. Khi cổng VNPay báo hoàn xong, mở lại Hoàn tiền và chọn Đã hoàn trên cổng VNPay để ghi nhận.");
       } else {
         await onDone(await apiRequest<Invoice>(`${base}/refund`, { method: "PATCH", body: { refundReason, refundReference: reference.trim() || null } }), "Đã ghi nhận hoàn toàn bộ");
       }

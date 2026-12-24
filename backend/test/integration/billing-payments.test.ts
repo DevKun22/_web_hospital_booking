@@ -368,7 +368,7 @@ test("VNPay return URL records the result and redirects to the web result page",
   assert.equal(new URL(forged.headers.get("location") || "").searchParams.get("status"), "error");
 });
 
-test("a cancelled VNPay payment frees the invoice and a late success is not applied", async () => {
+test("a cancelled VNPay payment frees the invoice, but a genuine later success still counts", async () => {
   const { invoice, authorization } = await createPayableInvoice({
     bookingCode: "VNPAY-FAILED",
   });
@@ -387,19 +387,71 @@ test("a cancelled VNPay payment frees the invoice and a late success is not appl
     "UNPAID",
   );
 
-  // A success that arrives for an already-cancelled transaction conflicts (code 02).
+  // The patient can start a fresh payment.
+  const second = await createVnpayPayment(invoice.id, authorization, "vnpay-failed-2");
+  assert.notEqual(second.id, first.id);
+
+  // Signed success for the cancelled code means the money did arrive: it must not be dropped.
   const late = await vnpayIpn(
     buildVnpayCallbackQuery({ transactionCode: first.transactionCode, amount: 300000 }),
   );
-  assert.equal(late.body.RspCode, "02");
+  assert.equal(late.body.RspCode, "00");
   assert.equal(
     (await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status,
-    "UNPAID",
+    "PAID",
+  );
+});
+
+test("a payment VNPay holds for review is not a failure and nobody can collect twice", async () => {
+  const { invoice, authorization } = await createPayableInvoice({ bookingCode: "VNPAY-HELD" });
+  const payment = await createVnpayPayment(invoice.id, authorization, "vnpay-held-1");
+  const query = buildVnpayCallbackQuery({ transactionCode: payment.transactionCode, amount: 300000, responseCode: "07" });
+
+  const returned = await http.request(`/api/v1/payments/vnpay/return?${query}`, { redirect: "manual" });
+  assert.match(returned.headers.get("location") ?? "", /status=review/);
+  assert.equal((await vnpayIpn(query)).body.RspCode, "00");
+  assert.equal((await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: payment.id } })).status, "PENDING");
+  assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, "UNPAID");
+
+  // Hết hạn 2 giờ, qua cửa sổ chờ thường: vẫn không ai thu hay trả lại lần nữa.
+  await prisma.paymentTransaction.update({
+    where: { id: payment.id },
+    data: { status: "EXPIRED", activeKey: null, expiredAt: new Date(Date.now() - 2 * 60 * 60_000) },
+  });
+  const blocked = (error: unknown) => (error as { code?: string }).code === "ONLINE_PAYMENT_PENDING";
+  await assert.rejects(() => InvoiceService.pay(invoice.id, { paymentMethod: "CASH" }, fixture.adminUser.id), blocked);
+  const again = await http.request(`/api/v1/me/invoices/${invoice.id}/payments`, {
+    method: "POST",
+    headers: { authorization, "idempotency-key": "vnpay-held-2" },
+    body: { provider: "VNPAY" },
+  });
+  assert.equal(again.status, 409);
+  assert.equal(
+    await prisma.notification.count({ where: { userId: fixture.adminUser.id, entityId: invoice.id, title: { contains: "bị giữ" } } }),
+    1,
   );
 
-  // The patient can start a fresh payment afterwards.
-  const second = await createVnpayPayment(invoice.id, authorization, "vnpay-failed-2");
-  assert.notEqual(second.id, first.id);
+  // VNPAY kết luận thành công thì hóa đơn được ghi nhận.
+  assert.equal((await vnpayIpn(buildVnpayCallbackQuery({ transactionCode: payment.transactionCode, amount: 300000 }))).body.RspCode, "00");
+  assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, "PAID");
+});
+
+test("money arriving for a cancelled invoice is kept and flagged for refund instead of being dropped", async () => {
+  const { invoice, authorization } = await createPayableInvoice({ bookingCode: "VNPAY-UNAPPLIED" });
+  const payment = await createVnpayPayment(invoice.id, authorization, "vnpay-unapplied");
+  await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "CANCELLED" } });
+
+  const success = buildVnpayCallbackQuery({ transactionCode: payment.transactionCode, amount: 300000 });
+  assert.equal((await vnpayIpn(success)).body.RspCode, "02");
+  assert.equal((await vnpayIpn(success)).body.RspCode, "02");
+  const stored = await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: payment.id } });
+  assert.equal(stored.status, "SUCCESS");
+  assert.equal((stored.rawResponse as { unappliedPayment?: boolean } | null)?.unappliedPayment, true);
+  assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, "CANCELLED");
+  assert.equal(
+    await prisma.notification.count({ where: { userId: fixture.adminUser.id, entityId: invoice.id, title: { contains: "không còn chờ thanh toán" } } }),
+    1,
+  );
 });
 
 test("a declined VNPay payment stays FAILED and frees the invoice", async () => {
@@ -881,6 +933,33 @@ test("querydr reconciliation keeps young pending payments, expires abandoned one
   );
 });
 
+test("querydr reconciliation still asks about an expired payment VNPay never answered, then stops", async () => {
+  const { default: PaymentService } = await import("../../src/services/payment.service.js");
+  const minutesAgo = (value: number) => new Date(Date.now() - value * 60_000);
+  const { invoice, authorization } = await createPayableInvoice({ bookingCode: "VNPAY-QUERYDR-LATE" });
+  const expiredPayment = async (key: string) => {
+    const payment = await createVnpayPayment(invoice.id, authorization, key);
+    await prisma.paymentTransaction.update({
+      where: { id: payment.id },
+      data: { status: "EXPIRED", activeKey: null, createdAt: minutesAgo(40), expiredAt: minutesAgo(25) },
+    });
+    return payment;
+  };
+  const abandoned = await expiredPayment("vnpay-querydr-none");
+  const paid = await expiredPayment("vnpay-querydr-late");
+
+  await withStubbedVnpayQuery(
+    (txnRef) => buildVnpayQueryResponse({ transactionCode: txnRef, amount: 300000, responseCode: txnRef === paid.transactionCode ? "00" : "91" }),
+    async () => {
+      const first = await PaymentService.reconcilePendingVnpay();
+      assert.deepEqual([first.scanned, first.paid, first.expired], [2, 1, 1]);
+      assert.equal((await PaymentService.reconcilePendingVnpay()).scanned, 0);
+    },
+  );
+  assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, "PAID");
+  assert.equal((await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: abandoned.id } })).status, "EXPIRED");
+});
+
 test("querydr reconciliation refuses a mismatched amount, a forged response and a VNPAY outage", async () => {
   const { default: PaymentService } = await import("../../src/services/payment.service.js");
   const { invoice, authorization } = await createPayableInvoice({
@@ -986,6 +1065,35 @@ test("VNPay refund API refunds a VNPAY-paid invoice once and records it", async 
     }),
     1,
   );
+});
+
+test("a refund VNPay is still processing leaves the invoice paid, tells no patient and is confirmed later", async () => {
+  const { invoice, appointment } = await createVnpayPaidInvoice("VNPAY-REFUND-PROCESSING");
+  const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
+  const refundNotices = () => prisma.notification.count({ where: { userId: appointment.patientId, type: "PAYMENT_REFUNDED" } });
+
+  await withStubbedVnpayRefund(
+    (body) => buildVnpayRefundResponse({ transactionCode: String(body.vnp_TxnRef), amount: 300000, transactionStatus: "05" }),
+    async () => {
+      const sent = await callVnpayRefund(invoice.id, adminCookie);
+      assert.equal(sent.status, 200, JSON.stringify(sent.body));
+      assert.equal(sent.body.data.status, "PAID");
+      assert.equal((await callVnpayRefund(invoice.id, adminCookie)).body.code, "REFUND_PENDING_VERIFICATION");
+    },
+  );
+  assert.equal(await refundNotices(), 0);
+  assert.equal(
+    await prisma.notification.count({ where: { userId: fixture.adminUser.id, entityId: invoice.id, title: { contains: "đang xử lý hoàn tiền" } } }),
+    1,
+  );
+
+  const confirmed = await http.request(`/api/v1/dashboard/invoices/${invoice.id}/refund`, {
+    method: "PATCH",
+    headers: dashboardHeaders(adminCookie),
+    body: { refundReason: "Cong VNPAY bao da hoan", refundReference: "16000001" },
+  });
+  assert.equal(confirmed.body.data.status, "REFUNDED");
+  assert.equal(await refundNotices(), 1);
 });
 
 test("VNPay refund API frees the invoice after a definite rejection", async () => {

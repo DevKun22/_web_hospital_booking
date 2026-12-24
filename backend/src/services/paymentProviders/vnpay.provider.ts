@@ -139,7 +139,23 @@ export type VerifiedVnpayCallback = {
   transactionNo: string | null;
   bankCode: string | null;
   payDate: string | null;
-  isSuccess: boolean;
+  outcome: VnpayPaymentOutcome;
+};
+
+/**
+ * Kết quả một lần thanh toán theo bảng mã VNPAY. HELD: ngân hàng đã trừ tiền nhưng VNPAY chưa coi là thành công
+ * (mã 07 nghi ngờ gian lận, trạng thái 04 giao dịch đảo) nên không được ghi là thất bại rồi mời trả lại lần nữa.
+ */
+export type VnpayPaymentOutcome = "PAID" | "FAILED" | "HELD";
+
+const HELD_TRANSACTION_STATUSES = new Set(["04", "07"]);
+
+export const interpretVnpayCallback = (
+  responseCode: string,
+  transactionStatus: string | null,
+): VnpayPaymentOutcome => {
+  if (responseCode === "07" || HELD_TRANSACTION_STATUSES.has(transactionStatus ?? "")) return "HELD";
+  return responseCode === "00" && (transactionStatus === null || transactionStatus === "00") ? "PAID" : "FAILED";
 };
 
 // Xác thực chữ ký của dữ liệu VNPAY gửi về (Return URL hoặc IPN).
@@ -182,7 +198,7 @@ export const parseVerifiedVnpayCallback = (
     transactionNo: params.vnp_TransactionNo || null,
     bankCode: params.vnp_BankCode || null,
     payDate: params.vnp_PayDate || null,
-    isSuccess: responseCode === "00" && (transactionStatus === null || transactionStatus === "00"),
+    outcome: interpretVnpayCallback(responseCode, transactionStatus),
   };
 };
 
@@ -208,7 +224,7 @@ const safeEqualHex = (received: string, expected: string) =>
   received.length === expected.length &&
   crypto.timingSafeEqual(Buffer.from(received.toLowerCase()), Buffer.from(expected.toLowerCase()));
 
-type VnpayQueryOutcome = "PAID" | "FAILED" | "PENDING" | "NOT_FOUND" | "UNKNOWN";
+type VnpayQueryOutcome = VnpayPaymentOutcome | "PENDING" | "NOT_FOUND" | "UNKNOWN";
 
 export type VerifiedVnpayQuery = {
   outcome: VnpayQueryOutcome;
@@ -221,8 +237,8 @@ export type VerifiedVnpayQuery = {
 };
 
 // vnp_ResponseCode là kết quả của chính lệnh truy vấn; vnp_TransactionStatus mới là
-// trạng thái giao dịch thanh toán: 00 thành công, 01 chưa hoàn tất, 02 lỗi. Các trạng
-// thái đảo/hoàn tiền (04..09) không được tự động xử lý nên trả UNKNOWN.
+// trạng thái giao dịch thanh toán: 00 thành công, 01 chưa hoàn tất, 02 lỗi, 04 và 07 đã
+// trừ tiền nhưng còn bị giữ. Trạng thái hoàn tiền (05, 06, 09) không thuộc luồng này nên trả UNKNOWN.
 export const interpretVnpayQuery = (
   responseCode: string,
   transactionStatus: string | null,
@@ -232,6 +248,7 @@ export const interpretVnpayQuery = (
   if (transactionStatus === "00") return "PAID";
   if (transactionStatus === "01") return "PENDING";
   if (transactionStatus === "02") return "FAILED";
+  if (HELD_TRANSACTION_STATUSES.has(transactionStatus ?? "")) return "HELD";
   return "UNKNOWN";
 };
 
@@ -354,7 +371,8 @@ export const queryVnpayTransaction = async (
 
 export type VnpayRefundResult =
   | {
-      outcome: "ACCEPTED";
+      // COMPLETED: VNPAY báo đã hoàn (00). PROCESSING: mới nhận yêu cầu hoặc đã chuyển sang ngân hàng (05, 06).
+      outcome: "COMPLETED" | "PROCESSING";
       responseCode: string;
       refundTransactionNo: string | null;
       transactionStatus: string | null;
@@ -480,7 +498,7 @@ export const refundVnpayTransaction = async (
   // Trạng thái 09: VNPAY đã nhận yêu cầu nhưng từ chối hoàn trả (xử lý ngay bên dưới).
   if (responseCode === "00" && transactionStatus !== "09") {
     return {
-      outcome: "ACCEPTED",
+      outcome: transactionStatus === "00" ? "COMPLETED" : "PROCESSING",
       responseCode,
       refundTransactionNo: field("vnp_TransactionNo") || null,
       transactionStatus,
