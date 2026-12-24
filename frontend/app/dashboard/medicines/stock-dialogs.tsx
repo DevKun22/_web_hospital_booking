@@ -9,15 +9,15 @@ import { medicineLabel, type Medicine } from "./medicine-model";
 
 // Mỗi việc của kho một hộp riêng: nhập kho, điều chỉnh tồn, sửa giá, thêm thuốc.
 
-/** Ghi một thay đổi của kho: báo kết quả, làm mới dữ liệu kho rồi mới đóng hộp. */
+/** Ghi một thay đổi của kho: báo kết quả và đóng hộp ngay, dữ liệu kho tải lại phía sau. */
 export function useStockAction<T>(notice: string, run: (input: T) => Promise<unknown>, onDone: () => void) {
   const queryClient = useQueryClient();
   const toast = useToast();
   return useMutation({
     mutationFn: run,
-    onSuccess: async () => {
+    onSuccess: () => {
       toast.success(notice);
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "pharmacy"] });
+      void queryClient.invalidateQueries({ queryKey: ["dashboard", "pharmacy"] });
       onDone();
     },
     onError: (error) => toast.error(error instanceof Error ? error.message : "Không lưu được thay đổi kho"),

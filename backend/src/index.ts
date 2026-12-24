@@ -5,6 +5,7 @@ import { configureHttpServer } from "./config/httpServer.js";
 import { getRuntimeConfig } from "./config/runtimeConfig.js";
 import { logger } from "./observability/logger.js";
 import { installRedisErrorGuard } from "./observability/redisErrorGuard.js";
+import { settleBackgroundWork } from "./utils/backgroundWork.js";
 
 // Redis chỉ phục vụ việc nền: lỗi từ Redis không được làm sập cả API (xem redisErrorGuard).
 installRedisErrorGuard();
@@ -47,6 +48,7 @@ const shutdown = (signal: string) => {
 
   server.close(async () => {
     stopRuntimeMetrics();
+    await settleBackgroundWork();
     await closeRbacInvalidation();
     closeCacheRedis();
     await prisma.$disconnect();

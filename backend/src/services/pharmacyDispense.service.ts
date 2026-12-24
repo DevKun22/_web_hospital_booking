@@ -3,7 +3,7 @@ import { prisma } from "../config/prisma.js";
 import OutboxEventService from "./outboxEvent.service.js";
 import { AppError } from "../utils/appError.js";
 import { allocateLines } from "../utils/stockBatch.js";
-import { logger } from "../observability/logger.js";
+import { runInBackground } from "../utils/backgroundWork.js";
 import { getVietnamNowParts, toDateOnly } from "../utils/time.js";
 import { logClinicalAction } from "./clinicalLog.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
@@ -116,10 +116,10 @@ class PharmacyDispenseService {
       }, tx);
     });
 
-    await OutboxEventService.dispatchById(medicineSync.id).catch((error) => {
-      logger.error("[INVOICE_MEDICINE] cannot add dispensed medicines to invoice:", error);
-    });
-    await PharmacyService.notifyStockAlerts();
+    // Đơn đã cấp và kho đã trừ xong: phần còn lại không đổi kết quả trả về nên không bắt dược sĩ đợi.
+    // Sự kiện đã nằm trong hàng đợi, lỡ dở thì tiến trình nền làm lại.
+    runInBackground("medicine sync after dispense", () => OutboxEventService.dispatchById(medicineSync.id));
+    runInBackground("stock alerts", () => PharmacyService.notifyStockAlerts());
     return PharmacyQueueService.get(prescriptionId);
   }
 

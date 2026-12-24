@@ -1,6 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
+import { runInBackground } from "../utils/backgroundWork.js";
 import {
   EXPIRY_WARNING_DAYS,
   batchStatus,
@@ -271,7 +272,7 @@ class PharmacyService {
     const result = await this.moveStock(medicineId, quantity, "RECEIPT", normalize(reason), actor, {
       batch: batchNumber && expiry ? { batchNumber, expiryDate: expiry } : undefined,
     });
-    await this.notifyStockAlerts();
+    runInBackground("stock alerts", () => this.notifyStockAlerts());
     return result;
   }
 
@@ -282,7 +283,7 @@ class PharmacyService {
       throw new AppError("Điều chỉnh tồn kho phải có lý do", 400, "ADJUSTMENT_REASON_REQUIRED");
     }
     const result = await this.moveStock(medicineId, delta, "ADJUSTMENT", trimmed, actor, { batchId: batchId ?? undefined });
-    await this.notifyStockAlerts();
+    runInBackground("stock alerts", () => this.notifyStockAlerts());
     return result;
   }
 

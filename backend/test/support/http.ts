@@ -3,6 +3,8 @@ import { once } from "node:events";
 import type { Server } from "node:http";
 import type { Express } from "express";
 
+import { settleBackgroundWork } from "../../src/utils/backgroundWork.js";
+
 type JsonRecord = Record<string, any>;
 
 type RequestOptions = Omit<RequestInit, "body"> & {
@@ -47,6 +49,8 @@ export const startHttpServer = async (app: Express) => {
       body,
     });
     const responseText = await response.text();
+    // Việc nền phải xong trước bước kiểm tiếp theo và trước khi ca sau dọn bảng.
+    await settleBackgroundWork();
 
     return {
       status: response.status,
