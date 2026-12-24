@@ -117,7 +117,7 @@ class _InvoicePayBarState extends ConsumerState<InvoicePayBar>
                 children: [
                   Expanded(
                     child: FilledButton.tonalIcon(
-                      onPressed: notifier.reopen,
+                      onPressed: state.isRefreshing ? null : notifier.reopen,
                       icon: const Icon(Icons.open_in_new_outlined, size: 18),
                       label: const Text('Mở lại trang thanh toán'),
                     ),
