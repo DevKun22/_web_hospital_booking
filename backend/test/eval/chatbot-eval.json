@@ -309,6 +309,9 @@
         { "message": "tối mai có bác sĩ nào khám không", "operation": "SEARCH_SLOT" },
         { "message": "bác sĩ nào khám chủ nhật", "operation": "SEARCH_SLOT" },
         { "message": "bác sĩ nào chuyên về tim", "operation": "SEARCH_DOCTOR" },
+        { "message": "khoa mắt có bác sĩ nữ không", "operation": "SEARCH_DOCTOR", "mustMention": ["chưa ghi giới tính"] },
+        { "message": "tôi muốn gặp bác sĩ nam", "operation": "SEARCH_DOCTOR", "mustMention": ["chưa ghi giới tính"] },
+        { "message": "có mấy bác sĩ nữ", "operation": "SEARCH_DOCTOR", "mustMention": ["chưa ghi giới tính"] },
         {
           "message": "book giúp mình một lịch khám tai mũi họng",
           "operation": "START_BOOKING",
@@ -720,7 +723,7 @@
         "cases": [
           { "message": "tối nay còn ai khám không", "operation": "SEARCH_SLOT" },
           { "message": "đăng ký khám giúp ba tôi", "operation": "START_BOOKING" },
-          { "message": "kiếm bác sĩ da liễu nữ", "operation": "SEARCH_DOCTOR" },
+          { "message": "kiếm bác sĩ da liễu nữ", "operation": "SEARCH_DOCTOR", "mustMention": ["chưa ghi giới tính"] },
           { "message": "gói tổng quát gồm gì", "operation": "ASK_INFORMATION" },
           { "message": "có khoa thần kinh không", "operation": "SEARCH_DEPARTMENT" },
           { "message": "dời giờ hẹn sang chiều được chứ", "operation": "RESCHEDULE_APPOINTMENT" },

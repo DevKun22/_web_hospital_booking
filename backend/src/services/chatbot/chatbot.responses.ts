@@ -122,6 +122,8 @@ export const chatbotReplies = {
   slotLookupAfterPeriodMiss: (periodLabel: string, nearestDateLabel: string) =>
     `${periodLabel} hiện không có giờ khám trống. Giờ trống gần nhất là ngày ${nearestDateLabel}, Quý khách xem các giờ bên dưới nhé.`,
 
+  doctorGenderUnknown: "Hồ sơ bác sĩ trên hệ thống chưa ghi giới tính nên Kun chưa lọc được bác sĩ nam hay nữ.",
+
   doctorList: (departmentName?: string) =>
     departmentName
       ? `Đây là các bác sĩ của ${departmentName}. Quý khách mở thẻ để xem kinh nghiệm, đánh giá và giờ khám nhé.`

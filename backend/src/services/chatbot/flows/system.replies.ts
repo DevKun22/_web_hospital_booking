@@ -1,3 +1,4 @@
+import { chatbotReplies } from "../chatbot.responses.js";
 import type { AIChatbotOutput, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
 import { subjectOf, type SubjectKey } from "../language/lexicon.js";
 import { vary } from "../rules/variants.js";
@@ -180,3 +181,15 @@ export const fallbackOutput = (
     { type: "VIEW_DEPARTMENTS", label: "Xem chuyên khoa", payload: {} },
   ],
 });
+
+/** Danh sách bác sĩ hoặc giờ trống không lọc theo giới tính: nói rõ trước khi đưa kết quả, kèm nút hỏi nhân viên. */
+export const withDoctorGenderNote = (output: AIChatbotOutput): AIChatbotOutput =>
+  output.intent !== "DOCTOR_LIST" && output.intent !== "AVAILABLE_SLOT_LOOKUP"
+    ? output
+    : {
+        ...output,
+        reply: `${chatbotReplies.doctorGenderUnknown} ${output.reply}`,
+        suggestedActions: output.suggestedActions.some((action) => action.type === "CONTACT_STAFF")
+          ? output.suggestedActions
+          : [...output.suggestedActions, { type: "CONTACT_STAFF", label: "Hỏi nhân viên hỗ trợ", payload: {} }],
+      };

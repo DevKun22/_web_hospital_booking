@@ -220,3 +220,13 @@ test("phân biệt hỏi bác sĩ với hỏi giờ trống bằng một quy t�
   assert.equal(settle("SEARCH_SLOT", "bác sĩ An thì sao", false, true), "SEARCH_SLOT");
   assert.equal(settle("SEARCH_DOCTOR", "kiếm bác sĩ da liễu nữ"), "SEARCH_DOCTOR");
 });
+
+test("nhận ra câu tìm bác sĩ theo giới tính, không lẫn tên người, số năm, chuyên ngành hay người khám", () => {
+  for (const message of ["kiếm bác sĩ da liễu nữ", "có bác sĩ nữ khoa sản không", "nữ bác sĩ khoa mắt", "bac si nu kham da lieu", "tôi muốn gặp bác sĩ nam", "bác sĩ Vy là nam hay nữ"]) {
+    assert.equal(understand(message).doctorGender, true, message);
+  }
+  for (const message of ["bác sĩ Nguyễn Hoài Nam còn lịch không", "bác sĩ nào trên 5 năm kinh nghiệm", "bac si may nam kinh nghiem", "bác sĩ nam khoa", "bác sĩ khám cho phụ nữ mang thai", "tôi là nữ muốn gặp bác sĩ da liễu", "bác sĩ khám cho nam giới"]) {
+    assert.equal(understand(message).doctorGender, false, message);
+  }
+  assert.equal(settleDoctorOrSlot("ASK_INFORMATION", understand("khoa mắt có bác sĩ nữ không"), { time: false, doctorName: false }), "SEARCH_DOCTOR");
+});

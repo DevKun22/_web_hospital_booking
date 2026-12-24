@@ -29,6 +29,7 @@ import {
   resumeBookingAction,
   screenNotFoundOutput,
   screenOutput,
+  withDoctorGenderNote,
 } from "./flows/system.replies.js";
 import { isSymptomOnly, saidSymptoms } from "./language/symptoms.js";
 import TriageFlow from "./flows/triage.flow.js";
@@ -141,7 +142,9 @@ class ChatbotService {
     };
     const baseDraft = ChatbotDraftReducer.reduceAction(session.draft, input.action);
 
-    const finish = (outcome: Outcome) => this.finish({ input, actor, session, trace, outcome, settings, startedAt });
+    let asksDoctorGender = false;
+    const finish = (outcome: Outcome) =>
+      this.finish({ input, actor, session, trace, outcome: asksDoctorGender ? { ...outcome, output: withDoctorGenderNote(outcome.output) } : outcome, settings, startedAt });
 
     // 1. Tóm tắt bài viết (nút ở trang bài viết): đúng bài đó, không qua định tuyến và truy hồi.
     if (input.action?.type === "SUMMARIZE_ARTICLE") {
@@ -169,6 +172,7 @@ class ChatbotService {
     let operationSource: OperationSource | null = operation ? "ACTION" : null;
     // Hiểu câu bằng từ điển chung. Chắc thì làm luôn; không chắc thì giữ lại để bổ sung cho AI hoặc thay AI khi AI lỗi.
     const heard = understand(input.action ? "" : input.message);
+    asksDoctorGender = heard.doctorGender;
     const rule = decide(heard);
     const ruleTopics = rule?.subjects.filter(isAccountTopic) ?? [];
     if (!operation && rule?.sure) {

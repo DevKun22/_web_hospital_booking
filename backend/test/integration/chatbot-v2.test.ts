@@ -406,3 +406,18 @@ test("hỏi buổi không có ca khám: nói rõ không có và đưa giờ gầ
     assert.ok(data.suggestedActions.length > 0);
   }
 });
+
+test("tìm bác sĩ theo giới tính: đưa đúng khoa, nói rõ chưa lọc được, không đoán theo tên", async () => {
+  for (const operation of ["SEARCH_DOCTOR", "SEARCH_SLOT", "ASK_INFORMATION"]) {
+    fakeNlu(operation, { departmentName: fixture.department.name });
+    const { data } = (await ask("kiếm bác sĩ da liễu nữ")).body;
+    assert.equal(data.intent, "DOCTOR_LIST", operation);
+    assert.match(data.reply, /chưa ghi giới tính nên Kun chưa lọc được/);
+    assert.ok(data.results[0].items.every((item: { departmentId: string }) => item.departmentId === fixture.department.id));
+    assert.ok(data.suggestedActions.some((action: { type: string }) => action.type === "CONTACT_STAFF"));
+  }
+  // Hỏi số lượng: con số là tổng, cũng phải nói rõ.
+  assert.match((await ask("có mấy bác sĩ nữ")).body.data.reply, /chưa ghi giới tính.*hiện có \d+ bác sĩ/);
+  fakeNlu("SEARCH_DOCTOR", { departmentName: fixture.department.name });
+  assert.doesNotMatch((await ask("bác sĩ nào khám tim giỏi")).body.data.reply, /giới tính/);
+});
