@@ -157,7 +157,14 @@ class AuthController extends Notifier<AuthState> {
       if (state.status != AuthStatus.awaitingOtp || state.email != email) {
         return false;
       }
+      // Máy chủ báo còn phải chờ: đếm ngược theo đúng số giây đó.
+      final retryAfter = error.retryAfterSeconds;
       state = state.copyWith(
+        challenge: error.code == 'OTP_COOLDOWN' && retryAfter != null
+            ? state.challenge?.withResendAvailableAt(
+                DateTime.now().add(Duration(seconds: retryAfter)),
+              )
+            : null,
         error: error,
         errorOrigin: AuthErrorOrigin.requestOtp,
       );

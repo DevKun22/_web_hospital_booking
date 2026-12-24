@@ -38,7 +38,6 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
   bool _termsAccepted = false;
   bool _resending = false;
   late final Timer _ticker;
-  DateTime? _resendAt;
 
   @override
   void initState() {
@@ -86,16 +85,8 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
     }
   }
 
-  void _startResendCountdown([Duration? wait]) {
-    final seconds =
-        ref.read(authControllerProvider).challenge?.resendAfterSeconds ?? 60;
-    setState(
-      () => _resendAt = DateTime.now().add(wait ?? Duration(seconds: seconds)),
-    );
-  }
-
-  int get _secondsUntilResend {
-    final at = _resendAt;
+  int _secondsUntilResend(AuthState auth) {
+    final at = auth.challenge?.resendAvailableAt;
     if (at == null) return 0;
     final left = at.difference(DateTime.now()).inSeconds;
     return left < 0 ? 0 : left;
@@ -110,7 +101,6 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
   }
 
   /// Gửi lại mã ở bước nhập mã: mã cũ vẫn dùng được cho tới khi mã mới gửi thành công.
-  /// Máy chủ báo còn phải chờ thì đếm ngược theo đúng số giây máy chủ trả về.
   Future<void> _resend() async {
     setState(() => _resending = true);
     final sent = await ref
@@ -120,17 +110,13 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
     setState(() => _resending = false);
     if (sent) {
       _otpController.clear();
-      _startResendCountdown();
       _otpFocus.requestFocus();
       return;
     }
     final error = ref
         .read(authControllerProvider)
         .errorFor(AuthErrorOrigin.requestOtp);
-    final retryAfter = error?.retryAfterSeconds;
-    if (error?.code == 'OTP_COOLDOWN' && retryAfter != null) {
-      _startResendCountdown(Duration(seconds: retryAfter));
-    } else if (refreshIfTermsRejected(ref, error?.code)) {
+    if (refreshIfTermsRejected(ref, error?.code)) {
       // Máy chủ đòi đồng ý lại: quay về bước email để đồng ý bản mới rồi gửi mã.
       _changeEmail();
       setState(() => _termsAccepted = false);
@@ -149,7 +135,6 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
     if (!mounted) return;
     if (sent) {
       _otpController.clear();
-      _startResendCountdown();
       _otpFocus.requestFocus();
       return;
     }
@@ -171,7 +156,6 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
   void _changeEmail() {
     ref.read(authControllerProvider.notifier).restartLogin();
     _otpController.clear();
-    _resendAt = null;
   }
 
   @override
@@ -295,7 +279,7 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
             ref.watch(appConfigProvider).enableNetworkLogs
         ? auth.challenge?.debugOtp
         : null;
-    final wait = _secondsUntilResend;
+    final wait = _secondsUntilResend(auth);
     final expiresIn = _secondsUntilExpiry(auth);
     final expired = expiresIn == 0;
     final text = Theme.of(context).textTheme;

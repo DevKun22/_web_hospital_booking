@@ -71,6 +71,11 @@ void main() {
     expect(state.status, AuthStatus.awaitingOtp);
     expect(state.challenge?.challengeId, 'c1');
     expect(state.errorFor(AuthErrorOrigin.requestOtp)?.retryAfterSeconds, 42);
+    // Thời gian chờ nằm cùng mã: tab nào mở bước nhập mã cũng đếm ngược như nhau.
+    expect(
+      state.challenge?.resendAvailableAt?.difference(DateTime.now()).inSeconds,
+      inInclusiveRange(40, 42),
+    );
   });
 
   test('a successful resend swaps in the new challenge', () async {
@@ -95,6 +100,7 @@ void main() {
     final challenge = OtpChallenge.fromJson({
       'challengeId': 'c1',
       'expiresIn': 300,
+      'resendAfterSeconds': 60,
       // Giờ máy chủ lệch một giờ so với máy: hạn vẫn tính đúng 5 phút từ lúc nhận.
       'expiresAt': DateTime.now()
           .subtract(const Duration(hours: 1))
@@ -102,5 +108,9 @@ void main() {
     });
     final left = challenge.expiresAt.difference(DateTime.now()).inSeconds;
     expect(left, inInclusiveRange(295, 300));
+    expect(
+      challenge.resendAvailableAt?.difference(DateTime.now()).inSeconds,
+      inInclusiveRange(55, 60),
+    );
   });
 }

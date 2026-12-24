@@ -30,7 +30,7 @@ class OtpChallenge {
     this.deliveryStatus,
     this.debugOtp,
     this.maskedTarget,
-    this.resendAfterSeconds = 60,
+    this.resendAvailableAt,
   });
 
   // Hạn mã tính từ `expiresIn` (số giây) cộng giờ của máy lúc nhận: giờ máy lệch với máy chủ vẫn đếm ngược đúng.
@@ -47,15 +47,28 @@ class OtpChallenge {
     deliveryStatus: json['deliveryStatus']?.toString(),
     debugOtp: json['debugOtp']?.toString(),
     maskedTarget: json['maskedTarget']?.toString(),
-    resendAfterSeconds: (json['resendAfterSeconds'] as num?)?.toInt() ?? 60,
+    resendAvailableAt: DateTime.now().add(
+      Duration(seconds: (json['resendAfterSeconds'] as num?)?.toInt() ?? 60),
+    ),
   );
 
   final String challengeId;
   final DateTime expiresAt;
-  final int resendAfterSeconds;
+
+  /// Từ lúc này mới gửi lại được mã. Nằm cùng mã nên mọi tab đang mở bước nhập mã đếm ngược giống nhau.
+  final DateTime? resendAvailableAt;
   final String? deliveryStatus;
   final String? debugOtp;
 
   /// Địa chỉ nhận mã đã che bớt, ví dụ `ng***@gmail.com`.
   final String? maskedTarget;
+
+  OtpChallenge withResendAvailableAt(DateTime value) => OtpChallenge(
+    challengeId: challengeId,
+    expiresAt: expiresAt,
+    deliveryStatus: deliveryStatus,
+    debugOtp: debugOtp,
+    maskedTarget: maskedTarget,
+    resendAvailableAt: value,
+  );
 }

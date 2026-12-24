@@ -214,9 +214,19 @@ class BookingSubmissionController extends Notifier<BookingSubmissionState> {
           error: error,
         );
       } else {
+        // Máy chủ báo còn phải chờ: đếm ngược theo đúng số giây đó.
+        final retryAfter = error.retryAfterSeconds;
+        final waiting = retryAfter == null
+            ? pending
+            : pending.copyWith(
+                resendAvailableAt: DateTime.now().add(
+                  Duration(seconds: retryAfter),
+                ),
+              );
+        await _savePendingSafely(waiting);
         state = BookingSubmissionState(
           status: BookingSubmissionStatus.awaitingOtp,
-          pending: pending,
+          pending: waiting,
           error: error,
         );
       }
