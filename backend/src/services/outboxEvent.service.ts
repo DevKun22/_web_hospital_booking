@@ -14,6 +14,7 @@ import AppointmentEmailService, { parseAppointmentEmailPayload, type Appointment
 import type { AccountChangeKind } from "./emailTemplates/accountChange.template.js";
 import { logger } from "../observability/logger.js";
 import InvoiceMedicineService from "./invoiceMedicine.service.js";
+import PharmacyQueueService from "./pharmacyQueue.service.js";
 import type { InvoiceActor } from "./invoice.shared.js";
 import { signalWork } from "../utils/workSignal.js";
 
@@ -161,8 +162,10 @@ class OutboxEventService {
       const payload = medicineSyncPayload.parse(event.payload);
       if (payload.target === "PRESCRIPTION") {
         await InvoiceMedicineService.syncMedicineLines(payload.targetId, payload.actor);
+        await PharmacyQueueService.notifyReady({ prescriptionId: payload.targetId });
       } else {
         await InvoiceMedicineService.syncAppointmentMedicine(payload.targetId, payload.actor);
+        await PharmacyQueueService.notifyReady({ appointmentId: payload.targetId });
       }
       return;
     }

@@ -8,6 +8,8 @@ import { CODE_PREFIX, generateDatedCode } from "../utils/datedCode.js";
 import { normalizeOptionalString } from "../utils/text.js";
 import { generateUniqueCode } from "../utils/uniqueCode.js";
 import AuditLogService from "./auditLog.service.js";
+import { logger } from "../observability/logger.js";
+import PharmacyQueueService from "./pharmacyQueue.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
 import StaffNotificationService from "./staffNotification.service.js";
 import { billableItemSelect, blockingOnlinePaymentWhere, invoiceSelect, type InvoiceActor, type PayInvoiceInput } from "./invoice.shared.js";
@@ -290,7 +292,7 @@ class InvoiceMedicineService {
     if (["CARD", "BANK_TRANSFER"].includes(input.paymentMethod) && !paymentReference) {
       throw new AppError("Vui lòng nhập mã tham chiếu cho thanh toán thẻ hoặc chuyển khoản", 400, "PAYMENT_REFERENCE_REQUIRED");
     }
-    return prisma.$transaction(async (tx) => {
+    const invoice = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${invoiceId} FOR UPDATE`);
       const supplement = await tx.invoiceSupplement.findFirst({
         where: { id: supplementId, invoiceId },
@@ -325,6 +327,18 @@ class InvoiceMedicineService {
       );
       return tx.invoice.findUniqueOrThrow({ where: { id: invoiceId }, select: invoiceSelect });
     });
+    await this.notifyPharmacy(invoiceId);
+    return invoice;
+  }
+
+  /** Báo quầy thuốc sau khi đã thu tiền; lỗi báo tin không được làm hỏng việc thu. */
+  private async notifyPharmacy(invoiceId: string) {
+    try {
+      const { appointmentId } = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId }, select: { appointmentId: true } });
+      await PharmacyQueueService.notifyReady({ appointmentId });
+    } catch (error) {
+      logger.error("[PHARMACY_QUEUE] cannot notify pharmacists:", error);
+    }
   }
 
   private generateUniqueSupplementCode(tx: Prisma.TransactionClient) {
@@ -626,6 +640,8 @@ class InvoiceMedicineService {
       );
       return { total, refundedAmount, lines };
     });
+    // Bù trừ cũng là thu xong hóa đơn bổ sung nên đơn có thể vừa đủ điều kiện cấp.
+    if (offset) await this.notifyPharmacy(id);
     return result;
   }
 

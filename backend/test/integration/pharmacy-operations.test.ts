@@ -330,7 +330,7 @@ test("dispensing deducts stock for the whole prescription or not at all", async 
   });
   assert.equal(emptyQueue.body.data.items.length, 0);
   const done = await http.request(
-    "/api/v1/dashboard/pharmacy/prescriptions?dispenseStatus=DISPENSED",
+    "/api/v1/dashboard/pharmacy/prescriptions?group=DISPENSED",
     { headers: dashboardHeaders(cookie) },
   );
   assert.equal(done.body.data.items.length, 1);

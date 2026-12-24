@@ -301,6 +301,8 @@ export type Appointment = {
   healthInsuranceCode: string | null;
   registeredHospital: string | null;
   allergies: string | null;
+  /** Chỉ có giá trị khi khai dị ứng thật (không phải "Không"), dùng để cảnh báo. */
+  allergyAlert?: string | null;
   medicalHistory: string | null;
   familyHistory: string | null;
   estimatedPrice: number;

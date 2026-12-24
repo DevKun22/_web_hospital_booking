@@ -2,120 +2,18 @@ import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import OutboxEventService from "./outboxEvent.service.js";
 import { AppError } from "../utils/appError.js";
-import { allocateFefo, sellableQuantity, unbatchedQuantity } from "../utils/stockBatch.js";
+import { allocateLines } from "../utils/stockBatch.js";
 import { logger } from "../observability/logger.js";
 import { getVietnamNowParts, toDateOnly } from "../utils/time.js";
 import { logClinicalAction } from "./clinicalLog.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
 import InvoiceMedicineService from "./invoiceMedicine.service.js";
 import PharmacyService from "./pharmacy.service.js";
-import { normalize, pageOf, type Actor } from "./pharmacy.shared.js";
+import PharmacyQueueService from "./pharmacyQueue.service.js";
+import { normalize, type Actor } from "./pharmacy.shared.js";
 
-const queueSelect = {
-  id: true,
-  prescriptionCode: true,
-  status: true,
-  note: true,
-  issuedAt: true,
-  dispenseStatus: true,
-  dispensedAt: true,
-  dispenseNote: true,
-  patient: { select: { id: true, fullName: true, phone: true } },
-  doctor: { select: { title: true, user: { select: { fullName: true } } } },
-  // Dược sĩ cần thấy dị ứng đã khai báo để kiểm tra trước khi cấp thuốc.
-  // Hóa đơn chỉ để dược sĩ biết tình trạng thanh toán; backend chưa chặn cấp thuốc theo trạng thái này.
-  appointment: {
-    select: {
-      bookingCode: true,
-      patientInfo: { select: { allergies: true } },
-      invoice: { select: { invoiceCode: true, status: true, paymentMethod: true } },
-    },
-  },
-  dispensedBy: { select: { id: true, fullName: true } },
-  items: {
-    orderBy: { sortOrder: "asc" },
-    select: {
-      id: true,
-      medicineName: true,
-      dosage: true,
-      frequency: true,
-      duration: true,
-      quantity: true,
-      unit: true,
-      instruction: true,
-      medicineId: true,
-      dispensedQuantity: true,
-      fulfillmentStatus: true,
-      fulfillmentNote: true,
-      medicine: {
-        select: { id: true, code: true, name: true, unit: true, stockQuantity: true },
-      },
-    },
-  },
-} satisfies Prisma.PrescriptionSelect;
-
-// Giữ nguyên hợp đồng API: dị ứng vẫn nằm ở appointment.allergies dù dữ liệu lấy từ thông tin người khám của lịch.
-const withAllergies = <T extends { appointment: { patientInfo: { allergies: string | null } | null } }>(row: T) => ({
-  ...row,
-  appointment: {
-    ...row.appointment,
-    patientInfo: undefined,
-    allergies: row.appointment.patientInfo?.allergies ?? null,
-  },
-});
-
-// Trạng thái hóa đơn chính chưa đủ: tiền thuốc có thể nằm ở hóa đơn bổ sung chưa thu.
-const withCoverage = async <T extends { id: string }>(row: T) => ({ ...row, medicineCovered: (await InvoiceMedicineService.medicineCoverage(row.id)).covered });
-
-// Hàng đợi cấp thuốc: danh sách đơn đã phát hành chờ cấp và việc cấp nguyên đơn trong một transaction.
+// Cấp nguyên đơn trong một transaction. Danh sách và chia nhóm đơn nằm ở pharmacyQueue.service.ts.
 class PharmacyDispenseService {
-  async listPrescriptions(query: {
-    dispenseStatus?: "NOT_DISPENSED" | "DISPENSED";
-    q?: string;
-    page?: number;
-    limit?: number;
-  }) {
-    const { page, limit, skip } = pageOf(query.page, query.limit);
-    const search = normalize(query.q);
-    // Chỉ đơn đã phát hành mới vào hàng đợi; đơn nháp/đã hủy dược sĩ không thấy.
-    const where: Prisma.PrescriptionWhereInput = {
-      status: "ISSUED",
-      dispenseStatus: query.dispenseStatus ?? "NOT_DISPENSED",
-      ...(search
-        ? {
-            OR: [
-              { prescriptionCode: { contains: search, mode: "insensitive" } },
-              { patient: { fullName: { contains: search, mode: "insensitive" } } },
-              { patient: { phone: { contains: search } } },
-            ],
-          }
-        : {}),
-    };
-    const [items, total] = await prisma.$transaction([
-      prisma.prescription.findMany({
-        where,
-        select: queueSelect,
-        orderBy: { issuedAt: "asc" },
-        skip,
-        take: limit,
-      }),
-      prisma.prescription.count({ where }),
-    ]);
-    return {
-      items: await Promise.all(items.map((item) => withCoverage(withAllergies(item)))),
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
-    };
-  }
-
-  async getPrescription(id: string) {
-    const prescription = await prisma.prescription.findFirst({
-      where: { id, status: "ISSUED" },
-      select: queueSelect,
-    });
-    if (!prescription) throw new AppError("Không tìm thấy đơn thuốc đã phát hành", 404);
-    return withCoverage(withAllergies(prescription));
-  }
-
   // Cấp nguyên đơn trong MỘT transaction: hoặc trừ kho đủ mọi dòng và đánh dấu đã
   // cấp, hoặc không đổi gì. `confirmed` là hộp xác nhận dược sĩ đã kiểm tra đơn.
   async dispense(
@@ -222,7 +120,7 @@ class PharmacyDispenseService {
       logger.error("[INVOICE_MEDICINE] cannot add dispensed medicines to invoice:", error);
     });
     await PharmacyService.notifyStockAlerts();
-    return this.getPrescription(prescriptionId);
+    return PharmacyQueueService.get(prescriptionId);
   }
 
   /** Giành quyền cấp đơn: chỉ một yêu cầu thắng, yêu cầu thứ hai nhận 409. */
@@ -315,7 +213,8 @@ class PharmacyDispenseService {
     });
     const batches = batchRows.map((row) => ({ id: row.id, expiryDate: toDateOnly(row.expiryDate), quantity: row.quantity }));
     const current = await tx.medicine.findUniqueOrThrow({ where: { id: medicineId }, select: { stockQuantity: true } });
-    if (entry.quantity > sellableQuantity(current.stockQuantity, batches, today)) {
+    const plans = allocateLines(batches, current.stockQuantity, entry.items.map((item) => item.quantity), today);
+    if (!plans) {
       return { shortage: medicine.name, dispensedLines: 0 };
     }
 
@@ -333,18 +232,13 @@ class PharmacyDispenseService {
     });
     // Mỗi dòng đơn một hoặc vài dòng sổ (mỗi lô lấy hàng một dòng); balanceAfter giảm dần theo từng dòng.
     let balance = stockQuantity + entry.quantity;
-    let unbatchedLeft = unbatchedQuantity(current.stockQuantity, batches);
-    for (const item of entry.items) {
-      const slicePlan = allocateFefo(batches, unbatchedLeft, item.quantity, today);
-      if (!slicePlan) {
-        throw new AppError(`Không đủ tồn còn hạn: ${medicine.name}`, 409, "INSUFFICIENT_STOCK");
-      }
+    for (const [index, item] of entry.items.entries()) {
+      const slicePlan = plans[index]!;
       const slices: { batchId: string | null; quantity: number }[] = slicePlan.allocations.map((allocation) => ({
         batchId: allocation.batchId,
         quantity: allocation.quantity,
       }));
       if (slicePlan.fromUnbatched > 0) slices.push({ batchId: null, quantity: slicePlan.fromUnbatched });
-      unbatchedLeft -= slicePlan.fromUnbatched;
 
       for (const slice of slices) {
         if (slice.batchId) {
@@ -355,8 +249,6 @@ class PharmacyDispenseService {
           if (taken.count !== 1) {
             throw new AppError("Tồn của lô vừa thay đổi, vui lòng thử lại", 409, "BATCH_CHANGED");
           }
-          const local = batches.find((batch) => batch.id === slice.batchId);
-          if (local) local.quantity -= slice.quantity;
         }
         balance -= slice.quantity;
         await tx.stockMovement.create({

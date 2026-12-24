@@ -3,6 +3,7 @@ import { loadViewerPermissions, redactAppointmentBilling } from "../dataVisibili
 import { Prisma } from "../../../generated/prisma/client.js";
 import type { AppointmentStatus } from "../../../generated/prisma/enums.js";
 import { prisma } from "../../config/prisma.js";
+import { declaredAllergies } from "../../utils/allergy.js";
 import { AppError } from "../../utils/appError.js";
 import { appointmentGroupOf, pastDueWhere, type AppointmentGroup } from "../../utils/appointmentValidity.js";
 import { getVietnamNowParts, getVietnamToday, parseDateOnly } from "../../utils/time.js";
@@ -27,14 +28,19 @@ type Segment = { where: Prisma.AppointmentWhereInput; orderBy: Prisma.Appointmen
 // Mọi phản hồi lịch hẹn của dashboard (danh sách, chi tiết VÀ kết quả các thao tác xác nhận, hủy, đổi lịch, check-in, bắt đầu,
 // hoàn tất, vắng mặt) đi qua đây để che dữ liệu theo quyền: dị ứng/tiền sử cần record.view, hóa đơn cần invoice.view.
 export const presentDashboardAppointment = async <
-  T extends { allergies?: unknown; medicalHistory?: unknown; familyHistory?: unknown; invoice?: { id: string; invoiceCode: string; status: string } | null; status: AppointmentStatus; appointmentDate: Date; endTime: string },
+  T extends { allergies?: string | null; medicalHistory?: unknown; familyHistory?: unknown; invoice?: { id: string; invoiceCode: string; status: string } | null; status: AppointmentStatus; appointmentDate: Date; endTime: string },
 >(
   role: string | undefined,
   appointment: T,
-): Promise<T & { timeGroup: AppointmentGroup }> => {
+): Promise<T & { timeGroup: AppointmentGroup; allergyAlert: string | null }> => {
   const canViewClinical = await roleHasAnyPermission(role, ["record.view"]);
   const visible = canViewClinical ? appointment : maskClinicalFields(appointment);
-  return { ...redactAppointmentBilling(visible, await loadViewerPermissions(role)), timeGroup: appointmentGroupOf(appointment) };
+  return {
+    ...redactAppointmentBilling(visible, await loadViewerPermissions(role)),
+    timeGroup: appointmentGroupOf(appointment),
+    // Lấy từ bản đã che theo quyền. Chỉ có giá trị khi khai dị ứng thật; ô "Dị ứng" vẫn hiện đúng chữ đã khai.
+    allergyAlert: declaredAllergies(visible.allergies),
+  };
 };
 
 export class AppointmentDashboardUseCases extends AppointmentServiceSupport {

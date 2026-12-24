@@ -6,22 +6,13 @@ import { RefreshCw } from "lucide-react";
 import { DsButton, DsEmptyState, DsNotice, DsPageHeader, DsPanel, DsStatusPill } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
-import { formatVietnamDateTime } from "@/lib/date";
 import { liveQuery } from "@/lib/live-query";
 import { can } from "@/lib/permissions";
+import { queueTimeText, usePharmacyQueue } from "@/lib/pharmacy-queue";
 
 // Trang chủ của dược sĩ: đơn đang chờ cấp và thuốc sắp hết, mỗi mục bấm vào là tới đúng nơi xử lý.
 
-type QueueItem = {
-  id: string;
-  prescriptionCode: string;
-  issuedAt: string | null;
-  patient: { fullName: string };
-  appointment: { allergies: string | null };
-  items: { id: string }[];
-};
-
-type LowMedicine = { id: string; code: string; name: string; strength: string | null; unit: string; stockQuantity: number; minStock: number };
+type LowMedicine = { id: string; code: string; name: string; strength: string | null; unit: string; sellableQuantity: number; minStock: number };
 
 type ExpiryAlert = {
   id: string;
@@ -41,11 +32,7 @@ export function PharmacistHome() {
   const { user } = useAuth();
   const canMedicines = can(user, "pharmacy.view");
 
-  const queue = useQuery({
-    queryKey: ["dashboard", "pharmacy", "home-queue"],
-    queryFn: () => apiRequest<Paged<QueueItem>>("/dashboard/pharmacy/prescriptions", { query: { dispenseStatus: "NOT_DISPENSED", limit: 8 } }),
-    ...liveQuery,
-  });
+  const queue = usePharmacyQueue({ group: "READY", limit: 8 });
   const low = useQuery({
     queryKey: ["dashboard", "pharmacy", "home-low-stock"],
     queryFn: () => apiRequest<Paged<LowMedicine>>("/dashboard/pharmacy/medicines", { query: { isActive: "true", lowStock: "true", limit: 8 } }),
@@ -63,9 +50,8 @@ export function PharmacistHome() {
   const waiting = queue.data?.items ?? [];
   const expiryItems = expiry.data?.items ?? [];
   const expiryTotal = expiry.data?.summary.total ?? 0;
-  const expiredCount = expiry.data?.summary.expired ?? 0;
-  const waitingTotal = queue.data?.pagination.total ?? 0;
-  const withAllergy = waiting.filter((item) => item.appointment.allergies).length;
+  const readyTotal = queue.data?.counts.READY ?? 0;
+  const unpaidTotal = queue.data?.counts.WAITING_PAYMENT ?? 0;
   const lowItems = low.data?.items ?? [];
   const lowTotal = low.data?.pagination.total ?? 0;
   const error = queue.error || low.error || expiry.error;
@@ -74,7 +60,7 @@ export function PharmacistHome() {
     <>
       <DsPageHeader
         title="Việc của tôi"
-        description="Đơn chờ cấp và thuốc sắp hết trong kho"
+        description="Đơn cấp được ngay và thuốc trong kho cần chú ý"
         actions={
           <DsButton
             onClick={() => {
@@ -93,22 +79,22 @@ export function PharmacistHome() {
         {error ? <DsNotice tone="bad">{error instanceof Error ? error.message : "Không tải được dữ liệu"}</DsNotice> : null}
 
         <section aria-label="Cần xử lý" className="ds-attn-grid">
-          <Link href="/dashboard/pharmacy" className={`ds-attn${waitingTotal > 0 ? " is-warn" : ""}`}>
-            <span className="ds-attn__label">Đơn chờ cấp</span>
-            <strong className="ds-attn__value ds-num">{queue.isLoading ? "…" : waitingTotal}</strong>
+          <Link href="/dashboard/pharmacy" className="ds-attn" data-tone={readyTotal > 0 ? "info" : undefined}>
+            <span className="ds-attn__label">Cấp được ngay</span>
+            <strong className="ds-attn__value ds-num">{queue.isLoading ? "…" : readyTotal}</strong>
           </Link>
-          <Link href="/dashboard/pharmacy" className={`ds-attn${withAllergy > 0 ? " is-warn" : ""}`}>
-            <span className="ds-attn__label">Đơn có khai báo dị ứng</span>
-            <strong className="ds-attn__value ds-num">{queue.isLoading ? "…" : withAllergy}</strong>
+          <Link href="/dashboard/pharmacy?tab=WAITING_PAYMENT" className="ds-attn">
+            <span className="ds-attn__label">Chờ thu tiền</span>
+            <strong className="ds-attn__value ds-num">{queue.isLoading ? "…" : unpaidTotal}</strong>
           </Link>
           {canMedicines ? (
-            <Link href="/dashboard/medicines" className={`ds-attn${lowTotal > 0 ? " is-warn" : ""}`}>
+            <Link href="/dashboard/medicines?tab=low" className={`ds-attn${lowTotal > 0 ? " is-warn" : ""}`}>
               <span className="ds-attn__label">Thuốc sắp hết</span>
               <strong className="ds-attn__value ds-num">{low.isLoading ? "…" : lowTotal}</strong>
             </Link>
           ) : null}
           {canMedicines ? (
-            <Link href="/dashboard/medicines" className={`ds-attn${expiredCount > 0 ? " is-warn" : expiryTotal > 0 ? " is-warn" : ""}`}>
+            <Link href="/dashboard/medicines?tab=expiring" className={`ds-attn${expiryTotal > 0 ? " is-warn" : ""}`}>
               <span className="ds-attn__label">Lô hết hạn hoặc sắp hết hạn</span>
               <strong className="ds-attn__value ds-num">{expiry.isLoading ? "…" : expiryTotal}</strong>
             </Link>
@@ -117,7 +103,7 @@ export function PharmacistHome() {
 
         <div style={{ display: "grid", gap: 16, gridTemplateColumns: "repeat(auto-fit, minmax(320px, 1fr))", alignItems: "start" }}>
           <DsPanel
-            title="Đơn chờ cấp"
+            title="Cấp được ngay"
             flush
             actions={
               <Link href="/dashboard/pharmacy" className="ds-link">
@@ -126,18 +112,18 @@ export function PharmacistHome() {
             }
           >
             {waiting.length === 0 && !queue.isLoading ? (
-              <DsEmptyState title="Không có đơn chờ cấp" description="Đơn xuất hiện ở đây sau khi bác sĩ phát hành." />
+              <DsEmptyState title="Không có đơn nào đang chờ cấp" description="Đơn hiện ở đây ngay khi người khám trả tiền thuốc." />
             ) : null}
             {waiting.map((item) => (
-              <Link key={item.id} href="/dashboard/pharmacy" className="ds-todo" style={{ color: "inherit", textDecoration: "none" }}>
+              <Link key={item.id} href={`/dashboard/pharmacy?open=${item.id}`} className="ds-todo" style={{ color: "inherit", textDecoration: "none" }}>
                 <span className={`ds-todo__dot${item.appointment.allergies ? " is-warn" : ""}`} aria-hidden="true" />
                 <div className="ds-todo__text">
-                  <strong>{item.patient.fullName}</strong>
+                  <strong>{item.appointment.patientName}</strong>
                   <small>
-                    {item.prescriptionCode} · {item.items.length} dòng · {item.issuedAt ? formatVietnamDateTime(item.issuedAt) : "—"}
+                    {item.items.length} thuốc · {queueTimeText(item)}
                   </small>
                 </div>
-                {item.appointment.allergies ? <DsStatusPill tone="warn">Dị ứng</DsStatusPill> : null}
+                {item.appointment.allergies ? <DsStatusPill tone="bad">Dị ứng: {item.appointment.allergies}</DsStatusPill> : null}
               </Link>
             ))}
           </DsPanel>
@@ -154,7 +140,7 @@ export function PharmacistHome() {
             >
               {expiryItems.length === 0 && !expiry.isLoading ? <DsEmptyState title="Không có lô cần chú ý" description="Chưa có lô hết hạn hoặc sắp hết hạn trong 60 ngày tới." /> : null}
               {expiryItems.slice(0, 8).map((item) => (
-                <Link key={item.id} href="/dashboard/medicines" className="ds-todo" style={{ color: "inherit", textDecoration: "none" }}>
+                <Link key={item.id} href={`/dashboard/medicines?open=${item.medicine.id}`} className="ds-todo" style={{ color: "inherit", textDecoration: "none" }}>
                   <span className="ds-todo__dot is-warn" aria-hidden="true" />
                   <div className="ds-todo__text">
                     <strong>
@@ -184,7 +170,7 @@ export function PharmacistHome() {
             >
               {lowItems.length === 0 && !low.isLoading ? <DsEmptyState title="Chưa có thuốc sắp hết" description="Tồn kho đang trên mức tối thiểu." /> : null}
               {lowItems.map((item) => (
-                <Link key={item.id} href="/dashboard/medicines" className="ds-todo" style={{ color: "inherit", textDecoration: "none" }}>
+                <Link key={item.id} href={`/dashboard/medicines?open=${item.id}`} className="ds-todo" style={{ color: "inherit", textDecoration: "none" }}>
                   <span className="ds-todo__dot is-warn" aria-hidden="true" />
                   <div className="ds-todo__text">
                     <strong>
@@ -195,7 +181,7 @@ export function PharmacistHome() {
                     </small>
                   </div>
                   <DsStatusPill tone="bad">
-                    {item.stockQuantity} {item.unit}
+                    {item.sellableQuantity} {item.unit}
                   </DsStatusPill>
                 </Link>
               ))}

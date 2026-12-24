@@ -379,14 +379,6 @@ class PrescriptionService {
       return { updatedPrescription, notificationId: notification.id, medicineSyncId: medicineSync.id };
     });
 
-    await StaffNotificationService.notifyRoles(["PHARMACIST"], {
-      type: "PRESCRIPTION_ISSUED",
-      title: "Có đơn thuốc mới chờ cấp",
-      body: `Đơn ${transition.updatedPrescription.prescriptionCode} vừa được phát hành, đang chờ cấp thuốc.`,
-      entityType: "PRESCRIPTION",
-      entityId: transition.updatedPrescription.id,
-      eventKey: `prescription:${transition.updatedPrescription.id}:issued`,
-    });
     await OutboxEventService.dispatchById(transition.medicineSyncId).catch((error) => {
       logger.error("[INVOICE_MEDICINE] cannot add prescribed medicines to invoice:", error);
     });

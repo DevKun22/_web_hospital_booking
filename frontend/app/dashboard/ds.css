@@ -316,14 +316,15 @@
   border-radius: 999px;
   font: 600 13px/1.2 var(--ds-font);
   white-space: nowrap;
-  background: var(--ds-sunken);
+  border: 1px solid currentColor;
+  background: transparent;
   color: var(--ds-muted);
 }
 .ds .ds-pill::before { content: ""; width: 7px; height: 7px; border-radius: 50%; background: currentColor; }
-.ds .ds-pill--good { background: var(--ds-good-soft); color: var(--ds-good); }
-.ds .ds-pill--warn { background: var(--ds-warn-soft); color: var(--ds-warn); }
-.ds .ds-pill--bad { background: var(--ds-bad-soft); color: var(--ds-bad); }
-.ds .ds-pill--info { background: var(--ds-accent-soft); color: var(--ds-accent); }
+.ds .ds-pill--good { color: var(--ds-good); }
+.ds .ds-pill--warn { color: var(--ds-warn); }
+.ds .ds-pill--bad { color: var(--ds-bad); }
+.ds .ds-pill--info { color: var(--ds-accent); }
 
 /* ---- Khối, tiêu đề trang ---- */
 .ds .ds-panel { background: var(--ds-surface); border: 1px solid var(--ds-line); border-radius: var(--ds-radius); }

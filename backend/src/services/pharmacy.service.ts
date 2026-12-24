@@ -50,6 +50,7 @@ class PharmacyService {
   async listMedicines(query: {
     q?: string;
     lowStock?: boolean;
+    expiring?: boolean;
     isActive?: boolean;
     page?: number;
     limit?: number;
@@ -69,19 +70,11 @@ class PharmacyService {
         : {}),
     };
 
-    // "Sắp hết" so sánh hai cột của cùng dòng, Prisma chưa lọc được trực tiếp. Danh mục
-    // thuốc của một bệnh viện nhỏ nên lọc theo id trước khi phân trang là đủ và tránh
-    // SQL thô phụ thuộc tên schema.
-    if (query.lowStock) {
-      const levels = await prisma.medicine.findMany({
-        where: { isActive: true },
-        select: { id: true, stockQuantity: true, minStock: true },
-        take: 5000,
-      });
-      where.id = {
-        in: levels.filter((item) => item.stockQuantity <= item.minStock).map((item) => item.id),
-      };
-    }
+    const levels = await this.stockLevels();
+    const low = levels.filter((item) => item.low);
+    const expiring = levels.filter((item) => item.expiring);
+    if (query.lowStock) where.id = { in: low.map((item) => item.id) };
+    if (query.expiring) where.id = { in: expiring.map((item) => item.id) };
 
     const [items, total] = await prisma.$transaction([
       prisma.medicine.findMany({
@@ -94,7 +87,46 @@ class PharmacyService {
       prisma.medicine.count({ where }),
     ]);
 
-    // Gắn thông tin lô: tồn cấp được (không tính lô hết hạn), lượng đã hết hạn và hạn dùng gần nhất.
+    return {
+      items: await this.withBatchInfo(items),
+      // Số thuốc cần chú ý trong cả kho, để thanh tab luôn cho thấy.
+      summary: { low: low.length, expiring: expiring.length },
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+    };
+  }
+
+  /**
+   * Mức tồn của mọi thuốc đang dùng. "Sắp hết" tính trên tồn còn hạn (thuốc hết hạn không cấp được), "sắp hết hạn" gồm
+   * cả lô đã hết hạn chưa hủy. Danh sách, số đếm và thông báo cùng lấy từ đây. Kho một cơ sở nhỏ nên đọc cả kho là đủ.
+   */
+  private async stockLevels() {
+    const today = getVietnamNowParts().date;
+    const medicines = await prisma.medicine.findMany({
+      where: { isActive: true },
+      select: {
+        id: true,
+        name: true,
+        unit: true,
+        stockQuantity: true,
+        minStock: true,
+        batches: { where: { quantity: { gt: 0 } }, select: { id: true, expiryDate: true, quantity: true } },
+      },
+      take: 5000,
+    });
+    return medicines.map(({ batches: rows, ...medicine }) => {
+      const batches = rows.map((row) => ({ ...row, expiryDate: toDateOnly(row.expiryDate) }));
+      const sellable = sellableQuantity(medicine.stockQuantity, batches, today);
+      return {
+        ...medicine,
+        sellable,
+        low: sellable <= medicine.minStock,
+        expiring: batches.some((batch) => batchStatus(batch.expiryDate, today) !== "OK"),
+      };
+    });
+  }
+
+  /** Thêm tồn cấp được (không tính lô hết hạn), lượng đã hết hạn và hạn dùng gần nhất. */
+  private async withBatchInfo<T extends { id: string; stockQuantity: number }>(items: T[]) {
     const today = getVietnamNowParts().date;
     const batches = items.length
       ? await prisma.stockBatch.findMany({
@@ -102,24 +134,14 @@ class PharmacyService {
           select: { id: true, medicineId: true, expiryDate: true, quantity: true },
         })
       : [];
-    const enriched = items.map((item) => {
+    return items.map((item) => {
       const own = batches
         .filter((batch) => batch.medicineId === item.id)
         .map((batch) => ({ id: batch.id, expiryDate: toDateOnly(batch.expiryDate), quantity: batch.quantity }));
       const live = own.filter((batch) => !isExpired(batch.expiryDate, today)).map((batch) => batch.expiryDate).sort();
       const sellable = sellableQuantity(item.stockQuantity, own, today);
-      return {
-        ...item,
-        sellableQuantity: sellable,
-        expiredQuantity: item.stockQuantity - sellable,
-        nearestExpiry: live[0] ?? null,
-      };
+      return { ...item, sellableQuantity: sellable, expiredQuantity: item.stockQuantity - sellable, nearestExpiry: live[0] ?? null };
     });
-
-    return {
-      items: enriched,
-      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
-    };
   }
 
   async createMedicine(input: {
@@ -196,7 +218,7 @@ class PharmacyService {
       select: medicineSelect,
     });
     if (!medicine) throw new AppError("Không tìm thấy thuốc", 404);
-    return medicine;
+    return (await this.withBatchInfo([medicine]))[0]!;
   }
 
   // ---------- Sổ kho ----------
@@ -460,15 +482,11 @@ class PharmacyService {
   async notifyStockAlerts() {
     try {
       const today = getVietnamNowParts().date;
-      const medicines = await prisma.medicine.findMany({
-        where: { isActive: true, minStock: { gt: 0 } },
-        select: { id: true, name: true, unit: true, stockQuantity: true, minStock: true },
-      });
-      for (const medicine of medicines.filter((item) => item.stockQuantity <= item.minStock)) {
+      for (const medicine of (await this.stockLevels()).filter((item) => item.low && item.minStock > 0)) {
         await StaffNotificationService.notifyRoles(["PHARMACIST"], {
           type: "SYSTEM_ANNOUNCEMENT",
           title: "Thuốc sắp hết",
-          body: `${medicine.name} còn ${medicine.stockQuantity} ${medicine.unit} (mức tối thiểu ${medicine.minStock}).`,
+          body: `${medicine.name} còn ${medicine.sellable} ${medicine.unit} (mức tối thiểu ${medicine.minStock}).`,
           entityType: "MEDICINE",
           entityId: medicine.id,
           eventKey: `pharmacy:${medicine.id}:low-stock:${today}`,

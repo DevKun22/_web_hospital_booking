@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import test from "node:test";
 import {
   allocateFefo,
+  allocateLines,
   availabilityLevel,
   batchStatus,
   daysUntil,
@@ -79,4 +80,18 @@ test("a prescribed quantity is short only when it exceeds what can be dispensed"
   assert.equal(isShortFor(0, null), false);
   assert.equal(isShortFor(0, undefined), false);
   assert.equal(isShortFor(0, 0), false);
+});
+
+test("nhiều dòng cùng một thuốc chia lô nối tiếp nhau, thiếu tổng thì không chia", () => {
+  const batches = [
+    { id: "late", expiryDate: "2027-05-01", quantity: 10 },
+    { id: "soon", expiryDate: "2027-01-01", quantity: 5 },
+    { id: "expired", expiryDate: "2026-01-01", quantity: 50 },
+  ];
+  assert.deepEqual(allocateLines(batches, 67, [4, 4], "2026-12-24"), [
+    { allocations: [{ batchId: "soon", quantity: 4 }], fromUnbatched: 0 },
+    { allocations: [{ batchId: "soon", quantity: 1 }, { batchId: "late", quantity: 3 }], fromUnbatched: 0 },
+  ]);
+  assert.equal(allocateLines(batches, 67, [10, 8], "2026-12-24"), null);
+  assert.equal(batches[1]!.quantity, 5);
 });
