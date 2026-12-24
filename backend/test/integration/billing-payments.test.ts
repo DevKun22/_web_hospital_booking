@@ -1668,7 +1668,8 @@ test("prescriptions are paged by visit, keep one visit together and tell the pat
   await extra("RX-VISIT-NHAP", { status: "DRAFT" });
   await extra("RX-VISIT-NHAP-HUY", { status: "CANCELLED" });
   const headers = { authorization: `Bearer ${(await loginPatient("0944000095")).accessToken}` };
-  const list = async () => (await http.request("/api/v1/me/prescriptions?limit=1", { headers })).body;
+  const read = () => http.request("/api/v1/me/prescriptions?limit=1", { headers });
+  const list = async () => (await read()).body;
 
   const before = await list();
   assert.equal(before.meta.total, 1);
@@ -1692,6 +1693,18 @@ test("prescriptions are paged by visit, keep one visit together and tell the pat
   const link = detail.body.data.related.links.find((item: { kind: string }) => item.kind === "prescriptions");
   assert.equal(link.label, "Đơn thuốc (3)");
   assert.equal(link.note, "1 chờ nhận · 1 tự mua · 1 đã hủy");
+
+  // Thêm đơn còn chờ cấp không được làm tăng số lần đọc cơ sở dữ liệu.
+  const queries = async () => Number((await read()).headers.get("x-database-query-count"));
+  const queriesBefore = await queries();
+  await prisma.prescription.create({
+    data: {
+      prescriptionCode: "RX-VISIT-THEM", medicalRecordId: prescription.medicalRecordId, appointmentId: appointment.id, patientId: appointment.patientId, doctorId: appointment.doctorId, status: "ISSUED", issuedAt: new Date(),
+      items: { create: [{ medicineName: "Thuốc thử 200 mg", quantity: 1, unit: "viên", medicineId: medicine.id, sortOrder: 0 }] },
+    },
+  });
+  assert.ok(queriesBefore > 0);
+  assert.equal(await queries(), queriesBefore);
 
   // Hoàn tiền cả hóa đơn khi thuốc chưa cấp: chỉ về quầy, không đoán là còn được nhận.
   await prisma.invoice.update({ where: { id: created.body.data.id }, data: { status: "REFUNDED" } });

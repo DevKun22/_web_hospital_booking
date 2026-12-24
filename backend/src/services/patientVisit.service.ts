@@ -18,27 +18,24 @@ type PrescriptionRow = { id: string; status: string; dispenseStatus: string; iss
 
 /** Thêm trạng thái, tiền và tên thuốc gọn vào các đơn; trong một lần khám, đơn cần làm gì đó đứng đầu, đơn đã hủy đứng cuối. */
 export const describePrescriptions = async <T extends PrescriptionRow>(rows: T[]) => {
-  const billings = await InvoiceMedicineService.prescriptionBillings(rows.map((row) => row.id));
-  const invoices = rows.length
-    ? await prisma.invoice.findMany({ where: { appointmentId: { in: [...new Set(rows.map((row) => row.appointment.id))] } }, select: { appointmentId: true, status: true } })
-    : [];
-  const invoiceStatus = new Map(invoices.map((invoice) => [invoice.appointmentId, invoice.status as string]));
-  const described = await Promise.all(
-    rows.map(async (row) => {
-      const billing = billings.get(row.id) ?? NO_BILLING;
-      const open = row.status === "ISSUED" && row.dispenseStatus !== "DISPENSED";
-      const state = prescriptionStateOf(row, billing, open ? await InvoiceMedicineService.medicineCoverage(row.id) : null);
-      return {
-        ...row,
-        items: row.items.map((item) => ({ ...item, medicineName: withoutRepeatedStrength(item.medicineName) })) as T["items"],
-        billing,
-        state,
-        stateLabel: PRESCRIPTION_STATES[state].label,
-        stateTone: PRESCRIPTION_STATES[state].tone,
-        stateNote: prescriptionNoteOf(state, billing, invoiceStatus.get(row.appointment.id) ?? null),
-      };
-    }),
-  );
+  const open = rows.filter((row) => row.status === "ISSUED" && row.dispenseStatus !== "DISPENSED").map((row) => row.id);
+  const [billings, coverages] = await Promise.all([
+    InvoiceMedicineService.prescriptionBillings(rows.map((row) => row.id)),
+    InvoiceMedicineService.medicineCoverages(open),
+  ]);
+  const described = rows.map((row) => {
+    const billing = billings.get(row.id) ?? NO_BILLING;
+    const state = prescriptionStateOf(row, billing, coverages.get(row.id) ?? null);
+    return {
+      ...row,
+      items: row.items.map((item) => ({ ...item, medicineName: withoutRepeatedStrength(item.medicineName) })) as T["items"],
+      billing,
+      state,
+      stateLabel: PRESCRIPTION_STATES[state].label,
+      stateTone: PRESCRIPTION_STATES[state].tone,
+      stateNote: prescriptionNoteOf(state, billing, coverages.get(row.id)?.invoiceStatus ?? null),
+    };
+  });
   const visits = [...new Set(rows.map((row) => row.appointment.id))];
   return described.sort(
     (a, b) =>
@@ -73,11 +70,8 @@ export const visitSummaryOf = async (patientId: string, appointmentId: string) =
       },
     }),
   ]);
-  const [prescriptions, refundLines] = await Promise.all([
-    describePrescriptions(rows),
-    invoice?.status === "PAID" ? InvoiceMedicineService.refundableMedicineLines(prisma, [invoice.id]) : [],
-  ]);
-  const refund = refundLines.reduce((sum, line) => sum + line.amount, 0);
+  const prescriptions = await describePrescriptions(rows);
+  const refund = invoice?.status === "PAID" ? prescriptions.reduce((sum, item) => sum + item.billing.refundPending, 0) : 0;
   const extra = invoice?.status === "PAID" ? invoice.supplements.reduce((sum, item) => sum + item.amount, 0) : 0;
 
   const todos: VisitTodo[] = [];
