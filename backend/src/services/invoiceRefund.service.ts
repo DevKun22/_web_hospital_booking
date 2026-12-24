@@ -83,7 +83,7 @@ class InvoiceRefundService {
       }
       if (invoice.refundRequestId) {
         throw new AppError(
-          "Hóa đơn đã có yêu cầu hoàn tiền chưa xác nhận kết quả. Hãy kiểm tra trên cổng VNPAY rồi ghi nhận thủ công.",
+          "Hóa đơn đã có yêu cầu hoàn tiền gửi VNPAY và chưa có kết quả cuối. Hãy kiểm tra trên cổng VNPAY rồi ghi nhận thủ công.",
           409,
           "REFUND_PENDING_VERIFICATION",
         );
@@ -121,6 +121,30 @@ class InvoiceRefundService {
 
     // Kết quả không xác minh được thì refundVnpayTransaction ném lỗi: mã yêu cầu được giữ
     // nguyên và không tự thử lại.
+    const reportOpenRefund = async (
+      action: "INVOICE_REFUND_UNVERIFIED" | "INVOICE_REFUND_PROCESSING",
+      title: string,
+      body: string,
+    ) => {
+      await AuditLogService.record({
+        actor: actorId ? { userId: actorId, role: role ?? "ADMIN" } : null,
+        action,
+        targetType: "INVOICE",
+        targetId: id,
+        ipAddress,
+        meta: { requestId: attempt.requestId },
+      });
+      await StaffNotificationService.notifyRoles(["ADMIN"], {
+        type: "SYSTEM_ANNOUNCEMENT",
+        title,
+        body,
+        entityType: "INVOICE",
+        entityId: id,
+        eventKey: `invoice:${id}:refund-open:${attempt.requestId}`,
+        excludeUserId: action === "INVOICE_REFUND_UNVERIFIED" ? actorId : undefined,
+      });
+    };
+
     let result;
     try {
       result = await refundVnpayTransaction({
@@ -134,23 +158,11 @@ class InvoiceRefundService {
         ipAddress,
       });
     } catch (error) {
-      await AuditLogService.record({
-        actor: actorId ? { userId: actorId, role: role ?? "ADMIN" } : null,
-        action: "INVOICE_REFUND_UNVERIFIED",
-        targetType: "INVOICE",
-        targetId: id,
-        ipAddress,
-        meta: { requestId: attempt.requestId },
-      });
-      await StaffNotificationService.notifyRoles(["ADMIN"], {
-        type: "SYSTEM_ANNOUNCEMENT",
-        title: "Hoàn tiền chưa xác nhận được kết quả",
-        body: "Một yêu cầu hoàn tiền VNPay chưa xác nhận được kết quả. Vui lòng đối soát hóa đơn trước khi thử lại.",
-        entityType: "INVOICE",
-        entityId: id,
-        eventKey: `invoice:${id}:refund-unverified:${attempt.requestId}`,
-        excludeUserId: actorId,
-      });
+      await reportOpenRefund(
+        "INVOICE_REFUND_UNVERIFIED",
+        "Hoàn tiền chưa xác nhận được kết quả",
+        "Một yêu cầu hoàn tiền VNPay chưa xác nhận được kết quả. Vui lòng đối soát hóa đơn trước khi thử lại.",
+      );
       throw error;
     }
 
@@ -164,6 +176,16 @@ class InvoiceRefundService {
         422,
         "VNPAY_REFUND_REJECTED",
       );
+    }
+
+    // VNPAY mới nhận yêu cầu, tiền chưa về tay người khám: giữ hóa đơn và mã yêu cầu, chưa báo "đã hoàn".
+    if (result.outcome === "PROCESSING") {
+      await reportOpenRefund(
+        "INVOICE_REFUND_PROCESSING",
+        "VNPay đang xử lý hoàn tiền",
+        `VNPay đã nhận yêu cầu hoàn tiền${result.refundTransactionNo ? `, mã hoàn ${result.refundTransactionNo}` : ""}. Khi cổng VNPay báo đã hoàn xong, hãy ghi nhận bằng cách "Đã hoàn trên cổng VNPay".`,
+      );
+      return prisma.invoice.findUniqueOrThrow({ where: { id }, select: invoiceSelect });
     }
 
     return this.refund(

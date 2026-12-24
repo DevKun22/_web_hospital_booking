@@ -170,7 +170,7 @@ export const refundInvoiceViaVnpayHandler = async (
 
   return res.json({
     success: true,
-    message: "Đã gửi yêu cầu hoàn tiền tới VNPAY và ghi nhận vào hóa đơn",
+    message: invoice.status === "REFUNDED" ? "VNPAY đã hoàn tiền và hóa đơn đã được ghi nhận" : "VNPAY đang xử lý yêu cầu hoàn tiền",
     data: invoice,
   });
 };

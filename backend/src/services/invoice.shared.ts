@@ -11,6 +11,15 @@ export type InvoiceActor = { userId: string; role: string };
 // tiền vẫn về sau đó, thanh toán thứ hai được gắn cờ trùng để hoàn lại (xem PaymentService).
 export const ONLINE_PAYMENT_LATE_WINDOW_MS = 60 * 60 * 1000;
 
+// Giao dịch ngân hàng đã trừ tiền nhưng VNPAY còn giữ để kiểm tra: chờ kết luận trong một ngày rồi mới cho thu lại.
+const HELD_PAYMENT_WINDOW_MS = 24 * 60 * 60 * 1000;
+
+export const heldOnlinePaymentWhere = (now = new Date()): Prisma.PaymentTransactionWhereInput => ({
+  status: { not: "SUCCESS" },
+  expiredAt: { gt: new Date(now.getTime() - HELD_PAYMENT_WINDOW_MS) },
+  rawResponse: { path: ["held"], equals: true },
+});
+
 export const blockingOnlinePaymentWhere = (now = new Date()): Prisma.PaymentTransactionWhereInput => ({
   OR: [
     { status: "PENDING" },
@@ -19,6 +28,7 @@ export const blockingOnlinePaymentWhere = (now = new Date()): Prisma.PaymentTran
       provider: "VNPAY",
       expiredAt: { gt: new Date(now.getTime() - ONLINE_PAYMENT_LATE_WINDOW_MS) },
     },
+    heldOnlinePaymentWhere(now),
   ],
 });
 

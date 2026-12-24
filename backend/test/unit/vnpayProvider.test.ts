@@ -50,7 +50,7 @@ test("payment URL carries a signature that VNPAY-style verification accepts", as
   const verified = parseVerifiedVnpayCallback({ ...callback, vnp_SecureHash: hash });
   assert.equal(verified.txnRef, "PAY-UNIT-001");
   assert.equal(verified.amount, 250000);
-  assert.equal(verified.isSuccess, true);
+  assert.equal(verified.outcome, "PAID");
 
   assert.throws(
     () => parseVerifiedVnpayCallback({ ...callback, vnp_Amount: "100", vnp_SecureHash: hash }),
@@ -212,7 +212,9 @@ test("querydr outcome mapping distinguishes paid, pending, failed and not found"
   assert.equal(interpretVnpayQuery("00", "01"), "PENDING");
   assert.equal(interpretVnpayQuery("00", "02"), "FAILED");
   assert.equal(interpretVnpayQuery("91", null), "NOT_FOUND");
-  assert.equal(interpretVnpayQuery("00", "04"), "UNKNOWN");
+  assert.equal(interpretVnpayQuery("00", "04"), "HELD");
+  assert.equal(interpretVnpayQuery("00", "07"), "HELD");
+  assert.equal(interpretVnpayQuery("00", "05"), "UNKNOWN");
   assert.equal(interpretVnpayQuery("94", null), "UNKNOWN");
   assert.equal(interpretVnpayQuery("99", null), "UNKNOWN");
 });
@@ -295,11 +297,16 @@ test("refund sends a correctly signed full-refund request and accepts a signed r
     ]),
   );
   assert.deepEqual(result, {
-    outcome: "ACCEPTED",
+    outcome: "PROCESSING",
     responseCode: "00",
     refundTransactionNo: "16000001",
     transactionStatus: "05",
   });
+  // Theo bảng mã VNPAY: 05 đang xử lý, 06 đã gửi ngân hàng, chỉ 00 mới là hoàn xong.
+  for (const [status, outcome] of [["00", "COMPLETED"], ["06", "PROCESSING"]] as const) {
+    const answer = await refundVnpayTransaction(refundInput, fakeFetch(signedRefundResponse({ vnp_TransactionStatus: status })));
+    assert.equal(answer.outcome, outcome, status);
+  }
 });
 
 test("refund distinguishes a definite rejection from an unverifiable result", async () => {
@@ -348,7 +355,16 @@ test("refund distinguishes a definite rejection from an unverifiable result", as
 
 test("a customer cancel at the gateway is recorded as CANCELLED, other failures stay FAILED", () => {
   assert.equal(vnpayFailureStatus("24"), "CANCELLED");
-  for (const code of ["", "07", "09", "10", "11", "12", "13", "15", "51", "65", "75", "79", "99"]) {
+  for (const code of ["", "09", "10", "11", "12", "13", "15", "51", "65", "75", "79", "99"]) {
     assert.equal(vnpayFailureStatus(code), "FAILED", `code ${code || "(empty)"}`);
   }
+});
+
+test("money already taken but questioned by VNPAY is held, never reported as a failure", async () => {
+  const { interpretVnpayCallback } = await import("../../src/services/paymentProviders/vnpay.provider.js");
+  assert.equal(interpretVnpayCallback("00", "00"), "PAID");
+  assert.equal(interpretVnpayCallback("07", "07"), "HELD");
+  assert.equal(interpretVnpayCallback("00", "07"), "HELD");
+  assert.equal(interpretVnpayCallback("99", "04"), "HELD");
+  for (const code of ["24", "51", "11", "99"]) assert.equal(interpretVnpayCallback(code, "02"), "FAILED", code);
 });

@@ -16,12 +16,14 @@ export default async function PaymentReturnPage({ searchParams }: PaymentReturnP
   // Tham số trên đường dẫn ai cũng dựng được nên trang này không khẳng định "đã thanh toán": chỉ nói cổng báo gì và dẫn tới Hóa đơn,
   // nơi có trạng thái chính thức.
   const heading =
-    status === "success" ? "Cổng thanh toán báo giao dịch thành công" : status === "failed" ? "Thanh toán chưa thành công" : status === "error" ? "Chưa xác nhận được giao dịch" : "Đã quay lại từ cổng thanh toán";
+    status === "success" ? "Cổng thanh toán báo giao dịch thành công" : status === "failed" ? "Thanh toán chưa thành công" : status === "review" ? "Giao dịch đang được kiểm tra" : status === "error" ? "Chưa xác nhận được giao dịch" : "Đã quay lại từ cổng thanh toán";
   const description =
     status === "success"
       ? "Hóa đơn sẽ được cập nhật sau khi hệ thống đối soát xong. Bạn xem trạng thái chính thức trong mục Hóa đơn."
       : status === "failed"
         ? "Giao dịch bị hủy hoặc bị từ chối. Bạn có thể thử lại trong mục Hóa đơn."
+        : status === "review"
+          ? "Ngân hàng có thể đã trừ tiền nhưng VNPay chưa xác nhận. Bạn chưa thanh toán lại; cần gấp hãy liên hệ quầy thu ngân và đọc mã bên dưới."
         : status === "error"
           ? "Vui lòng kiểm tra lại trạng thái trong mục Hóa đơn sau ít phút."
           : "Hệ thống đang đối soát kết quả trực tiếp với nhà cung cấp.";

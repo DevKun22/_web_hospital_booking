@@ -19,6 +19,8 @@ import {
   vnpayFailureStatus,
   queryVnpayTransaction,
 } from "./paymentProviders/index.js";
+import type { VnpayPaymentOutcome } from "./paymentProviders/index.js";
+import { heldOnlinePaymentWhere } from "./invoice.shared.js";
 import InvoiceService from "./invoice.service.js";
 import StaffNotificationService from "./staffNotification.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
@@ -32,12 +34,15 @@ const PAYMENT_RETRY_SUPERSEDE_AFTER_MS = 20 * 1000;
 const RECONCILE_MIN_AGE_MS = 2 * 60 * 1000;
 // Chờ thêm sau hạn thanh toán trước khi kết luận giao dịch hết hạn.
 const RECONCILE_EXPIRY_GRACE_MS = 2 * 60 * 1000;
+// Giao dịch đã hết hạn vẫn được hỏi lại trong khoảng này, vì tiền thật có thể đến sau hạn.
+const RECONCILE_EXPIRED_WINDOW_MS = 24 * 60 * 60 * 1000;
 // Giới hạn tần suất gọi VNPAY khi người dùng liên tục tải lại trang kết quả.
 const RECONCILE_THROTTLE_MS = 30 * 1000;
 
 type VnpayReconcileOutcome =
   | "PAID"
   | "FAILED"
+  | "HELD"
   | "EXPIRED"
   | "PENDING"
   | "UNKNOWN"
@@ -196,6 +201,15 @@ class PaymentService {
           }
         }
 
+        const held = await tx.paymentTransaction.count({ where: { invoiceId, ...heldOnlinePaymentWhere(now) } });
+        if (held > 0) {
+          throw new AppError(
+            "Ngân hàng có thể đã trừ tiền cho hóa đơn này và VNPay đang kiểm tra giao dịch. Vui lòng chưa thanh toán lại; cần gấp hãy liên hệ quầy thu ngân.",
+            409,
+            "ONLINE_PAYMENT_PENDING",
+          );
+        }
+
         // Người dùng bấm thanh toán lại khi link cũ chưa có kết quả: link đó có thể
         // đã hỏng ở phía cổng (VNPAY báo mã 01 khi một mã giao dịch bị mở lại).
         // Cho giao dịch cũ hết hạn để cấp mã mới; EXPIRED chưa phải trạng thái chốt
@@ -342,10 +356,8 @@ class PaymentService {
         "VNPAY_TRANSACTION_NOT_FOUND",
       );
     }
-    if (
-      callback.amount !== transaction.amount ||
-      callback.amount !== transaction.invoice.finalAmount
-    ) {
+    // So với số tiền của chính giao dịch; hóa đơn đã đổi thì applyProviderOutcome vẫn giữ lại dấu vết khoản tiền.
+    if (callback.amount !== transaction.amount) {
       throw new AppError(
         "Số tiền VNPAY không khớp hóa đơn",
         400,
@@ -353,9 +365,9 @@ class PaymentService {
       );
     }
 
-    const { transaction: result, duplicatePayment } = await this.applyProviderOutcome({
+    const { transaction: result, unapplied } = await this.applyProviderOutcome({
       transaction,
-      outcome: callback.isSuccess ? "SUCCESS" : "FAILED",
+      outcome: callback.outcome,
       failureStatus: vnpayFailureStatus(callback.responseCode),
       amount: callback.amount,
       providerReference: callback.transactionNo ?? callback.txnRef,
@@ -374,11 +386,12 @@ class PaymentService {
     });
     // VNPAY phân biệt lần xác nhận đầu (00) với lần báo lại một đơn đã chốt (02).
     // EXPIRED chưa phải trạng thái chốt vì tiền thật có thể đến muộn.
-    const alreadyConfirmed = (["SUCCESS", "FAILED", "CANCELLED"] as const).includes(
-      transaction.status as "SUCCESS" | "FAILED" | "CANCELLED",
-    );
-    // Khoản thứ hai của một hóa đơn đã thanh toán cũng báo "đã xác nhận" để VNPAY không gửi lại.
-    return { transaction: result, callback, alreadyConfirmed: alreadyConfirmed || duplicatePayment };
+    // Thất bại rồi mới báo thành công là tin mới (tiền đã về), không phải báo lại.
+    const alreadyConfirmed =
+      transaction.status === "SUCCESS" ||
+      (callback.outcome === "FAILED" && ["FAILED", "CANCELLED"].includes(transaction.status));
+    // Khoản không ghi được vào hóa đơn cũng báo "đã xác nhận" để VNPAY không gửi lại.
+    return { transaction: result, callback, alreadyConfirmed: alreadyConfirmed || unapplied };
   }
 
   // Áp kết quả đã xác thực từ cổng thanh toán vào giao dịch + hóa đơn.
@@ -388,7 +401,7 @@ class PaymentService {
     transaction: Prisma.PaymentTransactionGetPayload<{
       select: typeof providerTransactionSelect;
     }>;
-    outcome: "PENDING" | "SUCCESS" | "FAILED";
+    outcome: VnpayPaymentOutcome;
     // Trạng thái cuối khi outcome là FAILED; mặc định FAILED, khách hủy tại cổng thì CANCELLED.
     failureStatus?: "FAILED" | "CANCELLED";
     amount: number;
@@ -398,16 +411,32 @@ class PaymentService {
     safeResponse: Prisma.InputJsonObject;
   }) {
     const { transaction, safeResponse } = input;
-    const done = async (duplicatePayment = false) => ({
+    const done = async (unapplied = false) => ({
       transaction: await this.getById(transaction.id, transaction.invoice.patientId),
-      duplicatePayment,
+      unapplied,
     });
-    if (input.outcome === "PENDING") {
-      if (transaction.status === "PENDING") {
-        await prisma.paymentTransaction.update({
-          where: { id: transaction.id },
-          data: { rawResponse: safeResponse },
-        });
+    const notifyStaff = (title: string, body: string, key: string) =>
+      StaffNotificationService.notifyRoles(["ADMIN", "STAFF"], {
+        type: "SYSTEM_ANNOUNCEMENT",
+        title,
+        body,
+        entityType: "INVOICE",
+        entityId: transaction.invoice.id,
+        eventKey: `invoice:${transaction.invoice.id}:${key}:${transaction.id}`,
+      });
+
+    if (input.outcome === "HELD") {
+      // Chưa chốt: giữ trạng thái và gắn cờ để không ai thu lần hai cho tới khi VNPAY có kết luận.
+      const flagged = await prisma.paymentTransaction.updateMany({
+        where: { id: transaction.id, status: { not: "SUCCESS" } },
+        data: { rawResponse: { ...safeResponse, held: true } },
+      });
+      if (flagged.count === 1) {
+        await notifyStaff(
+          "Giao dịch bị giữ để kiểm tra",
+          `Ngân hàng có thể đã trừ tiền cho hóa đơn ${transaction.invoice.invoiceCode} nhưng ${input.providerLabel} chưa xác nhận (giao dịch ${transaction.transactionCode}). Vui lòng kiểm tra trên cổng thanh toán trước khi thu lại.`,
+          "payment-held",
+        );
       }
       return done();
     }
@@ -430,14 +459,7 @@ class PaymentService {
     if (transaction.status === "SUCCESS") {
       return done();
     }
-    if (!(["PENDING", "EXPIRED"] as const).includes(transaction.status as "PENDING" | "EXPIRED")) {
-      throw new AppError(
-        "Giao dịch không thể chuyển sang thành công từ trạng thái hiện tại",
-        409,
-        "PAYMENT_STATE_CONFLICT",
-      );
-    }
-
+    // Kết quả thành công đã ký luôn được nhận, kể cả khi trước đó ghi thất bại, hủy hay hết hạn: tiền thật đã về.
     const paidAt = new Date();
     const settlement = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(
@@ -446,7 +468,7 @@ class PaymentService {
       const claimed = await tx.paymentTransaction.updateMany({
         where: {
           id: transaction.id,
-          status: { in: ["PENDING", "EXPIRED"] },
+          status: { not: "SUCCESS" },
           amount: input.amount,
         },
         data: {
@@ -457,7 +479,7 @@ class PaymentService {
           rawResponse: safeResponse,
         },
       });
-      if (claimed.count !== 1) return { medicineSync: null, duplicate: false };
+      if (claimed.count !== 1) return { medicineSync: null, unappliedTo: null };
 
       const invoiceUpdated = await tx.invoice.updateMany({
         where: {
@@ -475,30 +497,21 @@ class PaymentService {
       if (invoiceUpdated.count !== 1) {
         const currentInvoice = await tx.invoice.findUniqueOrThrow({
           where: { id: transaction.invoice.id },
-          select: { status: true, finalAmount: true },
+          select: { status: true },
         });
-        if (
-          currentInvoice.status !== "PAID" ||
-          currentInvoice.finalAmount !== input.amount
-        ) {
-          throw new AppError(
-            "Trạng thái hóa đơn đã thay đổi",
-            409,
-            "INVOICE_STATE_CONFLICT",
-          );
-        }
-        // Hóa đơn đã được thanh toán bằng giao dịch khác (mã mới hơn hoặc thu tại quầy) mà khoản này cũng thành công:
-        // tiền bị trả hai lần. Giữ giao dịch ở SUCCESS vì cổng đã nhận tiền, nhưng gắn cờ trùng để nhân sự hoàn lại.
+        // Hóa đơn đã thu bằng giao dịch khác (trả hai lần), hoặc đã hủy, đã hoàn, đã đổi số tiền. Giữ giao dịch ở SUCCESS
+        // vì cổng đã nhận tiền, gắn cờ để nhân sự hoàn lại thay vì bỏ qua khoản này.
+        const duplicate = currentInvoice.status === "PAID";
         await tx.paymentTransaction.update({
           where: { id: transaction.id },
-          data: { rawResponse: { ...safeResponse, duplicatePayment: true } },
+          data: { rawResponse: { ...safeResponse, ...(duplicate ? { duplicatePayment: true } : { unappliedPayment: true }) } },
         });
         await writeAppointmentLog(tx, {
           appointmentId: transaction.invoice.appointment.id,
-          action: "PAYMENT_DUPLICATE",
-          note: `${input.providerLabel} nhận khoản thanh toán thứ hai cho hóa đơn đã thanh toán · giao dịch ${transaction.transactionCode} · ${input.providerReference}. Cần hoàn khoản này.`,
+          action: duplicate ? "PAYMENT_DUPLICATE" : "PAYMENT_UNAPPLIED",
+          note: `${input.providerLabel} nhận ${duplicate ? "khoản thanh toán thứ hai cho hóa đơn đã thanh toán" : "tiền cho hóa đơn không còn chờ thanh toán"} · giao dịch ${transaction.transactionCode} · ${input.providerReference}. Cần hoàn khoản này.`,
         });
-        return { medicineSync: null, duplicate: true };
+        return { medicineSync: null, unappliedTo: duplicate ? ("PAID" as const) : ("OTHER" as const) };
       }
 
       await writeAppointmentLog(tx, {
@@ -521,21 +534,19 @@ class PaymentService {
         target: "APPOINTMENT", targetId: transaction.invoice.appointment.id,
         dedupeKey: `invoice:${transaction.invoice.id}:paid:medicine-sync`,
       }, tx);
-      return { medicineSync, duplicate: false };
+      return { medicineSync, unappliedTo: null };
     });
 
-    if (settlement.duplicate) {
-      await StaffNotificationService.notifyRoles(["ADMIN", "STAFF"], {
-        type: "SYSTEM_ANNOUNCEMENT",
-        title: "Hóa đơn bị thanh toán trùng",
-        body: `Hóa đơn ${transaction.invoice.invoiceCode} đã thanh toán nhưng ${input.providerLabel} nhận thêm khoản thứ hai (giao dịch ${transaction.transactionCode}). Vui lòng hoàn khoản này cho người khám.`,
-        entityType: "INVOICE",
-        entityId: transaction.invoice.id,
-        eventKey: `invoice:${transaction.invoice.id}:duplicate-payment:${transaction.id}`,
-      });
+    if (settlement.unappliedTo) {
+      const duplicate = settlement.unappliedTo === "PAID";
+      await notifyStaff(
+        duplicate ? "Hóa đơn bị thanh toán trùng" : "Nhận tiền cho hóa đơn không còn chờ thanh toán",
+        `${input.providerLabel} nhận ${duplicate ? "thêm khoản thứ hai" : "tiền"} cho hóa đơn ${transaction.invoice.invoiceCode} (giao dịch ${transaction.transactionCode}). Vui lòng hoàn khoản này cho người khám.`,
+        duplicate ? "duplicate-payment" : "unapplied-payment",
+      );
     }
     if (settlement.medicineSync) await InvoiceService.afterPaid(transaction.invoice.appointment.id, settlement.medicineSync.id);
-    return done(settlement.duplicate);
+    return done(settlement.unappliedTo !== null);
   }
 
   private readonly lastVnpayQueryAt = new Map<string, number>();
@@ -559,7 +570,7 @@ class PaymentService {
     if (
       !transaction ||
       transaction.provider !== "VNPAY" ||
-      transaction.status !== "PENDING"
+      !["PENDING", "EXPIRED"].includes(transaction.status)
     ) {
       return { outcome: "SKIPPED" };
     }
@@ -574,11 +585,8 @@ class PaymentService {
       transactionDate,
     });
 
-    if (query.outcome === "PAID" || query.outcome === "FAILED") {
-      if (
-        query.amount !== transaction.amount ||
-        transaction.amount !== transaction.invoice.finalAmount
-      ) {
+    if (query.outcome === "PAID" || query.outcome === "FAILED" || query.outcome === "HELD") {
+      if (query.amount !== transaction.amount) {
         throw new AppError(
           "Số tiền VNPAY không khớp hóa đơn",
           400,
@@ -587,7 +595,7 @@ class PaymentService {
       }
       await this.applyProviderOutcome({
         transaction,
-        outcome: query.outcome === "PAID" ? "SUCCESS" : "FAILED",
+        outcome: query.outcome,
         amount: query.amount,
         providerReference: query.transactionNo ?? transaction.transactionCode,
         paymentMethod: "VNPAY",
@@ -612,8 +620,13 @@ class PaymentService {
         now.getTime() >= transaction.expiredAt.getTime() + RECONCILE_EXPIRY_GRACE_MS;
       if (!expired) return { outcome: "PENDING" };
       const result = await prisma.paymentTransaction.updateMany({
-        where: { id: transaction.id, status: "PENDING" },
-        data: { status: "EXPIRED", activeKey: null },
+        where: { id: transaction.id, status: { in: ["PENDING", "EXPIRED"] } },
+        // Ghi lại câu trả lời của cổng: giao dịch hết hạn đã hỏi xong thì không hỏi nữa.
+        data: {
+          status: "EXPIRED",
+          activeKey: null,
+          rawResponse: { provider: "VNPAY", source: "QUERYDR", responseCode: query.responseCode, transactionStatus: query.transactionStatus },
+        },
       });
       return { outcome: result.count === 1 ? "EXPIRED" : "SKIPPED" };
     }
@@ -621,7 +634,7 @@ class PaymentService {
     return { outcome: "UNKNOWN" };
   }
 
-  // Quét các giao dịch VNPAY treo PENDING; mỗi giao dịch lỗi không cản các giao dịch khác.
+  // Quét giao dịch VNPAY chưa có kết quả: còn chờ, hoặc đã hết hạn mà cổng chưa từng trả lời; mỗi giao dịch lỗi không cản các giao dịch khác.
   async reconcilePendingVnpay(options: { limit?: number; now?: Date } = {}) {
     const summary = {
       scanned: 0,
@@ -638,8 +651,22 @@ class PaymentService {
     const candidates = await prisma.paymentTransaction.findMany({
       where: {
         provider: "VNPAY",
-        status: "PENDING",
         createdAt: { lte: new Date(now.getTime() - RECONCILE_MIN_AGE_MS) },
+        OR: [
+          { status: "PENDING" },
+          {
+            status: "EXPIRED",
+            expiredAt: {
+              gt: new Date(now.getTime() - RECONCILE_EXPIRED_WINDOW_MS),
+              lte: new Date(now.getTime() - RECONCILE_EXPIRY_GRACE_MS),
+            },
+            // "REDIRECT" là giá trị lúc mới tạo link, tức cổng chưa trả lời gì.
+            OR: [
+              { rawResponse: { path: ["mode"], equals: "REDIRECT" } },
+              { rawResponse: { path: ["held"], equals: true } },
+            ],
+          },
+        ],
       },
       orderBy: { createdAt: "asc" },
       take: options.limit ?? 50,
