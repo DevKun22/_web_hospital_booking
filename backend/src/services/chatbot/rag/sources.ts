@@ -2,6 +2,7 @@ import { prisma } from "../../../config/prisma.js";
 import FAQService from "../../faq.service.js";
 import LegalService from "../../legal.service.js";
 import PolicyService from "../../policy.service.js";
+import FacilityService from "../../facility.service.js";
 import SiteSettingsService from "../../siteSettings.service.js";
 import { articleDocs, bookingScheduleDoc, departmentDoc, departmentSectionDocs, doctorDoc, faqDoc, legalDocs, packageDoc, policyDoc, siteDoc } from "./chunker.js";
 import type { KnowledgeDoc } from "./rag.types.js";
@@ -73,7 +74,8 @@ export const buildKnowledgeDocs = async (): Promise<KnowledgeDoc[]> => {
   const schedule = bookingScheduleDoc(schedules);
 
   const siteValue = site.value as Parameters<typeof siteDoc>[0];
-  const siteInfo = siteDoc(siteValue && typeof siteValue === "object" ? siteValue : {});
+  const siteFields = siteValue && typeof siteValue === "object" ? siteValue : {};
+  const siteInfo = siteDoc({ ...siteFields, address: siteFields.address || (await FacilityService.publicAddress()) });
   return [
     ...faqs.map(faqDoc),
     ...departments.map(departmentDoc),

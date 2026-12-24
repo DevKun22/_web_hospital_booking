@@ -374,6 +374,12 @@ test("giờ làm việc và địa chỉ đọc thẳng từ thông tin cơ sở
     assert.ok(data.suggestedActions.length > 0);
   }
   assert.match((await ask("địa chỉ cơ sở khám ở đâu")).body.data.reply, /475A Điện Biên Phủ/);
+
+  // Cài đặt trang web chưa ghi địa chỉ thì lấy từ cơ sở khám đang hoạt động.
+  const facility = await prisma.facility.create({ data: { name: "Cơ sở thử", slug: "co-so-thu-dia-chi", address: "12 Đường Thử" } });
+  t.after(() => prisma.facility.delete({ where: { id: facility.id } }));
+  await prisma.appSetting.update({ where: settingsKey, data: { value: { ...value, address: null } } });
+  assert.match((await ask("địa chỉ")).body.data.reply, /12 Đường Thử/);
 });
 
 test("hỏi bác sĩ nào thì đưa danh sách bác sĩ, kể cả khi AI hiểu là hỏi giờ trống", async () => {

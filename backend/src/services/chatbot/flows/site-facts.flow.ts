@@ -1,4 +1,5 @@
 import { prisma } from "../../../config/prisma.js";
+import FacilityService from "../../facility.service.js";
 import SiteSettingsService from "../../siteSettings.service.js";
 import type { AIChatbotOutput, ChatBookingDraft } from "../chatbot.types.js";
 import type { SubjectKey } from "../language/lexicon.js";
@@ -45,7 +46,7 @@ class SiteFactsFlow {
     const used = contact ? [contact] : [];
     const parts: string[] = [];
     for (const key of asked) {
-      const value = key === "HOURS" ? site.workingHours : site.address;
+      const value = key === "HOURS" ? site.workingHours : site.address?.trim() || (await FacilityService.publicAddress());
       if (!value?.trim()) return null;
       parts.push(`${key === "HOURS" ? "Giờ làm việc" : "Địa chỉ"} của ${place}: ${oneLine(value)}.`);
       const closed = key === "HOURS" ? schedule?.chunk.content.split("\n").find((line) => line.includes("không có lịch khám đặt online")) : undefined;
