@@ -54,6 +54,8 @@ export const buildIntegrationEnvironment = () => {
     ...process.env,
     NODE_ENV: "test",
     DATABASE_URL: testDatabaseUrl,
+    // Test chạy không cần Redis; riêng test hàng đợi OTP dùng địa chỉ này ở một ngăn riêng.
+    TEST_REDIS_URL: process.env.QUEUE_REDIS_URL || process.env.REDIS_URL || "",
     QUEUE_REDIS_URL: "",
     REDIS_URL: "",
     OTP_DEBUG_ENABLED: "true",

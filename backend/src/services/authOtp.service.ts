@@ -3,7 +3,7 @@ import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
 import type { OtpPurpose } from "../../generated/prisma/enums.js";
 import { enqueueOtpDeliveryJob } from "../queues/background.queue.js";
-import OtpSenderService from "./otpSender.service.js";
+import OtpDeliveryService from "./otpDelivery.service.js";
 import {
   isProductionLike,
   resolveOtpSecret,
@@ -44,33 +44,6 @@ const timeout = (milliseconds: number) =>
   new Promise<QueueAttemptResult>((resolve) => {
     setTimeout(() => resolve({ status: "TIMEOUT" }), milliseconds);
   });
-
-
-// Hàng đợi (Redis) hỏng hoặc hết hạn mức thì vẫn phải gửi được OTP: gửi thẳng, không qua hàng đợi,
-// và ghi lại trạng thái giao như worker vẫn làm. Không ném lỗi: người dùng chỉ cần biết OTP đã gửi hay chưa.
-const deliverOtpDirectly = async (
-  otpCodeId: string,
-  job: { email: string; purpose: OtpPurpose; otp: string; expiresInSeconds: number },
-): Promise<"SENT" | "FAILED"> => {
-  try {
-    await OtpSenderService.send(job);
-    await prisma.otpCode.update({
-      where: { id: otpCodeId },
-      data: { deliveryStatus: "SENT", deliveryError: null, deliveredAt: new Date() },
-    });
-    return "SENT";
-  } catch (error) {
-    const message = getErrorMessage(error, "Không gửi được OTP");
-    logger.error("[OTP_DIRECT] Cannot deliver OTP directly:", message);
-    await prisma.otpCode
-      .update({
-        where: { id: otpCodeId },
-        data: { deliveryStatus: "FAILED", deliveryError: message.slice(0, 1000) },
-      })
-      .catch(() => undefined);
-    return "FAILED";
-  }
-};
 
 const hashOtp = (otp: string) =>
   createHmac("sha256", OTP_SECRET).update(otp).digest("hex");
@@ -357,7 +330,6 @@ class AuthOtpService {
       email: target,
       purpose,
       otp,
-      expiresInSeconds: expiresIn,
     };
     let deliveryStatus: "PENDING" | "SENT" | "FAILED" = "PENDING";
 
@@ -372,53 +344,22 @@ class AuthOtpService {
       timeout(OTP_ENQUEUE_TIMEOUT_MS),
     ]);
 
-    if (queueAttempt.status === "TIMEOUT") {
-      queueAttemptPromise
-        .then(async (lateAttempt) => {
-          if (
-            lateAttempt.status !== "FAILED" &&
-            lateAttempt.status !== "UNAVAILABLE"
-          )
-            return;
-
-          const message =
-            lateAttempt.status === "FAILED"
-              ? getErrorMessage(
-                  lateAttempt.error,
-                  "Không đưa được OTP vào hàng đợi",
-                )
-              : "Chưa cấu hình hàng đợi gửi OTP";
-
-          logger.error(
-            "[OTP_QUEUE] Cannot enqueue OTP delivery job:",
-            message,
-          );
-
-          await deliverOtpDirectly(otpRecord.id, deliveryJob);
-        })
-        .catch((error) => {
-          logger.error(
-            "[OTP_QUEUE] Cannot update timed out OTP delivery status:",
-            error,
-          );
-        });
-    }
-
-    if (
-      queueAttempt.status === "FAILED" ||
-      queueAttempt.status === "UNAVAILABLE"
-    ) {
+    // Hàng đợi nhận thì vẫn canh worker có gửi thật không; không nhận thì gửi thẳng ngay.
+    const settle = async (attempt: QueueAttemptResult) => {
+      if (attempt.status === "QUEUED") {
+        OtpDeliveryService.scheduleFallback(deliveryJob);
+        return "PENDING" as const;
+      }
       const message =
-        queueAttempt.status === "FAILED"
-          ? getErrorMessage(
-              queueAttempt.error,
-              "Không đưa được OTP vào hàng đợi",
-            )
+        attempt.status === "FAILED"
+          ? getErrorMessage(attempt.error, "Không đưa được OTP vào hàng đợi")
           : "Chưa cấu hình hàng đợi gửi OTP";
-
       logger.error("[OTP_QUEUE] Cannot enqueue OTP delivery job, sending directly:", message);
-      deliveryStatus = await deliverOtpDirectly(otpRecord.id, deliveryJob);
-    }
+      return OtpDeliveryService.deliverDirectly(deliveryJob);
+    };
+
+    if (queueAttempt.status === "TIMEOUT") void queueAttemptPromise.then(settle);
+    else deliveryStatus = await settle(queueAttempt);
 
     if (!isProductionLike()) {
       logger.info("=================================");
