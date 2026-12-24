@@ -29,7 +29,6 @@ class _Auth implements AuthRepository {
       challengeId: 'c${versions.length}',
       expiresAt: DateTime.now().add(const Duration(minutes: 5)),
       maskedTarget: 'a***@example.test',
-      resendAfterSeconds: 0,
     );
   }
 

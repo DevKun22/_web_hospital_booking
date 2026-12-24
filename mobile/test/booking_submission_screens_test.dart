@@ -62,6 +62,7 @@ class _FailedDeliveryController extends BookingSubmissionController {
       expiresIn: 300,
       holdExpiresAt: DateTime.now().add(const Duration(minutes: 5)),
       otpDeliveryStatus: 'FAILED',
+      resendAvailableAt: DateTime.now().add(const Duration(seconds: 60)),
       otpTarget: 'an@example.test',
     ),
   );

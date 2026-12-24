@@ -25,18 +25,10 @@ class _BookingVerifyOtpScreenState
     extends ConsumerState<BookingVerifyOtpScreen> {
   final _otpController = TextEditingController();
   Timer? _timer;
-  late DateTime _resendAvailableAt;
 
   @override
   void initState() {
     super.initState();
-    final seconds =
-        ref
-            .read(bookingSubmissionControllerProvider)
-            .pending
-            ?.resendAfterSeconds ??
-        60;
-    _resendAvailableAt = DateTime.now().add(Duration(seconds: seconds));
     _timer = Timer.periodic(const Duration(seconds: 1), (_) {
       if (!mounted) return;
       setState(() {});
@@ -124,10 +116,12 @@ class _BookingVerifyOtpScreenState
   ) {
     final state = ref.watch(bookingSubmissionControllerProvider);
     final remaining = pending.holdExpiresAt?.difference(DateTime.now());
-    final secondsUntilResend = _resendAvailableAt
-        .difference(DateTime.now())
-        .inSeconds
-        .clamp(0, 60);
+    final resendWait = pending.resendAvailableAt
+        ?.difference(DateTime.now())
+        .inSeconds;
+    final secondsUntilResend = resendWait == null || resendWait < 0
+        ? 0
+        : resendWait;
     final target = pending.otpTarget?.toString().trim();
 
     return Center(
@@ -306,17 +300,7 @@ class _BookingVerifyOtpScreenState
     final sent = await ref
         .read(bookingSubmissionControllerProvider.notifier)
         .resendOtp();
-    if (!mounted) return;
-    final state = ref.read(bookingSubmissionControllerProvider);
-    final seconds = sent
-        ? state.pending?.resendAfterSeconds
-        : state.error?.retryAfterSeconds;
-    if (seconds != null) {
-      setState(() {
-        _resendAvailableAt = DateTime.now().add(Duration(seconds: seconds));
-      });
-    }
-    if (!sent) return;
+    if (!mounted || !sent) return;
     showAppToast(context, 'Đã gửi lại mã OTP.', tone: AppStatusTone.success);
   }
 

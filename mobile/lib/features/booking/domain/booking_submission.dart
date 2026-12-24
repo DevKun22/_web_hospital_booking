@@ -79,7 +79,7 @@ class PendingBooking {
     required this.bookingCode,
     required this.patientPhone,
     required this.expiresIn,
-    this.resendAfterSeconds = 60,
+    this.resendAvailableAt,
     this.holdExpiresAt,
     this.holdReleaseToken,
     this.otpDeliveryStatus,
@@ -92,7 +92,12 @@ class PendingBooking {
     bookingCode: json['bookingCode']?.toString() ?? '',
     patientPhone: json['patientPhone']?.toString() ?? '',
     expiresIn: jsonInt(json['expiresIn']),
-    resendAfterSeconds: jsonInt(json['resendAfterSeconds'], fallback: 60),
+    // Bản lưu trong máy đã có sẵn thời điểm; phản hồi máy chủ chỉ có số giây phải chờ.
+    resendAvailableAt:
+        DateTime.tryParse(json['resendAvailableAt']?.toString() ?? '') ??
+        DateTime.now().add(
+          Duration(seconds: jsonInt(json['resendAfterSeconds'], fallback: 60)),
+        ),
     holdExpiresAt: DateTime.tryParse(json['holdExpiresAt']?.toString() ?? ''),
     holdReleaseToken: jsonNullableString(json['holdReleaseToken']),
     otpDeliveryStatus: json['otpDeliveryStatus']?.toString(),
@@ -104,7 +109,9 @@ class PendingBooking {
   final String bookingCode;
   final String patientPhone;
   final int expiresIn;
-  final int resendAfterSeconds;
+
+  /// Từ lúc này mới gửi lại được mã; mở lại app vẫn đếm tiếp, không đếm lại từ đầu.
+  final DateTime? resendAvailableAt;
   final DateTime? holdExpiresAt;
   final String? holdReleaseToken;
   final String? otpDeliveryStatus;
@@ -118,7 +125,7 @@ class PendingBooking {
 
   PendingBooking copyWith({
     int? expiresIn,
-    int? resendAfterSeconds,
+    DateTime? resendAvailableAt,
     DateTime? holdExpiresAt,
     String? holdReleaseToken,
     String? otpDeliveryStatus,
@@ -129,7 +136,7 @@ class PendingBooking {
     bookingCode: bookingCode,
     patientPhone: patientPhone,
     expiresIn: expiresIn ?? this.expiresIn,
-    resendAfterSeconds: resendAfterSeconds ?? this.resendAfterSeconds,
+    resendAvailableAt: resendAvailableAt ?? this.resendAvailableAt,
     holdExpiresAt: holdExpiresAt ?? this.holdExpiresAt,
     holdReleaseToken: holdReleaseToken ?? this.holdReleaseToken,
     otpDeliveryStatus: otpDeliveryStatus ?? this.otpDeliveryStatus,
@@ -142,7 +149,7 @@ class PendingBooking {
     'bookingCode': bookingCode,
     'patientPhone': patientPhone,
     'expiresIn': expiresIn,
-    'resendAfterSeconds': resendAfterSeconds,
+    'resendAvailableAt': resendAvailableAt?.toIso8601String(),
     'holdExpiresAt': holdExpiresAt?.toIso8601String(),
     'holdReleaseToken': holdReleaseToken,
     'otpDeliveryStatus': otpDeliveryStatus,
