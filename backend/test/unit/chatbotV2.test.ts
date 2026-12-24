@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 
+import { readDoctorCriteria } from "../../src/services/chatbot/language/doctor-filters.js";
 import { nluResultSchema } from "../../src/services/chatbot/ai/nlu.schema.js";
 import { CHAT_OPERATIONS } from "../../src/services/chatbot/chatbot.types.js";
 import { startTimeOfPeriod } from "../../src/services/chatbot/chatbot.context.js";
@@ -229,4 +230,30 @@ test("nhận ra câu tìm bác sĩ theo giới tính, không lẫn tên người
     assert.equal(understand(message).doctorGender, false, message);
   }
   assert.equal(settleDoctorOrSlot("ASK_INFORMATION", understand("khoa mắt có bác sĩ nữ không"), { time: false, doctorName: false }), "SEARCH_DOCTOR");
+});
+
+test("đọc điều kiện lọc bác sĩ: kinh nghiệm, giá khám, số sao và thứ tự", () => {
+  const read = (message: string) => {
+    const found = readDoctorCriteria(message);
+    return found && [...found.conditions.map((item) => `${item.field} ${item.op} ${item.value}`), ...(found.sort ? [`${found.sort.field} ${found.sort.direction}`] : [])];
+  };
+  const cases: [string, string[] | null][] = [
+    ["bác sĩ nào trên 5 năm kinh nghiệm", ["experience gt 5"]],
+    ["bac si it nhat 15 nam kinh nghiem", ["experience gte 15"]],
+    ["bác sĩ có kinh nghiệm từ 5 đến 10 năm", ["experience gte 5", "experience lte 10"]],
+    ["bác sĩ mắt giá dưới 300k", ["fee lt 300000"]],
+    ["bác sĩ giá khám từ 200 đến 300 nghìn", ["fee gte 200000", "fee lte 300000"]],
+    ["bác sĩ không quá 1,5 triệu", ["fee lte 1500000"]],
+    ["bác sĩ da liễu từ 4,5 sao trở lên", ["rating gte 4.5"]],
+    ["bác sĩ trên 10 năm kinh nghiệm giá dưới 300.000", ["experience gt 10", "fee lt 300000"]],
+    ["bác sĩ được đánh giá cao nhất", ["rating desc"]],
+    ["bác sĩ nào khám rẻ nhất", ["fee asc"]],
+    ["bác sĩ tim mạch nhiều kinh nghiệm nhất", ["experience desc"]],
+    // Không phải điều kiện lọc.
+    ["bác sĩ An bao nhiêu năm kinh nghiệm", null],
+    ["tôi đau lưng 5 năm nên gặp bác sĩ nào", null],
+    ["bác sĩ nào giỏi", null],
+    ["bác sĩ nào trẻ nhất", null],
+  ];
+  for (const [message, expected] of cases) assert.deepEqual(read(message), expected, message);
 });

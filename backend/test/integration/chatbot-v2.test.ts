@@ -421,3 +421,33 @@ test("tìm bác sĩ theo giới tính: đưa đúng khoa, nói rõ chưa lọc �
   fakeNlu("SEARCH_DOCTOR", { departmentName: fixture.department.name });
   assert.doesNotMatch((await ask("bác sĩ nào khám tim giỏi")).body.data.reply, /giới tính/);
 });
+
+test("lọc bác sĩ theo kinh nghiệm và giá khám từ hồ sơ, không cần AI; không ai đạt thì nói rõ", async () => {
+  await prisma.doctorProfile.update({ where: { id: fixture.doctorOne.id }, data: { experience: 12 } });
+  await prisma.doctorProfile.update({ where: { id: fixture.doctorTwo.id }, data: { experience: 4 } });
+  ChatbotContextService.invalidate();
+  geminiAdapter.generateReply = async () => assert.fail("không được gọi AI");
+  const names = async (message: string) => {
+    const { data } = (await ask(message)).body;
+    assert.equal(data.intent, "DOCTOR_LIST", message);
+    return { reply: data.reply as string, names: data.results[0].items.map((item: { fullName: string }) => item.fullName) as string[], group: data.results[0] };
+  };
+
+  const senior = await names("bác sĩ nào trên 5 năm kinh nghiệm");
+  assert.deepEqual(senior.names, ["Doctor One"]);
+  assert.match(senior.reply, /có 1 bác sĩ trên 5 năm kinh nghiệm/);
+  assert.equal(senior.group.viewAll.label, "Xem mọi bác sĩ");
+
+  assert.deepEqual((await names("bác sĩ nào giá khám từ 350k")).names, ["Doctor Two"]);
+  assert.deepEqual((await names("bác sĩ nào khám rẻ nhất")).names, ["Doctor One", "Doctor Two"]);
+  assert.deepEqual((await names(`${fixture.department.name} bác sĩ nhiều kinh nghiệm nhất`)).names, ["Doctor One", "Doctor Two"]);
+  assert.match((await names("có mấy bác sĩ trên 10 năm kinh nghiệm")).reply, /có 1 bác sĩ/);
+
+  const none = await names("bác sĩ trên 30 năm kinh nghiệm");
+  assert.match(none.reply, /hiện không có bác sĩ trên 30 năm kinh nghiệm/);
+  assert.deepEqual(none.names, ["Doctor One", "Doctor Two"]);
+
+  // Còn chi tiết chưa hiểu: vẫn lọc phần hiểu được và nói rõ phần chưa lọc.
+  fakeNlu("SEARCH_DOCTOR");
+  assert.match((await names("bác sĩ trên 5 năm kinh nghiệm biết tiếng Pháp")).reply, /chưa lọc theo chi tiết khác/);
+});
