@@ -42,7 +42,9 @@ test("đổi cấu hình Kun có ghi nhật ký người làm; lưu mà không �
   const patch = (body: unknown) => http.request("/api/v1/dashboard/chatbot/settings", { method: "PATCH", headers: auth, body });
   // Đặt giá trị xuất phát rõ ràng, không dựa vào giá trị sẵn có trong CSDL kiểm thử.
   assert.equal((await patch({ isActive: true, maxSuggestedActions: 4 })).status, 200);
-  await prisma.auditLog.deleteMany({ where: { targetId: "chatbot_runtime" } });
+  // Nhật ký chỉ thêm dòng, không xóa được: đếm số dòng tăng thêm.
+  const countAudits = () => prisma.auditLog.count({ where: { targetId: "chatbot_runtime" } });
+  const before = await countAudits();
   try {
     assert.equal((await patch({ isActive: false, maxSuggestedActions: 3 })).status, 200);
     const audit = await lastAudit("chatbot_runtime");
@@ -54,7 +56,7 @@ test("đổi cấu hình Kun có ghi nhật ký người làm; lưu mà không �
       ],
     });
     assert.equal((await patch({ maxSuggestedActions: 3 })).status, 200);
-    assert.equal(await prisma.auditLog.count({ where: { targetId: "chatbot_runtime" } }), 1);
+    assert.equal(await countAudits(), before + 1);
   } finally {
     await patch({ isActive: true, maxSuggestedActions: 4 });
   }
