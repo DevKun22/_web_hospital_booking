@@ -78,6 +78,26 @@ async function mockWorkspace(page: Page) {
   return state;
 }
 
+test("hồ sơ được sửa ở nơi khác: ô đang gõ giữ nguyên, ô khác nhận bản mới và không bị ghi đè", async ({ page }) => {
+  await page.clock.install();
+  const state = await mockWorkspace(page);
+  await page.goto("/dashboard/medical-records?recordCode=BK1");
+  await expect(page.getByLabel("Chẩn đoán")).toBeVisible();
+
+  state.record.symptoms = "ho và sốt";
+  await page.clock.fastForward(31_000);
+  await expect(page.getByLabel("Triệu chứng")).toHaveValue("ho và sốt");
+
+  await page.getByLabel("Chẩn đoán").fill("viêm họng");
+  state.record.treatment = "nghỉ ngơi";
+  await page.clock.fastForward(31_000);
+  await expect(page.getByLabel("Hướng điều trị")).toHaveValue("nghỉ ngơi");
+  await expect(page.getByLabel("Chẩn đoán")).toHaveValue("viêm họng");
+  await expect.poll(() => state.record.diagnosis).toBe("viêm họng");
+  expect(state.record.symptoms).toBe("ho và sốt");
+  expect(state.record.treatment).toBe("nghỉ ngơi");
+});
+
 test("màn khám tự lưu bệnh án, giữ nguyên chữ đã gõ khi kê đơn, thêm kết quả cận lâm sàng và phát hành đơn", async ({ page }) => {
   const state = await mockWorkspace(page);
   await page.goto("/dashboard/medical-records?recordCode=BK1");

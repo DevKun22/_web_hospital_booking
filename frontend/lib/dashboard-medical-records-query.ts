@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { liveQuery } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
 import type { DoctorProfile, ListResult, MedicalRecord } from "@/lib/types";
 
@@ -45,9 +46,7 @@ export function useDashboardMedicalRecords(
     queryKey: queryKeys.dashboardMedicalRecords(filters),
     queryFn: () => fetchDashboardMedicalRecords(filters),
     placeholderData: keepPreviousData,
-    staleTime: 15_000,
-    refetchOnReconnect: true,
-    refetchOnWindowFocus: true,
+    ...liveQuery,
   });
 }
 
@@ -56,7 +55,7 @@ export function useDashboardMedicalRecord(id?: string) {
     queryKey: queryKeys.dashboardMedicalRecord(id),
     queryFn: () => fetchDashboardMedicalRecord(id || ""),
     enabled: Boolean(id),
-    staleTime: 10_000,
+    ...liveQuery,
   });
 }
 

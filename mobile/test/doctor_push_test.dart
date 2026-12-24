@@ -4,6 +4,7 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
@@ -19,6 +20,7 @@ import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointmen
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_notification.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_workspace.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_shell.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_push_card.dart';
 import 'package:hospital_booking_mobile/features/notifications/data/push_messaging_gateway.dart';
 import 'package:hospital_booking_mobile/features/notifications/domain/push_message.dart';
@@ -253,6 +255,9 @@ void main() {
       await setup.start();
       // Mồi các bộ điều khiển để thấy số lần nạp.
       await setup.container.read(doctorUnreadCountProvider.future);
+      await setup.container
+          .read(doctorAppointmentsControllerProvider.notifier)
+          .load();
       final before = setup.notifications.unreadReads;
       final loadsBefore = setup.appointments.loads;
 
@@ -293,6 +298,57 @@ void main() {
       expect(setup.state.messageEvent, greaterThan(event));
     },
   );
+
+  testWidgets('mở lại app: rời lâu thì tải lại, rời chốc lát thì không', (
+    tester,
+  ) async {
+    final setup = _Setup();
+    final router = GoRouter(
+      initialLocation: '/0',
+      routes: [
+        StatefulShellRoute.indexedStack(
+          builder: (_, _, shell) => DoctorShell(navigationShell: shell),
+          branches: [
+            for (var i = 0; i < 4; i++)
+              StatefulShellBranch(
+                routes: [
+                  GoRoute(path: '/$i', builder: (_, _) => const SizedBox()),
+                ],
+              ),
+          ],
+        ),
+      ],
+    );
+    addTearDown(router.dispose);
+    await tester.pumpWidget(
+      UncontrolledProviderScope(
+        container: setup.container,
+        child: MaterialApp.router(routerConfig: router),
+      ),
+    );
+    await setup.container
+        .read(doctorAppointmentsControllerProvider.notifier)
+        .load();
+    final loads = setup.appointments.loads;
+
+    Future<void> leave(Duration away) async {
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.hidden);
+      final shell = tester.state<DoctorShellState>(find.byType(DoctorShell));
+      shell.hiddenAt = DateTime.now().subtract(away);
+      tester.binding
+        ..handleAppLifecycleStateChanged(AppLifecycleState.inactive)
+        ..handleAppLifecycleStateChanged(AppLifecycleState.resumed);
+      await tester.pump(const Duration(milliseconds: 50));
+    }
+
+    await leave(const Duration(seconds: 5));
+    expect(setup.appointments.loads, loads);
+    await leave(const Duration(minutes: 5));
+    expect(setup.appointments.loads, loads + 1);
+    await tester.pumpWidget(const SizedBox());
+  });
 
   test('app mở từ push khi đã đóng: mở đúng màn của push nội bộ', () async {
     final setup = _Setup();

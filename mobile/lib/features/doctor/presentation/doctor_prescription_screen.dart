@@ -41,6 +41,7 @@ class DoctorPrescriptionScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(title: Text(rx?.code ?? 'Đơn thuốc')),
       body: detail.when(
+        skipError: true,
         loading: () => const Padding(
           padding: EdgeInsets.all(AppSpacing.page),
           child: AppLoadingSkeleton(height: 220),

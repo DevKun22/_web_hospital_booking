@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { liveQuery } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
 import type { Appointment, DoctorProfile, ListResult } from "@/lib/types";
 
@@ -46,10 +47,17 @@ export function useDashboardAppointments(filters: DashboardAppointmentFilters, e
     queryFn: () => fetchDashboardAppointments(filters),
     enabled,
     placeholderData: keepPreviousData,
-    staleTime: 15_000,
-    refetchInterval: 60_000,
-    refetchOnReconnect: true,
-    refetchOnWindowFocus: true,
+    ...liveQuery,
+  });
+}
+
+/** Lịch đang mở: đọc theo mã, không lấy từ danh sách, vì lịch đổi trạng thái là rời bộ lọc đang xem. */
+export function useDashboardAppointment(id?: string) {
+  return useQuery({
+    queryKey: queryKeys.dashboardAppointment(id),
+    queryFn: () => apiRequest<Appointment>(`/dashboard/appointments/${id}`),
+    enabled: Boolean(id),
+    ...liveQuery,
   });
 }
 
@@ -65,10 +73,7 @@ export function useDashboardPendingInvoiceAppointments(enabled: boolean) {
     queryKey: queryKeys.dashboardAppointments(filters),
     queryFn: () => fetchDashboardAppointments(filters),
     enabled,
-    staleTime: 15_000,
-    refetchInterval: 60_000,
-    refetchOnReconnect: true,
-    refetchOnWindowFocus: true,
+    ...liveQuery,
   });
 }
 

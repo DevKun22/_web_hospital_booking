@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { liveQuery } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
 import type { Invoice, ListResult } from "@/lib/types";
 
@@ -31,9 +32,7 @@ export function useDashboardInvoices(filters: DashboardInvoiceFilters) {
     queryKey: queryKeys.dashboardInvoicesList(filters),
     queryFn: () => fetchDashboardInvoices(filters),
     placeholderData: keepPreviousData,
-    staleTime: 15_000,
-    refetchOnReconnect: true,
-    refetchOnWindowFocus: true,
+    ...liveQuery,
   });
 }
 
@@ -42,6 +41,6 @@ export function useDashboardInvoice(id?: string) {
     queryKey: queryKeys.dashboardInvoice(id),
     queryFn: () => fetchDashboardInvoice(id || ""),
     enabled: Boolean(id),
-    staleTime: 10_000,
+    ...liveQuery,
   });
 }

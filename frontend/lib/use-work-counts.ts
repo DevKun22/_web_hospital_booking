@@ -2,6 +2,7 @@
 
 import { useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { liveQuery } from "@/lib/live-query";
 import { can } from "@/lib/permissions";
 import { queryKeys } from "@/lib/query-keys";
 import type { DashboardUser } from "@/lib/types";
@@ -13,7 +14,7 @@ type Counted = { pagination: { total: number } };
 export function useWorkCounts(user: DashboardUser | null | undefined) {
   const seeAppointments = Boolean(user) && can(user, "appointment.view");
   const seeInvoices = Boolean(user) && can(user, "invoice.view");
-  const options = { refetchInterval: 60_000, staleTime: 15_000 };
+  const options = liveQuery;
   const useAppointmentCount = (key: string, query: Record<string, string>, enabled: boolean) =>
     useQuery({
       queryKey: ["dashboard", "appointments", "count", key],

@@ -60,6 +60,7 @@ class DoctorAppointmentDetailScreen extends ConsumerWidget {
           ],
         ),
         body: detail.when(
+          skipError: true,
           loading: () => const Padding(
             padding: EdgeInsets.all(AppSpacing.page),
             child: AppLoadingSkeleton(height: 220),

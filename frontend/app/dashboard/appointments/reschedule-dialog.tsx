@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { DsButton, DsDialog, DsField, DsTextarea } from "@/components/ds";
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { apiRequest } from "@/lib/api";
@@ -27,7 +26,6 @@ export function RescheduleDialog({
   onError: (message: string) => void;
   invalidate: () => Promise<void>;
 }) {
-  const queryClient = useQueryClient();
   const [date, setDate] = useState(appointment.appointmentDate.slice(0, 10));
   const [slotId, setSlotId] = useState("");
   const [reason, setReason] = useState("");
@@ -55,7 +53,7 @@ export function RescheduleDialog({
       onRescheduled(updated);
       onNotice(`Đã đổi lịch sang ${formatVietnamDate(updated.appointmentDate)} lúc ${updated.startTime}`);
       onClose();
-      await Promise.all([invalidate(), queryClient.invalidateQueries({ queryKey: ["public", "available-slots"] })]);
+      await invalidate();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Không đổi được lịch hẹn");
       await slotsQuery.refetch();

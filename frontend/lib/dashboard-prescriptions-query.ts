@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { liveQuery } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
 import type { DoctorProfile, ListResult, Prescription } from "@/lib/types";
 
@@ -45,9 +46,7 @@ export function useDashboardPrescriptions(
     queryKey: queryKeys.dashboardPrescriptionsList(filters),
     queryFn: () => fetchDashboardPrescriptions(filters),
     placeholderData: keepPreviousData,
-    staleTime: 15_000,
-    refetchOnReconnect: true,
-    refetchOnWindowFocus: true,
+    ...liveQuery,
   });
 }
 
@@ -56,7 +55,7 @@ export function useDashboardPrescription(id?: string) {
     queryKey: queryKeys.dashboardPrescription(id),
     queryFn: () => fetchDashboardPrescription(id || ""),
     enabled: Boolean(id),
-    staleTime: 10_000,
+    ...liveQuery,
   });
 }
 

@@ -1,13 +1,14 @@
 "use client";
 
 import { useCallback, useEffect, useState } from "react";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery } from "@tanstack/react-query";
 import { DsButton, DsNotice, DsInput, DsStatusPill, DsTextarea, useConfirm, useToast, type ConfirmFn } from "@/components/ds";
 import { MedicinePicker, availabilityLabel, availabilityTone, medicineDisplayName } from "@/components/dashboard/medicine-picker";
 import { PrintButton, PrintablePrescription } from "@/components/dashboard/printable-documents";
 import { apiRequest } from "@/lib/api";
 import { formatCurrency } from "@/lib/format";
 import { fetchDashboardPrescription } from "@/lib/dashboard-prescriptions-query";
+import { useRefreshVisitData } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
 import { PrescriptionItemRow, buildItemPayload, emptyItemForm, toItemForm, type ItemForm } from "./prescription-item-form";
 import type { MedicineOption, Prescription, PrescriptionItem } from "@/lib/types";
@@ -45,7 +46,6 @@ export function PrescriptionEditor({
   /** true khi còn dòng thuốc hoặc ghi chú chưa lên máy chủ: nơi dùng không được phát hành hay đóng mà bỏ mất. */
   onPendingChange?: (pending: boolean) => void;
 }) {
-  const queryClient = useQueryClient();
   const toast = useToast();
   const confirm = useConfirm();
   const [busy, setBusy] = useState(false);
@@ -80,14 +80,7 @@ export function PrescriptionEditor({
   const addRow = (form: ItemForm, availability?: MedicineOption["availability"]) =>
     setNewRows((current) => [...current, { key: (current[current.length - 1]?.key ?? 0) + 1, form, availability }]);
 
-  const refreshLists = () =>
-    Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardPrescriptions }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardPrescription(prescription.id) }),
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "medical-records"] }),
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "appointments"] }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardOverview }),
-    ]);
+  const refreshLists = useRefreshVisitData();
 
   // Chạy một thao tác gọi máy chủ: khóa nút, báo kết quả bằng thông báo nổi, cập nhật đơn và các danh sách liên quan.
   const run = async (action: () => Promise<Prescription | void>, successMessage: string, failMessage: string) => {

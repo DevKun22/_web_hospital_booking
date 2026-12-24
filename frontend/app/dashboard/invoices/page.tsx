@@ -3,7 +3,6 @@
 import { WorkTiles } from "@/components/dashboard/work-tiles";
 import { useWorkCounts } from "@/lib/use-work-counts";
 import { useEffect, useMemo, useState } from "react";
-import { useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import {
   DsButton,
@@ -36,7 +35,7 @@ import {
 import { formatVietnamDate } from "@/lib/date";
 import { can } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/format";
-import { queryKeys } from "@/lib/query-keys";
+import { useRefreshVisitData } from "@/lib/live-query";
 import type {
   Invoice,
 } from "@/lib/types";
@@ -60,7 +59,6 @@ import { InvoiceDetailCards } from "./invoice-detail-cards";
 
 export default function InvoicesPage() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
   const [status, setStatus] = useState("UNPAID");
   const [paymentMethod, setPaymentMethod] = useState("");
   const [search, setSearch] = useState("");
@@ -121,15 +119,7 @@ export default function InvoicesPage() {
       setError("");
     },
   });
-  const invalidateInvoices = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardInvoices }),
-      queryClient.invalidateQueries({
-        queryKey: ["dashboard", "appointments"],
-      }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardOverview }),
-    ]);
-  };
+  const invalidateInvoices = useRefreshVisitData();
 
   useEffect(() => {
     if (!notice && !error) return;
@@ -520,9 +510,9 @@ export default function InvoicesPage() {
       </div>
 
       {activeAction?.type === "pay" ? <PayInvoiceDialog invoice={selected} {...actionProps} /> : null}
-      {activeAction?.type === "cancel" ? <CancelInvoiceDialog invoice={activeAction.invoice} {...actionProps} /> : null}
-      {activeAction?.type === "adjust" ? <AdjustInvoiceDialog invoice={activeAction.invoice} {...actionProps} /> : null}
-      {activeAction?.type === "refund" ? <RefundDialog invoice={activeAction.invoice} canCollect={can(user, "invoice.collect")} {...actionProps} /> : null}
+      {activeAction?.type === "cancel" ? <CancelInvoiceDialog invoice={selected} {...actionProps} /> : null}
+      {activeAction?.type === "adjust" ? <AdjustInvoiceDialog invoice={selected} {...actionProps} /> : null}
+      {activeAction?.type === "refund" ? <RefundDialog invoice={selected} canCollect={can(user, "invoice.collect")} {...actionProps} /> : null}
 
       <InvoiceDetailCards invoice={selected} canCollect={can(user, "invoice.collect")} onChanged={invalidateInvoices} />
     </DsPane>

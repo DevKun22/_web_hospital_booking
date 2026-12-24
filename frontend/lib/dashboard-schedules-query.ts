@@ -2,6 +2,7 @@
 
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
+import { liveQuery } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
 import type {
   DoctorProfile,
@@ -86,9 +87,6 @@ export function useDashboardDoctorTimeSlots(
     queryKey: queryKeys.dashboardDoctorTimeSlots(filters),
     queryFn: () => fetchDashboardDoctorTimeSlots(filters),
     placeholderData: keepPreviousData,
-    staleTime: 15_000,
-    refetchInterval: 2 * 60_000,
-    refetchOnReconnect: true,
-    refetchOnWindowFocus: true,
+    ...liveQuery,
   });
 }

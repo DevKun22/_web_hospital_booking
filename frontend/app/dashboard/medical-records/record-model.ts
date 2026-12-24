@@ -81,6 +81,12 @@ export const buildRecordPayload = (form: RecordForm) => ({
   resultPdfUrl: form.resultPdfUrl.trim() || null,
 });
 
+/** Chỉ gửi ô đã sửa so với bản đang lưu: ô không đụng tới thì không ghi đè nội dung người khác vừa sửa. */
+export const buildRecordChanges = (form: RecordForm, saved: RecordForm) => {
+  const before = buildRecordPayload(saved);
+  return Object.fromEntries(Object.entries(buildRecordPayload(form)).filter(([key, value]) => value !== before[key as keyof RecordForm]));
+};
+
 export const buildLabPayload = (form: LabForm) => ({
   testName: form.testName.trim(),
   resultValue: form.resultValue.trim() || null,

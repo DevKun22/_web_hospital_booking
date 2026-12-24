@@ -2,19 +2,20 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { portalApi, type NotificationFilter, type ReviewInput } from "@/features/portal/api";
+import { LIVE_REFRESH_MS, liveQuery } from "@/lib/live-query";
 import { portalKeys } from "@/features/portal/keys";
 
 // Hook dữ liệu của cổng người khám: màn hình chỉ gọi hook, không tự viết khóa cache hay đường dẫn.
 
 export const usePortalOverview = () =>
-  useQuery({ queryKey: portalKeys.overview, queryFn: portalApi.overview, staleTime: 30_000, refetchOnWindowFocus: true, refetchOnReconnect: true });
+  useQuery({ queryKey: portalKeys.overview, queryFn: portalApi.overview, ...liveQuery });
 
 // ---- lịch hẹn ----
 export const usePatientAppointments = () =>
-  useQuery({ queryKey: portalKeys.appointments, queryFn: portalApi.appointments, staleTime: 20_000 });
+  useQuery({ queryKey: portalKeys.appointments, queryFn: portalApi.appointments, ...liveQuery });
 
 export const usePatientAppointment = (id: string) =>
-  useQuery({ queryKey: portalKeys.appointment(id), queryFn: () => portalApi.appointment(id), enabled: Boolean(id), staleTime: 15_000 });
+  useQuery({ queryKey: portalKeys.appointment(id), queryFn: () => portalApi.appointment(id), enabled: Boolean(id), ...liveQuery });
 
 export function useCancelAppointment(onDone?: () => void) {
   const client = useQueryClient();
@@ -58,7 +59,7 @@ export function useSubmitReview(id: string) {
 
 // ---- hóa đơn ----
 export const usePatientInvoices = () =>
-  useQuery({ queryKey: portalKeys.invoices, queryFn: portalApi.invoices, staleTime: 30_000 });
+  useQuery({ queryKey: portalKeys.invoices, queryFn: portalApi.invoices, ...liveQuery });
 
 export const usePaymentProviders = (enabled: boolean) =>
   useQuery({ queryKey: portalKeys.paymentProviders, queryFn: portalApi.paymentProviders, enabled, staleTime: 10 * 60_000 });
@@ -82,9 +83,9 @@ export const usePatientInvoice = (id: string) =>
     queryKey: portalKeys.invoice(id),
     queryFn: () => portalApi.invoice(id),
     enabled: Boolean(id),
-    staleTime: 20_000,
+    ...liveQuery,
     // Còn giao dịch chờ kết quả thì tự hỏi lại; máy chủ ngừng báo khi giao dịch xong hoặc hết hạn.
-    refetchInterval: ({ state }) => (state.data?.onlinePayment && !state.data.onlinePayment.underReview ? 5_000 : false),
+    refetchInterval: ({ state }) => (state.data?.onlinePayment && !state.data.onlinePayment.underReview ? 5_000 : LIVE_REFRESH_MS),
   });
 
 // Có liên kết cổng thanh toán thì chuyển sang đó; nếu không thì làm mới hóa đơn và tổng quan.
@@ -110,13 +111,13 @@ export function usePayInvoice(onSettled?: () => void) {
 
 // ---- hồ sơ sức khỏe ----
 export const useHealthRecords = () =>
-  useQuery({ queryKey: portalKeys.healthRecords, queryFn: portalApi.healthRecords, staleTime: 30_000 });
+  useQuery({ queryKey: portalKeys.healthRecords, queryFn: portalApi.healthRecords, ...liveQuery });
 
 export const useMedicalRecord = (id: string) =>
-  useQuery({ queryKey: portalKeys.medicalRecord(id), queryFn: () => portalApi.medicalRecord(id), enabled: Boolean(id), staleTime: 60_000 });
+  useQuery({ queryKey: portalKeys.medicalRecord(id), queryFn: () => portalApi.medicalRecord(id), enabled: Boolean(id), ...liveQuery });
 
 export const usePrescription = (id: string) =>
-  useQuery({ queryKey: portalKeys.prescription(id), queryFn: () => portalApi.prescription(id), enabled: Boolean(id), staleTime: 60_000 });
+  useQuery({ queryKey: portalKeys.prescription(id), queryFn: () => portalApi.prescription(id), enabled: Boolean(id), ...liveQuery });
 
 // ---- hồ sơ cá nhân và người thân ----
 export const usePatientProfile = () =>

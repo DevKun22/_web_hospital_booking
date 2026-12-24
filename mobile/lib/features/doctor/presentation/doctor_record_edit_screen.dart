@@ -24,7 +24,9 @@ class DoctorRecordEditScreen extends ConsumerWidget {
     final detail = ref.watch(doctorRecordDetailProvider(recordId));
     return Scaffold(
       appBar: AppBar(title: const Text('Nội dung khám')),
+      // Tải lại lỗi thì giữ biểu mẫu đang gõ, không thay bằng màn báo lỗi.
       body: detail.when(
+        skipError: true,
         loading: () => const Padding(
           padding: EdgeInsets.all(AppSpacing.page),
           child: AppLoadingSkeleton(height: 220),
@@ -99,6 +101,24 @@ class _FormState extends ConsumerState<_Form> {
     if (leave && mounted) navigator.pop();
   }
 
+  /// Hồ sơ vừa tải lại: ô chưa sửa nhận nội dung mới, ô đang gõ giữ nguyên, để bản tự lưu không ghi đè bằng chữ cũ.
+  @override
+  void didUpdateWidget(_Form old) {
+    super.didUpdateWidget(old);
+    void rebase(TextEditingController field, String? before, String? after) {
+      final fresh = after ?? '';
+      if (field.text == (before ?? '') && field.text != fresh) {
+        field.text = fresh;
+      }
+    }
+
+    final (before, after) = (old.record, widget.record);
+    rebase(_symptoms, before.symptoms, after.symptoms);
+    rebase(_diagnosis, before.diagnosis, after.diagnosis);
+    rebase(_treatment, before.treatment, after.treatment);
+    rebase(_notes, before.doctorNotes, after.doctorNotes);
+  }
+
   @override
   void dispose() {
     _autoSave?.cancel();
@@ -122,10 +142,18 @@ class _FormState extends ConsumerState<_Form> {
           .saveContent(
             widget.record.id,
             DoctorRecordContent(
-              symptoms: _symptoms.text,
-              diagnosis: _diagnosis.text,
-              treatment: _treatment.text,
-              doctorNotes: _notes.text,
+              before: {
+                'symptoms': widget.record.symptoms,
+                'diagnosis': widget.record.diagnosis,
+                'treatment': widget.record.treatment,
+                'doctorNotes': widget.record.doctorNotes,
+              },
+              after: {
+                'symptoms': _symptoms.text,
+                'diagnosis': _diagnosis.text,
+                'treatment': _treatment.text,
+                'doctorNotes': _notes.text,
+              },
             ),
           );
       return true;

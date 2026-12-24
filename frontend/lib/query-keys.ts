@@ -63,6 +63,8 @@ export const queryKeys = {
     page?: number;
     limit?: number;
   }) => ["dashboard", "appointments", filters || {}] as const,
+  dashboardAppointment: (id?: string) =>
+    ["dashboard", "appointments", id || ""] as const,
   dashboardOverview: ["dashboard", "overview"] as const,
   dashboardStatistics: (filters?: { from?: string; to?: string }) =>
     ["dashboard", "statistics", filters || {}] as const,

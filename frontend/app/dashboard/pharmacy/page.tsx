@@ -1,7 +1,7 @@
 "use client";
 
 import { FormEvent, useEffect, useMemo, useState } from "react";
-import { keepPreviousData, useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
+import { keepPreviousData, useMutation, useQuery } from "@tanstack/react-query";
 import { RefreshCw } from "lucide-react";
 import {
   DsButton,
@@ -25,6 +25,7 @@ import { useAuth } from "@/lib/auth";
 import { formatVietnamDateTime } from "@/lib/date";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
+import { liveQuery, useRefreshVisitData } from "@/lib/live-query";
 import { can } from "@/lib/permissions";
 
 type StockMedicine = { id: string; code: string; name: string; unit: string; stockQuantity: number; sellableQuantity?: number; expiredQuantity?: number };
@@ -90,7 +91,7 @@ const statusTabs = [
 // Hàng đợi cấp thuốc: chọn một đơn thì mở hộp thoại kiểm tra và cấp.
 export default function PharmacyQueuePage() {
   const { user } = useAuth();
-  const queryClient = useQueryClient();
+  const refreshVisits = useRefreshVisitData();
   const canDispense = can(user, "pharmacy.dispense");
   const [status, setStatus] = useState<"NOT_DISPENSED" | "DISPENSED">("NOT_DISPENSED");
   const [search, setSearch] = useState("");
@@ -107,7 +108,7 @@ export default function PharmacyQueuePage() {
       apiRequest<Paged<QueuePrescription>>("/dashboard/pharmacy/prescriptions", {
         query: { dispenseStatus: status, q: appliedSearch || undefined, page, limit: QUEUE_PAGE_SIZE },
       }),
-    refetchInterval: 60_000,
+    ...liveQuery,
     placeholderData: keepPreviousData,
   });
   // Máy chủ trả tối đa 100 thuốc mỗi trang; lấy lần lượt các trang để ô chọn thuốc luôn đủ cả kho.
@@ -160,7 +161,7 @@ export default function PharmacyQueuePage() {
       setSelectedId(null);
       setConfirmed(false);
       setNote("");
-      await queryClient.invalidateQueries({ queryKey: ["dashboard", "pharmacy"] });
+      await refreshVisits();
     },
   });
 
