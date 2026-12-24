@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/features/invoices/application/invoice_payment_controller.dart';
+import 'package:hospital_booking_mobile/features/invoices/application/invoices_controller.dart';
 import 'package:hospital_booking_mobile/features/invoices/application/patient_payment_controller.dart';
 import 'package:hospital_booking_mobile/features/invoices/data/patient_payment_repository.dart';
 import 'package:hospital_booking_mobile/features/invoices/domain/patient_invoice.dart';
@@ -14,15 +15,19 @@ class _FakeRepository implements PatientPaymentRepository {
 
   PatientPaymentStatus status;
   int created = 0;
+
+  /// Mỗi lần tạo cho một mã và link riêng, như máy chủ thật.
+  bool newCodeEachTime = false;
   ApiException? lookupError;
 
   PatientPaymentTransaction _tx() => PatientPaymentTransaction(
-    id: 'pay-1',
+    id: newCodeEachTime ? 'pay-$created' : 'pay-1',
     provider: 'VNPAY',
     status: status,
     amount: 250000,
     transactionCode: 'TX1',
-    paymentUrl: 'https://sandbox.example/pay',
+    paymentUrl:
+        'https://sandbox.example/pay${newCodeEachTime ? '-$created' : ''}',
   );
 
   @override
@@ -49,6 +54,15 @@ class _FakeRepository implements PatientPaymentRepository {
       );
 }
 
+/// Trả xong thì app tải lại danh sách hóa đơn; các test này không xét danh sách đó.
+class _NoInvoices extends InvoicesController {
+  @override
+  InvoicesState build() => const InvoicesState();
+
+  @override
+  Future<void> refresh() async {}
+}
+
 class _MemoryStore implements PendingPaymentStore {
   final values = <String, String>{};
 
@@ -63,12 +77,20 @@ class _MemoryStore implements PendingPaymentStore {
       values[invoiceId] = paymentId;
 }
 
-ProviderContainer _container(_FakeRepository repo, _MemoryStore store) {
+ProviderContainer _container(
+  _FakeRepository repo,
+  _MemoryStore store, {
+  List<Uri>? opened,
+}) {
   final container = ProviderContainer(
     overrides: [
       patientPaymentRepositoryProvider.overrideWithValue(repo),
       pendingPaymentStoreProvider.overrideWithValue(store),
-      paymentUrlLauncherProvider.overrideWithValue((_) async => true),
+      invoicesControllerProvider.overrideWith(_NoInvoices.new),
+      paymentUrlLauncherProvider.overrideWithValue((uri) async {
+        opened?.add(uri);
+        return true;
+      }),
     ],
   );
   addTearDown(container.dispose);
@@ -92,6 +114,45 @@ void main() {
     expect(state.transaction?.transactionCode, 'TX1');
     expect(store.values['inv-1'], 'pay-1');
     expect(repo.created, 1);
+  });
+
+  test('bỏ dở rồi mở lại cổng: lấy mã mới, không mở lại link cũ', () async {
+    final repo = _FakeRepository(PatientPaymentStatus.pending)
+      ..newCodeEachTime = true;
+    final store = _MemoryStore();
+    final opened = <Uri>[];
+    final container = _container(repo, store, opened: opened);
+    final provider = invoicePaymentProvider('inv-1');
+    final sub = container.listen(provider, (_, _) {});
+    addTearDown(sub.close);
+    final notifier = container.read(provider.notifier);
+
+    await notifier.start('VNPAY');
+    await notifier.reopen();
+    expect(opened.map((uri) => uri.path), ['/pay-1', '/pay-2']);
+    expect(store.values['inv-1'], 'pay-2');
+
+    // Mất mạng, chưa biết đã trả hay chưa: giữ giao dịch, không tạo thêm.
+    repo.lookupError = const ApiException(
+      kind: ApiErrorKind.network,
+      code: 'NETWORK',
+      message: 'Mất kết nối',
+    );
+    await notifier.reopen();
+    expect(repo.created, 2);
+    expect(container.read(provider).isPending, isTrue);
+
+    // Hóa ra đã trả xong thì báo thành công, không mở cổng nữa.
+    repo
+      ..lookupError = null
+      ..status = PatientPaymentStatus.success;
+    await notifier.reopen();
+    expect(repo.created, 2);
+    expect(opened, hasLength(2));
+    expect(
+      container.read(provider).transaction?.status,
+      PatientPaymentStatus.success,
+    );
   });
 
   test('mở lại màn thấy giao dịch đang chờ đã lưu', () async {

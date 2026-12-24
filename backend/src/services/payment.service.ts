@@ -28,8 +28,9 @@ import { generateUniqueCode } from "../utils/uniqueCode.js";
 import { logger } from "../observability/logger.js";
 
 const PAYMENT_EXPIRES_MINUTES = 15;
-// Bấm thanh toán lại sau ngần này thì cấp mã giao dịch mới thay vì trả link cũ.
-const PAYMENT_RETRY_SUPERSEDE_AFTER_MS = 20 * 1000;
+// Bấm thanh toán lại sau ngần này thì cấp mã giao dịch mới thay vì trả link cũ, vì VNPay từ chối mã đã mở một lần.
+// Chỉ đủ để chặn bấm đúp: dài hơn thì người vừa thoát cổng rồi vào lại ngay sẽ gặp link đã hỏng.
+const PAYMENT_RETRY_SUPERSEDE_AFTER_MS = 5 * 1000;
 // Chỉ đối soát giao dịch đã treo đủ lâu để Return URL/IPN bình thường kịp tới trước.
 const RECONCILE_MIN_AGE_MS = 2 * 60 * 1000;
 // Chờ thêm sau hạn thanh toán trước khi kết luận giao dịch hết hạn.

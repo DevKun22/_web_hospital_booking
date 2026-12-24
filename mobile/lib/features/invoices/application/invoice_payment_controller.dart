@@ -212,16 +212,26 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
     }
   }
 
-  /// Mở lại trang thanh toán của giao dịch đang chờ (người dùng lỡ đóng trình duyệt).
+  /// Vào lại cổng khi người dùng bỏ dở. Mỗi mã giao dịch VNPay chỉ mở được một lần, nên hỏi kết quả trước (có thể vừa
+  /// trả xong), còn chờ thì xin mã mới như web thay vì mở link cũ.
   Future<void> reopen() async {
-    final payment = state.transaction;
-    if (payment == null || !state.isPending) return;
+    final current = state.transaction;
+    if (current == null || !state.isPending || state.isRefreshing) return;
+    state = state.copyWith(isRefreshing: true, clearError: true);
     try {
-      await _open(payment);
-      if (ref.mounted) _startPolling();
+      final payment = await ref
+          .read(patientPaymentControllerProvider)
+          .refresh(current.id);
+      if (!ref.mounted) return;
+      _apply(payment);
     } on ApiException catch (error) {
+      // Chưa biết đã trả hay chưa thì không mở giao dịch thứ hai.
       if (ref.mounted) state = state.copyWith(errorMessage: error.message);
+      return;
+    } finally {
+      if (ref.mounted) state = state.copyWith(isRefreshing: false);
     }
+    if (state.isPending) await start(current.provider);
   }
 
   Future<void> _open(PatientPaymentTransaction payment) async {
