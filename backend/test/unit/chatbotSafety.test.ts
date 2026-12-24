@@ -19,6 +19,15 @@ test("rào cấp cứu vẫn bắt ngất và các cụm đã có", () => {
   }
 });
 
+test("hỏi cách phòng ngừa không báo cấp cứu, có thêm dấu hiệu khác thì vẫn báo", () => {
+  for (const message of ["làm sao để phòng ngừa đột quỵ", "cách phòng tránh bị ngộ độc", "phong ngua dot quy"]) {
+    assert.equal(hasEmergencySignal(message), false, message);
+  }
+  for (const message of ["phòng ngừa đột quỵ mà giờ tôi khó thở", "tôi bị đột quỵ, phòng ngừa sao", "phòng ngừa tự tử", "đột quỵ", "phòng khám đột quỵ", "phòng ngừa đau ngực"]) {
+    assert.equal(hasEmergencySignal(message), true, message);
+  }
+});
+
 test("che số điện thoại, email và số giấy tờ", () => {
   assert.equal(maskPersonalData("Số mình 0912 345 678 nhé"), "Số mình [số điện thoại] nhé");
   assert.equal(maskPersonalData("gọi +84 912-345-678 hoặc 0912345678"), "gọi [số điện thoại] hoặc [số điện thoại]");

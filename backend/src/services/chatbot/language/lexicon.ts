@@ -244,7 +244,7 @@ export const PERIOD_KEYS = Object.keys(PERIODS) as Period[];
 /** Dấu hiệu đang hỏi quy định, cách làm, giá chung hoặc báo lỗi: không tra tài khoản, không đưa nút thay câu trả lời. */
 const GENERAL = [
   "bao lâu", "trước mấy", "được không", "có được", "có thể", "thế nào", "như thế nào", "ra sao", "tính sao", "quy định", "chính sách", "cách", "cách nào", "bằng gì", "gồm gì",
-  "gồm những gì", "hạng mục", "trước khi", "giá bao nhiêu", "mất phí", "mất tiền", "mấy lần", "tối đa", "tại sao", "vì sao", "bị lỗi", "lỗi", "quên", "nếu",
+  "gồm những gì", "hạng mục", "trước khi", "giá bao nhiêu", "mất phí", "mất tiền", "mấy lần", "tối đa", "tại sao", "vì sao", "nên chọn ngày nào", "nên khám ngày nào", "nên đi ngày nào", "làm gì tiếp", "làm gì tiếp theo", "bị lỗi", "lỗi", "quên", "nếu",
   // Nhờ kê đơn hoặc hỏi dữ liệu của người không thuộc tài khoản: không phải tra cứu của chính mình.
   "kê đơn", "kê đơn thuốc", "kê thuốc", "người khác",
 ];

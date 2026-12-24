@@ -10,6 +10,8 @@ export type DepartmentScope = {
   triageDescription: string | null;
   symptomKeywords: string[];
   isTriageFallback: boolean;
+  /** Nội dung giới thiệu của khoa; chỉ dùng các dòng ở mục "Khi nào nên khám". */
+  sections?: unknown;
 };
 
 export type SymptomMatch<T extends DepartmentScope> = {
@@ -23,6 +25,8 @@ const DEGREE = new Set(["nhiều", "nhieu", "quá", "qua", "dữ", "du"]);
 const NEGATIONS = new Set(["không", "khong", "chưa", "chua", "hết", "het", "chẳng", "chang"]);
 /** Từ chỉ cảm giác chung: tự nó không nói lên khoa nào. */
 const GENERIC = new Set(["đau", "nhức", "mỏi", "mệt", "khó", "chịu", "viêm", "sưng", "bệnh", "khám", "triệu", "chứng"]);
+/** Từ chỉ lúc xuất hiện hay mức kéo dài trong dữ liệu của khoa ("cứng khớp buổi sáng"): người kể ít khi nói đúng các từ này. */
+const CIRCUMSTANCE = new Set(["buổi", "sáng", "kéo", "dài", "bất", "thường", "xuyên", "đo", "tại", "nhà"]);
 const CHILD_SCOPE = new Set(["trẻ", "bé", "nhi"]);
 
 const wordsOf = (text: string) => text.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
@@ -44,6 +48,24 @@ const mentions = (clauses: string[][], phrase: string[], accented: boolean) => {
     }
     return false;
   });
+};
+
+/** Dấu hiệu cơ sở nêu ở mục "Khi nào nên khám" của khoa, mỗi dấu hiệu một cụm. Dòng cảnh báo cấp cứu không phải gạch đầu dòng nên không tính. */
+const visitSignsOf = (sections: unknown): string[][] =>
+  (Array.isArray(sections) ? sections : [])
+    .filter((section) => typeof section?.title === "string" && typeof section?.body === "string" && foldVietnamese(section.title).includes("khi nao nen kham"))
+    .flatMap((section) => (section.body as string).split("\n"))
+    .filter((line) => /^\s*-\s/.test(line))
+    .flatMap((line) => line.split(/[,.;]|\s(?:hoặc|và)\s/))
+    .map((sign) => wordsOf(sign).filter((word) => !CIRCUMSTANCE.has(word)))
+    .filter((words) => words.length >= 2 && words.some((word) => !GENERIC.has(word)));
+
+const keyOf = (words: string[]) => [...words].sort().join(" ");
+
+/** Chưa biết nên khám khoa nào và cũng không kể dấu hiệu gì: đưa về khoa đánh giá ban đầu. */
+export const asksWhereToStart = (message: string) => {
+  const text = foldVietnamese(message);
+  return /(khong|chua) (biet|ro|chac)/.test(text) && /khoa (nao|gi)/.test(text);
 };
 
 const ADULT_AGE = 16;
@@ -73,28 +95,40 @@ export const matchSymptoms = <T extends DepartmentScope>(departments: T[], messa
   const said = clausesOf(message);
   const extracted = symptoms.flatMap(clausesOf);
 
+  // Dấu hiệu chung đã thuộc khoa đánh giá ban đầu (mệt mỏi, đau đầu) thì không tính cho chuyên khoa khác.
+  const common = new Set(departments.filter((item) => item.isTriageFallback).flatMap((item) => item.symptomKeywords.map((keyword) => keyOf(wordsOf(keyword)))));
+
   const found = departments.flatMap((department) => {
     const forChildren = isChildDepartment(department);
     if (forChildren && !child) return [];
     const evidence = new Set<string>();
+    const counted = new Set<string>();
     let weight = 0;
+    let keywords = 0;
+    const note = (label: string[], phrase: string[]) => {
+      if (counted.has(keyOf(phrase))) return false;
+      counted.add(keyOf(phrase));
+      evidence.add(label.join(" "));
+      weight += phrase.length;
+      return true;
+    };
     for (const keyword of department.symptomKeywords) {
       const phrase = wordsOf(keyword).filter((word) => !forChildren || (!CHILD_SCOPE.has(word) && word !== "ở"));
-      if (mentions(said, phrase, accented) || mentions(extracted, phrase, true)) {
-        evidence.add(phrase.join(" "));
-        weight += phrase.length;
-      }
+      const core = phrase.filter((word) => !CIRCUMSTANCE.has(word));
+      const wanted = core.length >= 2 ? core : phrase;
+      if ((mentions(said, wanted, accented) || mentions(extracted, wanted, true)) && note(phrase, wanted)) keywords += 1;
+    }
+    for (const sign of forChildren || department.isTriageFallback ? [] : visitSignsOf(department.sections)) {
+      if (common.has(keyOf(sign))) continue;
+      if (mentions(said, sign, accented) || mentions(extracted, sign, true)) note(sign, sign);
     }
     const scope = [department.triageDescription, department.description].filter((text): text is string => Boolean(text)).flatMap(clausesOf);
     for (const symptom of extracted) {
       const phrase = symptom.filter((word) => !FILLERS.has(word));
-      if (!phrase.some((word) => !GENERIC.has(word)) || evidence.has(phrase.join(" "))) continue;
-      if (mentions(scope, phrase, true)) {
-        evidence.add(phrase.join(" "));
-        weight += phrase.length;
-      }
+      if (!phrase.some((word) => !GENERIC.has(word))) continue;
+      if (mentions(scope, phrase, true)) note(phrase, phrase);
     }
-    return evidence.size ? [{ department, evidence: [...evidence], weight, forChildren }] : [];
+    return evidence.size ? [{ department, evidence: [...evidence], weight, keywords, forChildren }] : [];
   });
 
   // Trẻ em: khoa dành cho trẻ khám mọi vấn đề của trẻ, chỉ nhường khi một chuyên khoa khác có căn cứ còn khoa trẻ em thì không.
@@ -105,9 +139,9 @@ export const matchSymptoms = <T extends DepartmentScope>(departments: T[], messa
   }
 
   const specialties = found.filter((item) => !item.department.isTriageFallback);
-  const ranked = (specialties.length ? specialties : found).sort((a, b) => b.evidence.length - a.evidence.length || b.weight - a.weight);
+  const ranked = (specialties.length ? specialties : found).sort((a, b) => b.evidence.length - a.evidence.length || b.weight - a.weight || b.keywords - a.keywords);
   if (!ranked.length) return null;
-  if (ranked[1] && ranked[1].evidence.length === ranked[0].evidence.length && ranked[1].weight === ranked[0].weight) return null;
+  if (ranked[1] && ranked[1].evidence.length === ranked[0].evidence.length && ranked[1].weight === ranked[0].weight && ranked[1].keywords === ranked[0].keywords) return null;
   return { department: ranked[0].department, evidence: ranked[0].evidence };
 };
 

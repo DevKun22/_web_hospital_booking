@@ -485,7 +485,8 @@
         "description": "Khám và điều trị mụn, viêm da, dị ứng, chăm sóc da y khoa.",
         "triageDescription": "Các vấn đề về da, tóc, móng, ngứa và phát ban.",
         "symptomKeywords": ["ngứa da", "nổi mẩn", "phát ban", "mụn", "viêm da", "dị ứng da"],
-        "isTriageFallback": false
+        "isTriageFallback": false,
+        "sections": [{"title": "Khi nào nên khám", "body": "- Ngứa, nổi mẩn hoặc phát ban kéo dài.\n- Mụn viêm nhiều, da đỏ rát sau khi dùng sản phẩm mới.\n- Nốt ruồi hoặc mảng da thay đổi hình dạng, màu sắc."}]
       },
       {
         "id": "Khoa cơ xương khớp",
@@ -493,7 +494,8 @@
         "description": "Khám đau lưng, thoái hóa khớp, đau cổ vai gáy và chấn thương vận động nhẹ.",
         "triageDescription": "Đau và hạn chế vận động ở cột sống, khớp và cơ.",
         "symptomKeywords": ["đau lưng", "đau khớp", "đau cổ vai gáy", "tê tay chân", "cứng khớp buổi sáng"],
-        "isTriageFallback": false
+        "isTriageFallback": false,
+        "sections": [{"title": "Khi nào nên khám", "body": "- Đau lưng hoặc đau khớp kéo dài hơn vài tuần.\n- Tê tay chân, cứng khớp buổi sáng.\n- Đau tăng khi vận động hoặc ảnh hưởng giấc ngủ."}]
       },
       {
         "id": "Khoa mắt",
@@ -501,7 +503,8 @@
         "description": "Khám tật khúc xạ, mỏi mắt, viêm kết mạc và tầm soát bệnh lý võng mạc.",
         "triageDescription": "Giảm thị lực, đỏ mắt và các bệnh lý về mắt.",
         "symptomKeywords": ["mờ mắt", "mỏi mắt", "đỏ mắt", "chảy nước mắt", "nhìn đôi"],
-        "isTriageFallback": false
+        "isTriageFallback": false,
+        "sections": [{"title": "Khi nào nên khám", "body": "- Nhìn mờ, mỏi mắt hoặc đau đầu khi nhìn gần lâu.\n- Mắt đỏ, chảy nước mắt hoặc có dử.\n- Người đái tháo đường nên khám đáy mắt định kỳ."}]
       },
       {
         "id": "Khoa nhi",
@@ -509,7 +512,8 @@
         "description": "Khám bệnh trẻ em, tư vấn dinh dưỡng, tiêm chủng và theo dõi phát triển.",
         "triageDescription": "Các vấn đề sức khỏe ở trẻ em.",
         "symptomKeywords": ["trẻ sốt", "trẻ ho", "trẻ biếng ăn", "chậm tăng cân", "phát ban ở trẻ"],
-        "isTriageFallback": false
+        "isTriageFallback": false,
+        "sections": [{"title": "Khi nào nên khám", "body": "- Trẻ sốt, ho kéo dài hoặc biếng ăn.\n- Chậm tăng cân, phát ban, quấy khóc bất thường.\n- Cần theo dõi phát triển hoặc tư vấn tiêm chủng.\n\nTrẻ sốt cao khó hạ, li bì, thở nhanh hoặc co giật cần được đưa đến cơ sở cấp cứu ngay."}]
       },
       {
         "id": "Khoa nội tiết",
@@ -517,7 +521,8 @@
         "description": "Tầm soát và theo dõi đái tháo đường, rối loạn tuyến giáp, rối loạn mỡ máu.",
         "triageDescription": "Rối loạn chuyển hóa, đường huyết và tuyến giáp.",
         "symptomKeywords": ["khát nhiều", "tiểu nhiều", "sụt cân", "bướu cổ", "mỡ máu cao", "đường huyết"],
-        "isTriageFallback": false
+        "isTriageFallback": false,
+        "sections": [{"title": "Khi nào nên khám", "body": "- Khát nhiều, tiểu nhiều, sụt cân không rõ lý do.\n- Bướu cổ, hồi hộp, run tay hoặc mệt mỏi, tăng cân bất thường.\n- Kết quả xét nghiệm có đường huyết hoặc mỡ máu cao."}]
       },
       {
         "id": "Khoa sản",
@@ -525,7 +530,8 @@
         "description": "Theo dõi thai kỳ, khám phụ khoa và tư vấn sức khỏe sinh sản.",
         "triageDescription": "Thai kỳ, phụ khoa và sức khỏe sinh sản.",
         "symptomKeywords": ["đau bụng thai kỳ", "trễ kinh", "khí hư", "đau bụng dưới", "khám thai"],
-        "isTriageFallback": false
+        "isTriageFallback": false,
+        "sections": [{"title": "Khi nào nên khám", "body": "- Trễ kinh hoặc nghi ngờ có thai.\n- Khám thai định kỳ theo lịch hẹn.\n- Khí hư bất thường, đau bụng dưới hoặc rối loạn kinh nguyệt.\n\nĐau bụng dữ dội, ra máu âm đạo nhiều khi có thai cần đến cơ sở cấp cứu ngay."}]
       },
       {
         "id": "Khoa tim mạch",
@@ -533,7 +539,8 @@
         "description": "Khám và theo dõi tăng huyết áp, rối loạn nhịp tim, bệnh mạch vành.",
         "triageDescription": "Các triệu chứng liên quan tim mạch và huyết áp.",
         "symptomKeywords": ["đau ngực", "hồi hộp", "tim đập nhanh", "tăng huyết áp", "khó thở khi gắng sức"],
-        "isTriageFallback": false
+        "isTriageFallback": false,
+        "sections": [{"title": "Khi nào nên khám", "body": "- Đau tức ngực, hồi hộp, tim đập nhanh hoặc khó thở khi gắng sức.\n- Huyết áp đo tại nhà thường xuyên cao.\n- Gia đình có người mắc bệnh tim mạch sớm.\n\nNếu đau ngực dữ dội, vã mồ hôi, khó thở hoặc ngất, hãy gọi cấp cứu 115 thay vì đặt lịch."}]
       },
       {
         "id": "Khoa tổng quát",
@@ -541,7 +548,8 @@
         "description": "Khám ban đầu, tư vấn sức khỏe và tầm soát các vấn đề thường gặp.",
         "triageDescription": "Đánh giá ban đầu khi triệu chứng chưa định hướng rõ chuyên khoa.",
         "symptomKeywords": ["mệt mỏi", "sốt", "đau đầu", "chóng mặt", "khó chịu toàn thân", "khám sức khỏe"],
-        "isTriageFallback": true
+        "isTriageFallback": true,
+        "sections": [{"title": "Khi nào nên khám", "body": "- Mệt mỏi, sốt, đau đầu hoặc chóng mặt kéo dài chưa rõ nguyên nhân.\n- Muốn kiểm tra sức khỏe định kỳ hằng năm.\n- Cần tư vấn trước khi bắt đầu chế độ ăn, tập luyện hoặc dùng thuốc dài ngày."}]
       },
       {
         "id": "Tai mũi họng",
@@ -549,10 +557,27 @@
         "description": "Khám viêm họng, viêm xoang, ù tai, dị ứng mũi và bệnh lý hô hấp trên.",
         "triageDescription": "Triệu chứng ở tai, mũi, họng và đường hô hấp trên.",
         "symptomKeywords": ["đau họng", "nghẹt mũi", "chảy mũi", "ù tai", "đau tai", "khàn tiếng", "viêm xoang"],
-        "isTriageFallback": false
+        "isTriageFallback": false,
+        "sections": [{"title": "Khi nào nên khám", "body": "- Đau họng, nghẹt mũi hoặc chảy mũi kéo dài.\n- Ù tai, đau tai hoặc nghe kém.\n- Khàn tiếng kéo dài trên hai tuần."}]
       }
     ],
     "groups": [
+      {
+        "name": "Nói khác chữ trong dữ liệu của khoa",
+        "cases": [
+          { "message": "sáng dậy hay bị cứng khớp thì vào khoa nào", "department": "Khoa cơ xương khớp" },
+          { "message": "huyết áp cao thì khám khoa nào", "department": "Khoa tim mạch" },
+          { "message": "đo ở nhà thấy cao huyết áp", "department": "Khoa tim mạch" },
+          { "message": "người hay run tay với hồi hộp, có bướu cổ thì khám khoa nào", "department": "Khoa nội tiết" },
+          { "message": "dạo này tôi bị run tay", "department": "Khoa nội tiết" },
+          { "message": "tôi hay hồi hộp", "department": "Khoa tim mạch" },
+          { "message": "tôi nghe kém một bên tai", "department": "Tai mũi họng" },
+          { "message": "tôi bị rối loạn kinh nguyệt", "department": "Khoa sản" },
+          { "message": "tôi mệt mỏi", "department": "Khoa tổng quát" },
+          { "message": "tôi bị ngứa mắt", "department": null },
+          { "message": "tay tôi bị tê", "department": null }
+        ]
+      },
       {
         "name": "Có khoa khớp",
         "cases": [

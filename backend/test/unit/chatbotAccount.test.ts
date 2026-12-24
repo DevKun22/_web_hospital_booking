@@ -9,7 +9,7 @@ import { nluResultSchema } from "../../src/services/chatbot/ai/nlu.schema.js";
 import { findByName } from "../../src/services/chatbot/retrieval/entity.resolver.js";
 import { INTENT_SPECS } from "../../src/services/chatbot/intent/intent.spec.js";
 import { PERIOD_KEYS, SCREEN_KEYS, SUBJECT_KEYS, subjectOf } from "../../src/services/chatbot/language/lexicon.js";
-import { isSymptomOnly, matchSymptoms, saidSymptoms } from "../../src/services/chatbot/language/symptoms.js";
+import { asksWhereToStart, isSymptomOnly, matchSymptoms, saidSymptoms } from "../../src/services/chatbot/language/symptoms.js";
 import { countedSubject, soundsLikeCounting } from "../../src/services/chatbot/flows/count.flow.js";
 import { ungroundedTotal } from "../../src/services/chatbot/rag/generator.js";
 import { decide, isKeepingAppointment, understand } from "../../src/services/chatbot/language/understand.js";
@@ -65,6 +65,19 @@ test("cụm triệu chứng AI tách ra được đối chiếu với mô tả c
   assert.equal(match("lưng tôi nhức", ["đau lưng"])?.department.name, "Khoa cơ xương khớp");
   assert.equal(match("tôi đau", ["đau"]), null);
   assert.equal(match("tôi đau dạ dày", ["đau dạ dày"]), null);
+});
+
+test("chưa biết khám khoa nào và không kể dấu hiệu thì về khoa đánh giá ban đầu", () => {
+  assert.equal(asksWhereToStart("không biết mình bị gì thì nên vào khoa nào trước"), true);
+  assert.equal(asksWhereToStart("chua ro nen kham khoa gi"), true);
+  assert.equal(asksWhereToStart("khám mắt ở khoa nào"), false);
+  assert.equal(asksWhereToStart("tôi không biết đặt lịch"), false);
+});
+
+test("hỏi cách chuẩn bị, việc nên làm nói chung là câu tra thông tin", () => {
+  assert.equal(understand("đi khám phụ khoa nên chọn ngày nào").general, true);
+  assert.equal(understand("khám tổng quát xong nhận kết quả rồi cần làm gì tiếp").general, true);
+  assert.equal(understand("nên đi khám khoa nào").general, false);
 });
 
 test("nghe nhầm được đánh dấu là đoán; tên người và từ có nghĩa khác thì giữ nguyên", () => {

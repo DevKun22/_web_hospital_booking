@@ -249,6 +249,7 @@ class ChatbotContextService {
           symptomKeywords: true,
           triageDescription: true,
           isTriageFallback: true,
+          sections: true,
           image: true,
           doctors: { where: DOCTOR_OPEN, select: { id: true, consultationFee: true } },
           _count: { select: { packages: { where: { isActive: true } } } },
