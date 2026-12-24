@@ -281,7 +281,7 @@ test("verified booking preserves profile fields omitted by the client", async ()
   );
 });
 
-test("canonical ownership conflicts do not transition the appointment", async () => {
+test("CCCD đã thuộc hồ sơ khác: vẫn đặt được, không ghi CCCD đó và nhắc đối chiếu giấy tờ", async () => {
   await prisma.user.create({
     data: {
       fullName: "Canonical Owner",
@@ -296,7 +296,7 @@ test("canonical ownership conflicts do not transition the appointment", async ()
   const booking = await http.request("/api/v1/appointments", {
     method: "POST",
     body: {
-      // Người khác (email khác) khai trùng CCCD đã thuộc hồ sơ của tài khoản khác: không được xác nhận.
+      // Báo CCCD trùng ngay lúc điền sẽ cho người lạ dò CCCD; báo sau OTP thì mất mã. Nên vẫn đặt, để lễ tân đối chiếu.
       ...bookingBody({ phone: "0977777777", email: "someone-else@example.com" }),
       cccd: "012345678901",
     },
@@ -307,13 +307,15 @@ test("canonical ownership conflicts do not transition the appointment", async ()
     `/api/v1/appointments/${booking.body.data.appointmentId}/verify-otp`,
     { method: "POST", body: { otp: booking.body.data.debugOtp } },
   );
-  assert.equal(verification.status, 409);
+  assert.equal(verification.status, 200);
+  assert.ok(!JSON.stringify(verification.body).includes("hồ sơ khác"), "người đặt không được biết CCCD đã có chủ");
 
-  const pending = await prisma.appointment.findUniqueOrThrow({
-    where: { id: booking.body.data.appointmentId },
-    select: { status: true },
-  });
-  assert.equal(pending.status, "PENDING_OTP");
+  const profile = await prisma.patientProfile.findFirstOrThrow({ where: { user: { email: "someone-else@example.com" } } });
+  assert.equal(profile.cccd, null);
+  const owner = await prisma.patientProfile.findUniqueOrThrow({ where: { cccd: "012345678901" }, include: { user: true } });
+  assert.equal(owner.user.email, "owned@example.com");
+  const logs = await appointmentLogs.findMany({ where: { appointmentId: booking.body.data.appointmentId } });
+  assert.ok(logs.some((log) => (log.note ?? "").includes("cần đối chiếu giấy tờ")));
 });
 
 test("the owner of the registered email can still book as a guest", async () => {

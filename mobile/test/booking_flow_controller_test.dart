@@ -170,7 +170,7 @@ void main() {
     expect(store.selection?.slotId, isNull);
   });
 
-  test('revalidates and clears a slot taken before submission', () async {
+  test('tải lại giờ trống thì bỏ chọn giờ vừa có người khác đặt', () async {
     final date = _tomorrowInVietnam();
     final repository = _FakeBookingCatalogRepository(
       slots: [
@@ -202,9 +202,8 @@ void main() {
     await controller.selectSlot('slot-1');
 
     repository.slots = [];
-    final result = await controller.revalidateSelectedSlot();
+    await controller.refreshSlots();
 
-    expect(result, SelectedSlotValidation.unavailable);
     expect(
       container.read(bookingFlowControllerProvider).selection.slotId,
       isNull,

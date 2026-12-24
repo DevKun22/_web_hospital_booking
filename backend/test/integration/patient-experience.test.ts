@@ -53,16 +53,17 @@ test("unverified booking input does not mutate an existing patient", async () =>
   );
   assert.equal(verification.status, 200);
 
+  // Tên người đi khám khác chủ tài khoản: thông tin chỉ nằm trong lịch, tài khoản giữ nguyên cả sau khi xác thực.
   const afterVerification = await prisma.user.findUniqueOrThrow({
     where: { id: existingPatient.id },
     include: { patientProfile: true },
   });
-  assert.equal(afterVerification.fullName, "Unverified New Name");
+  assert.equal(afterVerification.fullName, "Verified Patient");
   assert.equal(afterVerification.email, "verified-patient@example.com");
-  assert.equal(afterVerification.patientProfile?.address, "Unverified address");
+  assert.equal(afterVerification.patientProfile?.address, "Verified address");
   assert.equal(
     afterVerification.patientProfile?.medicalHistory,
-    "Unverified history",
+    "Verified history",
   );
 });
 
@@ -1993,6 +1994,7 @@ test("a logged-in patient booking for themself skips the booking OTP", async () 
     headers: { authorization },
     body: {
       ...bookingBody({ phone: "0900000000", email: "typed-by-client@example.com" }),
+      patientName: patient.fullName,
       address: "Booked address",
     },
   });

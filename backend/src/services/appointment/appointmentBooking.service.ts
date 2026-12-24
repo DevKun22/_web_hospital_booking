@@ -26,6 +26,7 @@ import {
   appointmentSelect,
   flattenPatientInfo,
   getOtpLogNote,
+  isSamePersonName,
   normalizeOptionalString,
   parseOptionalDate,
   patientInfoSelect,
@@ -47,6 +48,7 @@ const verifiedAppointmentSelect = {
   patientInfo: { select: patientInfoSelect },
   status: true,
   holdExpiresAt: true,
+  confirmedAt: true,
   createdAt: true,
 } satisfies Prisma.AppointmentSelect;
 
@@ -61,6 +63,9 @@ type VerifiedAppointmentRow = Prisma.AppointmentGetPayload<{
  *   mình bằng đúng email của tài khoản, nên không cần OTP lần nữa.
  */
 type BookingVerificationProof = "OTP" | "ACCOUNT_SESSION";
+
+// Trong khoảng này, gửi lại yêu cầu vừa thành công (mất mạng, bấm lại) nhận lại đúng kết quả cũ thay vì báo lỗi.
+const REPEAT_WINDOW_MS = 15 * 60_000;
 
 // Số lịch chờ xác thực OTP (đang giữ khung giờ) tối đa cho một email. Đây là chốt chặn thật cho việc giữ chỗ hàng loạt: giới hạn theo
 // trạng thái lưu trữ chứ không theo số lần bấm, nên người dùng làm đúng quy trình không bao giờ bị khóa oan.
@@ -182,6 +187,9 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
     if (timeSlot?.appointment && timeSlot.doctorId === input.doctorId) {
       const resumed = await this.resumeOwnOpenHold(timeSlot.appointment.id, input.patientEmail.trim().toLowerCase(), input.patientPhone);
       if (resumed) return resumed;
+      // Người đã đăng nhập không có bước OTP: lần gửi trước có thể đã đặt xong mà phản hồi bị mất. Trả lại đúng lịch đó.
+      const booked = await this.findOwnRecentBooking(timeSlot.appointment.id, bookingIdentity);
+      if (booked) return booked;
     }
 
     if (
@@ -465,6 +473,29 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
     }
   }
 
+  private async findOwnRecentBooking(appointmentId: string, identity: { patientId?: string; dependentProfileId: string | null }) {
+    if (!canSkipBookingOtp({ isAuthenticated: Boolean(identity.patientId), dependentProfileId: identity.dependentProfileId })) return null;
+    const appointment = await prisma.appointment.findFirst({
+      where: {
+        id: appointmentId,
+        patientId: identity.patientId,
+        dependentProfileId: null,
+        status: "CONFIRMED",
+        confirmedAt: { gte: new Date(Date.now() - REPEAT_WINDOW_MS) },
+      },
+      select: appointmentSelect,
+    });
+    if (!appointment) return null;
+    return {
+      appointmentId: appointment.id,
+      bookingCode: appointment.bookingCode,
+      patientPhone: appointment.patientPhone,
+      otpRequired: false as const,
+      holdExpiresAt: null,
+      appointment: flattenPatientInfo(appointment),
+    };
+  }
+
   private async resumeOwnOpenHold(appointmentId: string, patientEmail: string, patientPhone: string) {
     const existing = await prisma.appointment.findUnique({
       where: { id: appointmentId },
@@ -522,6 +553,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
         data: { holdExpiresAt: null, confirmedAt: new Date() },
       });
 
+      let cccdTaken = false;
       if (appointment.dependentProfileId) {
         // OTP thuộc tài khoản quản lý. Thông tin người thân không bao giờ ghi đè tên hay hồ sơ của chủ tài khoản.
         if (proof === "OTP") {
@@ -531,83 +563,17 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
           });
         }
       } else {
-        const info = appointment.patientInfo;
-
-        const cccdOwner = info?.cccd
-          ? await tx.patientProfile.findUnique({
-              where: { cccd: info.cccd },
-              select: { userId: true },
-            })
-          : null;
-
-        if (cccdOwner && cccdOwner.userId !== appointment.patientId) {
-          throw new AppError(
-            "CCCD đã được sử dụng cho hồ sơ người khám khác",
-            409,
-          );
-        }
-
-        if (proof === "OTP") {
-          // Chỉ căn cứ OTP mới ghi "email đã xác thực" vào tài khoản; số điện thoại chỉ bổ sung khi tài khoản chưa có.
-          const account = await tx.user.findUniqueOrThrow({
-            where: { id: appointment.patientId },
-            select: { phone: true },
-          });
-          await tx.user.update({
-            where: { id: appointment.patientId },
-            data: {
-              fullName: appointment.patientName,
-              isEmailVerified: true,
-              ...(account.phone ? {} : { phone: appointment.patientPhone }),
-            },
-          });
-        }
-
-        await tx.patientProfile.upsert({
-          where: { userId: appointment.patientId },
-          update: {
-            ...(info?.gender ? { gender: info.gender } : {}),
-            ...(info?.dateOfBirth ? { dateOfBirth: info.dateOfBirth } : {}),
-            ...(info?.cccd ? { cccd: info.cccd } : {}),
-            ...(info?.address ? { address: info.address } : {}),
-            ...(info?.hasBHYT ? { hasBHYT: true } : {}),
-            ...(info?.healthInsuranceCode
-              ? { healthInsuranceCode: info.healthInsuranceCode }
-              : {}),
-            ...(info?.registeredHospital
-              ? { registeredHospital: info.registeredHospital }
-              : {}),
-            ...(info?.allergies ? { allergies: info.allergies } : {}),
-            ...(info?.medicalHistory
-              ? { medicalHistory: info.medicalHistory }
-              : {}),
-            ...(info?.familyHistory
-              ? { familyHistory: info.familyHistory }
-              : {}),
-          },
-          create: {
-            userId: appointment.patientId,
-            gender: info?.gender,
-            dateOfBirth: info?.dateOfBirth,
-            cccd: info?.cccd,
-            address: info?.address,
-            hasBHYT: info?.hasBHYT ?? false,
-            healthInsuranceCode: info?.healthInsuranceCode,
-            registeredHospital: info?.registeredHospital,
-            allergies: info?.allergies,
-            medicalHistory: info?.medicalHistory,
-            familyHistory: info?.familyHistory,
-          },
-        });
+        cccdTaken = await this.applyBookingToAccount(tx, appointment, proof);
       }
 
       await writeAppointmentLog(tx, {
         appointmentId: appointment.id,
         action: "OTP_VERIFIED",
         note:
-          proof === "OTP"
+          (proof === "OTP"
             ? "Người khám đã xác thực OTP đặt lịch"
-            : "Người khám đang đăng nhập, đặt cho chính mình nên không cần OTP",
+            : "Người khám đang đăng nhập, đặt cho chính mình nên không cần OTP") +
+          (cccdTaken ? ". CCCD khai báo đã thuộc hồ sơ khác, cần đối chiếu giấy tờ khi tiếp đón" : ""),
       });
 
       await this.createTransitionLog(tx, {
@@ -625,6 +591,73 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
         }),
       );
     });
+  }
+
+  /**
+   * Đưa thông tin vừa khai vào tài khoản. Thông tin của lần khám luôn nằm riêng trong lịch, nên tài khoản chỉ nhận phần chắc chắn là của chủ:
+   * - Tài khoản mới (email chưa từng xác thực): nhận tất cả.
+   * - Tên người đi khám khác tên chủ tài khoản (đặt hộ): giữ nguyên tài khoản và hồ sơ.
+   * - Cùng tên, đặt bằng OTP: chỉ bổ sung ô còn trống. Cùng tên, đang đăng nhập: cập nhật theo ô vừa sửa.
+   * Trả về true khi CCCD khai báo đã thuộc hồ sơ khác: lịch vẫn được đặt, chỉ không ghi CCCD đó.
+   */
+  private async applyBookingToAccount(
+    tx: Prisma.TransactionClient,
+    appointment: VerifiedAppointmentRow,
+    proof: BookingVerificationProof,
+  ): Promise<boolean> {
+    const userId = appointment.patientId;
+    const info = appointment.patientInfo;
+    const account = await tx.user.findUniqueOrThrow({
+      where: { id: userId },
+      select: { fullName: true, phone: true, isEmailVerified: true, patientProfile: true },
+    });
+    const isNewAccount = !account.isEmailVerified;
+    const isOwner = isNewAccount || isSamePersonName(account.fullName, appointment.patientName);
+
+    if (proof === "OTP") {
+      await tx.user.update({
+        where: { id: userId },
+        data: {
+          isEmailVerified: true,
+          ...(isNewAccount ? { fullName: appointment.patientName } : {}),
+          ...(account.phone ? {} : { phone: appointment.patientPhone }),
+        },
+      });
+    }
+
+    let cccdTaken = false;
+    if (info?.cccd) {
+      // Hai tài khoản khai cùng một CCCD cùng lúc thì xếp hàng, người sau thấy CCCD đã có chủ.
+      await tx.$queryRaw`SELECT 1 AS ok FROM (SELECT pg_advisory_xact_lock(hashtext(${"patient-cccd:" + info.cccd}))) AS locked`;
+      const cccdOwner = await tx.patientProfile.findUnique({ where: { cccd: info.cccd }, select: { userId: true } });
+      cccdTaken = Boolean(cccdOwner && cccdOwner.userId !== userId);
+    }
+    // Đặt hộ: không ghi gì vào hồ sơ, chỉ bảo đảm tài khoản có hồ sơ.
+    const declared = !isOwner ? {} : {
+      gender: info?.gender,
+      dateOfBirth: info?.dateOfBirth,
+      cccd: cccdTaken ? null : info?.cccd,
+      address: info?.address,
+      hasBHYT: info?.hasBHYT,
+      healthInsuranceCode: info?.healthInsuranceCode,
+      registeredHospital: info?.registeredHospital,
+      allergies: info?.allergies,
+      medicalHistory: info?.medicalHistory,
+      familyHistory: info?.familyHistory,
+    };
+    const current = account.patientProfile;
+    const fillBlankOnly = proof === "OTP" && !isNewAccount;
+    const data = Object.fromEntries(
+      Object.entries(declared).filter(
+        ([field, value]) => value && !(fillBlankOnly && current?.[field as keyof typeof current]),
+      ),
+    ) as Prisma.PatientProfileUncheckedUpdateInput;
+    await tx.patientProfile.upsert({
+      where: { userId },
+      update: data,
+      create: { ...(data as Omit<Prisma.PatientProfileUncheckedCreateInput, "userId">), userId },
+    });
+    return cccdTaken;
   }
 
   async abandonPendingOtp(id: string, holdReleaseToken: string) {
@@ -748,6 +781,17 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       throw new AppError("Không tìm thấy lịch hẹn", 404);
     }
 
+    // Lần trước đã xác nhận xong nhưng phản hồi bị mất: đúng mã vừa dùng thì trả lại lịch, không báo lỗi.
+    if (
+      appointment.status === "CONFIRMED" &&
+      appointment.confirmedAt &&
+      Date.now() - appointment.confirmedAt.getTime() < REPEAT_WINDOW_MS &&
+      (await AuthOtpService.matchesUsedOtp(appointment.patientEmail, otp, "BOOK_APPOINTMENT", appointment.confirmedAt, ipAddress))
+    ) {
+      const confirmed = await prisma.appointment.findUniqueOrThrow({ where: { id }, select: appointmentSelect });
+      return { appointment: flattenPatientInfo(confirmed), repeated: true };
+    }
+
     if (appointment.status !== "PENDING_OTP") {
       throw new AppError("Lịch hẹn không ở trạng thái chờ OTP", 400);
     }
@@ -778,7 +822,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       "CREATED",
       { includeReception: true },
     ));
-    return updatedAppointment;
+    return { appointment: updatedAppointment, repeated: false };
   }
 
   async cancelByPatient(id: string, patientId: string, reason: string) {

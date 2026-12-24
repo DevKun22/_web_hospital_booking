@@ -40,6 +40,13 @@ export type PatientBookingActor = {
   userId: string;
 };
 
+/** So tên người, bỏ qua hoa thường, dấu và khoảng trắng thừa. */
+export const isSamePersonName = (left: string, right: string) => {
+  const plain = (value: string) =>
+    value.normalize("NFD").replace(/\p{M}/gu, "").replace(/đ/gi, "d").toLowerCase().replace(/\s+/g, " ").trim();
+  return plain(left) === plain(right);
+};
+
 export const resolveBookingIdentity = async (
   input: CreateAppointmentInput,
   actor?: PatientBookingActor,
