@@ -1,12 +1,12 @@
 "use client";
 
 import { useState } from "react";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { DsButton, DsField, DsInput, DsLoading, DsNotice, DsPane, DsStatusPill, useActionToast } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { formatVietnamDate, formatVietnamDateTime } from "@/lib/date";
 import { useRefreshVisitData } from "@/lib/live-query";
-import { paymentState, usePharmacyPrescription, usePharmacyQueue, type QueueItem, type QueuePrescription } from "@/lib/pharmacy-queue";
+import { paymentState, pharmacyPrescriptionKey, usePharmacyPrescription, usePharmacyQueue, type QueueItem, type QueuePrescription } from "@/lib/pharmacy-queue";
 
 const dosageText = (item: QueueItem) => [item.dosage, item.frequency, item.duration].filter(Boolean).join(" · ") || "Chưa có liều dùng";
 
@@ -50,12 +50,17 @@ export function DispenseDialog({ id, canDispense, onClose, onOpen }: { id: strin
 }
 
 function OrderPane({ order, canDispense, onClose, onOpen }: { order: QueuePrescription; canDispense: boolean; onClose: () => void; onOpen: (id: string) => void }) {
+  const queryClient = useQueryClient();
   const refreshVisits = useRefreshVisitData();
   const [confirmed, setConfirmed] = useState(false);
   const [note, setNote] = useState("");
   const dispense = useMutation({
-    mutationFn: () => apiRequest(`/dashboard/pharmacy/prescriptions/${order.id}/dispense`, { method: "POST", body: { confirmed, note: note.trim() || null } }),
-    onSuccess: refreshVisits,
+    mutationFn: () => apiRequest<QueuePrescription>(`/dashboard/pharmacy/prescriptions/${order.id}/dispense`, { method: "POST", body: { confirmed, note: note.trim() || null } }),
+    onSuccess: (dispensed) => {
+      // Máy chủ đã trả đơn sau khi cấp: hiện ngay, các danh sách tải lại sau.
+      queryClient.setQueryData(pharmacyPrescriptionKey(order.id), dispensed);
+      void refreshVisits();
+    },
   });
   useActionToast({ notice: dispense.isSuccess ? "Đã cấp thuốc và trừ kho" : "", error: dispense.error instanceof Error ? dispense.error.message : "" });
 

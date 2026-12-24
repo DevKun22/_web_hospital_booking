@@ -82,10 +82,12 @@ export function usePharmacyQueue({ group, q, page = 1, limit = 20 }: { group: Qu
   });
 }
 
+export const pharmacyPrescriptionKey = (id: string) => ["dashboard", "pharmacy", "prescription", id] as const;
+
 /** Đơn đang mở: đọc theo mã, vì đơn đổi nhóm là rời danh sách đang xem. */
 export function usePharmacyPrescription(id: string) {
   return useQuery({
-    queryKey: ["dashboard", "pharmacy", "prescription", id],
+    queryKey: pharmacyPrescriptionKey(id),
     queryFn: () => apiRequest<QueuePrescription>(`${queuePath}/${id}`),
     ...liveQuery,
   });

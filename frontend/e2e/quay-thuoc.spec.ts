@@ -23,12 +23,15 @@ async function mock(page: Page) {
       order("c", "Lê Văn C", { group: "WAITING_PAYMENT", appointment: { ...order("c", "Lê Văn C").appointment, invoice: { invoiceCode: "INV-c", status: "UNPAID" } } }),
     ],
     receipts: [] as unknown[],
+    /** Bật lên thì mọi lần tải lại đều treo: kết quả thao tác vẫn phải hiện ngay. */
+    holdReads: false,
   };
   await page.route(/\/api\/v1\/(?:auth\/dashboard|dashboard)\//, async (route) => {
     const req = route.request();
     if (req.method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...CORS, "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" } });
     const url = new URL(req.url());
     const path = url.pathname.replace("/api/v1", "");
+    if (state.holdReads && req.method() === "GET") await new Promise((resolve) => setTimeout(resolve, 8_000));
     const reply = (data: unknown) => route.fulfill({ status: 200, json: { success: true, data }, headers: CORS });
     if (path === "/auth/dashboard/me" || path === "/auth/dashboard/refresh") return reply({ id: "u1", fullName: "Dược sĩ thử", role: "PHARMACIST", phone: null, email: null, avatar: null, permissions });
     if (path === "/dashboard/pharmacy/prescriptions") {
@@ -82,8 +85,10 @@ for (const width of [390, 1280]) {
     await expect(submit).toBeDisabled();
     await first.getByRole("checkbox").check();
     await shot(page, `rx-order-${width}`);
+    state.holdReads = true;
     await submit.click();
-    await expect(first.getByRole("heading", { name: "Đã cấp thuốc" })).toBeVisible();
+    await expect(first.getByRole("heading", { name: "Đã cấp thuốc" })).toBeVisible({ timeout: 4_000 });
+    state.holdReads = false;
     await first.getByRole("button", { name: "Đơn tiếp theo: Nguyễn Văn A" }).click();
 
     // Đơn sau không được thừa hưởng dấu đã đối chiếu của đơn trước.
