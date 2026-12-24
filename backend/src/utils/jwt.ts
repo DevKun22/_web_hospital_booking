@@ -1,5 +1,6 @@
 import jwt, { JwtPayload, SignOptions } from "jsonwebtoken";
 import { getRuntimeConfig } from "../config/runtimeConfig.js";
+import { AppError } from "./appError.js";
 
 const getJwtSecret = () => getRuntimeConfig().jwt.secret;
 const PATIENT_TOKEN_AUDIENCE = "hospital-patient-api";
@@ -35,6 +36,7 @@ export const verifyDashboardAccessToken = (token: string): TokenPayload => {
   const payload = jwt.verify(token, getJwtSecret(), {
     audience: DASHBOARD_TOKEN_AUDIENCE,
     issuer: TOKEN_ISSUER,
+    algorithms: ["HS256"],
   }) as TokenPayload;
 
   if (
@@ -42,7 +44,7 @@ export const verifyDashboardAccessToken = (token: string): TokenPayload => {
     !payload.sessionId ||
     payload.sub !== payload.userId
   ) {
-    throw new Error("Invalid dashboard access token");
+    throw new AppError("Access token không hợp lệ", 401);
   }
 
   return payload;
@@ -73,6 +75,7 @@ export const verifyPatientAccessToken = (token: string): TokenPayload => {
   const payload = jwt.verify(token, getJwtSecret(), {
     audience: PATIENT_TOKEN_AUDIENCE,
     issuer: TOKEN_ISSUER,
+    algorithms: ["HS256"],
   }) as TokenPayload;
 
   if (
@@ -81,7 +84,7 @@ export const verifyPatientAccessToken = (token: string): TokenPayload => {
     !payload.sessionId ||
     payload.sub !== payload.userId
   ) {
-    throw new Error("Invalid patient access token");
+    throw new AppError("Access token không hợp lệ", 401);
   }
 
   return payload;

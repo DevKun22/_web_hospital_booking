@@ -12,6 +12,7 @@ import { responseCompression } from "./middlewares/responseCompression.middlewar
 import routes from "./routes/index.js";
 import { notFound } from "./middlewares/notFound.middleware.js";
 import { errorMiddleware } from "./middlewares/error.middleware.js";
+import { rejectNullBytes, refuseNullByteValue } from "./middlewares/nullByte.middleware.js";
 import { requestContext } from "./middlewares/requestContext.middleware.js";
 import { protectDashboardCookieRequest } from "./middlewares/dashboardCsrf.middleware.js";
 import {
@@ -81,7 +82,8 @@ export const createApp = (options: CreateAppOptions = {}) => {
   app.use(helmet());
   app.use(cors(corsOptions));
   app.use(responseCompression);
-  app.use(express.json({ limit: "1mb" }));
+  app.use(rejectNullBytes);
+  app.use(express.json({ limit: "1mb", reviver: refuseNullByteValue }));
   app.use(express.urlencoded({ extended: true, limit: "1mb" }));
 
   if (requestLogging) {

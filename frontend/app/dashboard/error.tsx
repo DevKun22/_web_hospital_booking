@@ -5,10 +5,10 @@ import { Button } from "@/components/ui/button";
 
 export default function DashboardError({
   error,
-  unstable_retry,
+  retry,
 }: {
   error: Error & { digest?: string };
-  unstable_retry: () => void;
+  retry: () => void;
 }) {
   return (
     <section
@@ -27,7 +27,7 @@ export default function DashboardError({
           Mã sự cố: {error.digest}
         </p>
       ) : null}
-      <Button type="button" className="mt-6" onClick={unstable_retry}>
+      <Button type="button" className="mt-6" onClick={retry}>
         <RefreshCw aria-hidden="true" />
         Thử tải lại
       </Button>

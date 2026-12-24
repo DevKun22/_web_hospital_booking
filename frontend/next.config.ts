@@ -3,6 +3,7 @@ import type { NextConfig } from "next";
 import { LEGACY_DOCTOR_SLUGS, legacyDoctorSlug } from "./lib/legacy-doctor-slug";
 
 const nextConfig: NextConfig = {
+  poweredByHeader: false,
   images: {
     formats: ["image/avif", "image/webp"],
     remotePatterns: [
@@ -10,13 +11,14 @@ const nextConfig: NextConfig = {
       { protocol: "https", hostname: "res.cloudinary.com" },
     ],
   },
-  // Header bảo mật cho toàn bộ trang. Chưa đặt Content-Security-Policy vì Next
-  // cần nonce cho script nội tuyến; thêm riêng khi có kế hoạch kiểm thử CSP.
+  // Header bảo mật cho toàn bộ trang. Content-Security-Policy chưa giới hạn script vì các trang dựng sẵn không mang nonce được;
+  // các chỉ thị dưới đây chặn nhúng trang, đổi gốc liên kết, gửi biểu mẫu ra ngoài và plugin cũ.
   async headers() {
     return [
       {
         source: "/:path*",
         headers: [
+          { key: "Content-Security-Policy", value: "base-uri 'self'; form-action 'self'; frame-ancestors 'self'; object-src 'none'" },
           { key: "X-Content-Type-Options", value: "nosniff" },
           { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
           { key: "X-Frame-Options", value: "SAMEORIGIN" },
