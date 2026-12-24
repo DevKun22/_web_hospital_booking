@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
@@ -69,9 +70,21 @@ class _FakeRepository extends DoctorAppointmentsRepository {
     return _appointment(status);
   }
 
+  bool stockShort = false;
+
   @override
-  Future<DoctorAppointment> complete(String id) async {
-    transitions.add('complete');
+  Future<DoctorAppointment> complete(
+    String id, {
+    bool acknowledgeShortage = false,
+  }) async {
+    if (stockShort && !acknowledgeShortage) {
+      throw const ApiException(
+        kind: ApiErrorKind.conflict,
+        code: 'STOCK_SHORT_ACK_REQUIRED',
+        message: 'Kho không đủ thuốc cho 1 dòng.',
+      );
+    }
+    transitions.add('complete${acknowledgeShortage ? ':ack' : ''}');
     status = 'COMPLETED';
     return _appointment(status);
   }
@@ -268,6 +281,34 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.transitions, ['start', 'complete']);
     expect(find.text('Hoàn tất khám'), findsNothing);
+  });
+
+  testWidgets('hoàn tất khám khi kho thiếu thuốc thì hỏi lại rồi mới gửi', (
+    tester,
+  ) async {
+    final repository = _FakeRepository()
+      ..status = 'IN_PROGRESS'
+      ..stockShort = true;
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      _app(
+        repository,
+        const DoctorAppointmentDetailScreen(appointmentId: 'a1'),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Hoàn tất khám'));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Hoàn tất').last);
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 500));
+    expect(find.text('Kho không đủ thuốc'), findsOneWidget);
+    expect(repository.transitions, isEmpty);
+    await tester.tap(find.text('Vẫn hoàn tất'));
+    await tester.pumpAndSettle();
+    expect(repository.transitions, ['complete:ack']);
   });
 
   testWidgets('hủy lịch bắt buộc có lý do', (tester) async {

@@ -230,17 +230,18 @@ class DoctorRecordsRepository {
     return url;
   });
 
-  /// Tải tệp đính kèm của một kết quả xét nghiệm (cần quyền xem hồ sơ) để xem trong app.
-  Future<MedicalDocument> fetchLabFile(
-    String id,
-    String labId,
-  ) => guardApi(() async {
-    final response = await _dio.get<List<int>>(
-      '/dashboard/medical-records/${Uri.encodeComponent(id)}/lab-results/${Uri.encodeComponent(labId)}/file',
-      options: Options(responseType: ResponseType.bytes),
-    );
-    return medicalDocumentFromResponse(response);
-  });
+  /// Tải tệp của hồ sơ để xem trong app (cần quyền xem hồ sơ): tệp của kết quả xét nghiệm [labId], hoặc tệp kết quả chung.
+  Future<MedicalDocument> fetchFile(String id, {String? labId}) =>
+      guardApi(() async {
+        final lab = labId == null
+            ? ''
+            : '/lab-results/${Uri.encodeComponent(labId)}';
+        final response = await _dio.get<List<int>>(
+          '/dashboard/medical-records/${Uri.encodeComponent(id)}$lab/file',
+          options: Options(responseType: ResponseType.bytes),
+        );
+        return medicalDocumentFromResponse(response);
+      });
 
   Future<DoctorRecord> deleteLab(String id, String labId) => _record(
     () => _dio.delete<dynamic>(

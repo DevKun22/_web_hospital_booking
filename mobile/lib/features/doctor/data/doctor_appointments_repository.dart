@@ -68,8 +68,15 @@ class DoctorAppointmentsRepository {
   /// Bắt đầu khám: lịch phải đang ở "Đã tiếp nhận"; máy chủ tạo sẵn hồ sơ khám nháp.
   Future<DoctorAppointment> start(String id) => _transition(id, 'start');
 
-  /// Hoàn tất khám: lịch phải đang ở "Đang khám"; máy chủ tự lập hóa đơn.
-  Future<DoctorAppointment> complete(String id) => _transition(id, 'complete');
+  /// Hoàn tất khám: lịch phải đang ở "Đang khám"; máy chủ phát hành đơn nháp đã có thuốc và lập hóa đơn.
+  Future<DoctorAppointment> complete(
+    String id, {
+    bool acknowledgeShortage = false,
+  }) => _transition(
+    id,
+    'complete',
+    data: {if (acknowledgeShortage) 'acknowledgeShortage': true},
+  );
 
   Future<DoctorAppointment> cancel(String id, String reason) =>
       _transition(id, 'cancel', data: {'reason': reason});

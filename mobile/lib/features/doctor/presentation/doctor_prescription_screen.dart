@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
+import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
@@ -185,7 +186,7 @@ class _Bar extends ConsumerStatefulWidget {
 class _BarState extends ConsumerState<_Bar> {
   bool _busy = false;
 
-  Future<void> _run(Future<void> Function() action, String done) async {
+  Future<void> _run(Future<Object?> Function() action, String done) async {
     setState(() => _busy = true);
     await runDoctorAction(context, action, done);
     if (mounted) setState(() => _busy = false);
@@ -201,30 +202,57 @@ class _BarState extends ConsumerState<_Bar> {
     );
     if (!ok || !mounted) return;
     await _run(
-      () => ref
-          .read(doctorRecordActionsProvider)
-          .issue(widget.recordId, widget.rx.id),
+      () => sendWithStockCheck(
+        context,
+        (acknowledge) => ref
+            .read(doctorRecordActionsProvider)
+            .issue(
+              widget.recordId,
+              widget.rx.id,
+              acknowledgeShortage: acknowledge,
+            ),
+        confirmLabel: 'Vẫn phát hành',
+      ),
       'Đã phát hành đơn thuốc.',
     );
   }
 
-  Future<void> _cancel() async {
-    final ok = await showAppConfirmDialog(
-      context,
-      title: 'Hủy đơn thuốc?',
-      message: 'Đơn sẽ chuyển sang Đã hủy và không cấp thuốc nữa.',
-      confirmLabel: 'Hủy đơn',
-      cancelLabel: 'Giữ đơn',
-      danger: true,
+  /// Đơn đã thu tiền thuốc thì phải ghi lý do, vì khoản đó chuyển sang chờ hoàn cho người khám.
+  Future<void> _cancel() => _run(() async {
+    final actions = ref.read(doctorRecordActionsProvider);
+    final collected = widget.rx.isIssued
+        ? await actions.collectedOf(widget.rx.id)
+        : 0;
+    if (!mounted) return false;
+    String? reason;
+    if (collected > 0) {
+      reason = await showReasonDialog(
+        context,
+        title: 'Hủy đơn đã thu tiền?',
+        label: 'Lý do hủy',
+        helper:
+            'Đã thu ${formatVnd(collected)} tiền thuốc. Hủy xong khoản này chuyển sang chờ hoàn.',
+        confirmLabel: 'Hủy đơn',
+      );
+      if (reason == null) return false;
+    } else {
+      final ok = await showAppConfirmDialog(
+        context,
+        title: 'Hủy đơn thuốc?',
+        message: 'Đơn sẽ chuyển sang Đã hủy và không cấp thuốc nữa.',
+        confirmLabel: 'Hủy đơn',
+        cancelLabel: 'Giữ đơn',
+        danger: true,
+      );
+      if (!ok) return false;
+    }
+    await actions.cancelPrescription(
+      widget.recordId,
+      widget.rx.id,
+      reason: reason,
     );
-    if (!ok || !mounted) return;
-    await _run(
-      () => ref
-          .read(doctorRecordActionsProvider)
-          .cancelPrescription(widget.recordId, widget.rx.id),
-      'Đã hủy đơn thuốc.',
-    );
-  }
+    return true;
+  }, 'Đã hủy đơn thuốc.');
 
   @override
   Widget build(BuildContext context) {

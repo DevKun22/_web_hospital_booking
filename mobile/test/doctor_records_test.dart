@@ -33,6 +33,11 @@ import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_reco
 
 /// Máy chủ giả giữ một hồ sơ dạng JSON; các kho giả sửa JSON này rồi trả lại đúng dạng phản hồi thật.
 class _World {
+  bool stockShort = false;
+  int collected = 0;
+  String? resultFile;
+  DoctorPrescriptionItemInput? lastItem;
+
   String status = 'DRAFT';
   String appointmentStatus = 'IN_PROGRESS';
   Map<String, dynamic> fields = {
@@ -61,6 +66,7 @@ class _World {
       'startTime': '08:00',
       'endTime': '08:30',
     },
+    'resultPdfUrl': resultFile,
     'labResults': labs,
     'prescriptions': prescriptions,
     // Máy chủ xét phần còn thiếu; máy chủ giả làm theo đúng quy tắc đó.
@@ -170,7 +176,7 @@ class _Records extends DoctorRecordsRepository {
   }
 
   @override
-  Future<MedicalDocument> fetchLabFile(String id, String labId) async =>
+  Future<MedicalDocument> fetchFile(String id, {String? labId}) async =>
       MedicalDocument(
         bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
         contentType: 'text/plain',
@@ -270,6 +276,7 @@ class _Prescriptions extends DoctorPrescriptionsRepository {
   @override
   Future<void> addItem(String id, DoctorPrescriptionItemInput item) async {
     world.log.add('rx:item:${item.medicineName}:${item.medicineId}');
+    world.lastItem = item;
     world.itemsOf(id).add({
       'id': 'i${world.itemsOf(id).length + 1}',
       'medicineId': item.medicineId,
@@ -281,9 +288,25 @@ class _Prescriptions extends DoctorPrescriptionsRepository {
   }
 
   @override
-  Future<void> issue(String id) async {
-    world.log.add('rx:issue');
+  Future<void> issue(String id, {bool acknowledgeShortage = false}) async {
+    if (world.stockShort && !acknowledgeShortage) {
+      throw const ApiException(
+        kind: ApiErrorKind.conflict,
+        code: 'STOCK_SHORT_ACK_REQUIRED',
+        message: 'Kho không đủ thuốc cho 1 dòng (Amoxicillin).',
+      );
+    }
+    world.log.add('rx:issue${acknowledgeShortage ? ':ack' : ''}');
     world.rx(id)['status'] = 'ISSUED';
+  }
+
+  @override
+  Future<int> collected(String id) async => world.collected;
+
+  @override
+  Future<void> cancel(String id, {String? reason}) async {
+    world.log.add('rx:cancel:$reason');
+    world.rx(id)['status'] = 'CANCELLED';
   }
 
   @override
@@ -416,6 +439,40 @@ void _bigScreen(WidgetTester tester) {
   addTearDown(tester.view.reset);
 }
 
+Map<String, dynamic> _rx(String status) => {
+  'id': 'p1',
+  'prescriptionCode': 'DT001',
+  'status': status,
+  'items': [
+    <String, dynamic>{
+      'id': 'i1',
+      'medicineId': 'm1',
+      'medicineName': 'Amoxicillin',
+      'fulfillmentStatus': 'PENDING',
+    },
+  ],
+};
+
+Future<void> _fillDosing(
+  WidgetTester tester, {
+  required String dose,
+  required String frequency,
+  required String days,
+}) async {
+  await tester.enterText(find.byKey(const Key('rx-dose')), dose);
+  await tester.tap(find.byKey(const Key('rx-frequency')));
+  await tester.pumpAndSettle();
+  await tester.tap(find.text(frequency).last);
+  await tester.pumpAndSettle();
+  await tester.enterText(find.byKey(const Key('rx-days')), days);
+  await tester.pumpAndSettle();
+}
+
+String _quantityOf(WidgetTester tester) => tester
+    .widget<TextFormField>(find.byKey(const Key('rx-quantity')))
+    .controller!
+    .text;
+
 void main() {
   test(
     'đọc hồ sơ kèm xét nghiệm và đơn thuốc, quyền công bố theo trạng thái',
@@ -508,7 +565,7 @@ void main() {
 
   testWidgets('rời màn ghi nội dung khi chưa lưu thì hỏi lại', (tester) async {
     _bigScreen(tester);
-    final world = _World();
+    final world = _World()..appointmentStatus = 'COMPLETED';
     await tester.pumpWidget(_app(world));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Sửa'));
@@ -611,10 +668,20 @@ void main() {
     await tester.tap(find.text('Thêm thuốc'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('rx-name')), 'Vitamin C');
-    await tester.enterText(find.byKey(const Key('rx-quantity')), '10');
+    // Thiếu cách dùng thì chưa lưu được, giống web.
+    await tester.ensureVisible(find.byKey(const Key('rx-item-save')));
+    await tester.tap(find.byKey(const Key('rx-item-save')));
+    await tester.pumpAndSettle();
+    expect(find.text('Nhập liều mỗi lần, lớn hơn 0.'), findsOneWidget);
+    await _fillDosing(tester, dose: '1', frequency: '2 lần/ngày', days: '5');
+    expect(_quantityOf(tester), '10');
+    await tester.ensureVisible(find.byKey(const Key('rx-item-save')));
     await tester.tap(find.byKey(const Key('rx-item-save')));
     await tester.pumpAndSettle();
     expect(world.log.last, 'rx:item:Vitamin C:null');
+    expect(world.lastItem?.toJson(), containsPair('frequency', '2 lần/ngày'));
+    expect(world.lastItem?.toJson(), containsPair('duration', '5 ngày'));
+    expect(world.lastItem?.quantity, 10);
     expect(find.text('Vitamin C'), findsOneWidget);
     expect(find.text('Mua ngoài'), findsOneWidget);
 
@@ -624,6 +691,109 @@ void main() {
     await tester.pumpAndSettle();
     expect(world.log.last, 'rx:issue');
     expect(find.text('Đã phát hành'), findsWidgets);
+  });
+
+  testWidgets('số lượng tự tính theo cách dùng, tự sửa rồi thì giữ nguyên', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World()..prescriptions.add(_rx('DRAFT'));
+    await tester.pumpWidget(
+      _app(world, initial: '/doctor/records/r1/prescriptions/p1'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm thuốc'));
+    await tester.pumpAndSettle();
+    await _fillDosing(tester, dose: '0,5', frequency: '3 lần/ngày', days: '5');
+    expect(_quantityOf(tester), '8');
+    expect(
+      find.textContaining('Mỗi lần 0,5, 3 lần/ngày, trong 5 ngày.'),
+      findsOneWidget,
+    );
+
+    await tester.enterText(find.byKey(const Key('rx-quantity')), '6');
+    await tester.enterText(find.byKey(const Key('rx-days')), '7');
+    await tester.pumpAndSettle();
+    expect(_quantityOf(tester), '6');
+    expect(find.textContaining('Ít hơn lượng cần dùng (11)'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('rx-quantity-auto')));
+    await tester.pumpAndSettle();
+    expect(_quantityOf(tester), '11');
+  });
+
+  testWidgets('kho thiếu thuốc: hỏi lại, đồng ý thì phát hành kèm xác nhận', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World()
+      ..stockShort = true
+      ..prescriptions.add(_rx('DRAFT'));
+    await tester.pumpWidget(
+      _app(world, initial: '/doctor/records/r1/prescriptions/p1'),
+    );
+    await tester.pumpAndSettle();
+    Future<void> issue() async {
+      await tester.tap(find.byKey(const Key('rx-issue')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Phát hành').last);
+      // Nút còn quay sau hộp thoại nên không chờ mọi hiệu ứng dừng được.
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 500));
+      expect(find.text('Kho không đủ thuốc'), findsOneWidget);
+    }
+
+    await issue();
+    await tester.tap(find.text('Xem lại đơn'));
+    await tester.pumpAndSettle();
+    expect(world.log, isEmpty);
+    expect(find.text('Đã phát hành đơn thuốc.'), findsNothing);
+
+    await issue();
+    await tester.tap(find.text('Vẫn phát hành'));
+    await tester.pumpAndSettle();
+    expect(world.log, ['rx:issue:ack']);
+  });
+
+  testWidgets('hủy đơn đã thu tiền thuốc phải ghi lý do', (tester) async {
+    _bigScreen(tester);
+    final world = _World()
+      ..collected = 50000
+      ..prescriptions.add(_rx('ISSUED'));
+    await tester.pumpWidget(
+      _app(world, initial: '/doctor/records/r1/prescriptions/p1'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('rx-cancel')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('chuyển sang chờ hoàn'), findsOneWidget);
+    await tester.enterText(find.byKey(const Key('reason-field')), 'Kê sai');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Hủy đơn'));
+    await tester.pumpAndSettle();
+    expect(world.log, ['rx:cancel:Kê sai']);
+  });
+
+  testWidgets('đang khám thì nội dung tự lưu, thoát ra không mất chữ', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World()..appointmentStatus = 'IN_PROGRESS';
+    await tester.pumpWidget(_app(world, initial: '/doctor/records/r1/edit'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('record-diagnosis')), 'Viêm');
+    await tester.pump(const Duration(milliseconds: 1600));
+    await tester.pumpAndSettle();
+    expect(world.log, ['content:Viêm']);
+    expect(find.text('Mọi thay đổi đã được lưu.'), findsOneWidget);
+    expect(find.text('Viêm'), findsOneWidget);
+  });
+
+  testWidgets('hồ sơ có tệp kết quả chung thì mở xem được', (tester) async {
+    _bigScreen(tester);
+    final world = _World()..resultFile = 'https://files.example/kq.pdf';
+    await tester.pumpWidget(_app(world));
+    await tester.pumpAndSettle();
+    expect(find.text('Tệp kết quả'), findsOneWidget);
   });
 
   testWidgets('đơn đã phát hành: dòng kho chờ cấp đánh dấu được hết hàng', (

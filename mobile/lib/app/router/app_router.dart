@@ -169,6 +169,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         ),
       ),
       GoRoute(
+        path: '/doctor/records/:id/file',
+        builder: (_, state) => DoctorGate(
+          child: DoctorLabFileScreen(recordId: state.pathParameters['id']!),
+        ),
+      ),
+      GoRoute(
         path: '/doctor/records/:id/lab/:labId/file',
         builder: (_, state) => DoctorGate(
           child: DoctorLabFileScreen(

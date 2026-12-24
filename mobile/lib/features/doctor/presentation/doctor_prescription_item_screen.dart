@@ -12,6 +12,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_prescriptions_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/prescription_dosing.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_medicine_picker.dart';
 
 /// Thêm hoặc sửa một dòng thuốc của đơn nháp. Chọn thuốc từ kho (điền sẵn tên, đơn vị) hoặc nhập tên thuốc ngoài danh mục
@@ -37,9 +38,18 @@ class _DoctorPrescriptionItemScreenState
     extends ConsumerState<DoctorPrescriptionItemScreen> {
   final _formKey = GlobalKey<FormState>();
   late final _name = TextEditingController(text: widget.item?.medicineName);
-  late final _dosage = TextEditingController(text: widget.item?.dosage);
-  late final _frequency = TextEditingController(text: widget.item?.frequency);
-  late final _duration = TextEditingController(text: widget.item?.duration);
+  // Đọc lại cách dùng đã lưu thành từng ô; giá trị cũ không đọc được thì giữ nguyên cho tới khi bác sĩ nhập lại.
+  late final _saved = PrescriptionDosing.parse(
+    dosage: widget.item?.dosage,
+    frequency: widget.item?.frequency,
+    duration: widget.item?.duration,
+    unit: widget.item?.unit,
+  );
+  late final _dose = TextEditingController(text: _saved.dose);
+  late final _days = TextEditingController(text: _saved.days);
+  late final _customText = TextEditingController(text: _saved.customText);
+  late final _customPerDay = TextEditingController();
+  late String _frequencyId = _saved.frequencyId;
   late final _quantity = TextEditingController(
     text: widget.item?.quantity?.toString(),
   );
@@ -51,17 +61,42 @@ class _DoctorPrescriptionItemScreenState
   late bool _buyOutside = widget.item?.isOutside ?? false;
   DoctorMedicineOption? _picked;
   bool _saving = false;
+
+  /// Bác sĩ đã tự sửa số lượng: đổi liều, số lần, số ngày thì không tính lại nữa.
+  late bool _quantityManual =
+      widget.item?.quantity != null &&
+      widget.item?.quantity != _saved.autoQuantity;
   ApiException? _error;
 
   bool get _editing => widget.item != null;
+
+  bool get _usesStock => _medicineId != null && !_buyOutside;
+
+  PrescriptionDosing get _dosing => PrescriptionDosing(
+    dose: _dose.text,
+    unit: _unit.text,
+    frequencyId: _frequencyId,
+    customText: _customText.text,
+    customPerDay: _customPerDay.text,
+    days: _days.text,
+    doseRaw: _saved.doseRaw,
+    daysRaw: _saved.daysRaw,
+  );
+
+  /// Đổi cách dùng thì tính lại số lượng, trừ khi bác sĩ đã tự sửa số lượng.
+  void _recalculate() => setState(() {
+    final auto = _dosing.autoQuantity;
+    if (!_quantityManual && auto != null) _quantity.text = '$auto';
+  });
 
   @override
   void dispose() {
     for (final controller in [
       _name,
-      _dosage,
-      _frequency,
-      _duration,
+      _dose,
+      _days,
+      _customText,
+      _customPerDay,
       _quantity,
       _unit,
       _instruction,
@@ -96,13 +131,14 @@ class _DoctorPrescriptionItemScreenState
       _saving = true;
       _error = null;
     });
+    final dosing = _dosing;
     final input = DoctorPrescriptionItemInput(
       medicineName: _name.text,
       medicineId: _medicineId,
       buyOutside: _medicineId != null && _buyOutside,
-      dosage: _dosage.text,
-      frequency: _frequency.text,
-      duration: _duration.text,
+      dosage: dosing.dosageText,
+      frequency: dosing.frequencyText,
+      duration: dosing.durationText,
       quantity: int.tryParse(_quantity.text.trim()),
       unit: _unit.text,
       instruction: _instruction.text,
@@ -135,11 +171,30 @@ class _DoctorPrescriptionItemScreenState
 
   Widget _gap() => const SizedBox(height: AppSpacing.sm);
 
+  static final _decimal = FilteringTextInputFormatter.allow(RegExp('[0-9.,]'));
+
+  /// Hai ô cạnh nhau; cỡ chữ lớn thì xếp dọc để chữ không vỡ.
+  Widget _pair(Widget left, Widget right) =>
+      MediaQuery.textScalerOf(context).scale(1) > 1.4
+      ? Column(children: [left, _gap(), right])
+      : Row(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Expanded(child: left),
+            const SizedBox(width: AppSpacing.sm),
+            Expanded(child: right),
+          ],
+        );
+
   @override
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
     final fromStock = _medicineId != null;
+    final dosing = _dosing;
+    final auto = dosing.autoQuantity;
+    final quantity = int.tryParse(_quantity.text.trim());
+    final preview = dosing.preview(_instruction.text);
     return Scaffold(
       appBar: AppBar(title: Text(_editing ? 'Sửa dòng thuốc' : 'Thêm thuốc')),
       body: SafeArea(
@@ -213,86 +268,174 @@ class _DoctorPrescriptionItemScreenState
                       onChanged: (value) => setState(() => _buyOutside = value),
                     ),
                   _gap(),
-                  TextFormField(
-                    key: const Key('rx-dosage'),
-                    controller: _dosage,
-                    decoration: const InputDecoration(
-                      labelText: 'Liều dùng',
-                      hintText: 'Ví dụ: 1 viên',
-                    ),
-                  ),
-                  _gap(),
-                  TextFormField(
-                    key: const Key('rx-frequency'),
-                    controller: _frequency,
-                    decoration: const InputDecoration(
-                      labelText: 'Tần suất',
-                      hintText: 'Ví dụ: 2 lần mỗi ngày',
-                    ),
-                  ),
-                  _gap(),
-                  TextFormField(
-                    key: const Key('rx-duration'),
-                    controller: _duration,
-                    decoration: const InputDecoration(
-                      labelText: 'Thời gian dùng',
-                      hintText: 'Ví dụ: 5 ngày',
-                    ),
-                  ),
-                  _gap(),
-                  Row(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Expanded(
-                        flex: 2,
-                        child: TextFormField(
-                          key: const Key('rx-quantity'),
-                          controller: _quantity,
-                          keyboardType: TextInputType.number,
-                          inputFormatters: [
-                            FilteringTextInputFormatter.digitsOnly,
-                          ],
-                          decoration: const InputDecoration(
-                            labelText: 'Số lượng',
-                          ),
-                          validator: (value) {
-                            final raw = (value ?? '').trim();
-                            if (raw.isEmpty) return null;
-                            final number = int.tryParse(raw);
-                            return number == null || number <= 0
-                                ? 'Số lượng phải lớn hơn 0'
-                                : null;
-                          },
-                        ),
+                  _pair(
+                    TextFormField(
+                      key: const Key('rx-dose'),
+                      controller: _dose,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
                       ),
-                      const SizedBox(width: AppSpacing.sm),
-                      Expanded(
-                        flex: 2,
-                        child: TextFormField(
-                          key: const Key('rx-unit'),
-                          controller: _unit,
-                          decoration: const InputDecoration(
-                            labelText: 'Đơn vị',
-                          ),
-                        ),
+                      inputFormatters: [_decimal],
+                      onChanged: (_) => _recalculate(),
+                      decoration: InputDecoration(
+                        labelText: 'Mỗi lần',
+                        hintText: _saved.doseRaw.isEmpty
+                            ? 'Ví dụ: 1'
+                            : _saved.doseRaw,
+                        errorMaxLines: 3,
                       ),
-                    ],
+                      validator: (_) => _dosing.doseError,
+                    ),
+                    TextFormField(
+                      key: const Key('rx-unit'),
+                      controller: _unit,
+                      onChanged: (_) => _recalculate(),
+                      decoration: const InputDecoration(
+                        labelText: 'Đơn vị',
+                        hintText: 'viên',
+                      ),
+                    ),
+                  ),
+                  _gap(),
+                  _pair(
+                    DropdownButtonFormField<String>(
+                      key: const Key('rx-frequency'),
+                      initialValue: _frequencyId.isEmpty ? null : _frequencyId,
+                      isExpanded: true,
+                      decoration: const InputDecoration(
+                        labelText: 'Số lần',
+                        errorMaxLines: 3,
+                      ),
+                      items: [
+                        for (final preset in dosingPresets)
+                          DropdownMenuItem(
+                            value: preset.id,
+                            child: Text(
+                              preset.label,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          ),
+                        const DropdownMenuItem(
+                          value: customFrequency,
+                          child: Text('Ghi tay'),
+                        ),
+                      ],
+                      onChanged: (value) {
+                        _frequencyId = value ?? '';
+                        _recalculate();
+                      },
+                      validator: (_) => _dosing.frequencyError,
+                    ),
+                    TextFormField(
+                      key: const Key('rx-days'),
+                      controller: _days,
+                      keyboardType: TextInputType.number,
+                      inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                      onChanged: (_) => _recalculate(),
+                      decoration: InputDecoration(
+                        labelText: 'Số ngày',
+                        hintText: _saved.daysRaw.isEmpty
+                            ? 'Ví dụ: 5'
+                            : _saved.daysRaw,
+                        errorMaxLines: 3,
+                      ),
+                      validator: (_) => _dosing.daysError,
+                    ),
+                  ),
+                  if (dosing.isCustom) ...[
+                    _gap(),
+                    TextFormField(
+                      key: const Key('rx-custom-text'),
+                      controller: _customText,
+                      onChanged: (_) => _recalculate(),
+                      decoration: const InputDecoration(
+                        labelText: 'Cách dùng ghi tay',
+                        hintText: 'Ví dụ: sáng 1 viên, tối 2 viên',
+                        errorMaxLines: 3,
+                      ),
+                      validator: (_) => _dosing.customTextError,
+                    ),
+                    _gap(),
+                    TextFormField(
+                      key: const Key('rx-custom-per-day'),
+                      controller: _customPerDay,
+                      keyboardType: const TextInputType.numberWithOptions(
+                        decimal: true,
+                      ),
+                      inputFormatters: [_decimal],
+                      onChanged: (_) => _recalculate(),
+                      decoration: const InputDecoration(
+                        labelText: 'Tổng dùng mỗi ngày',
+                        hintText: 'Ví dụ: 3',
+                      ),
+                      validator: (_) => _dosing.customPerDayError,
+                    ),
+                  ],
+                  _gap(),
+                  TextFormField(
+                    key: const Key('rx-quantity'),
+                    controller: _quantity,
+                    keyboardType: TextInputType.number,
+                    inputFormatters: [FilteringTextInputFormatter.digitsOnly],
+                    onChanged: (_) => setState(() => _quantityManual = true),
+                    decoration: InputDecoration(
+                      labelText: 'Số lượng cấp',
+                      helperMaxLines: 3,
+                      helperText: auto == null
+                          ? 'Nhập đủ liều, số lần và số ngày để tự tính.'
+                          : quantity != null && quantity < auto
+                          ? 'Ít hơn lượng cần dùng ($auto). Kiểm tra lại nếu chưa cố ý.'
+                          : 'Cần dùng: $auto ${_unit.text.trim()}'.trim(),
+                      suffixIcon:
+                          _quantityManual && auto != null && quantity != auto
+                          ? IconButton(
+                              key: const Key('rx-quantity-auto'),
+                              tooltip: 'Tính lại số lượng',
+                              onPressed: () {
+                                _quantityManual = false;
+                                _recalculate();
+                              },
+                              icon: const Icon(Icons.refresh_outlined),
+                            )
+                          : null,
+                    ),
+                    validator: (value) {
+                      final raw = (value ?? '').trim();
+                      if (raw.isEmpty) {
+                        return _usesStock
+                            ? 'Thuốc lấy từ kho cần có số lượng.'
+                            : null;
+                      }
+                      return (int.tryParse(raw) ?? 0) <= 0
+                          ? 'Số lượng phải lớn hơn 0'
+                          : null;
+                    },
                   ),
                   _gap(),
                   TextFormField(
                     key: const Key('rx-instruction'),
                     controller: _instruction,
+                    onChanged: (_) => setState(() {}),
                     minLines: 2,
                     maxLines: 4,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: const InputDecoration(
-                      labelText: 'Hướng dẫn dùng',
+                      labelText: 'Hướng dẫn thêm',
+                      hintText: 'Ví dụ: uống sau ăn',
                       alignLabelWithHint: true,
                     ),
                   ),
                 ],
               ),
             ),
+            if (preview.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.sm),
+              Text(
+                'Người khám sẽ thấy: $preview',
+                key: const Key('rx-preview'),
+                style: text.bodySmall?.copyWith(color: colors.textSoft),
+              ),
+            ],
             const SizedBox(height: AppSpacing.lg),
             AppPrimaryButton(
               key: const Key('rx-item-save'),

@@ -130,8 +130,8 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
     final retryAfter = error?.retryAfterSeconds;
     if (error?.code == 'OTP_COOLDOWN' && retryAfter != null) {
       _startResendCountdown(Duration(seconds: retryAfter));
-    } else if (refreshIfTermsOutdated(ref, error?.code)) {
-      // Điều khoản vừa đổi: quay về bước email để đồng ý bản mới rồi gửi mã.
+    } else if (refreshIfTermsRejected(ref, error?.code)) {
+      // Máy chủ đòi đồng ý lại: quay về bước email để đồng ý bản mới rồi gửi mã.
       _changeEmail();
       setState(() => _termsAccepted = false);
       showTermsRequired(context);
@@ -156,7 +156,7 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
     final error = ref
         .read(authControllerProvider)
         .errorFor(AuthErrorOrigin.requestOtp);
-    if (refreshIfTermsOutdated(ref, error?.code)) {
+    if (refreshIfTermsRejected(ref, error?.code)) {
       setState(() => _termsAccepted = false);
     }
   }
@@ -177,6 +177,8 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
   @override
   Widget build(BuildContext context) {
     final auth = ref.watch(authControllerProvider);
+    // Giữ điều khoản đã đồng ý suốt hai bước: ô đồng ý không còn ở bước nhập mã, nhưng gửi lại mã vẫn cần phiên bản này.
+    ref.watch(legalDocumentsProvider);
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final onOtpStep = _isOtpStep(auth);

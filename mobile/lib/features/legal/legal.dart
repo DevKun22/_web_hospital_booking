@@ -66,9 +66,12 @@ LegalDocument? requiredTerms(WidgetRef ref, {bool authenticated = false}) =>
 void showTermsRequired(BuildContext context) =>
     showAppToast(context, termsRequiredMessage, tone: AppStatusTone.warning);
 
-/// Điều khoản vừa được cập nhật (máy chủ trả TERMS_OUTDATED): tải lại bản mới, người dùng phải đồng ý lại.
-bool refreshIfTermsOutdated(WidgetRef ref, String? errorCode) {
-  if (errorCode != 'TERMS_OUTDATED') return false;
+/// Máy chủ đòi đồng ý điều khoản: điều khoản vừa đổi (TERMS_OUTDATED), hoặc app chưa tải được điều khoản nên gửi thiếu
+/// (TERMS_REQUIRED). Tải lại bản mới để hiện ô đồng ý.
+bool refreshIfTermsRejected(WidgetRef ref, String? errorCode) {
+  if (errorCode != 'TERMS_OUTDATED' && errorCode != 'TERMS_REQUIRED') {
+    return false;
+  }
   ref.invalidate(legalDocumentsProvider);
   return true;
 }

@@ -18,7 +18,7 @@ import type { MedicineOption, Prescription, PrescriptionItem } from "@/lib/types
 const warnColor = { color: "var(--ds-warn, #b45309)" } as const;
 
 /** Hộp xác nhận khi có dòng vượt khả năng cấp của kho: những dòng này sẽ thành "người khám tự mua" và không tính tiền. */
-export const confirmShortage = async (prescription: Prescription, confirm: ConfirmFn) => {
+const confirmShortage = async (prescription: Prescription, confirm: ConfirmFn) => {
   const shortItems = prescription.items.filter((item) => item.availability?.short);
   if (shortItems.length === 0) return { proceed: true, acknowledgeShortage: false };
   const proceed = await confirm({

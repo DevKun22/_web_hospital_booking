@@ -21,7 +21,6 @@ import {
   useConfirm,
   DsNotice,
 } from "@/components/ds";
-import { confirmShortage } from "@/components/doctor/prescription-editor";
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { apiRequest, uploadMedicalFile } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
@@ -33,7 +32,7 @@ import {
 } from "@/lib/dashboard-medical-records-query";
 import { useDashboardPrescription } from "@/lib/dashboard-prescriptions-query";
 import { formatVietnamDate, getVietnamDateInput } from "@/lib/date";
-import { confirmCompleteWithGaps } from "@/lib/exam-completion-guard";
+import { completeExam, recordGapsText } from "@/lib/exam-completion-guard";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 import { can } from "@/lib/permissions";
@@ -276,16 +275,19 @@ export default function MedicalRecordsPage() {
     }
   };
 
-  const simpleRecordAction = async (record: MedicalRecord, path: string, message: string) => {
-    // Cảnh báo mềm: hồ sơ chưa có chẩn đoán hoặc hướng điều trị thì hỏi lại trước khi gửi cho người khám.
-    if (path === "/publish" && !record.diagnosis?.trim() && !record.treatment?.trim()) {
-      const proceed = await confirm({
-        title: "Công bố hồ sơ chưa có kết luận?",
-        message: "Hồ sơ này chưa có chẩn đoán hoặc hướng điều trị (đã lưu). Người khám sẽ nhận thông báo \"Kết quả khám đã sẵn sàng\" với nội dung trống.",
-        confirmLabel: "Vẫn công bố",
-      });
-      if (!proceed) return;
-    }
+  const simpleRecordAction = async (record: MedicalRecord, path: "/publish" | "/archive", message: string) => {
+    // Người khám thấy ngay kết quả (công bố) hoặc không còn thấy (lưu trữ), nên luôn hỏi lại; app cũng hỏi như vậy.
+    const missing = record.gaps.length ? `Còn thiếu: ${recordGapsText(record.gaps)}. ` : "";
+    const question =
+      path === "/publish"
+        ? { title: "Công bố hồ sơ?", message: `${missing}Người khám sẽ nhận được thông báo và xem được hồ sơ ngay.`, confirmLabel: "Công bố" }
+        : {
+            title: "Lưu trữ hồ sơ này?",
+            message: record.status === "PUBLISHED" ? "Người khám sẽ không còn thấy kết quả này cho đến khi công bố lại." : "Hồ sơ chuyển sang mục Đã lưu trữ.",
+            confirmLabel: "Lưu trữ",
+            tone: "danger" as const,
+          };
+    if (!(await confirm(question))) return;
     setBusy(true);
     setError("");
     setNotice("");
@@ -323,8 +325,7 @@ export default function MedicalRecordsPage() {
     }
   };
 
-  // "Kết thúc khám": lưu hồ sơ nếu có thay đổi, phát hành đơn nháp có thuốc, rồi hoàn thành lịch (hóa đơn tự tạo ở máy chủ).
-  // Mỗi bước dùng lại API sẵn có; dừng ở bước nào lỗi thì các bước trước vẫn giữ nguyên và bấm lại để làm tiếp.
+  // "Kết thúc khám": lưu hồ sơ nếu có thay đổi rồi hoàn tất; máy chủ phát hành đơn nháp và lập hóa đơn.
   const finishExam = async () => {
     if (!selected) return;
     if (rxPending) {
@@ -341,15 +342,7 @@ export default function MedicalRecordsPage() {
         setSelected(record);
         setRecordForm(toRecordForm(record));
       }
-      if (prescription && prescription.status === "DRAFT" && prescription.items.length > 0) {
-        const { proceed, acknowledgeShortage } = await confirmShortage(prescription, confirm);
-        if (!proceed) return;
-        await apiRequest(`/dashboard/prescriptions/${prescription.id}/issue`, { method: "PATCH", body: acknowledgeShortage ? { acknowledgeShortage: true } : undefined });
-      }
-      // Đơn nháp vừa được phát hành ở trên, chỉ còn xét phần kết luận.
-      const gaps = record.gaps.filter((gap) => gap === "CONCLUSION");
-      if (!(await confirmCompleteWithGaps(record.appointment.bookingCode, gaps, confirm))) return;
-      await apiRequest(`/dashboard/appointments/${record.appointment.id}/complete`, { method: "PATCH" });
+      if (!(await completeExam(record.appointment, confirm, record.gaps))) return;
       setNotice("Đã kết thúc khám. Hóa đơn được tạo tự động, người khám sẽ thấy kết quả sau khi thanh toán.");
       await Promise.all([refreshSelectedRecord(record.id), invalidateMedicalRecords()]);
     } catch (err) {

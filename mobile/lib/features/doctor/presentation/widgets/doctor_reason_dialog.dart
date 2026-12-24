@@ -64,6 +64,7 @@ class _ReasonDialogState extends State<_ReasonDialog> {
       decoration: InputDecoration(
         labelText: widget.label,
         helperText: widget.helper,
+        helperMaxLines: 4,
       ),
     ),
     actions: [
