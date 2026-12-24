@@ -3,13 +3,15 @@ import { expect, test, type Page } from "@playwright/test";
 test.describe.configure({ timeout: 90_000 });
 
 async function mockConfiguration(page: Page, edit: boolean) {
-  const policy = { bookingOpenDays: 14, otpValidityMinutes: 5, patientWebIdleMinutes: 30 };
+  const policy = { bookingOpenDays: 14, otpValidityMinutes: 5, otpResendSeconds: 60, patientWebIdleMinutes: 30 };
   const limits = {
     bookingOpenDays: { min: 7, max: 60, group: "booking", label: "Số ngày mở đặt lịch", unit: "ngày", hint: "Tính cả hôm nay." },
     otpValidityMinutes: { min: 2, max: 10, group: "otp", label: "Hiệu lực mã OTP", unit: "phút", hint: "Áp dụng với mã cấp mới." },
+    otpResendSeconds: { min: 30, max: 180, group: "otp", label: "Chờ giữa hai lần gửi mã", unit: "giây", hint: "Khoảng chờ tối thiểu." },
     patientWebIdleMinutes: { min: 5, max: 120, group: "sessions", label: "Web tự đăng xuất", unit: "phút", hint: "Tính thời gian không hoạt động." },
   };
   const defaults = { ...policy };
+  const relations = [{ lower: "otpResendSeconds", lowerFactor: 1, upper: "otpValidityMinutes", upperFactor: 60, message: "Thời gian chờ gửi lại mã không được dài hơn hiệu lực mã OTP." }];
   const writes: unknown[] = [];
 
   await page.route(/\/api\/v1\/(?:auth\/dashboard\/me|dashboard\/policy)$/, async (route) => {
@@ -25,7 +27,7 @@ async function mockConfiguration(page: Page, edit: boolean) {
       writes.push(patch);
       Object.assign(policy, patch);
     }
-    return reply({ policy, limits, defaults });
+    return reply({ policy, limits, defaults, relations });
   });
 
   await page.goto("/dashboard/system-configuration");
@@ -46,6 +48,36 @@ test("quản trị xem mô tả, sửa nhiều nhóm và chỉ lưu các số h�
   await expect.poll(() => writes).toEqual([{ bookingOpenDays: 30, otpValidityMinutes: 7 }]);
   await expect(otp).toHaveValue("7");
   await expect(page.getByRole("button", { name: "Lưu thay đổi" })).toBeDisabled();
+});
+
+test("hai số mâu thuẫn nhau thì báo rõ và chưa cho lưu, sửa lại thì lưu được", async ({ page }) => {
+  const writes = await mockConfiguration(page, true);
+  await page.getByRole("tab", { name: "Xác thực OTP" }).click();
+  await page.getByRole("spinbutton", { name: "Hiệu lực mã OTP" }).fill("2");
+  const resend = page.getByRole("spinbutton", { name: "Chờ giữa hai lần gửi mã" });
+  await resend.fill("180");
+  const warning = page.getByText("Thời gian chờ gửi lại mã không được dài hơn hiệu lực mã OTP.");
+  await expect(warning).toBeVisible();
+  await expect(page.getByRole("button", { name: "Lưu thay đổi (2)" })).toBeDisabled();
+  await resend.fill("90");
+  await expect(warning).toHaveCount(0);
+  await page.getByRole("button", { name: "Lưu thay đổi (2)" }).click();
+  await expect.poll(() => writes).toEqual([{ otpValidityMinutes: 2, otpResendSeconds: 90 }]);
+});
+
+test("nhật ký hiện giá trị cũ và mới của tham số", async ({ page }) => {
+  await page.route(/\/api\/v1\/(?:auth\/dashboard\/me|dashboard\/audit-logs(?:\?.*)?)$/, (route) => route.fulfill({
+    json: { success: true, data: route.request().url().endsWith("/me")
+      ? { id: "operator", fullName: "Quản trị thử nghiệm", role: "ADMIN", permissions: ["audit.view"] }
+      : { items: [{ id: "a1", actorName: "Quản trị thử nghiệm", actorRole: "ADMIN", action: "SYSTEM_CONFIGURATION_UPDATED", targetType: "APP_SETTING", targetId: "chatbot_runtime", ipAddress: null, createdAt: "2026-12-25T00:00:00.000Z",
+          meta: { changes: [{ key: "isActive", label: "Bật trợ lý Kun", unit: "", from: true, to: false }, { key: "bookingOpenDays", label: "Số ngày mở đặt lịch", unit: "ngày", from: 14, to: 30 }] } }],
+        pagination: { page: 1, limit: 20, total: 1, totalPages: 1 } } },
+    headers: { "Access-Control-Allow-Origin": "http://localhost:3200", "Access-Control-Allow-Credentials": "true" },
+  }));
+  await page.goto("/dashboard/audit-logs");
+  await page.getByRole("cell", { name: "Cập nhật tham số hệ thống" }).click();
+  await expect(page.getByText("Bật → Tắt")).toBeVisible();
+  await expect(page.getByText("14 ngày → 30 ngày")).toBeVisible();
 });
 
 test("tài khoản có quyền xem đọc được mô tả nhưng không thể lưu cấu hình", async ({ page }) => {

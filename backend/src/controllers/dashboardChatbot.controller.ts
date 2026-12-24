@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import DashboardChatbotService from "../services/dashboardChatbot.service.js";
 import ChatbotSettingsService from "../services/chatbot/chatbot.settings.js";
 import KnowledgeService from "../services/chatbot/rag/knowledge.service.js";
+import { auditContext } from "../utils/configurationAudit.js";
 import { getRequiredPathParam, parseBooleanQuery, parseDateQuery, parseNumberQuery, parseStringQuery } from "../shared/http/requestParsers.js";
 
 
@@ -48,9 +49,7 @@ export const updateDashboardChatbotSettingsHandler = async (
   req: Request,
   res: Response,
 ) => {
-  const settings = await ChatbotSettingsService.updateRuntimeSettings(
-    req.body,
-  );
+  const settings = await ChatbotSettingsService.updateRuntimeSettings(req.body, auditContext(req));
 
   return res.json({
     success: true,

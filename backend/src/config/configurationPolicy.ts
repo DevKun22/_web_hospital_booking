@@ -3,7 +3,7 @@ import { getRuntimeConfig } from "./runtimeConfig.js";
 
 export const POLICY_LIMITS = {
   bookingHoldMinutes: { min: 1, max: 60, group: "booking", label: "Giữ chỗ chờ OTP", unit: "phút", hint: "Thời gian giữ khung giờ sau khi tạo lịch cần xác thực. Gửi lại mã không gia hạn giữ chỗ." },
-  reminderLeadMinutes: { min: 15, max: 1440, group: "booking", label: "Nhắc lịch trước giờ khám", unit: "phút", hint: "Thời điểm gửi nhắc lịch." },
+  reminderLeadMinutes: { min: 15, max: 1440, group: "booking", label: "Nhắc lịch trước giờ khám", unit: "phút", hint: "Áp dụng cho lịch đặt hoặc đổi giờ sau khi lưu. Lịch đã đặt trước đó giữ giờ nhắc cũ." },
   patientCancelCutoffHours: { min: 0, max: 72, group: "booking", label: "Hạn tự hủy hoặc đổi lịch", unit: "giờ trước giờ khám", hint: "Đặt 0 để áp dụng đến giờ bắt đầu khám." },
   noShowGraceMinutes: { min: 0, max: 240, group: "booking", label: "Tự ghi nhận không đến khám sau giờ hẹn", unit: "phút", hint: "Đặt 0 để tắt tự động. Lễ tân vẫn có thể xử lý thủ công." },
   maxActiveAppointments: { min: 1, max: 20, group: "booking", label: "Trần số lịch mỗi tài khoản", unit: "lịch", hint: "Tính cả lượt giữ chỗ chờ OTP còn hiệu lực." },
@@ -63,6 +63,20 @@ export const POLICY_LIMITS = {
 
 export type PolicyKey = keyof typeof POLICY_LIMITS;
 export type Policy = Record<PolicyKey, number>;
+
+/** Các cặp tham số phụ thuộc nhau: `lower` quy đổi theo `lowerFactor` không được vượt `upper` quy đổi theo `upperFactor`. Trang quản trị nhận nguyên bảng này để báo trước khi lưu. */
+export const POLICY_RELATIONS: { lower: PolicyKey; lowerFactor: number; upper: PolicyKey; upperFactor: number; message: string }[] = [
+  { lower: "otpResendSeconds", lowerFactor: 1, upper: "otpValidityMinutes", upperFactor: 60, message: "Thời gian chờ gửi lại mã không được dài hơn hiệu lực mã OTP." },
+  { lower: "otpResendSeconds", lowerFactor: 1, upper: "bookingHoldMinutes", upperFactor: 60, message: "Thời gian chờ gửi lại mã không được dài hơn thời gian giữ chỗ chờ OTP." },
+  { lower: "maxActiveAppointments", lowerFactor: 1, upper: "maxActiveWithDependents", upperFactor: 1, message: "Trần số lịch khi có hồ sơ người thân không được thấp hơn trần số lịch mỗi tài khoản." },
+  { lower: "patientWebIdleMinutes", lowerFactor: 1, upper: "patientWebSessionHours", upperFactor: 60, message: "Thời gian tự đăng xuất khi không hoạt động không được dài hơn hạn tối đa của phiên web." },
+  { lower: "chatSessionRequestsPerMinute", lowerFactor: 1, upper: "chatSessionRequestsPerDay", upperFactor: 1, message: "Lượt nhắn Kun mỗi phút không được nhiều hơn lượt nhắn trong 24 giờ." },
+];
+
+/** Chỉ xét cặp có tham số vừa đổi, để một cặp lệch sẵn không chặn việc sửa tham số khác. */
+export const findPolicyConflict = (policy: Policy, changed: string[]) =>
+  POLICY_RELATIONS.find(({ lower, lowerFactor, upper, upperFactor }) =>
+    (changed.includes(lower) || changed.includes(upper)) && policy[lower] * lowerFactor > policy[upper] * upperFactor);
 
 const tokenSeconds = (value: string) => {
   const units = { ms: 0.001, s: 1, m: 60, h: 3600, d: 86_400, w: 604_800, y: 31_557_600 };

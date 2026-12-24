@@ -153,6 +153,10 @@ test("đoạn chính sách và liên hệ phản ánh cấu hình; thiếu thôn
   const policy = policyDoc({ bookingHoldMinutes: 10, reminderLeadMinutes: 180, patientCancelCutoffHours: 2 });
   assert.match(policy.content, /giữ 10 phút/);
   assert.match(policy.content, /2 giờ trước giờ khám/);
+  const reminder = (reminderLeadMinutes: number) => policyDoc({ bookingHoldMinutes: 10, reminderLeadMinutes, patientCancelCutoffHours: 2 }).content;
+  assert.match(reminder(180), /khoảng 3 giờ\./);
+  assert.match(reminder(15), /khoảng 15 phút\./);
+  assert.match(reminder(90), /khoảng 1 giờ 30 phút\./);
   assert.equal(siteDoc({ hospitalName: "DevKunCare" }), null);
   const site = siteDoc({ hospitalName: "DevKunCare", hotline: "1900 0000", address: "1 Đường A" });
   assert.match(site?.content ?? "", /1900 0000/);
