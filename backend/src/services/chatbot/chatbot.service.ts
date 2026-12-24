@@ -15,6 +15,7 @@ import AccountFlow from "./account/account.flow.js";
 import { isAccountTopic, type AccountTopic } from "./account/account.topics.js";
 import AppointmentFlow from "./flows/appointment.flow.js";
 import CountFlow, { countedSubject, soundsLikeCounting } from "./flows/count.flow.js";
+import DoctorFilterFlow from "./flows/doctor-filter.flow.js";
 import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
 import { applyFocus, withFocusName } from "./flows/follow-up.js";
@@ -206,6 +207,16 @@ class ChatbotService {
     // 5. Ngữ cảnh hội thoại.
     const today = getVietnamNowParts().date;
     const parsed = input.action ? {} : parseVietnameseDateTime(input.message, today);
+    const asksTime = Boolean(parsed.date || parsed.preferredTime || parsed.timePeriod);
+    // Lọc bác sĩ theo kinh nghiệm, giá khám, số sao: đọc từ hồ sơ bác sĩ. Có ngày giờ thì để luồng giờ trống trả lời.
+    const criteria = input.action || asksTime || heard.available ? null : DoctorFilterFlow.read(heard, input.message);
+    const filtered = criteria && (await DoctorFilterFlow.answer(criteria, baseDraft));
+    if (filtered) {
+      trace.operation = "SEARCH_DOCTOR";
+      trace.operationSource = "RULE";
+      trace.handler = "BOOKING";
+      return finish({ output: this.withResume(filtered, baseDraft), source: "SYSTEM" });
+    }
     const bookingCode = input.action ? null : input.message.match(BOOKING_CODE)?.[0] ?? null;
     trace.deterministic = { date: Boolean(parsed.date), time: Boolean(parsed.preferredTime), period: Boolean(parsed.timePeriod), bookingCode: Boolean(bookingCode) };
     const question = withFocusName(
@@ -295,7 +306,7 @@ class ChatbotService {
     }
     if (isSymptomOnly(nlu, heard.general)) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", secondaryOperation: null };
     if (operationSource === "NLU") {
-      nlu.operation = settleDoctorOrSlot(nlu.operation, heard, { time: Boolean(parsed.date || parsed.preferredTime || parsed.timePeriod), doctorName: Boolean(nlu.entities.doctorName) });
+      nlu.operation = settleDoctorOrSlot(nlu.operation, heard, { time: asksTime, doctorName: Boolean(nlu.entities.doctorName) });
     }
     operation = nlu.operation;
     // Mở màn: ưu tiên mục đọc được chắc chắn, rồi tới mục AI chọn trong danh sách; không có mục nào thì coi như không tìm thấy.
@@ -307,6 +318,10 @@ class ChatbotService {
 
     const spec = intentSpecOf(operation);
     trace.handler = spec.handler;
+
+    if (criteria && !nlu.entities.doctorName && (operation === "SEARCH_DOCTOR" || operation === "SEARCH_SLOT" || operation === "ASK_INFORMATION")) {
+      return finish({ output: this.withResume(await DoctorFilterFlow.fallback(criteria, nlu.entities.departmentName, baseDraft), baseDraft), source: "SYSTEM" });
+    }
 
     // 8a. Câu cố định.
     if (operation === "RESET_FLOW") return finish({ output: resetOutput(), source: "SYSTEM", pendingAction: null });
