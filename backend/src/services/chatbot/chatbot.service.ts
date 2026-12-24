@@ -25,7 +25,7 @@ import {
   capabilitiesOutput,
   emergencyOutput,
   fallbackOutput,
-  greetingOutput, keepAppointmentOutput,
+  greetingOutput, medicineRefusalOutput, keepAppointmentOutput,
   resetOutput,
   resumeBookingAction,
   screenNotFoundOutput,
@@ -40,6 +40,7 @@ import { decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./
 import { parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import ChatbotEntityResolver from "./retrieval/entity.resolver.js";
 import { hasEmergencySignal } from "./rules/emergency-detector.js";
+import { asksForMedicine } from "./rules/medicine-request.js";
 import { maskPersonalData } from "./rules/pii-masker.js";
 import { sanitizeReplyText } from "./rules/reply-sanitizer.js";
 import { foldVietnamese, normalizeMessage } from "./rules/text-normalizer.js";
@@ -166,6 +167,13 @@ class ChatbotService {
       const site = await SiteSettingsService.get().catch(() => null);
       const hotline = (site?.value as { emergencyHotline?: string | null } | null)?.emergencyHotline ?? null;
       return finish({ output: emergencyOutput(baseDraft, hotline), source: "EMERGENCY" });
+    }
+
+    // Rào thuốc: nhờ kê đơn, chọn thuốc, hỏi liều thì từ chối ngay, không để tùy AI.
+    if (!input.action && asksForMedicine(input.message)) {
+      trace.handler = "SAFETY";
+      trace.operationSource = "SAFETY";
+      return finish({ output: this.withResume(medicineRefusalOutput(baseDraft), baseDraft), source: "SYSTEM" });
     }
 
     // 3–4. Nút bấm và quy tắc: không tốn AI.

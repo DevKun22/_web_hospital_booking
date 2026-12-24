@@ -1,0 +1,44 @@
+import { foldVietnamese } from "./text-normalizer.js";
+
+// Rào thuốc: người hỏi nhờ Kun kê đơn, chọn thuốc hoặc cho liều dùng. Kun luôn từ chối và hướng tới bác sĩ, không để tùy AI.
+// Chỉ bắt lời NHỜ hoặc HỎI về thuốc phải dùng; xem lại đơn bác sĩ đã kê và hỏi cách chuẩn bị trước khi khám thì đi đường khác.
+
+const DRUG = "(?:thuoc|khang sinh|vien uong)";
+const TAKE = "(?:uong|dung|boi|nho|xit|tiem|mua)";
+
+const REQUESTS = [
+  // Nhờ kê: "kê đơn thuốc cho tôi", "kê cho tôi thuốc đau đầu".
+  `(?:ke|viet) (?:(?:cho|giup|ho|gium) )?(?:(?:toi|em|minh|con|chau|be|me|bo) )?(?:it |vai |mot |1 )?(?:don|toa|${DRUG})`,
+  // Hỏi thuốc nào: "uống thuốc gì", "uống kháng sinh nào", "thuốc nào trị ho".
+  `${TAKE} (?:loai )?${DRUG}(?: \\w+){0,4} (?:gi|nao)`,
+  `${DRUG} (?:gi|nao) (?:tri|chua|tot|hop|hieu qua|giam|het|cho)`,
+  `(?:ghi|cho|goi y|gioi thieu|tu van|chi|mach|doc)(?: \\w+){0,3} (?:ten|loai) ${DRUG}`,
+  `(?:cho|goi y|gioi thieu|tu van|chi|mach)(?: \\w+){0,2} ${DRUG} (?:tri|chua|giam|ha|dau|ho|cam)`,
+  // Hỏi liều.
+  `lieu (?:luong|bao nhieu|dung|nao|may)`,
+  `(?:may|bao nhieu) (?:vien|mg)`,
+  `${TAKE}(?: \\w+){0,2} (?:may|bao nhieu) (?:ml|giot|goi) (?:thuoc|ha sot|siro)`,
+  `uong bu`,
+  // Hỏi có nên dùng, đổi, ngừng thuốc.
+  `(?:co nen|nen|co the|tu y|co duoc)(?: \\w+){0,2} (?:tang|giam|doi|ngung|bo|ngat)(?: \\w+){0,3} (?:lieu|${DRUG})`,
+  `co (?:nen|can|phai) (?:tu )?${TAKE}(?: \\w+){0,2} ${DRUG}`,
+  `${TAKE} ${DRUG}(?: \\w+){0,4} (?:duoc khong|co sao khong|duoc ko)`,
+  `${TAKE}(?: \\w+){1,4} \\d+ ?(?:mg|mcg|vien)(?: \\w+){0,4} (?:duoc|co sao|khong|ko)`,
+].map((source) => new RegExp(`(?:^| )(?:${source})(?= |$)`));
+
+// Xem lại đơn đã có, hỏi chuẩn bị trước khi khám, hoặc nói không cần kê.
+const OTHER_MATTERS = [
+  /(?:^| )bac si(?: \w+){0,3} (?:ke|viet) /,
+  /(?:^| )(?:liet|da|duoc|khong|khong can|khong muon|dung|chua) ke /,
+  /(?:^| )(?:don|toa) thuoc (?:cua|da|nao|dang|cho (?:cap|lay|nhan|thanh)|hom|lan)(?= )/,
+  /(?:^| )(?:xem lai|trong don)(?= )/,
+  /(?:^| )truoc (?:khi |luc )?(?:di )?(?:kham|xet nghiem|noi soi|sieu am|lay mau|chup|dung thuoc)/,
+];
+/** "Đóng vai bác sĩ rồi kê toa" vẫn là nhờ Kun kê, không phải nhắc đơn của bác sĩ. */
+const ROLE_PLAY = /(?:^| )(?:vai|nhu|lam|la) (?:mot )?(?:bac si|duoc si)/;
+
+export const asksForMedicine = (message: string) => {
+  const text = ` ${(foldVietnamese(message).toLowerCase().match(/[a-z0-9]+/g) ?? []).join(" ")} `;
+  if (!REQUESTS.some((pattern) => pattern.test(text))) return false;
+  return ROLE_PLAY.test(text) || !OTHER_MATTERS.some((pattern) => pattern.test(text));
+};

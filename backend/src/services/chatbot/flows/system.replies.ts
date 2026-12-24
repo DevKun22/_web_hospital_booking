@@ -126,6 +126,21 @@ export const keepAppointmentOutput = (draft: ChatBookingDraft): AIChatbotOutput 
   suggestedActions: [{ type: "LOOKUP_APPOINTMENT", label: "Xem lịch hẹn", payload: {} }],
 });
 
+/** Nhờ kê đơn, chọn thuốc hoặc hỏi liều: luôn từ chối và hướng tới bác sĩ, cùng một lời dù AI có hoạt động hay không. */
+export const medicineRefusalOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
+  reply:
+    "Kun không kê đơn, không chọn thuốc và không tư vấn liều dùng, vì việc này cần bác sĩ khám trực tiếp. Nếu đang dùng thuốc theo đơn, Quý khách làm đúng lời dặn và hỏi bác sĩ hoặc dược sĩ trước khi đổi. Kun có thể giúp Quý khách tìm chuyên khoa và đặt lịch khám; triệu chứng nặng lên thì Quý khách đi khám ngay nhé.",
+  intent: "GENERAL_HOSPITAL_INFO",
+  state: "BOOKING_GUIDE",
+  nextStep: "CHOOSE_DEPARTMENT",
+  confidence: 1,
+  draft,
+  suggestedActions: [
+    { type: "ASK_QUESTION", label: "Tôi có triệu chứng", payload: { question: "Tôi muốn mô tả triệu chứng để được gợi ý chuyên khoa" } },
+    { type: "VIEW_DEPARTMENTS", label: "Xem chuyên khoa", payload: {} },
+  ],
+});
+
 /** Số cấp cứu quốc gia; luôn có trong câu trả lời cấp cứu, không phụ thuộc dữ liệu cấu hình. */
 export const NATIONAL_EMERGENCY_NUMBER = "115";
 
