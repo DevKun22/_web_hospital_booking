@@ -78,15 +78,24 @@ export function useDeclineSupplement(invoiceId: string) {
 }
 
 export const usePatientInvoice = (id: string) =>
-  useQuery({ queryKey: portalKeys.invoice(id), queryFn: () => portalApi.invoice(id), enabled: Boolean(id), staleTime: 20_000 });
+  useQuery({
+    queryKey: portalKeys.invoice(id),
+    queryFn: () => portalApi.invoice(id),
+    enabled: Boolean(id),
+    staleTime: 20_000,
+    // Còn giao dịch chờ kết quả thì tự hỏi lại; máy chủ ngừng báo khi giao dịch xong hoặc hết hạn.
+    refetchInterval: ({ state }) => (state.data?.onlinePayment && !state.data.onlinePayment.underReview ? 5_000 : false),
+  });
 
 // Có liên kết cổng thanh toán thì chuyển sang đó; nếu không thì làm mới hóa đơn và tổng quan.
 export function usePayInvoice(onSettled?: () => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ invoiceId, provider }: { invoiceId: string; provider: string }) => portalApi.payInvoice(invoiceId, provider),
-    onSuccess: async (payment) => {
+    onSuccess: async (payment, { invoiceId }) => {
       if (payment.paymentUrl) {
+        // Bấm lùi từ cổng về thì trang phải biết đang có giao dịch dở.
+        void client.invalidateQueries({ queryKey: portalKeys.invoice(invoiceId) });
         window.location.assign(payment.paymentUrl);
         return;
       }

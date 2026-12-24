@@ -12,7 +12,6 @@ import 'package:hospital_booking_mobile/features/invoices/application/invoices_c
 import 'package:hospital_booking_mobile/features/invoices/domain/patient_invoice.dart';
 import 'package:hospital_booking_mobile/features/invoices/presentation/widgets/invoice_detail_sections.dart';
 import 'package:hospital_booking_mobile/features/invoices/presentation/widgets/invoice_detail_states.dart';
-import 'package:hospital_booking_mobile/features/invoices/application/invoice_payment_controller.dart';
 import 'package:hospital_booking_mobile/features/invoices/presentation/widgets/invoice_pay_bar.dart';
 
 class InvoiceDetailScreen extends ConsumerWidget {
@@ -24,11 +23,6 @@ class InvoiceDetailScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(invoiceDetailProvider(invoiceId));
     final invoice = detail.value;
-    // Giữ thanh đáy cả sau khi trả xong để người dùng còn thấy kết quả giao dịch.
-    final showPayBar =
-        invoice != null &&
-        (invoice.status == PatientInvoiceStatus.unpaid ||
-            ref.watch(invoicePaymentProvider(invoiceId)).transaction != null);
     return Scaffold(
       appBar: AppBar(
         title: const Text('Chi tiết hóa đơn'),
@@ -51,7 +45,10 @@ class InvoiceDetailScreen extends ConsumerWidget {
           data: (invoice) => _DetailContent(invoice: invoice),
         ),
       ),
-      bottomNavigationBar: showPayBar ? InvoicePayBar(invoice: invoice) : null,
+      // Trả xong thì đầu trang đã báo số tiền và mã, không cần thanh đáy nữa.
+      bottomNavigationBar: invoice?.status == PatientInvoiceStatus.unpaid
+          ? InvoicePayBar(invoice: invoice!)
+          : null,
     );
   }
 }
@@ -126,25 +123,20 @@ class _DetailContent extends StatelessWidget {
       AppSpacing.xxl,
     ),
     children: [
-      InvoiceHeader(invoice: invoice),
-      const SizedBox(height: AppSpacing.md),
       if (invoice.refundPending > 0) ...[
         InvoiceRefundNotice(invoice: invoice),
         const SizedBox(height: AppSpacing.md),
       ],
       for (final supplement in invoice.supplements)
         if (supplement.isUnpaid) _supplement(context, supplement),
-      InvoicePaymentSummary(invoice: invoice),
+      InvoiceHeader(invoice: invoice),
+      const SizedBox(height: AppSpacing.md),
+      InvoiceCostSection(invoice: invoice),
       const SizedBox(height: AppSpacing.md),
       for (final supplement in invoice.supplements)
         if (!supplement.isUnpaid) _supplement(context, supplement),
       if (invoice.hasInsuranceBenefit) ...[
         InvoiceInsuranceSection(invoice: invoice),
-        const SizedBox(height: AppSpacing.md),
-      ],
-      // Đã trả thì nhãn trạng thái và phần tổng hợp đã nói đủ.
-      if (invoice.status != PatientInvoiceStatus.paid) ...[
-        InvoiceStatusGuidance(invoice: invoice),
         const SizedBox(height: AppSpacing.md),
       ],
       RelatedLinksSection(

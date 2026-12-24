@@ -13,8 +13,10 @@ export const vnpayReturnHandler = async (req: Request, res: Response) => {
   resultUrl.searchParams.set("provider", "VNPAY");
   try {
     const query = req.query as Record<string, unknown>;
-    const { callback } = await PaymentService.handleVnpayCallback(query);
+    const { callback, invoiceId, startedInApp } = await PaymentService.handleVnpayCallback(query);
     resultUrl.searchParams.set("orderId", callback.txnRef);
+    resultUrl.searchParams.set("invoice", invoiceId);
+    if (startedInApp) resultUrl.searchParams.set("app", "1");
     resultUrl.searchParams.set("status", { PAID: "success", FAILED: "failed", HELD: "review" }[callback.outcome]);
   } catch (error) {
     logger.warn("[VNPAY_RETURN]", error instanceof Error ? error.message : error);

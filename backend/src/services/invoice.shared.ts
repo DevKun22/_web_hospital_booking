@@ -1,5 +1,6 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import type { PaymentMethod } from "../../generated/prisma/enums.js";
+import { prisma } from "../config/prisma.js";
 
 // Phần dùng chung của hóa đơn: nhập thu tiền, các khối `select` và kiểu người thao tác, để InvoiceService (hóa đơn chính)
 // và InvoiceMedicineService (tiền thuốc, hóa đơn bổ sung, hoàn tiền thuốc) cùng dùng mà không import vòng.
@@ -28,6 +29,22 @@ export const isHeldOnlinePayment = (
   payment.status !== "SUCCESS" &&
   payment.expiredAt.getTime() > now.getTime() - HELD_PAYMENT_WINDOW_MS &&
   (payment.rawResponse as { held?: unknown } | null)?.held === true;
+
+/**
+ * Giao dịch online còn dở của một hóa đơn: đang chờ kết quả trong hạn, hoặc đang bị giữ để kiểm tra (ưu tiên, vì lúc đó
+ * không được mời trả lại). Web và app cùng đọc kết quả này nên đổi máy hay tải lại trang vẫn thấy như nhau.
+ */
+export const findOngoingOnlinePayment = async (invoiceId: string, now = new Date()) => {
+  const rows = await prisma.paymentTransaction.findMany({
+    where: { invoiceId, OR: [{ status: "PENDING", expiredAt: { gt: now } }, heldOnlinePaymentWhere(now)] },
+    orderBy: { createdAt: "desc" },
+    select: { id: true, provider: true, status: true, amount: true, transactionCode: true, expiredAt: true, rawResponse: true },
+  });
+  const [latest] = rows
+    .map(({ rawResponse, ...payment }) => ({ ...payment, underReview: isHeldOnlinePayment({ ...payment, rawResponse }, now) }))
+    .sort((a, b) => Number(b.underReview) - Number(a.underReview));
+  return latest ?? null;
+};
 
 export const blockingOnlinePaymentWhere = (now = new Date()): Prisma.PaymentTransactionWhereInput => ({
   OR: [

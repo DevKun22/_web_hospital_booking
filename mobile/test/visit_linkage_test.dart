@@ -14,6 +14,7 @@ import 'package:hospital_booking_mobile/features/auth/domain/patient_user.dart';
 import 'package:hospital_booking_mobile/features/invoices/application/invoices_controller.dart';
 import 'package:hospital_booking_mobile/features/invoices/domain/patient_invoice.dart';
 import 'package:hospital_booking_mobile/features/invoices/presentation/invoice_detail_screen.dart';
+import 'package:hospital_booking_mobile/features/invoices/presentation/widgets/invoice_pay_bar.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/application/prescriptions_controller.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/data/prescriptions_repository.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/domain/patient_prescription.dart';
@@ -304,8 +305,23 @@ void main() {
     expect(find.text('Quyền lợi BHYT'), findsNothing);
     expect(
       tester.getTopLeft(find.textContaining('Nhận lại 99.000')).dy,
-      lessThan(tester.getTopLeft(find.text('Tổng hợp thanh toán')).dy),
+      lessThan(tester.getTopLeft(find.text('Chi phí · 1 mục')).dy),
     );
+  });
+
+  testWidgets('hóa đơn: số tiền ở đầu, đã trả thì không còn nút thanh toán', (
+    tester,
+  ) async {
+    await _pump(tester, const InvoiceDetailScreen(invoiceId: 'i1'));
+    expect(
+      tester.widget<Text>(find.byKey(const Key('invoice-amount'))).data,
+      contains('651.000'),
+    );
+    expect(
+      tester.getTopLeft(find.byKey(const Key('invoice-amount'))).dy,
+      lessThan(tester.getTopLeft(find.byKey(const Key('invoice-costs'))).dy),
+    );
+    expect(find.byType(InvoicePayBar), findsNothing);
   });
 
   for (final (name, screen) in [

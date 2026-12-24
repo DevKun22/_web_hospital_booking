@@ -11,6 +11,7 @@ import PolicyService from "./policy.service.js";
 import PatientReschedule from "./appointment/patientReschedule.js";
 import { activeUntilOf } from "../utils/appointmentValidity.js";
 import { cancelDeadlineOf } from "../utils/cancelDeadline.js";
+import { findOngoingOnlinePayment } from "./invoice.shared.js";
 import InvoiceMedicineService from "./invoiceMedicine.service.js";
 import { describePrescriptions, PATIENT_VISIBLE_PRESCRIPTION, visitSummaryOf } from "./patientVisit.service.js";
 
@@ -516,7 +517,11 @@ class PatientPortalService {
     if (!item) throw new AppError("Không tìm thấy hóa đơn", 404);
     const [invoice] = await withRefunds([withSupplementDue(item)]);
     const owner = await prisma.invoice.findUniqueOrThrow({ where: { id: item.id }, select: { appointmentId: true } });
-    return { ...invoice, related: await visitSummaryOf(patientId, owner.appointmentId) };
+    const [related, onlinePayment] = await Promise.all([
+      visitSummaryOf(patientId, owner.appointmentId),
+      item.status === "UNPAID" ? findOngoingOnlinePayment(item.id) : null,
+    ]);
+    return { ...invoice, onlinePayment, related };
   }
 
   async getMedicalFileSource(patientId: string, recordId: string, labResultId?: string) {

@@ -355,6 +355,8 @@ test("VNPay return URL records the result and redirects to the web result page",
   assert.equal(location.origin + location.pathname, "https://web.example.test/thanh-toan/ket-qua");
   assert.equal(location.searchParams.get("status"), "success");
   assert.equal(location.searchParams.get("orderId"), payment.transactionCode);
+  assert.equal(location.searchParams.get("invoice"), invoice.id);
+  assert.equal(location.searchParams.get("app"), null);
   assert.equal(
     (await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status,
     "PAID",
@@ -400,6 +402,35 @@ test("a cancelled VNPay payment frees the invoice, but a genuine later success s
     (await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status,
     "PAID",
   );
+});
+
+test("the invoice itself tells web and app about an unfinished online payment", async () => {
+  const { invoice, authorization } = await createPayableInvoice({ bookingCode: "VNPAY-ONGOING" });
+  const ongoing = async () =>
+    (await http.request(`/api/v1/me/invoices/${invoice.id}`, { headers: { authorization } })).body.data.onlinePayment;
+  assert.equal(await ongoing(), null);
+
+  // Tạo từ app: hóa đơn cho biết còn dở, không kèm link cũ hay dữ liệu thô của cổng.
+  const payment = await createVnpayPayment(invoice.id, authorization, "mobile:ongoing-1");
+  const seen = await ongoing();
+  assert.deepEqual([seen.id, seen.status, seen.underReview], [payment.id, "PENDING", false]);
+  assert.equal("paymentUrl" in seen || "rawResponse" in seen, false);
+
+  // Quá hạn thì không còn gì dở.
+  await prisma.paymentTransaction.update({ where: { id: payment.id }, data: { expiredAt: new Date(Date.now() - 1000) } });
+  assert.equal(await ongoing(), null);
+  await prisma.paymentTransaction.update({ where: { id: payment.id }, data: { expiredAt: new Date(Date.now() + 60_000) } });
+
+  // Bị giữ để kiểm tra thì báo đúng như vậy, và trang kết quả dẫn về app.
+  const back = await http.request(
+    `/api/v1/payments/vnpay/return?${buildVnpayCallbackQuery({ transactionCode: payment.transactionCode, amount: 300000, responseCode: "07" })}`,
+    { redirect: "manual" },
+  );
+  assert.equal(new URL(back.headers.get("location") || "").searchParams.get("app"), "1");
+  assert.equal((await ongoing()).underReview, true);
+
+  assert.equal((await vnpayIpn(buildVnpayCallbackQuery({ transactionCode: payment.transactionCode, amount: 300000 }))).body.RspCode, "00");
+  assert.equal(await ongoing(), null);
 });
 
 test("a payment VNPay holds for review is not a failure and nobody can collect twice", async () => {
