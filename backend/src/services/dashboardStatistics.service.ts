@@ -103,6 +103,7 @@ class DashboardStatisticsService {
       draftRecords,
       draftPrescriptions,
       todaySlots,
+      overdue,
     ] = await Promise.all([
       AppointmentService.dashboardList({ date, limit: 100 }, actor),
       AppointmentService.dashboardList(
@@ -116,6 +117,7 @@ class DashboardStatisticsService {
       MedicalRecordService.list({ status: "DRAFT", limit: 20 }, actor),
       PrescriptionService.list({ status: "DRAFT", limit: 20 }, actor),
       DoctorTimeSlotService.list({ date, limit: 200 }, actor),
+      AppointmentService.dashboardList({ view: "OVERDUE", limit: 1 }, actor),
     ]);
 
     return {
@@ -125,6 +127,14 @@ class DashboardStatisticsService {
       draftRecords: draftRecords.items,
       draftPrescriptions: draftPrescriptions.items,
       todaySlots: todaySlots.items,
+      // Các danh sách trên chỉ lấy vài mục đầu; số đếm phải đọc ở đây.
+      counts: {
+        checkedIn: checkedInAppointments.pagination.total,
+        inProgress: inProgressAppointments.pagination.total,
+        overdue: overdue.pagination.total,
+        draftRecords: draftRecords.pagination.total,
+        draftPrescriptions: draftPrescriptions.pagination.total,
+      },
     };
   }
 

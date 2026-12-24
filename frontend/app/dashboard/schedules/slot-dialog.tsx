@@ -101,7 +101,7 @@ export function SlotDialog({
           items={[
             { label: "Bác sĩ", value: doctorName(slot.doctor) },
             { label: "Khoa", value: slot.doctor.department.name },
-            { label: "Lịch hẹn", value: slot.appointment?.bookingCode || "Chưa có" },
+            { label: "Lịch hẹn", value: slot.appointment ? [slot.appointment.patientName, slot.appointment.bookingCode].filter(Boolean).join(" · ") : "Chưa có" },
             ...(slot.lockReason ? [{ label: "Lý do khóa", value: slot.lockReason }] : []),
           ]}
         />

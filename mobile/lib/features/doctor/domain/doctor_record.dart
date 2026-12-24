@@ -173,6 +173,7 @@ class DoctorRecord {
     this.publishedAt,
     this.labResults = const [],
     this.prescriptions = const [],
+    this.gaps = const [],
     this.prescriptionAccess = true,
   });
 
@@ -202,6 +203,9 @@ class DoctorRecord {
         json['prescriptions'],
         DoctorPrescription.fromJson,
       ),
+      gaps: [
+        for (final gap in (json['gaps'] as List?) ?? const []) jsonString(gap),
+      ],
       prescriptionAccess: json['prescriptionAccess'] != false,
     );
   }
@@ -226,6 +230,9 @@ class DoctorRecord {
   final List<DoctorLabResult> labResults;
   final List<DoctorPrescription> prescriptions;
 
+  /// Phần còn thiếu do máy chủ xét: CONCLUSION, DRAFT_PRESCRIPTION. Chỉ để nhắc.
+  final List<String> gaps;
+
   /// Máy chủ ẩn đơn thuốc khi vai không có quyền xem đơn.
   final bool prescriptionAccess;
 
@@ -236,10 +243,19 @@ class DoctorRecord {
   bool get canPublish =>
       isDraft && const {'IN_PROGRESS', 'COMPLETED'}.contains(appointmentStatus);
 
+  /// Phần còn thiếu viết thành lời, ví dụ "phát hành đơn thuốc nháp"; null khi đã đủ.
+  String? get missingLabel {
+    final parts = [
+      if (gaps.contains('CONCLUSION')) 'chẩn đoán hoặc hướng điều trị',
+      if (gaps.contains('DRAFT_PRESCRIPTION')) 'phát hành đơn thuốc nháp',
+    ];
+    return parts.isEmpty ? null : parts.join(', ');
+  }
+
   String get statusLabel => switch (status) {
     'PUBLISHED' => 'Đã công bố',
     'ARCHIVED' => 'Đã lưu trữ',
-    _ => 'Nháp',
+    _ => 'Chưa công bố',
   };
 
   DoctorStatusTone get statusTone => switch (status) {

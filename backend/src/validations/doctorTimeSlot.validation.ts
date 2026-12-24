@@ -25,14 +25,14 @@ export const generateRangeSchema = z.object({
 });
 
 export const closeRangeSchema = z.object({
-  doctorId: z.string().uuid("Bac si khong hop le"),
+  doctorId: z.string().uuid("Bac si khong hop le").optional(),
   from: dateOnly,
   to: dateOnly,
   reason: z.string().trim().min(2, "Vui long nhap ly do nghi").max(200, "Ly do toi da 200 ky tu"),
 });
 
 export const reopenRangeSchema = z.object({
-  doctorId: z.string().uuid("Bac si khong hop le"),
+  doctorId: z.string().uuid("Bac si khong hop le").optional(),
   from: dateOnly,
   to: dateOnly,
 });

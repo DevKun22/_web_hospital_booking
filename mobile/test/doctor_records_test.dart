@@ -11,18 +11,23 @@ import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_file_picker.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
+import 'package:hospital_booking_mobile/features/doctor/data/doctor_appointments_repository.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_workspace.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_prescriptions_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_records_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_attachment.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointment_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_file_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_form_screen.dart';
 import 'package:hospital_booking_mobile/features/medical_records/domain/patient_medical_record.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_item_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_prescription_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_previous_records_screen.dart';
-import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_record_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_record_edit_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_records_screen.dart';
 
@@ -58,6 +63,13 @@ class _World {
     },
     'labResults': labs,
     'prescriptions': prescriptions,
+    // Máy chủ xét phần còn thiếu; máy chủ giả làm theo đúng quy tắc đó.
+    'gaps': [
+      if (fields['diagnosis'] == null && fields['treatment'] == null)
+        'CONCLUSION',
+      if (prescriptions.any((rx) => rx['status'] == 'DRAFT'))
+        'DRAFT_PRESCRIPTION',
+    ],
     'prescriptionAccess': true,
   };
 
@@ -194,6 +206,22 @@ class _Records extends DoctorRecordsRepository {
   }
 }
 
+class _Appointments extends DoctorAppointmentsRepository {
+  _Appointments(this.world) : super(Dio());
+
+  final _World world;
+
+  @override
+  Future<DoctorAppointment> getById(String id) async => DoctorAppointment(
+    id: id,
+    bookingCode: 'BK1',
+    status: world.appointmentStatus,
+    startTime: '08:00',
+    endTime: '08:30',
+    patientName: 'Nguyễn Văn An',
+  );
+}
+
 class _Picker implements DoctorFilePicker {
   DoctorAttachment? next;
   int photos = 0;
@@ -291,7 +319,7 @@ class _Auth extends DoctorAuthController {
 
 Widget _app(
   _World world, {
-  String initial = '/doctor/records/r1',
+  String initial = '/doctor/appointments/a1',
   double textScale = 1,
   _Picker? picker,
 }) {
@@ -301,6 +329,16 @@ Widget _app(
       doctorRecordsRepositoryProvider.overrideWithValue(records),
       doctorPrescriptionsRepositoryProvider.overrideWithValue(
         _Prescriptions(world),
+      ),
+      doctorAppointmentsRepositoryProvider.overrideWithValue(
+        _Appointments(world),
+      ),
+      doctorWorkspaceProvider.overrideWith(
+        (ref) async => const DoctorWorkspace(
+          today: [],
+          overdueCount: 0,
+          draftRecordCount: 27,
+        ),
       ),
       doctorAuthControllerProvider.overrideWith(_Auth.new),
       if (picker != null) doctorFilePickerProvider.overrideWithValue(picker),
@@ -319,11 +357,6 @@ Widget _app(
           GoRoute(
             path: '/doctor/records',
             builder: (_, _) => const DoctorRecordsScreen(),
-          ),
-          GoRoute(
-            path: '/doctor/records/:id',
-            builder: (_, state) =>
-                DoctorRecordDetailScreen(recordId: state.pathParameters['id']!),
           ),
           GoRoute(
             path: '/doctor/records/:id/history',
@@ -367,7 +400,9 @@ Widget _app(
           ),
           GoRoute(
             path: '/doctor/appointments/:id',
-            builder: (_, state) => Text('Lịch ${state.pathParameters['id']}'),
+            builder: (_, state) => DoctorAppointmentDetailScreen(
+              appointmentId: state.pathParameters['id']!,
+            ),
           ),
         ],
       ),
@@ -444,20 +479,63 @@ void main() {
     expect(find.text('Nguyễn Văn An'), findsOneWidget);
     expect(find.text('Chưa ghi chẩn đoán'), findsOneWidget);
 
+    expect(find.text('Chưa công bố 27'), findsOneWidget);
+    expect(find.textContaining('Còn thiếu: chẩn đoán'), findsOneWidget);
+    expect(find.byKey(const Key('doctor-publish-r1')), findsNothing);
+
     await tester.tap(find.text('Đã công bố'));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Nguyễn Văn An'));
+    await tester.tap(find.text('Xem ca khám'));
     await tester.pumpAndSettle();
-    expect(find.text('Mã hồ sơ HS001'), findsOneWidget);
+    expect(find.text('Ca khám'), findsOneWidget);
   });
 
-  testWidgets('ghi nội dung khám rồi công bố cho người khám', (tester) async {
+  testWidgets('hồ sơ đủ nội dung công bố được ngay từ danh sách', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World()..fields['diagnosis'] = 'Viêm họng';
+    await tester.pumpWidget(_app(world, initial: '/doctor/records'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đủ nội dung'), findsOneWidget);
+    await tester.tap(find.byKey(const Key('doctor-publish-r1')));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Công bố').last);
+    await tester.pumpAndSettle();
+    expect(world.log, ['publish']);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('rời màn ghi nội dung khi chưa lưu thì hỏi lại', (tester) async {
     _bigScreen(tester);
     final world = _World();
     await tester.pumpWidget(_app(world));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Sửa'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('record-diagnosis')), 'Viêm');
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    expect(find.text('Bỏ nội dung chưa lưu?'), findsOneWidget);
+    await tester.tap(find.text('Ghi tiếp'));
+    await tester.pumpAndSettle();
+    expect(find.text('Viêm'), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Bỏ nội dung'));
+    await tester.pumpAndSettle();
+    expect(find.text('Ca khám'), findsOneWidget);
+    expect(world.log, isEmpty);
+  });
+
+  testWidgets('ghi nội dung khám rồi công bố cho người khám', (tester) async {
+    _bigScreen(tester);
+    final world = _World()..appointmentStatus = 'COMPLETED';
+    await tester.pumpWidget(_app(world));
+    await tester.pumpAndSettle();
     expect(find.text('Ho kéo dài'), findsOneWidget);
     expect(find.byKey(const Key('doctor-record-publish')), findsOneWidget);
+    expect(find.byKey(const Key('doctor-missing')), findsOneWidget);
 
     await tester.tap(find.text('Sửa'));
     await tester.pumpAndSettle();
@@ -469,6 +547,7 @@ void main() {
     await tester.pumpAndSettle();
     expect(world.log, ['content:Viêm phế quản']);
     expect(find.text('Viêm phế quản'), findsOneWidget);
+    expect(find.byKey(const Key('doctor-missing')), findsNothing);
 
     await tester.tap(find.byKey(const Key('doctor-record-publish')));
     await tester.pumpAndSettle();
@@ -603,7 +682,7 @@ void main() {
         ],
       });
     for (final path in [
-      '/doctor/records/r1',
+      '/doctor/appointments/a1',
       '/doctor/records',
       '/doctor/records/r1/prescriptions/p1',
     ]) {

@@ -124,7 +124,7 @@ export const listDashboardAppointmentsHandler = async (
         req.query.billingState === "HAS_INVOICE"
           ? req.query.billingState
           : undefined,
-      view: req.query.view === "ACTIVE" ? "ACTIVE" : undefined,
+      view: req.query.view === "ACTIVE" || req.query.view === "UPCOMING" || req.query.view === "OVERDUE" ? req.query.view : undefined,
       sort: req.query.sort === "created" ? "created" : undefined,
       page: parseNumberQuery(req.query.page),
       limit: parseNumberQuery(req.query.limit),

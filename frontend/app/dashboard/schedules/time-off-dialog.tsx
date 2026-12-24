@@ -13,7 +13,6 @@ import { doctorName, today, type RangeResult } from "./schedule-model";
 export function TimeOffDialog({
   doctors,
   isDoctor,
-  ownDoctorId,
   onClose,
   onNotice,
   onError,
@@ -21,7 +20,6 @@ export function TimeOffDialog({
 }: {
   doctors: DoctorProfile[];
   isDoctor: boolean;
-  ownDoctorId: string;
   onClose: () => void;
   onNotice: (message: string) => void;
   onError: (message: string) => void;
@@ -35,18 +33,19 @@ export function TimeOffDialog({
   const [saving, setSaving] = useState(false);
 
   const run = async (kind: "close" | "reopen") => {
-    const targetDoctorId = isDoctor ? ownDoctorId : doctorId;
-    if (!targetDoctorId) {
-      onError(isDoctor ? "Chưa có lịch mẫu nào gắn với tài khoản bác sĩ của bạn" : "Chọn bác sĩ");
+    if (!isDoctor && !doctorId) {
+      onError("Chọn bác sĩ");
       return;
     }
+    // Bác sĩ thao tác trên lịch của chính mình: máy chủ tự biết, không phải gửi mã.
+    const target = isDoctor ? {} : { doctorId };
     setSaving(true);
     onError("");
     onNotice("");
     try {
       const response = await apiRequest<RangeResult>(`/dashboard/doctor-time-slots/${kind === "close" ? "close-range" : "reopen-range"}`, {
         method: "POST",
-        body: kind === "close" ? { doctorId: targetDoctorId, from, to, reason: reason.trim() } : { doctorId: targetDoctorId, from, to },
+        body: kind === "close" ? { ...target, from, to, reason: reason.trim() } : { ...target, from, to },
       });
       setResult(response);
       onNotice(

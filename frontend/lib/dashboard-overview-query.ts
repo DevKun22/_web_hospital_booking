@@ -35,6 +35,8 @@ export type DoctorDashboardData = {
   draftRecords: MedicalRecord[];
   draftPrescriptions: Prescription[];
   todaySlots: DoctorTimeSlot[];
+  // Các danh sách trên chỉ có vài mục đầu; số đếm đọc ở đây.
+  counts: { checkedIn: number; inProgress: number; overdue: number; draftRecords: number; draftPrescriptions: number };
 };
 
 export const fetchDashboardStatistics = async (

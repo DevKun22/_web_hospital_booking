@@ -90,7 +90,7 @@ Widget _app(_FakeRepository repository) => ProviderScope(
           builder: (_, state) => Text('Lịch ${state.pathParameters['id']}'),
         ),
         GoRoute(
-          path: '/doctor/schedule',
+          path: '/doctor/schedule/shifts',
           builder: (_, _) => const Text('Lịch làm việc'),
         ),
       ],
@@ -103,7 +103,7 @@ void main() {
     expect(_item('1').destination, '/doctor/appointments/e1');
     expect(
       _item('2', entityType: 'SCHEDULE_CHANGE_REQUEST').destination,
-      '/doctor/schedule',
+      '/doctor/schedule/shifts?tab=requests',
     );
     expect(_item('3', entityType: 'SYSTEM').destination, isNull);
     expect(_item('4').asRead().isRead, isTrue);

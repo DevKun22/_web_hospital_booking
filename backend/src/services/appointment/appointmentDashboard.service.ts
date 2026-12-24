@@ -4,6 +4,7 @@ import { Prisma } from "../../../generated/prisma/client.js";
 import type { AppointmentStatus } from "../../../generated/prisma/enums.js";
 import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
+import { appointmentGroupOf, pastDueWhere, type AppointmentGroup } from "../../utils/appointmentValidity.js";
 import { getVietnamNowParts, getVietnamToday, parseDateOnly } from "../../utils/time.js";
 import {
   appointmentSelect,
@@ -26,14 +27,14 @@ type Segment = { where: Prisma.AppointmentWhereInput; orderBy: Prisma.Appointmen
 // Mọi phản hồi lịch hẹn của dashboard (danh sách, chi tiết VÀ kết quả các thao tác xác nhận, hủy, đổi lịch, check-in, bắt đầu,
 // hoàn tất, vắng mặt) đi qua đây để che dữ liệu theo quyền: dị ứng/tiền sử cần record.view, hóa đơn cần invoice.view.
 export const presentDashboardAppointment = async <
-  T extends { allergies?: unknown; medicalHistory?: unknown; familyHistory?: unknown; invoice?: { id: string; invoiceCode: string; status: string } | null },
+  T extends { allergies?: unknown; medicalHistory?: unknown; familyHistory?: unknown; invoice?: { id: string; invoiceCode: string; status: string } | null; status: AppointmentStatus; appointmentDate: Date; endTime: string },
 >(
   role: string | undefined,
   appointment: T,
-): Promise<T> => {
+): Promise<T & { timeGroup: AppointmentGroup }> => {
   const canViewClinical = await roleHasAnyPermission(role, ["record.view"]);
   const visible = canViewClinical ? appointment : maskClinicalFields(appointment);
-  return redactAppointmentBilling(visible, await loadViewerPermissions(role));
+  return { ...redactAppointmentBilling(visible, await loadViewerPermissions(role)), timeGroup: appointmentGroupOf(appointment) };
 };
 
 export class AppointmentDashboardUseCases extends AppointmentServiceSupport {
@@ -47,8 +48,8 @@ export class AppointmentDashboardUseCases extends AppointmentServiceSupport {
       /** Tìm gần đúng theo mã lịch, số điện thoại hoặc tên người khám (gõ đến đâu lọc đến đó). */
       q?: string;
       billingState?: "PENDING_INVOICE" | "HAS_INVOICE";
-      /** ACTIVE: chỉ lịch còn việc phải làm (xem listActiveQueue). */
-      view?: "ACTIVE";
+      /** ACTIVE: lịch còn việc phải làm (xem listActiveQueue). UPCOMING: từ ngày mai. OVERDUE: quá giờ mà chưa đóng. */
+      view?: "ACTIVE" | "UPCOMING" | "OVERDUE";
       /** created: lịch mới đặt trước. */
       sort?: "created";
       page?: number;
@@ -61,9 +62,9 @@ export class AppointmentDashboardUseCases extends AppointmentServiceSupport {
     const skip = (page - 1) * limit;
     const searchTerm = query.q?.trim() || undefined;
 
-    const activeView = query.view === "ACTIVE" && !query.status;
+    const view = query.status ? undefined : query.view;
     const where: Prisma.AppointmentWhereInput = {
-      status: activeView ? { in: ACTIVE_STATUS_ORDER } : query.status,
+      status: view ? { in: ACTIVE_STATUS_ORDER } : query.status,
       doctorId: query.doctorId,
       appointmentDate: query.date ? parseDateOnly(query.date) : undefined,
       patientPhone: query.phone ? { contains: query.phone } : undefined,
@@ -85,7 +86,7 @@ export class AppointmentDashboardUseCases extends AppointmentServiceSupport {
       };
     }
 
-    const list = query.sort === "created" ? this.listByCreated : activeView ? this.listActiveQueue : this.listByDate;
+    const list = query.sort === "created" ? this.listByCreated : view === "ACTIVE" ? this.listActiveQueue : view === "UPCOMING" ? this.listUpcoming : view === "OVERDUE" ? this.listOverdue : this.listByDate;
     const { items, total } = await list.call(this, where, skip, limit);
 
     return {
@@ -141,6 +142,14 @@ export class AppointmentDashboardUseCases extends AppointmentServiceSupport {
       skip,
       take,
     );
+  }
+
+  private async listUpcoming(where: Prisma.AppointmentWhereInput, skip: number, take: number) {
+    return this.listSegments(where, [{ where: { appointmentDate: { gt: getVietnamToday() } }, orderBy: BY_DATE_ASC }], skip, take);
+  }
+
+  private async listOverdue(where: Prisma.AppointmentWhereInput, skip: number, take: number) {
+    return this.listSegments(where, [{ where: pastDueWhere(), orderBy: BY_DATE_DESC }], skip, take);
   }
 
   // Thứ tự gồm nhiều đoạn nối tiếp mà một ORDER BY của Prisma không diễn tả được: đếm từng đoạn rồi chỉ đọc phần rơi vào trang.

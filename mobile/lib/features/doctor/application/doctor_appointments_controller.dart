@@ -27,7 +27,7 @@ final doctorAppointmentsControllerProvider =
 class DoctorAppointmentsController
     extends PagedCatalogController<DoctorAppointment, DoctorAppointmentView> {
   @override
-  DoctorAppointmentView get initialFilter => DoctorAppointmentView.active;
+  DoctorAppointmentView get initialFilter => DoctorAppointmentView.today;
 
   @override
   String idOf(DoctorAppointment item) => item.id;

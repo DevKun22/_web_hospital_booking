@@ -10,7 +10,7 @@ import 'package:hospital_booking_mobile/features/medical_records/data/medical_re
 import 'package:hospital_booking_mobile/features/medical_records/domain/patient_medical_record.dart';
 
 /// Cách xem danh sách hồ sơ khám của bác sĩ, ánh xạ sang tham số `status` của `/dashboard/medical-records`.
-enum DoctorRecordView { draft, published, archived, all }
+enum DoctorRecordView { draft, published, archived }
 
 /// Nội dung khám bác sĩ ghi vào hồ sơ. Trường rỗng được gửi là `null` để xóa nội dung cũ.
 class DoctorRecordContent {

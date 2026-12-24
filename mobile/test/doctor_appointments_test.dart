@@ -7,9 +7,12 @@ import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_appointments_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
+import 'package:hospital_booking_mobile/features/doctor/domain/doctor_workspace.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointment_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointments_screen.dart';
 
@@ -105,12 +108,28 @@ Widget _app(
 }) => ProviderScope(
   overrides: [
     doctorAppointmentsRepositoryProvider.overrideWithValue(repository),
+    doctorRecordOfAppointmentProvider.overrideWith((ref, key) async => null),
+    doctorWorkspaceProvider.overrideWith(
+      (ref) async => DoctorWorkspace(
+        today: [_appointment(repository.status)],
+        overdueCount: 2,
+        draftRecordCount: 27,
+      ),
+    ),
     doctorAuthControllerProvider.overrideWith(() => _FakeAuth(permissions)),
   ],
   child: MaterialApp.router(
     theme: AppTheme.light,
     routerConfig: GoRouter(
-      routes: [GoRoute(path: '/', builder: (_, _) => home)],
+      routes: [
+        GoRoute(path: '/', builder: (_, _) => home),
+        GoRoute(
+          path: '/doctor/appointments/:id',
+          builder: (_, state) => DoctorAppointmentDetailScreen(
+            appointmentId: state.pathParameters['id']!,
+          ),
+        ),
+      ],
     ),
   ),
 );
@@ -124,7 +143,10 @@ void main() {
     expect(_appointment('IN_PROGRESS').canComplete, isTrue);
     expect(_appointment('IN_PROGRESS').canCancel, isFalse);
     expect(_appointment('COMPLETED').canStart, isFalse);
-    expect(_appointment('CANCELLED_BY_PATIENT').statusLabel, 'Người khám đã hủy');
+    expect(
+      _appointment('CANCELLED_BY_PATIENT').statusLabel,
+      'Người khám đã hủy',
+    );
   });
 
   test('đọc lịch hẹn kèm thông tin người khám', () {
@@ -156,13 +178,18 @@ void main() {
     addTearDown(tester.view.reset);
     await tester.pumpWidget(_app(repository, const DoctorAppointmentsScreen()));
     await tester.pumpAndSettle();
-    expect(repository.views.last, DoctorAppointmentView.active);
-    expect(find.text('Nguyễn Văn An'), findsOneWidget);
-    expect(find.text('1 lịch hẹn'), findsOneWidget);
-
-    await tester.tap(find.text('Hôm nay'));
-    await tester.pumpAndSettle();
     expect(repository.views.last, DoctorAppointmentView.today);
+    expect(find.text('Nguyễn Văn An'), findsOneWidget);
+    expect(find.text('1 lịch khám'), findsOneWidget);
+
+    // Người tiếp theo đứng riêng ở đầu, không lặp lại trong danh sách.
+    expect(find.byKey(const Key('doctor-next-visit')), findsOneWidget);
+    expect(find.text('27 hồ sơ chưa công bố'), findsOneWidget);
+
+    await tester.tap(find.text('Quá giờ 2'));
+    await tester.pumpAndSettle();
+    expect(repository.views.last, DoctorAppointmentView.overdue);
+    expect(find.byKey(const Key('doctor-next-visit')), findsNothing);
 
     await tester.enterText(
       find.byKey(const Key('doctor-appointments-search')),
@@ -171,6 +198,42 @@ void main() {
     await tester.pump(const Duration(milliseconds: 400));
     await tester.pumpAndSettle();
     expect(repository.searches.last, 'An');
+  });
+
+  testWidgets('bắt đầu khám từ thẻ Người tiếp theo thì vào thẳng ca khám', (
+    tester,
+  ) async {
+    final repository = _FakeRepository();
+    tester.view.physicalSize = const Size(1080, 2400);
+    tester.view.devicePixelRatio = 3;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(_app(repository, const DoctorAppointmentsScreen()));
+    await tester.pumpAndSettle();
+    await tester.tap(find.widgetWithText(FilledButton, 'Bắt đầu khám'));
+    await tester.pumpAndSettle();
+    expect(repository.transitions, ['start']);
+    expect(find.text('Ca khám'), findsOneWidget);
+    expect(find.text('Hoàn tất khám'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  test('người tiếp theo: đang khám, rồi đã đến, rồi gần giờ nhất', () {
+    DoctorWorkspace of(List<DoctorAppointment> today) =>
+        DoctorWorkspace(today: today, overdueCount: 0, draftRecordCount: 0);
+    final confirmed = _appointment('CONFIRMED', id: 'c');
+    final arrived = _appointment('CHECKED_IN', id: 'd');
+    final running = _appointment('IN_PROGRESS', id: 'e');
+    expect(of([confirmed, arrived, running]).next?.id, 'e');
+    expect(of([confirmed, arrived]).next?.id, 'd');
+    expect(of([confirmed]).next?.id, 'c');
+    expect(of([_appointment('COMPLETED')]).next, isNull);
+    // Số đếm đọc từ máy chủ, không đếm danh sách.
+    final data = DoctorWorkspace.fromJson({
+      'todayAppointments': <Object>[],
+      'draftRecords': List.filled(20, <String, Object>{}),
+      'counts': {'overdue': 3, 'draftRecords': 27},
+    });
+    expect((data.overdueCount, data.draftRecordCount), (3, 27));
   });
 
   testWidgets('chi tiết: bắt đầu khám rồi hoàn tất, nút đổi theo trạng thái', (

@@ -16,7 +16,8 @@ class DoctorSlot {
     required this.status,
     this.lockReason,
     this.appointmentId,
-    this.bookingCode,
+    this.patientName,
+    this.isPast = false,
   });
 
   factory DoctorSlot.fromJson(Map<String, dynamic> json) {
@@ -28,7 +29,8 @@ class DoctorSlot {
       status: jsonString(json['status']),
       lockReason: jsonNullableString(json['lockReason']),
       appointmentId: jsonNullableString(appointment['id']),
-      bookingCode: jsonNullableString(appointment['bookingCode']),
+      patientName: jsonNullableString(appointment['patientName']),
+      isPast: json['isPast'] == true,
     );
   }
 
@@ -38,11 +40,46 @@ class DoctorSlot {
   final String status;
   final String? lockReason;
   final String? appointmentId;
-  final String? bookingCode;
+  final String? patientName;
+
+  /// Đã qua giờ bắt đầu (máy chủ xét theo giờ Việt Nam): không khóa hay mở được nữa.
+  final bool isPast;
+
+  String get session => startTime.compareTo('12:00') < 0
+      ? 'Buổi sáng'
+      : startTime.compareTo('18:00') < 0
+      ? 'Buổi chiều'
+      : 'Buổi tối';
 
   bool get isAvailable => status == 'AVAILABLE';
   bool get isLocked => status == 'LOCKED';
   bool get isBooked => status == 'BOOKED';
+}
+
+/// Kết quả báo nghỉ: số khung giờ trống đã đóng và các lịch đã đặt cần nhân viên liên hệ đổi lịch.
+class DoctorTimeOffResult {
+  const DoctorTimeOffResult({
+    required this.lockedSlots,
+    required this.affected,
+  });
+
+  factory DoctorTimeOffResult.fromJson(Map<String, dynamic> json) =>
+      DoctorTimeOffResult(
+        lockedSlots: jsonInt(json['lockedSlots']),
+        affected: decodeJsonList(
+          json['affected'],
+          (item) => (
+            id: jsonString(item['appointmentId']),
+            patientName: jsonString(item['patientName']),
+            date: jsonString(item['date']),
+            startTime: jsonString(item['startTime']),
+          ),
+        ),
+      );
+
+  final int lockedSlots;
+  final List<({String id, String patientName, String date, String startTime})>
+  affected;
 }
 
 /// Ca làm việc lặp lại theo tuần.

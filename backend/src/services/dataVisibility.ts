@@ -19,12 +19,19 @@ export type ViewerPermissions = ReadonlySet<PermissionCode>;
 export const loadViewerPermissions = async (role: string | undefined): Promise<ViewerPermissions> =>
   new Set(role ? await getRolePermissions(role) : []);
 
-type WithPrescriptions = { prescriptions: unknown[] };
+type WithPrescriptions = { diagnosis: string | null; treatment: string | null; prescriptions: { status: string }[] };
+
+/** Phần hồ sơ còn thiếu trước khi khám xong hoặc công bố. Chỉ để nhắc, không chặn. Web và app cùng đọc từ đây. */
+export type RecordGap = "CONCLUSION" | "DRAFT_PRESCRIPTION";
+export const recordGapsOf = (record: WithPrescriptions): RecordGap[] => [
+  ...(record.diagnosis?.trim() || record.treatment?.trim() ? [] : ["CONCLUSION" as const]),
+  ...(record.prescriptions.some((item) => item.status === "DRAFT") ? ["DRAFT_PRESCRIPTION" as const] : []),
+];
 
 export const redactMedicalRecord = <T extends WithPrescriptions>(record: T, viewer: ViewerPermissions) =>
   viewer.has("prescription.view")
-    ? { ...record, prescriptionAccess: true as const }
-    : { ...record, prescriptions: [] as T["prescriptions"], prescriptionAccess: false as const };
+    ? { ...record, gaps: recordGapsOf(record), prescriptionAccess: true as const }
+    : { ...record, gaps: recordGapsOf({ ...record, prescriptions: [] }), prescriptions: [] as T["prescriptions"], prescriptionAccess: false as const };
 
 type WithRecordSummary = { medicalRecord?: { id: string; recordCode: string; status: string; diagnosis?: unknown; treatment?: unknown } | null };
 

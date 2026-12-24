@@ -8,11 +8,12 @@ import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_records_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_bell_action.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_record_card.dart';
 
-/// Tab Hồ sơ: hồ sơ khám của bác sĩ theo bốn cách xem (Nháp, Đã công bố, Lưu trữ, Tất cả) và ô tìm theo tên, mã hồ sơ hoặc mã lịch.
+/// Tab Hồ sơ: hồ sơ khám của bác sĩ theo ba cách xem (Chưa công bố, Đã công bố, Lưu trữ) và ô tìm theo tên, mã hồ sơ hoặc mã lịch.
 /// Danh sách tải theo trang và chỉ dựng các thẻ đang gần vùng nhìn.
 class DoctorRecordsScreen extends ConsumerStatefulWidget {
   const DoctorRecordsScreen({super.key});
@@ -23,13 +24,6 @@ class DoctorRecordsScreen extends ConsumerStatefulWidget {
 }
 
 class _DoctorRecordsScreenState extends ConsumerState<DoctorRecordsScreen> {
-  static const _views = <(DoctorRecordView, String)>[
-    (DoctorRecordView.draft, 'Nháp'),
-    (DoctorRecordView.published, 'Đã công bố'),
-    (DoctorRecordView.archived, 'Lưu trữ'),
-    (DoctorRecordView.all, 'Tất cả'),
-  ];
-
   final _search = TextEditingController();
   Timer? _debounce;
 
@@ -66,6 +60,16 @@ class _DoctorRecordsScreenState extends ConsumerState<DoctorRecordsScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(doctorRecordsControllerProvider);
     final controller = ref.read(doctorRecordsControllerProvider.notifier);
+    final drafts =
+        ref.watch(doctorWorkspaceProvider).value?.draftRecordCount ?? 0;
+    final views = <(DoctorRecordView, String)>[
+      (
+        DoctorRecordView.draft,
+        drafts == 0 ? 'Chưa công bố' : 'Chưa công bố $drafts',
+      ),
+      (DoctorRecordView.published, 'Đã công bố'),
+      (DoctorRecordView.archived, 'Lưu trữ'),
+    ];
     return Scaffold(
       appBar: AppBar(
         title: const Text('Hồ sơ khám'),
@@ -107,7 +111,7 @@ class _DoctorRecordsScreenState extends ConsumerState<DoctorRecordsScreen> {
               spacing: AppSpacing.xs,
               runSpacing: AppSpacing.xs,
               children: [
-                for (final (view, label) in _views)
+                for (final (view, label) in views)
                   AppFilterChip(
                     label: label,
                     selected: state.filter == view,
@@ -160,7 +164,7 @@ class _DoctorRecordsScreenState extends ConsumerState<DoctorRecordsScreen> {
               AppEmptyState(
                 icon: Icons.folder_open_outlined,
                 title: switch (state.filter) {
-                  DoctorRecordView.draft => 'Không có hồ sơ nháp',
+                  DoctorRecordView.draft => 'Không có hồ sơ chưa công bố',
                   DoctorRecordView.archived => 'Chưa lưu trữ hồ sơ nào',
                   _ => 'Không có hồ sơ',
                 },

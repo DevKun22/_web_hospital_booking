@@ -17,17 +17,6 @@ class _Repository extends DoctorNotificationsRepository {
   Future<int> unreadCount() async => 3;
 }
 
-DoctorAppointment _appointment(String status, DateTime? date) =>
-    DoctorAppointment(
-      id: 'a',
-      bookingCode: 'BK1',
-      status: status,
-      startTime: '08:00',
-      endTime: '08:30',
-      patientName: 'Người khám',
-      date: date,
-    );
-
 void main() {
   test('tiêu đề nhóm ngày: hôm nay, ngày mai, hôm qua, thứ và ngày', () {
     final now = DateTime.utc(2026, 12, 1, 3);
@@ -41,15 +30,16 @@ void main() {
     expect(formatWeekdayDate(DateTime.utc(2026, 12, 1)), 'Thứ ba, 1/12');
   });
 
-  test('lịch quá hạn: đã qua ngày mà chưa hoàn tất hoặc hủy', () {
-    final today = DateTime.utc(2026, 12, 1);
-    final past = DateTime.utc(2026, 11, 30);
-    expect(_appointment('CONFIRMED', past).isOverdue(today), isTrue);
-    expect(_appointment('IN_PROGRESS', past).isOverdue(today), isTrue);
-    expect(_appointment('COMPLETED', past).isOverdue(today), isFalse);
-    expect(_appointment('CANCELLED', past).isOverdue(today), isFalse);
-    expect(_appointment('CONFIRMED', today).isOverdue(today), isFalse);
-    expect(_appointment('CONFIRMED', null).isOverdue(today), isFalse);
+  test('lịch quá giờ theo nhóm máy chủ xếp, app không tự tính', () {
+    DoctorAppointment of(String group) => DoctorAppointment.fromJson({
+      'id': 'a',
+      'status': 'CONFIRMED',
+      'timeGroup': group,
+    });
+    expect(of('OVERDUE').isOverdue, isTrue);
+    expect(of('UNCLOSED').isOverdue, isTrue);
+    expect(of('UPCOMING').isOverdue, isFalse);
+    expect(of('DONE').isOverdue, isFalse);
   });
 
   testWidgets('chuông thông báo hiện số chưa đọc và mở hộp thư', (

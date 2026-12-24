@@ -11,6 +11,8 @@ import 'package:hospital_booking_mobile/features/doctor/domain/doctor_schedule.d
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_change_request_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_schedule_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_shifts_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_time_off_screen.dart';
 
 class _FakeRepository extends DoctorScheduleRepository {
   _FakeRepository() : super(Dio());
@@ -39,9 +41,49 @@ class _FakeRepository extends DoctorScheduleRepository {
       endTime: '09:30',
       status: 'BOOKED',
       appointmentId: 'a1',
-      bookingCode: 'BK1',
+      patientName: 'Trần Thị Mai',
+    ),
+    DoctorSlot(
+      id: 's4',
+      startTime: '07:30',
+      endTime: '08:00',
+      status: 'AVAILABLE',
+      isPast: true,
+    ),
+    DoctorSlot(
+      id: 's5',
+      startTime: '14:00',
+      endTime: '14:30',
+      status: 'AVAILABLE',
+    ),
+    DoctorSlot(
+      id: 's6',
+      startTime: '14:30',
+      endTime: '15:00',
+      status: 'AVAILABLE',
     ),
   ];
+  final timeOff = <String>[];
+
+  @override
+  Future<DoctorTimeOffResult> closeRange(
+    String from,
+    String to,
+    String reason,
+  ) async {
+    timeOff.add(reason);
+    return const DoctorTimeOffResult(
+      lockedSlots: 4,
+      affected: [
+        (
+          id: 'a1',
+          patientName: 'Trần Thị Mai',
+          date: '2026-12-25',
+          startTime: '09:00',
+        ),
+      ],
+    );
+  }
 
   @override
   Future<List<DoctorSlot>> slotsOf(String date) async => slots;
@@ -161,10 +203,10 @@ void main() {
       'startTime': '08:00',
       'endTime': '08:30',
       'status': 'BOOKED',
-      'appointment': {'id': 'a', 'bookingCode': 'BK9'},
+      'appointment': {'id': 'a', 'patientName': 'Mai'},
     });
     expect(slot.isBooked, isTrue);
-    expect(slot.bookingCode, 'BK9');
+    expect(slot.patientName, 'Mai');
     expect(weekdayLabel(0), 'Chủ nhật');
     expect(weekdayLabel(1), 'Thứ 2');
     final request = ScheduleChangeRequest.fromJson({
@@ -218,11 +260,14 @@ void main() {
       final repository = _FakeRepository();
       await tester.pumpWidget(_app(repository, const DoctorScheduleScreen()));
       await tester.pumpAndSettle();
-      expect(find.text('Trống'), findsOneWidget);
+      // Khung đã qua gọn lại, không có nút Khóa.
+      expect(find.text('1 khung giờ đã qua'), findsOneWidget);
+      expect(find.text('Trống'), findsWidgets);
+      expect(find.text('Trần Thị Mai'), findsOneWidget);
       expect(find.text('Họp chuyên môn'), findsOneWidget);
-      expect(find.text('Mã BK1'), findsOneWidget);
+      expect(find.text('Xem ca'), findsOneWidget);
 
-      await tester.tap(find.text('Khóa'));
+      await tester.tap(find.text('Khóa').first);
       await tester.pumpAndSettle();
       final confirm = find.widgetWithText(FilledButton, 'Khóa');
       expect(tester.widget<FilledButton>(confirm).onPressed, isNull);
@@ -239,21 +284,59 @@ void main() {
       await tester.pumpAndSettle();
       expect(repository.unlocks, ['s2']);
 
-      await tester.tap(find.text('Mã BK1'));
+      await tester.tap(find.text('Xem ca'));
       await tester.pumpAndSettle();
       expect(find.text('Chi tiết lịch'), findsOneWidget);
     },
   );
 
-  testWidgets('ca làm việc và yêu cầu đổi: hủy được yêu cầu đang chờ', (
+  testWidgets('khóa cả buổi chỉ khóa khung còn trống của buổi đó', (
     tester,
   ) async {
     _bigScreen(tester);
     final repository = _FakeRepository();
     await tester.pumpWidget(_app(repository, const DoctorScheduleScreen()));
     await tester.pumpAndSettle();
+    await tester.tap(find.text('Khóa buổi').last);
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('reason-field')), 'Họp khoa');
+    await tester.pump();
+    await tester.tap(find.widgetWithText(FilledButton, 'Khóa buổi'));
+    await tester.pumpAndSettle();
+    expect(repository.locks, ['s5:Họp khoa', 's6:Họp khoa']);
+    await tester.pump(const Duration(seconds: 5));
+  });
 
-    await tester.tap(find.text('Ca làm việc'));
+  testWidgets('báo nghỉ cần lý do và liệt kê lịch đã đặt cần đổi', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final repository = _FakeRepository();
+    await tester.pumpWidget(_app(repository, const DoctorTimeOffScreen()));
+    await tester.pumpAndSettle();
+    final close = find.widgetWithText(FilledButton, 'Đóng lịch');
+    expect(tester.widget<FilledButton>(close).onPressed, isNull);
+    await tester.enterText(
+      find.byKey(const Key('time-off-reason')),
+      'Nghỉ phép năm',
+    );
+    await tester.pump();
+    await tester.tap(close);
+    await tester.pumpAndSettle();
+    expect(repository.timeOff, ['Nghỉ phép năm']);
+    expect(find.text('1 lịch đã đặt cần đổi'), findsOneWidget);
+    await tester.pump(const Duration(seconds: 5));
+  });
+
+  testWidgets('ca làm việc và yêu cầu đổi: hủy được yêu cầu đang chờ', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final repository = _FakeRepository();
+    await tester.pumpWidget(_app(repository, const DoctorShiftsScreen()));
+    await tester.pumpAndSettle();
+
+    await tester.tap(find.text('Ca cố định'));
     await tester.pumpAndSettle();
     expect(find.text('Thứ 2'), findsOneWidget);
     expect(find.text('Cơ sở chính'), findsOneWidget);

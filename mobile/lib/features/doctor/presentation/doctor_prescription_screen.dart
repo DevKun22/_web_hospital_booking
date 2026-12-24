@@ -90,6 +90,7 @@ class _Body extends ConsumerWidget {
       title: 'Lời dặn của bác sĩ',
       label: 'Lời dặn chung cho đơn',
       confirmLabel: 'Lưu',
+      initialValue: rx.note,
       minLength: 0,
     );
     if (note == null || !context.mounted) return;
