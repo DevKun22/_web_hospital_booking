@@ -12,7 +12,7 @@ import { parseVietnameseDateTime } from "../../src/services/chatbot/nlu/datetime
 import { bookingScheduleDoc } from "../../src/services/chatbot/rag/chunker.js";
 import { numbersAreGrounded } from "../../src/services/chatbot/rag/generator.js";
 import { SCREEN_KEYS, subjectOf } from "../../src/services/chatbot/language/lexicon.js";
-import { decide, understand } from "../../src/services/chatbot/language/understand.js";
+import { decide, settleDoctorOrSlot, understand } from "../../src/services/chatbot/language/understand.js";
 import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-detector.js";
 import type { ChatbotContext } from "../../src/services/chatbot/chatbot.context.js";
 
@@ -197,4 +197,26 @@ test("tri thức lịch khám tách khỏi giờ làm việc, nói rõ ngày kh�
   assert.match(doc!.content, /Thứ hai \(07:30–17:00\)/);
   assert.match(doc!.content, /Chủ nhật: không có lịch khám đặt online|Chủ nhật.*không có lịch khám đặt online/);
   assert.equal(bookingScheduleDoc([]), null);
+});
+
+test("kiểm khoảng ngày trong tuần: AI nói thiếu thứ Bảy thì bị bỏ", () => {
+  const site = ["Giờ làm việc: Thứ 2 - Thứ 7: 7h - 17h\nChủ nhật: 7h - 12h"];
+  assert.equal(numbersAreGrounded("Mở cửa từ Thứ Hai đến Thứ Sáu từ 7h đến 17h.", site), false);
+  assert.equal(numbersAreGrounded("Mở cửa từ thứ hai đến thứ bảy từ 7h đến 17h.", site), true);
+  assert.equal(numbersAreGrounded("Chủ nhật từ 7h đến 12h.", site), true);
+  // Nguồn kể từng ngày thì gộp thành khoảng vẫn đúng, miễn đủ ngày.
+  const days = ["Thứ hai (07:30), Thứ ba (07:30), Thứ tư (07:30)."];
+  assert.equal(numbersAreGrounded("Từ thứ hai đến thứ tư.", days), true);
+  assert.equal(numbersAreGrounded("Từ thứ hai đến thứ năm.", days), false);
+});
+
+test("phân biệt hỏi bác sĩ với hỏi giờ trống bằng một quy tắc chung", () => {
+  const settle = (operation: "SEARCH_DOCTOR" | "SEARCH_SLOT", message: string, time = false, doctorName = false) =>
+    settleDoctorOrSlot(operation, understand(message), { time, doctorName });
+  assert.equal(settle("SEARCH_SLOT", "bác sĩ nào khám tim giỏi"), "SEARCH_DOCTOR");
+  assert.equal(settle("SEARCH_DOCTOR", "tối nay còn ai khám không", true), "SEARCH_SLOT");
+  // Có hỏi còn chỗ, có tên bác sĩ hoặc có việc đặt lịch thì giữ ý AI đọc được.
+  assert.equal(settle("SEARCH_SLOT", "bác sĩ nào còn lịch"), "SEARCH_SLOT");
+  assert.equal(settle("SEARCH_SLOT", "bác sĩ An thì sao", false, true), "SEARCH_SLOT");
+  assert.equal(settle("SEARCH_DOCTOR", "kiếm bác sĩ da liễu nữ"), "SEARCH_DOCTOR");
 });

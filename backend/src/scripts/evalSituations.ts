@@ -10,6 +10,8 @@ export type SituationCase = {
   statuses?: string[];
   period?: string;
   relative?: boolean;
+  /** Chữ phải có trong câu trả lời (không phân biệt dấu): chấm cả nội dung khi đo trên hệ thống thật, không chỉ ý định. */
+  mustMention?: string[];
   entities?: { departmentName?: string; doctorName?: string; packageName?: string };
 };
 export type Situation = { name: string; needsAI?: boolean; cases: SituationCase[] };

@@ -119,6 +119,14 @@ export const chatbotReplies = {
       `Tiếc là ngày ${dateLabel} chưa còn giờ phù hợp. Kun tìm được lịch sớm nhất vào ${nearestDateLabel}, Quý khách chọn giờ nhé.`,
     ]),
 
+  slotLookupAfterPeriodMiss: (periodLabel: string, nearestDateLabel: string) =>
+    `${periodLabel} hiện không có giờ khám trống. Giờ trống gần nhất là ngày ${nearestDateLabel}, Quý khách xem các giờ bên dưới nhé.`,
+
+  doctorList: (departmentName?: string) =>
+    departmentName
+      ? `Đây là các bác sĩ của ${departmentName}. Quý khách mở thẻ để xem kinh nghiệm, đánh giá và giờ khám nhé.`
+      : "Đây là các bác sĩ đang nhận lịch. Quý khách mở thẻ để xem kinh nghiệm, đánh giá và giờ khám nhé.",
+
   get doctorSlotsFound() {
     return vary([
       "Bác sĩ này còn một số khung giờ trống, Quý khách chọn giờ thuận tiện để tiếp tục đặt lịch nhé.",

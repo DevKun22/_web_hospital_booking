@@ -18,6 +18,7 @@ import CountFlow, { countedSubject, soundsLikeCounting } from "./flows/count.flo
 import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
 import { applyFocus, withFocusName } from "./flows/follow-up.js";
+import SiteFactsFlow from "./flows/site-facts.flow.js";
 import InfoFlow, { isNoInformationOutput, noInformationOutput, noInformationRepeatOutput, withConversationTopic } from "./flows/info.flow.js";
 import {
   capabilitiesOutput,
@@ -33,7 +34,7 @@ import { isSymptomOnly, saidSymptoms } from "./language/symptoms.js";
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
-import { decide, isKeepingAppointment, understand } from "./language/understand.js";
+import { decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./language/understand.js";
 import { parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import ChatbotEntityResolver from "./retrieval/entity.resolver.js";
 import { hasEmergencySignal } from "./rules/emergency-detector.js";
@@ -189,6 +190,15 @@ class ChatbotService {
       return finish({ output: this.withResume(counted, baseDraft), source: "SYSTEM" });
     }
 
+    // Giờ làm việc, địa chỉ: đọc thẳng từ thông tin cơ sở, không qua AI.
+    const siteFacts = input.action || !settings.faqEnabled ? null : await SiteFactsFlow.answer(heard, baseDraft, input.message);
+    if (siteFacts) {
+      trace.operation = "ASK_INFORMATION";
+      trace.operationSource = "RULE";
+      trace.handler = "INFO";
+      return finish({ output: this.withResume(siteFacts.output, baseDraft), source: "SYSTEM", sourceIds: siteFacts.sourceIds });
+    }
+
     // 5. Ngữ cảnh hội thoại.
     const today = getVietnamNowParts().date;
     const parsed = input.action ? {} : parseVietnameseDateTime(input.message, today);
@@ -280,6 +290,9 @@ class ChatbotService {
       if (symptoms.length) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", entities: { ...nlu.entities, symptoms } };
     }
     if (isSymptomOnly(nlu, heard.general)) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", secondaryOperation: null };
+    if (operationSource === "NLU") {
+      nlu.operation = settleDoctorOrSlot(nlu.operation, heard, { time: Boolean(parsed.date || parsed.preferredTime || parsed.timePeriod), doctorName: Boolean(nlu.entities.doctorName) });
+    }
     operation = nlu.operation;
     // Mở màn: ưu tiên mục đọc được chắc chắn, rồi tới mục AI chọn trong danh sách; không có mục nào thì coi như không tìm thấy.
     const screens: SubjectKey[] = operation !== "OPEN_SCREEN" ? [] : operationSource === "RULE" ? (rule?.subjects ?? []) : nlu.entities.screen ? [nlu.entities.screen] : [];

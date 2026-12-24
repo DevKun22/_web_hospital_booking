@@ -399,9 +399,9 @@ class ChatbotContextService {
       AND: [notPast, { date: { lte: window.lastDate } }],
     };
 
-    const findSlots = (date: Date | { gte: Date }, take: number) =>
+    const findSlots = (date: Date | { gte: Date }, take: number, anyPeriod = false) =>
       prisma.doctorTimeSlot.findMany({
-        where: { ...baseWhere, date },
+        where: { ...baseWhere, ...(anyPeriod ? { startTime: undefined } : {}), date },
         select: {
           id: true, doctorId: true, date: true, startTime: true, endTime: true,
           doctor: { select: { title: true, user: { select: { fullName: true } }, department: { select: { id: true, name: true } } } },
@@ -415,6 +415,8 @@ class ChatbotContextService {
     let slots = requestedDate ? await findSlots(parseDateOnly(requestedDate), limit) : await findSlots({ gte: parseDateOnly(today) }, limit);
     // Ngày yêu cầu không còn lịch phù hợp: tìm từ ngày đó trở đi (luồng sẽ nói rõ là ngày khác).
     if (requestedDate && !slots.length) slots = await findSlots({ gte: parseDateOnly(requestedDate) }, limit);
+    // Cả thời gian tới không có buổi đó (buổi tối): tìm giờ gần nhất ở buổi khác, luồng đặt lịch nói rõ là khác buổi.
+    if (!slots.length && Object.keys(periodFilter).length) slots = await findSlots({ gte: parseDateOnly(requestedDate ?? today) }, limit, true);
 
     let mapped = slots.map((slot) => ({
       id: slot.id,

@@ -357,3 +357,46 @@ test("quyền theo từng mục: khách luôn được mời đăng nhập và k
     assert.ok(member.body.data.suggestedActions.every((action: { type: string }) => action.type !== "LOGIN_REQUIRED"), message);
   }
 });
+
+const settingsKey = { scope_key: { scope: "SITE" as const, key: "public_site_settings" } };
+
+test("giờ làm việc và địa chỉ đọc thẳng từ thông tin cơ sở: đủ mọi ngày, có nguồn, không gọi AI", async (t) => {
+  t.after(() => prisma.appSetting.deleteMany({ where: { scope: "SITE", key: "public_site_settings" } }));
+  const value = { hospitalName: "DevKunCare", address: "475A Điện Biên Phủ", workingHours: "Thứ 2 - Thứ 7: 7h - 17h\nChủ nhật: 7h - 12h" };
+  await prisma.appSetting.upsert({ where: settingsKey, create: { scope: "SITE", key: "public_site_settings", value }, update: { value } });
+  await KnowledgeService.sync();
+  geminiAdapter.generateReply = async () => assert.fail("không được gọi AI");
+
+  for (const question of ["cơ sở mở cửa mấy giờ", "mấy giờ đóng cửa", "chủ nhật có làm việc không", "thứ bảy có làm không", "chu nhat co lam viec khong"]) {
+    const { data } = (await ask(question)).body;
+    assert.match(data.reply, /Thứ 2 - Thứ 7: 7h - 17h; Chủ nhật: 7h - 12h/, question);
+    assert.equal(data.sources[0].type, "SITE");
+    assert.ok(data.suggestedActions.length > 0);
+  }
+  assert.match((await ask("địa chỉ cơ sở khám ở đâu")).body.data.reply, /475A Điện Biên Phủ/);
+});
+
+test("hỏi bác sĩ nào thì đưa danh sách bác sĩ, kể cả khi AI hiểu là hỏi giờ trống", async () => {
+  for (const operation of ["SEARCH_SLOT", "SEARCH_DOCTOR"]) {
+    fakeNlu(operation, { departmentName: fixture.department.name });
+    const { data } = (await ask("bác sĩ nào khám tim giỏi")).body;
+    assert.equal(data.intent, "DOCTOR_LIST", operation);
+    assert.deepEqual(data.results.map((group: { type: string }) => group.type), ["doctors"]);
+    assert.ok(data.results[0].items.every((item: { departmentId: string }) => item.departmentId === fixture.department.id));
+    assert.match(data.reply, new RegExp(`bác sĩ của ${fixture.department.name}`));
+  }
+});
+
+test("hỏi buổi không có ca khám: nói rõ không có và đưa giờ gần nhất, kể cả khi AI hiểu là tìm bác sĩ", async () => {
+  const date = futureDate(9);
+  await prisma.doctorTimeSlot.create({ data: { doctorId: fixture.doctorOne.id, date: dateOnly(date), startTime: "09:00", endTime: "09:30" } });
+  for (const operation of ["SEARCH_DOCTOR", "SEARCH_SLOT"]) {
+    fakeNlu(operation);
+    const { data } = (await ask("tối mai còn ai khám không")).body;
+    assert.equal(data.intent, "AVAILABLE_SLOT_LOOKUP", operation);
+    assert.match(data.reply, /Buổi tối hiện không có giờ khám trống/);
+    assert.equal(data.results[0].type, "slots");
+    assert.doesNotMatch(data.results[0].scopeLabel ?? "", /Buổi tối/);
+    assert.ok(data.suggestedActions.length > 0);
+  }
+});

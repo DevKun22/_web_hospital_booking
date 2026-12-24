@@ -194,7 +194,7 @@ export const SUBJECTS = {
     title: "Giờ làm việc",
     group: "INFO",
     description: "giờ làm việc",
-    phrases: ["giờ làm", "giờ làm việc", "giờ mở cửa", "mở cửa", "đóng cửa"],
+    phrases: ["giờ làm", "giờ làm việc", "giờ mở cửa", "mở cửa", "đóng cửa", "làm việc", "có làm không"],
   },
   ADDRESS: { title: "Địa chỉ", group: "INFO", description: "địa chỉ cơ sở khám", phrases: ["địa chỉ", "cơ sở ở đâu", "cơ sở khám ở đâu", "đường đi"] },
   INSURANCE: { title: "Bảo hiểm", group: "INFO", description: "bảo hiểm y tế", phrases: ["bảo hiểm", "bảo hiểm y tế", "bhyt"] },
@@ -256,6 +256,9 @@ const REFERENCE = ["khoa này", "khoa đó", "khoa ấy", "này", "đó", "kia",
 
 /** Chỉ hỏi một mục: lần gần đây nhất, hoặc lịch sắp tới gần nhất. */
 const LATEST = ["gần nhất", "mới nhất", "gần đây nhất", "vừa xong", "lần cuối"];
+
+/** Hỏi còn chỗ hay không. Chỉ để phân biệt "xem giờ trống" với "xem danh sách bác sĩ", không làm mất các cụm khác trong câu. */
+export const AVAILABILITY = ["còn trống", "có trống", "giờ trống", "lịch trống", "trống lịch", "trống giờ", "còn lịch", "có lịch", "còn giờ", "còn chỗ", "còn suất", "còn ai", "rảnh"].map(foldVietnamese);
 
 /** Hỏi số lượng. "Bao nhiêu" đứng một mình thường là hỏi giá nên phải đi liền thứ cần đếm. */
 const COUNT = ["bao nhiêu người", "mấy người", "bao nhiêu cái", "mấy cái", "số lượng", "tổng số"];
