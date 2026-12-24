@@ -34,6 +34,8 @@ export type ChatbotSource = {
   type: KnowledgeSourceType;
   title: string;
   url: string | null;
+  /** Màn tương ứng trong app; không có thì app mở trang web. */
+  app?: string;
   /** Người duyệt nội dung (nếu có ghi nhận) và ngày cập nhật/duyệt gần nhất (ISO), chỉ có với nguồn là nội dung được duyệt. */
   reviewedBy?: string | null;
   updatedAt?: string;

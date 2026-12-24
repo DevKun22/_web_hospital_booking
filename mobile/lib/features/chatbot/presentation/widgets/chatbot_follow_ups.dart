@@ -1,3 +1,7 @@
+import 'dart:async';
+
+import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:url_launcher/url_launcher.dart';
@@ -91,9 +95,23 @@ class ChatbotFollowUps extends StatelessWidget {
   }
 }
 
-/// Nguồn tri thức của câu trả lời, dạng thẻ nhỏ; nguồn là nội dung được duyệt kèm người duyệt và ngày cập nhật.
 /// Mở trang gốc của một nguồn trên website (đường dẫn tương đối ghép với địa chỉ web của cơ sở khám).
-Future<bool> openChatbotSource(ChatbotSourceRef source) async {
+///
+/// App đã có màn cho nguồn (bài viết, bác sĩ, chuyên khoa, gói khám, hỗ trợ) thì mở màn đó, quay lại vẫn về đoạn chat.
+Future<bool> openChatbotSource(
+  BuildContext context,
+  ChatbotSourceRef source,
+) async {
+  final screen = source.app;
+  if (screen != null && screen.startsWith('/')) {
+    // Đặt lịch là một tab của khung app nên phải chuyển tab, không chồng lên màn trợ lý.
+    if (screen == '/booking') {
+      openBookingFromCurrentRoute(context, screen);
+    } else {
+      unawaited(context.push(screen));
+    }
+    return true;
+  }
   final path = source.url?.trim();
   if (path == null || path.isEmpty) return false;
   final uri = path.startsWith('/')
@@ -108,12 +126,13 @@ Future<bool> openChatbotSource(ChatbotSourceRef source) async {
   }
 }
 
+/// Nguồn tri thức của câu trả lời, dạng thẻ nhỏ; nguồn là nội dung được duyệt kèm người duyệt và ngày cập nhật.
 class ChatbotSourceChips extends StatelessWidget {
   const ChatbotSourceChips({super.key, required this.sources, this.onOpen});
 
   final List<ChatbotSourceRef> sources;
 
-  /// Mở một nguồn; mặc định mở trang web. Tách ra để kiểm thử không gọi nền tảng thật.
+  /// Mở một nguồn; mặc định mở màn trong app, hoặc trang web. Tách ra để kiểm thử không gọi nền tảng thật.
   final Future<bool> Function(ChatbotSourceRef source)? onOpen;
 
   @override
@@ -148,7 +167,7 @@ class ChatbotSourceChips extends StatelessWidget {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Semantics(
-                    button: source.url != null,
+                    button: source.canOpen,
                     label: 'Nguồn: ${source.title}',
                     child: Material(
                       color: scheme.surfaceContainerLow,
@@ -157,11 +176,13 @@ class ChatbotSourceChips extends StatelessWidget {
                       ),
                       child: InkWell(
                         customBorder: const StadiumBorder(),
-                        onTap: source.url == null
+                        onTap: !source.canOpen
                             ? null
                             : () async {
-                                final opened =
-                                    await (onOpen ?? openChatbotSource)(source);
+                                final open = onOpen;
+                                final opened = await (open == null
+                                    ? openChatbotSource(context, source)
+                                    : open(source));
                                 if (!opened && context.mounted) {
                                   showAppToast(
                                     context,
@@ -184,7 +205,7 @@ class ChatbotSourceChips extends StatelessWidget {
                                   style: style?.copyWith(color: scheme.primary),
                                 ),
                               ),
-                              if (source.url != null) ...[
+                              if (source.opensWebsite) ...[
                                 const SizedBox(width: AppSpacing.xxs),
                                 Icon(
                                   Icons.open_in_new_outlined,

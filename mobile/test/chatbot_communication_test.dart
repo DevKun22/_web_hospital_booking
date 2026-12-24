@@ -267,6 +267,49 @@ void main() {
     },
   );
 
+  testWidgets(
+    'nguồn đã có màn trong app thì mở màn đó và quay lại được đoạn chat',
+    (tester) async {
+      final router = GoRouter(
+        initialLocation: '/chatbot',
+        routes: [
+          GoRoute(
+            path: '/chatbot',
+            builder: (_, _) => Scaffold(
+              body: ChatbotSourceChips(
+                sources: [
+                  ChatbotSourceRef.fromJson(const {
+                    'id': 'a',
+                    'title': 'Gói khám tim mạch',
+                    'url': '/goi-kham/goi-kham-tim-mach',
+                    'app': '/packages/goi-kham-tim-mach',
+                  }),
+                ],
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/packages/:slug',
+            builder: (_, state) =>
+                Scaffold(body: Text('Gói ${state.pathParameters['slug']}')),
+          ),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(MaterialApp.router(routerConfig: router));
+
+      // Mở trong app thì không có biểu tượng "mở ra ngoài".
+      expect(find.byIcon(Icons.open_in_new_outlined), findsNothing);
+      await tester.tap(find.text('Gói khám tim mạch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Gói goi-kham-tim-mach'), findsOneWidget);
+
+      router.pop();
+      await tester.pumpAndSettle();
+      expect(find.text('Gói khám tim mạch'), findsOneWidget);
+    },
+  );
+
   testWidgets('không mở được nguồn thì báo, không lặng lẽ bỏ qua', (
     tester,
   ) async {

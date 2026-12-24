@@ -1,3 +1,4 @@
+import { appScreenOf } from "../rag/source-screen.js";
 import ChatbotContextService from "../chatbot.context.js";
 import { matchSymptoms, type DepartmentScope } from "../language/symptoms.js";
 import type { ChatbotSource } from "../rag/rag.types.js";
@@ -47,11 +48,13 @@ class TriageFlow {
   async sourceOf(recommendation: TriageRecommendation): Promise<ChatbotSource> {
     const ref = { type: "DEPARTMENT" as const, sourceId: recommendation.departmentId };
     const info = (await loadSourceMeta([ref]).catch(() => null))?.get(sourceMetaKey(ref));
+    const url = recommendation.departmentSlug ? `/chuyen-khoa/${recommendation.departmentSlug}` : null;
     return {
       id: recommendation.departmentId,
       type: "DEPARTMENT",
       title: recommendation.departmentName,
-      url: recommendation.departmentSlug ? `/chuyen-khoa/${recommendation.departmentSlug}` : null,
+      url,
+      app: appScreenOf({ ...ref, url }),
       ...(info ? { reviewedBy: info.reviewedBy, updatedAt: info.updatedAt } : {}),
     };
   }

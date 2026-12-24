@@ -246,5 +246,7 @@ void main() {
     );
     await cancel;
     expect(sync.appointmentChanges, 1);
+    // Câu trả lời thông tin không phải bước đặt lịch: không hiện thanh "Hướng dẫn đặt lịch".
+    expect(container.read(chatbotControllerProvider).flowStatus, isNull);
   });
 }

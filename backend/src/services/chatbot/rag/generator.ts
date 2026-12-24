@@ -3,6 +3,7 @@ import { foldVietnamese } from "../rules/text-normalizer.js";
 import geminiAdapter from "../ai/gemini.adapter.js";
 import { stripArticleImages } from "../../../utils/articleImages.js";
 import { spokenCoverage } from "./retriever.js";
+import { excerptOf, tidyNames } from "./excerpt.js";
 import type { GenerateReplyInput } from "../ai/ai.adapter.js";
 import { logger } from "../../../observability/logger.js";
 import type { RetrievedChunk } from "./rag.types.js";
@@ -146,13 +147,13 @@ const isAboutNamed = (question: string, { sourceType, title }: RetrievedChunk["c
   return ` ${form(question).replace(/[^\p{L}\p{N}]+/gu, " ")} `.includes(` ${form(name)} `);
 };
 
-/** Đường lùi khi AI không dùng được: trả nguyên văn đoạn khớp nhất (câu trả lời của FAQ, hoặc nội dung đoạn). */
+/** Đường lùi khi AI không dùng được: câu trả lời của FAQ, vài dòng đúng điều được hỏi về gói khám, bác sĩ, chuyên khoa, hoặc nội dung đoạn khớp nhất. */
 export const extractiveAnswer = (chunks: RetrievedChunk[], question?: string): GroundedAnswer | null => {
   // Xét lần lượt các đoạn tìm được: đoạn đứng đầu có thể chỉ gần nghĩa, còn đoạn trả lời đúng nằm ngay sau.
   const top = chunks.find((item) => answersClearly(item, question) && (question === undefined || isAboutNamed(question, item.chunk)));
   if (!top) return null;
   const answerMatch = top.chunk.content.match(/Trả lời:\s*([\s\S]+)$/);
-  const text = (answerMatch ? answerMatch[1] : top.chunk.content).replace(/\s*\n\s*/g, " ").trim();
+  const text = tidyNames((answerMatch ? answerMatch[1] : (excerptOf(top.chunk, question) ?? top.chunk.content)).replace(/\s*\n\s*/g, " ").trim());
   // Gợi ý chuyên khoa là định hướng ban đầu, không phải chẩn đoán.
   const note = top.chunk.sourceType === "DEPARTMENT" ? " Đây là gợi ý định hướng, không thay thế chẩn đoán của bác sĩ." : "";
   const reply = `${text.slice(0, MAX_REPLY_CHARS - note.length)}${note}`.trim();

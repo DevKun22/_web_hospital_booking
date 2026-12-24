@@ -200,6 +200,7 @@ class ChatbotSourceRef {
     required this.id,
     required this.title,
     this.url,
+    this.app,
     this.reviewedBy,
     this.updatedAt,
   });
@@ -209,6 +210,7 @@ class ChatbotSourceRef {
         id: json['id']?.toString() ?? '',
         title: json['title']?.toString() ?? '',
         url: jsonNullableString(json['url']),
+        app: jsonNullableString(json['app']),
         reviewedBy: jsonNullableString(json['reviewedBy']),
         updatedAt: DateTime.tryParse(json['updatedAt']?.toString() ?? ''),
       );
@@ -216,6 +218,13 @@ class ChatbotSourceRef {
   final String id;
   final String title;
   final String? url;
+
+  /// Màn tương ứng trong app do máy chủ khai báo; không có thì mở trang web.
+  final String? app;
+
+  /// Có mở ra ngoài app không: chỉ khi app chưa có màn cho nguồn này.
+  bool get opensWebsite => app == null && url != null;
+  bool get canOpen => app != null || url != null;
 
   /// Người duyệt nội dung và ngày cập nhật; chỉ có với nguồn là nội dung được duyệt (chuyên khoa, bác sĩ, bài viết).
   final String? reviewedBy;
