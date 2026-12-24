@@ -153,41 +153,45 @@ class DashboardUserService {
       throw new AppError("Email đã tồn tại", 409);
     }
 
-    const user = await prisma.user.create({
-      data: {
-        fullName: input.fullName,
-        email: input.email,
-        phone: input.phone,
-        password: await hashPassword(input.password),
-        role: input.role,
-        avatar: avatarAsset?.url || input.avatar,
-        isActive: input.isActive ?? true,
-        // Quản trị xác nhận email lúc tạo tài khoản; OTP đăng nhập sẽ chứng minh người dùng thật sự nhận được thư.
-        isEmailVerified: true,
-        // Quản trị biết mật khẩu ban đầu nên người dùng phải tự đổi ở lần đăng nhập đầu.
-        mustChangePassword: true,
-      },
-      select: dashboardUserSelect,
+    const password = await hashPassword(input.password);
+    return prisma.$transaction(async (tx) => {
+      const user = await tx.user.create({
+        data: {
+          fullName: input.fullName,
+          email: input.email,
+          phone: input.phone,
+          password,
+          role: input.role,
+          avatar: avatarAsset?.url || input.avatar,
+          isActive: input.isActive ?? true,
+          // Quản trị xác nhận email lúc tạo tài khoản; OTP đăng nhập sẽ chứng minh người dùng thật sự nhận được thư.
+          isEmailVerified: true,
+          // Quản trị biết mật khẩu ban đầu nên người dùng phải tự đổi ở lần đăng nhập đầu.
+          mustChangePassword: true,
+        },
+        select: dashboardUserSelect,
+      });
+
+      if (avatarAsset) {
+        await MediaAssetService.attachAsset(
+          avatarAsset.id,
+          "USER_AVATAR",
+          user.id,
+          tx,
+        );
+      }
+
+      await AuditLogService.record({
+        actor,
+        action: "USER_CREATED",
+        targetType: "USER",
+        targetId: user.id,
+        ipAddress,
+        meta: { role: user.role },
+      }, tx);
+
+      return user;
     });
-
-    if (avatarAsset) {
-      await MediaAssetService.attachAsset(
-        avatarAsset.id,
-        "USER_AVATAR",
-        user.id,
-      );
-    }
-
-    await AuditLogService.record({
-      actor,
-      action: "USER_CREATED",
-      targetType: "USER",
-      targetId: user.id,
-      ipAddress,
-      meta: { role: user.role },
-    });
-
-    return user;
   }
 
   async update(
@@ -219,18 +223,19 @@ class DashboardUserService {
       }
     }
 
-    const avatarAsset =
-      input.avatarAssetId === null
-        ? null
-        : input.avatarAssetId
-          ? await MediaAssetService.attachAsset(
-              input.avatarAssetId,
-              "USER_AVATAR",
-              id,
-            )
-          : undefined;
+    return this.runSerializable(async (tx) => {
+      const avatarAsset =
+        input.avatarAssetId === null
+          ? null
+          : input.avatarAssetId
+            ? await MediaAssetService.attachAsset(
+                input.avatarAssetId,
+                "USER_AVATAR",
+                id,
+                tx,
+              )
+            : undefined;
 
-    const user = await this.runSerializable(async (tx) => {
       const current = await this.getById(id, tx);
       await this.assertActiveAdminContinuity(current, input, tx);
 
@@ -303,18 +308,11 @@ class DashboardUserService {
         );
       }
 
+      if (avatarAsset || input.avatarAssetId === null) {
+        await MediaAssetService.detachOwnerAssets("USER_AVATAR", id, avatarAsset?.id, tx);
+      }
       return updated;
     });
-
-    if (avatarAsset || input.avatarAssetId === null) {
-      await MediaAssetService.detachOwnerAssets(
-        "USER_AVATAR",
-        id,
-        avatarAsset?.id,
-      );
-    }
-
-    return user;
   }
 
   async updateStatus(id: string, isActive: boolean, actor: Actor, ipAddress?: string) {

@@ -53,68 +53,74 @@ class SiteSettingsService {
 
   async update(input: SiteSettingsInput) {
     const current = await this.get();
-    const logoAsset =
-      input.logoAssetId === undefined
-        ? null
-        : input.logoAssetId
-          ? await MediaAssetService.attachAsset(
-              input.logoAssetId,
-              "SITE_SETTING",
-              SITE_SETTINGS_KEY,
-            )
-          : null;
-    const faviconAsset =
-      input.faviconAssetId === undefined
-        ? null
-        : input.faviconAssetId
-          ? await MediaAssetService.attachAsset(
-              input.faviconAssetId,
-              "SITE_SETTING",
-              SITE_SETTINGS_KEY,
-            )
-          : null;
-    const { logoAssetId, faviconAssetId, ...settingsInput } = input;
-    const nextValue = {
-      ...(current.value as Record<string, unknown>),
-      ...settingsInput,
-      ...(logoAssetId === null ? { logo: null } : {}),
-      ...(faviconAssetId === null ? { favicon: null } : {}),
-      ...(logoAsset ? { logo: logoAsset.url } : {}),
-      ...(faviconAsset ? { favicon: faviconAsset.url } : {}),
-    };
+    return prisma.$transaction(async (tx) => {
+      const logoAsset =
+        input.logoAssetId === undefined
+          ? null
+          : input.logoAssetId
+            ? await MediaAssetService.attachAsset(
+                input.logoAssetId,
+                "SITE_SETTING",
+                SITE_SETTINGS_KEY,
+                tx,
+              )
+            : null;
+      const faviconAsset =
+        input.faviconAssetId === undefined
+          ? null
+          : input.faviconAssetId
+            ? await MediaAssetService.attachAsset(
+                input.faviconAssetId,
+                "SITE_SETTING",
+                SITE_SETTINGS_KEY,
+                tx,
+              )
+            : null;
+      const { logoAssetId, faviconAssetId, ...settingsInput } = input;
+      const nextValue = {
+        ...(current.value as Record<string, unknown>),
+        ...settingsInput,
+        ...(logoAssetId === null ? { logo: null } : {}),
+        ...(faviconAssetId === null ? { favicon: null } : {}),
+        ...(logoAsset ? { logo: logoAsset.url } : {}),
+        ...(faviconAsset ? { favicon: faviconAsset.url } : {}),
+      };
 
-    const setting = await prisma.appSetting.update({
-      where: { scope_key: { scope: "SITE", key: SITE_SETTINGS_KEY } },
-      data: {
-        value: toPrismaJson(nextValue),
-      },
+      const setting = await tx.appSetting.update({
+        where: { scope_key: { scope: "SITE", key: SITE_SETTINGS_KEY } },
+        data: {
+          value: toPrismaJson(nextValue),
+        },
+      });
+
+      const currentValue = current.value as Record<string, unknown>;
+      const currentLogo =
+        typeof currentValue.logo === "string" ? currentValue.logo : null;
+      const currentFavicon =
+        typeof currentValue.favicon === "string" ? currentValue.favicon : null;
+      const nextLogo = typeof nextValue.logo === "string" ? nextValue.logo : null;
+      const nextFavicon =
+        typeof nextValue.favicon === "string" ? nextValue.favicon : null;
+
+      if (nextLogo !== currentLogo) {
+        await MediaAssetService.detachOwnerAssetByUrl(
+          "SITE_SETTING",
+          SITE_SETTINGS_KEY,
+          currentLogo,
+          tx,
+        );
+      }
+      if (nextFavicon !== currentFavicon) {
+        await MediaAssetService.detachOwnerAssetByUrl(
+          "SITE_SETTING",
+          SITE_SETTINGS_KEY,
+          currentFavicon,
+          tx,
+        );
+      }
+
+      return setting;
     });
-
-    const currentValue = current.value as Record<string, unknown>;
-    const currentLogo =
-      typeof currentValue.logo === "string" ? currentValue.logo : null;
-    const currentFavicon =
-      typeof currentValue.favicon === "string" ? currentValue.favicon : null;
-    const nextLogo = typeof nextValue.logo === "string" ? nextValue.logo : null;
-    const nextFavicon =
-      typeof nextValue.favicon === "string" ? nextValue.favicon : null;
-
-    if (nextLogo !== currentLogo) {
-      await MediaAssetService.detachOwnerAssetByUrl(
-        "SITE_SETTING",
-        SITE_SETTINGS_KEY,
-        currentLogo,
-      );
-    }
-    if (nextFavicon !== currentFavicon) {
-      await MediaAssetService.detachOwnerAssetByUrl(
-        "SITE_SETTING",
-        SITE_SETTINGS_KEY,
-        currentFavicon,
-      );
-    }
-
-    return setting;
   }
 }
 

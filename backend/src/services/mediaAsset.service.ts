@@ -47,7 +47,7 @@ const mediaAssetSelect = {
   updatedAt: true,
 } satisfies Prisma.MediaAssetSelect;
 
-const MEDICAL_FOLDER = folderMap["medical-results"];
+export const MEDICAL_FOLDER = folderMap["medical-results"];
 
 // Tệp kết quả khám tải lên bằng endpoint riêng được lưu dạng `authenticated` (không có đường
 // dẫn công khai, chỉ truy cập được qua URL có chữ ký do backend tạo). Tệp cũ (ảnh công khai)
@@ -219,58 +219,43 @@ class MediaAssetService {
 
   // Gắn tệp kết quả vào hồ sơ khám khi bác sĩ lưu đường dẫn, để lệnh dọn ảnh không dùng
   // không bao giờ xóa tệp đang được dùng; nhả tệp cũ khi đường dẫn bị thay.
+  // Chạy trong cùng giao dịch lưu hồ sơ: hoặc lưu cả hai, hoặc báo lỗi và chưa lưu gì.
   async syncMedicalFile(input: {
     ownerId: string;
     url?: string | null;
     previousUrl?: string | null;
-  }) {
+  }, tx: Prisma.TransactionClient) {
     if (input.previousUrl && input.previousUrl !== input.url) {
-      await this.detachOwnerAssetByUrl("MEDICAL_RESULT", input.ownerId, input.previousUrl);
+      await this.detachOwnerAssetByUrl("MEDICAL_RESULT", input.ownerId, input.previousUrl, tx);
     }
     if (!input.url) return null;
 
-    const asset = await prisma.mediaAsset.findFirst({
+    const asset = await tx.mediaAsset.findFirst({
       where: { url: input.url, folder: MEDICAL_FOLDER },
       select: mediaAssetSelect,
     });
     if (!asset) return null; // đường dẫn ngoài kho của hệ thống (tệp cũ hoặc nhập tay)
-    return this.attachAsset(asset.id, "MEDICAL_RESULT", input.ownerId);
+    if (asset.isUsed && (asset.ownerType !== "MEDICAL_RESULT" || asset.ownerId !== input.ownerId)) {
+      // Tệp không đổi thì không chặn việc sửa nội dung khác của hồ sơ.
+      if (input.url === input.previousUrl) return null;
+      throw new AppError("Tệp này đã gắn vào kết quả khác, hãy tải lên lại tệp. Nội dung vừa nhập chưa được lưu.", 409, "MEDICAL_FILE_IN_USE");
+    }
+    return this.attachAsset(asset.id, "MEDICAL_RESULT", input.ownerId, tx);
   }
 
-  async attachAsset(
-    assetId: string,
-    ownerType: MediaOwnerType,
-    ownerId: string,
-  ) {
-    const asset = await prisma.mediaAsset.findUnique({
-      where: {
-        id: assetId,
-      },
-      select: mediaAssetSelect,
+  /**
+   * Gắn và nhả tệp luôn chạy trong giao dịch lưu nội dung dùng tệp đó: hoặc lưu cả hai, hoặc báo lỗi và chưa lưu gì.
+   * Vì vậy `tx` là bắt buộc.
+   */
+  async attachAsset(assetId: string, ownerType: MediaOwnerType, ownerId: string, tx: Prisma.TransactionClient) {
+    const claimed = await tx.mediaAsset.updateMany({
+      where: { id: assetId, OR: [{ isUsed: false }, { ownerType, ownerId }] },
+      data: { isUsed: true, ownerType, ownerId },
     });
-
-    if (!asset) {
-      throw new AppError("Không tìm thấy ảnh đã upload", 404);
-    }
-
-    if (
-      asset.isUsed &&
-      (asset.ownerType !== ownerType || asset.ownerId !== ownerId)
-    ) {
-      throw new AppError("Ảnh này đã được sử dụng", 409);
-    }
-
-    return prisma.mediaAsset.update({
-      where: {
-        id: assetId,
-      },
-      data: {
-        isUsed: true,
-        ownerType,
-        ownerId,
-      },
-      select: mediaAssetSelect,
-    });
+    const asset = await tx.mediaAsset.findUnique({ where: { id: assetId }, select: mediaAssetSelect });
+    if (!asset) throw new AppError("Không tìm thấy ảnh đã upload", 404);
+    if (!claimed.count) throw new AppError("Ảnh này đã được sử dụng", 409);
+    return asset;
   }
 
   async getUsableAsset(assetId: string) {
@@ -295,7 +280,8 @@ class MediaAssetService {
   async detachOwnerAssets(
     ownerType: MediaOwnerType,
     ownerId: string,
-    exceptAssetId?: string | string[],
+    exceptAssetId: string | string[] | undefined,
+    tx: Prisma.TransactionClient,
   ) {
     const exceptAssetIds = Array.isArray(exceptAssetId)
       ? exceptAssetId.filter(Boolean)
@@ -303,7 +289,7 @@ class MediaAssetService {
         ? [exceptAssetId]
         : [];
 
-    return prisma.mediaAsset.updateMany({
+    return tx.mediaAsset.updateMany({
       where: {
         ownerType,
         ownerId,
@@ -320,11 +306,12 @@ class MediaAssetService {
   async detachOwnerAssetByUrl(
     ownerType: MediaOwnerType,
     ownerId: string,
-    url?: string | null,
+    url: string | null | undefined,
+    tx: Prisma.TransactionClient,
   ) {
     if (!url) return { count: 0 };
 
-    return prisma.mediaAsset.updateMany({
+    return tx.mediaAsset.updateMany({
       where: {
         ownerType,
         ownerId,

@@ -287,7 +287,7 @@ class MedicalRecordService {
   async update(id: string, input: UpdateMedicalRecordInput, actor: Actor) {
     const current = await this.getById(id, actor);
 
-    const { result, previousUrl } = await prisma.$transaction(async (tx) => {
+    const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "MedicalRecord" WHERE "id" = ${id} FOR UPDATE`);
       const stored = await tx.medicalRecord.findUniqueOrThrow({
         where: { id },
@@ -311,16 +311,12 @@ class MedicalRecordService {
         medicalRecordId: id,
         note: "Cập nhật hồ sơ khám",
       });
-      return { result: updated, previousUrl: stored.resultPdfUrl };
+      if (input.resultPdfUrl !== undefined) {
+        await MediaAssetService.syncMedicalFile({ ownerId: id, url: updated.resultPdfUrl, previousUrl: stored.resultPdfUrl }, tx);
+      }
+      return updated;
     });
 
-    if (input.resultPdfUrl !== undefined) {
-      await MediaAssetService.syncMedicalFile({
-        ownerId: id,
-        url: result.resultPdfUrl,
-        previousUrl,
-      });
-    }
     // Bác sĩ ghi kết luận sau khi hóa đơn đã thu: hồ sơ đủ điều kiện nên mở cho người khám ngay.
     if (input.diagnosis !== undefined || input.treatment !== undefined) {
       await this.publishWhenReady(current.appointment.id).catch((error) => {
@@ -434,7 +430,7 @@ class MedicalRecordService {
   async createLabResult(recordId: string, input: LabResultInput, actor: Actor) {
     await this.getById(recordId, actor);
 
-    const result = await prisma.$transaction(async (tx) => {
+    return prisma.$transaction(async (tx) => {
       const created = await tx.labResult.create({
         data: {
           medicalRecordId: recordId,
@@ -452,11 +448,9 @@ class MedicalRecordService {
         medicalRecordId: recordId,
         note: "Thêm kết quả cận lâm sàng",
       });
+      await MediaAssetService.syncMedicalFile({ ownerId: created.id, url: created.fileUrl }, tx);
       return created;
     });
-
-    await MediaAssetService.syncMedicalFile({ ownerId: result.id, url: result.fileUrl });
-    return result;
   }
 
   async updateLabResult(
@@ -468,7 +462,7 @@ class MedicalRecordService {
     await this.getById(recordId, actor);
     const previous = await this.getLabResult(recordId, labResultId);
 
-    const result = await prisma.$transaction(async (tx) => {
+    return prisma.$transaction(async (tx) => {
       const updated = await tx.labResult.update({
         where: { id: labResultId },
         data: {
@@ -486,17 +480,11 @@ class MedicalRecordService {
         medicalRecordId: recordId,
         note: "Sửa kết quả cận lâm sàng",
       });
+      if (input.fileUrl !== undefined) {
+        await MediaAssetService.syncMedicalFile({ ownerId: labResultId, url: updated.fileUrl, previousUrl: previous.fileUrl }, tx);
+      }
       return updated;
     });
-
-    if (input.fileUrl !== undefined) {
-      await MediaAssetService.syncMedicalFile({
-        ownerId: labResultId,
-        url: result.fileUrl,
-        previousUrl: previous.fileUrl,
-      });
-    }
-    return result;
   }
 
   async deleteLabResult(recordId: string, labResultId: string, actor: Actor) {
@@ -513,12 +501,7 @@ class MedicalRecordService {
         medicalRecordId: recordId,
         note: "Xóa kết quả cận lâm sàng",
       });
-    });
-
-    await MediaAssetService.syncMedicalFile({
-      ownerId: labResultId,
-      url: null,
-      previousUrl: labResult.fileUrl,
+      await MediaAssetService.syncMedicalFile({ ownerId: labResultId, url: null, previousUrl: labResult.fileUrl }, tx);
     });
     return labResult;
   }
