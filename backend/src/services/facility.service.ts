@@ -17,6 +17,8 @@ type FacilityInput = {
 
 const publicSelect = { id: true, name: true, slug: true, address: true, phone: true, workingHours: true, mapUrl: true, isDefault: true } as const;
 
+const PLACEHOLDER_ADDRESS = "Chưa cập nhật địa chỉ";
+
 class FacilityService {
   private async uniqueSlug(name: string, excludeId?: string) {
     const base = createSlug(name) || "co-so";
@@ -33,7 +35,7 @@ class FacilityService {
     const existing = await prisma.facility.findFirst({ where: { isDefault: true }, select: { id: true } });
     if (existing) return existing.id;
     const created = await prisma.facility.create({
-      data: { name: "Cơ sở chính", slug: await this.uniqueSlug("Cơ sở chính"), address: "Chưa cập nhật địa chỉ", isDefault: true },
+      data: { name: "Cơ sở chính", slug: await this.uniqueSlug("Cơ sở chính"), address: PLACEHOLDER_ADDRESS, isDefault: true },
       select: { id: true },
     });
     return created.id;
@@ -50,6 +52,12 @@ class FacilityService {
 
   listPublic() {
     return prisma.facility.findMany({ where: { isActive: true }, select: publicSelect, orderBy: [{ isDefault: "desc" }, { name: "asc" }] });
+  }
+
+  /** Địa chỉ các cơ sở đang hoạt động viết thành một dòng; null khi chưa khai. Dùng khi cài đặt trang web không ghi địa chỉ. */
+  async publicAddress() {
+    const known = (await this.listPublic()).filter((item) => item.address.trim() && item.address !== PLACEHOLDER_ADDRESS);
+    return known.length ? known.map((item) => (known.length > 1 ? `${item.name}: ${item.address.trim()}` : item.address.trim())).join("; ") : null;
   }
 
   async list() {
