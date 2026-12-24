@@ -1,5 +1,6 @@
 import { prisma } from "../../../config/prisma.js";
 import { logger } from "../../../observability/logger.js";
+import { runInBackground } from "../../../utils/backgroundWork.js";
 import { contentHash } from "./chunker.js";
 import { buildKnowledgeDocs } from "./sources.js";
 import { embedDocuments, embedQuery, embeddingModelName, isEmbeddingConfigured } from "./embedder.js";
@@ -27,6 +28,7 @@ type LoadedIndex = { index: KnowledgeIndex; expiresAt: number };
 
 let loaded: LoadedIndex | null = null;
 let syncing: Promise<SyncResult> | null = null;
+let nextSync: Promise<SyncResult> | null = null;
 let syncTimer: NodeJS.Timeout | null = null;
 let lastSyncAt = 0;
 
@@ -69,10 +71,21 @@ class KnowledgeService {
 
   /**
    * Đồng bộ kho với dữ liệu nghiệp vụ theo mã băm nội dung: chỉ đoạn mới hoặc đổi mới được nhúng lại,
-   * đoạn của bản ghi đã xóa hoặc ngừng hoạt động bị xóa. Gọi đồng thời thì dùng chung một lần chạy.
+   * đoạn của bản ghi đã xóa hoặc ngừng hoạt động bị xóa. Gọi lúc một lượt đang chạy thì xếp đúng một lượt kế tiếp dùng chung:
+   * lượt đang chạy có thể đã đọc dữ liệu trước lần sửa vừa rồi.
    */
   sync(): Promise<SyncResult> {
-    if (syncing) return syncing;
+    if (!syncing) return this.startSync();
+    nextSync ??= syncing
+      .catch(() => undefined)
+      .then(() => {
+        nextSync = null;
+        return this.startSync();
+      });
+    return nextSync;
+  }
+
+  private startSync() {
     syncing = this.runSync().finally(() => {
       syncing = null;
     });
@@ -87,7 +100,7 @@ class KnowledgeService {
     if (syncTimer) clearTimeout(syncTimer);
     syncTimer = setTimeout(() => {
       syncTimer = null;
-      void this.sync().catch((error) => logger.warn("[CHATBOT_KB] Không đồng bộ được kho tri thức sau khi nội dung đổi:", error));
+      runInBackground("knowledge sync", () => this.sync());
     }, delayMs);
     syncTimer.unref?.();
   }
@@ -165,7 +178,7 @@ class KnowledgeService {
     }
     if (Date.now() - lastSyncAt > AUTO_SYNC_INTERVAL_MS) {
       lastSyncAt = Date.now();
-      void this.sync().catch((error) => logger.warn("[CHATBOT_RAG] Đồng bộ định kỳ lỗi:", error));
+      runInBackground("periodic knowledge sync", () => this.sync());
     }
     return index;
   }

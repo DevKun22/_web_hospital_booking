@@ -1,4 +1,5 @@
-import { InvoiceMedicineService, InvoiceService, PrescriptionService, assert, authCookie, createDashboardUser, createMedicineViaApi, createStoredAppointment, dashboardHeaders, fixture, http, prisma, receiveViaApi, test } from "./support/context.js";
+import { InvoiceMedicineService, InvoiceService, PrescriptionService, assert, authCookie, createDashboardUser, createMedicineViaApi, createStoredAppointment, dashboardHeaders, fixture, http, prisma, receiveViaApi, test, settleBackgroundWork,
+} from "./support/context.js";
 import PatientPortalService from "../../src/services/patientPortal.service.js";
 
 // Đơn bổ sung: một hồ sơ khám có thể có nhiều đơn thuốc. Đơn đã phát hành là bất biến; thêm thuốc sau đó là đơn mới.
@@ -40,6 +41,7 @@ test("a record can get a supplementary prescription once the first is issued, bu
   );
 
   await PrescriptionService.issue(first.id, doctorActor());
+  await settleBackgroundWork();
   const second = await PrescriptionService.createForMedicalRecord(record.id, { items: [line] }, doctorActor());
   assert.notEqual(second.id, first.id);
   await assert.rejects(
@@ -48,6 +50,7 @@ test("a record can get a supplementary prescription once the first is issued, bu
   );
 
   await PrescriptionService.issue(second.id, doctorActor());
+  await settleBackgroundWork();
   assert.equal(await prisma.prescription.count({ where: { medicalRecordId: record.id } }), 2);
   const third = await PrescriptionService.createForMedicalRecord(record.id, {}, doctorActor());
   assert.equal(third.status, "DRAFT");
@@ -96,6 +99,7 @@ test("items without a stock medicine, or marked by the doctor, are bought outsid
 
   // Hóa đơn chỉ tính dòng lấy từ kho.
   await PrescriptionService.issue(prescription.id, doctorActor());
+  await settleBackgroundWork();
   const invoice = await InvoiceService.createForAppointment(appointment.id, {});
   const medicineLines = invoice.items.filter((line) => line.type === "MEDICINE");
   assert.equal(medicineLines.length, 1);
@@ -124,6 +128,7 @@ test("a supplementary prescription issued after payment gets its own supplement 
     doctorActor(),
   );
   await PrescriptionService.issue(first.id, doctorActor());
+  await settleBackgroundWork();
   const invoice = await InvoiceService.createForAppointment(appointment.id, {});
   await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "PAID", paidAt: new Date() } });
 
@@ -134,6 +139,7 @@ test("a supplementary prescription issued after payment gets its own supplement 
     doctorActor(),
   );
   await PrescriptionService.issue(second.id, doctorActor());
+  await settleBackgroundWork();
 
   const supplements = await prisma.invoiceSupplement.findMany({ where: { invoiceId: invoice.id } });
   assert.equal(supplements.length, 1);
@@ -171,10 +177,12 @@ test("cancelling a paid prescription needs a reason and puts the money into the 
 
   const first = await create(2);
   await PrescriptionService.issue(first.id, doctorActor());
+  await settleBackgroundWork();
   const invoice = await InvoiceService.createForAppointment(appointment.id, {});
   await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "PAID", paymentMethod: "CASH", paidAt: new Date() } });
   const second = await create(3);
   await PrescriptionService.issue(second.id, doctorActor());
+  await settleBackgroundWork();
 
   // Hóa đơn đã trả nhưng còn hóa đơn bổ sung chưa thu vẫn nằm trong "Chưa thanh toán".
   const unpaid = await InvoiceService.list({ status: "UNPAID" });
@@ -188,7 +196,9 @@ test("cancelling a paid prescription needs a reason and puts the money into the 
     (error: { code?: string }) => error.code === "CANCEL_REASON_REQUIRED",
   );
   await PrescriptionService.cancel(first.id, doctorActor(), "Kê sai thuốc");
+  await settleBackgroundWork();
   await PrescriptionService.cancel(second.id, doctorActor(), "Kê sai liều");
+  await settleBackgroundWork();
 
   const queue = await InvoiceService.list({ refundPending: true });
   assert.equal(queue.items.find((item) => item.id === invoice.id)?.refundPendingAmount, 5000);
@@ -211,12 +221,15 @@ test("the patient sees the record's prescriptions with what is owed and what wil
 
   const first = await create(2);
   await PrescriptionService.issue(first.id, doctorActor());
+  await settleBackgroundWork();
   const invoice = await InvoiceService.createForAppointment(appointment.id, {});
   await prisma.invoice.update({ where: { id: invoice.id }, data: { status: "PAID", paymentMethod: "CASH", paidAt: new Date() } });
   const second = await create(3);
   await PrescriptionService.issue(second.id, doctorActor());
+  await settleBackgroundWork();
   await InvoiceMedicineService.syncMedicineLines(second.id, doctorActor());
   await PrescriptionService.cancel(first.id, doctorActor(), "Kê sai thuốc");
+  await settleBackgroundWork();
   await prisma.medicalRecord.update({ where: { id: record.id }, data: { status: "PUBLISHED", publishedAt: new Date() } });
 
   const detail = await PatientPortalService.getMedicalRecord(appointment.patientId!, record.id);

@@ -224,12 +224,15 @@ export default function UsersPage() {
     }
     setError("");
     setNotice("");
+    setSaving(true);
     try {
       await apiRequest<DashboardUser>(`/dashboard/users/${item.id}/status`, { method: "PATCH", body: { isActive: !(item.isActive ?? true) } });
       setNotice((item.isActive ?? true) ? "Đã khóa tài khoản" : "Đã mở khóa tài khoản");
       await invalidateUsers();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không cập nhật được trạng thái");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -517,7 +520,7 @@ export default function UsersPage() {
                 >
                   Đổi mật khẩu
                 </DsButton>
-                <DsButton disabled={isEditingSelf} title={isEditingSelf ? "Không thể tự khóa tài khoản đang đăng nhập" : undefined} onClick={() => void toggleStatus(target)}>
+                <DsButton disabled={isEditingSelf || saving} title={isEditingSelf ? "Không thể tự khóa tài khoản đang đăng nhập" : undefined} onClick={() => void toggleStatus(target)}>
                   {(target.isActive ?? true) ? "Khóa tài khoản" : "Mở khóa"}
                 </DsButton>
               </>

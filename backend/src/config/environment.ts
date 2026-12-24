@@ -262,7 +262,8 @@ export const getDatabasePoolIdleTimeoutMs = (
 ) =>
   boundedPositiveInteger(
     env.DATABASE_POOL_IDLE_TIMEOUT_MS,
-    30_000,
+    // Giữ kết nối qua lúc ít người dùng: mở lại từ đầu làm thao tác đầu tiên sau lúc nghỉ chậm thêm.
+    300_000,
     5_000,
     300_000,
   );

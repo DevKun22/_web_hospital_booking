@@ -500,7 +500,7 @@ export default function PackagesPage() {
           ) : null}
           {selected && canDelete ? (
             <div>
-                <DsButton variant="ghost" onClick={() => void askDelete()}>
+                <DsButton variant="ghost" disabled={saving} onClick={() => void askDelete()}>
                   Xóa gói khám
                 </DsButton>
               </div>

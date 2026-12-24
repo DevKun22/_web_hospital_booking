@@ -1,7 +1,7 @@
 import {
   assert, authCookie, createDashboardUser, createIssuedPrescription, createMedicineViaApi,
   dashboardHeaders, fixture, http, InvoiceMedicineService, InvoiceService,
-  PrescriptionService, prisma, receiveViaApi, test,
+  PrescriptionService, prisma, receiveViaApi, test, settleBackgroundWork,
 } from "./support/context.js";
 import OutboxEventService from "../../src/services/outboxEvent.service.js";
 
@@ -56,6 +56,7 @@ test("đồng bộ hủy đơn thất bại được worker thử lại và khô
   const { prescription, invoice } = await createInvoice();
   const sync = t.mock.method(InvoiceMedicineService, "syncMedicineLines", async () => { throw new Error("sync unavailable"); });
   await PrescriptionService.cancel(prescription.id, { userId: fixture.doctorOneUser.id, role: "DOCTOR" });
+  await settleBackgroundWork();
   let event = await prisma.outboxEvent.findUniqueOrThrow({
     where: { dedupeKey: `prescription:${prescription.id}:cancelled:medicine-sync` },
   });
@@ -80,6 +81,7 @@ test("tiến trình dừng sau commit vẫn để lại yêu cầu để worker 
   const { prescription, invoice } = await createInvoice();
   const dispatch = t.mock.method(OutboxEventService, "dispatchById", async () => ({ scanned: 0, processed: 0, retrying: 0, failed: 0 }));
   await PrescriptionService.cancel(prescription.id, { userId: fixture.doctorOneUser.id, role: "DOCTOR" });
+  await settleBackgroundWork();
   const event = await prisma.outboxEvent.findUniqueOrThrow({
     where: { dedupeKey: `prescription:${prescription.id}:cancelled:medicine-sync` },
   });
@@ -108,6 +110,7 @@ test("thu tại quầy vẫn thành công khi đồng bộ lỗi và yêu cầu 
   const { invoice } = await createInvoice();
   const sync = t.mock.method(InvoiceMedicineService, "syncAppointmentMedicine", async () => { throw new Error("sync unavailable"); });
   const paid = await InvoiceService.pay(invoice.id, { paymentMethod: "CASH" }, fixture.adminUser.id);
+  await settleBackgroundWork();
   assert.equal(paid.status, "PAID");
   const event = await prisma.outboxEvent.findUniqueOrThrow({ where: { dedupeKey: `invoice:${invoice.id}:paid:medicine-sync` } });
   assert.equal(event.status, "PENDING");

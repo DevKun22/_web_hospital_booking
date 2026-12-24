@@ -278,7 +278,7 @@ export default function UploadsPage() {
           </div>
           {canDelete && !selected.isUsed ? (
             <div>
-                <DsButton variant="ghost" onClick={() => void askDelete()}>
+                <DsButton variant="ghost" disabled={busy} onClick={() => void askDelete()}>
                   Xoá ảnh chưa sử dụng
                 </DsButton>
               </div>

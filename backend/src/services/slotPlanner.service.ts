@@ -3,6 +3,7 @@ import AuditLogService from "./auditLog.service.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
+import { runInBackground } from "../utils/backgroundWork.js";
 import {
   buildTimeSlots,
   getUtcDayOfWeek,
@@ -291,7 +292,7 @@ class SlotPlannerService {
       );
       return { locked, affected: await this.bookedIn(tx, range) };
     });
-    await this.notifyAffected(input.doctorId, affected, `nghỉ ${input.from} đến ${input.to}`, actor);
+    runInBackground("schedule notice", () => this.notifyAffected(input.doctorId, affected, `nghỉ ${input.from} đến ${input.to}`, actor));
     return { lockedSlots: locked.count, affected };
   }
 
