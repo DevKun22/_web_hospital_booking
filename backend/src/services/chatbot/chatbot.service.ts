@@ -32,7 +32,7 @@ import {
   screenOutput,
   withDoctorGenderNote,
 } from "./flows/system.replies.js";
-import { isSymptomOnly, saidSymptoms } from "./language/symptoms.js";
+import { asksWhereToStart, isSymptomOnly, saidSymptoms } from "./language/symptoms.js";
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
@@ -304,6 +304,10 @@ class ChatbotService {
       const symptoms = saidSymptoms(await ChatbotContextService.getDepartments(), input.message, false);
       if (symptoms.length) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", entities: { ...nlu.entities, symptoms } };
     }
+    // Hỏi cách chuẩn bị hay việc nên làm nói chung, không phải tìm khoa hay xem dữ liệu của mình: tra kho tri thức.
+    if (operationSource === "NLU" && heard.general && !heard.aboutMe && ["SEARCH_DEPARTMENT", "LOOKUP_ACCOUNT"].includes(nlu.operation) && !nlu.entities.symptoms.length) {
+      nlu = { ...nlu, operation: "ASK_INFORMATION", secondaryOperation: null };
+    }
     if (isSymptomOnly(nlu, heard.general)) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", secondaryOperation: null };
     if (operationSource === "NLU") {
       nlu.operation = settleDoctorOrSlot(nlu.operation, heard, { time: asksTime, doctorName: Boolean(nlu.entities.doctorName) });
@@ -455,7 +459,8 @@ class ChatbotService {
   }): Promise<Outcome | null> {
     let draft = input.draft;
     const fromAction = input.operationSource === "ACTION";
-    const wantsTriage = !fromAction && input.nlu.operation === "SEARCH_DEPARTMENT" && Boolean(draft.symptoms?.length);
+    const wantsTriage = !fromAction && input.nlu.operation === "SEARCH_DEPARTMENT" &&
+      (Boolean(draft.symptoms?.length) || (!input.nlu.entities.departmentName && asksWhereToStart(input.input.message)));
     // Triệu chứng của lượt này; lượt chỉ bổ sung chi tiết ("3 ngày rồi") thì dùng triệu chứng đã kể trước đó.
     const symptoms = input.nlu.entities.symptoms.length ? input.nlu.entities.symptoms : (draft.symptoms ?? []);
     const recommended = wantsTriage ? await TriageFlow.recommend(input.input.message, symptoms) : null;
@@ -466,7 +471,7 @@ class ChatbotService {
       draft = ChatbotDraftReducer.reduce(draft, { departmentId: triage.departmentId, departmentSlug: triage.departmentSlug || undefined }, { clearFields: [] });
     }
 
-    const intent = operationToIntent(input.nlu.operation, draft, input.nlu);
+    const intent = triage ? "SYMPTOM_TRIAGE" : operationToIntent(input.nlu.operation, draft, input.nlu);
     const context = await ChatbotContextService.load(intent, draft);
     const output = BookingFlow.resolve({
       message: input.input.message,

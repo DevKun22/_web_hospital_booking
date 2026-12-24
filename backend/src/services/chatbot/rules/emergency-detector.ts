@@ -49,7 +49,11 @@ const hasFaintSignal = (message: string) => {
   return !hasDiacritics && FAINT_UNACCENTED.test(lowered);
 };
 
+// Hỏi cách phòng ngừa ("phòng ngừa đột quỵ") là câu tìm hiểu, chưa có ai đang gặp nguy hiểm. Chỉ bỏ qua đúng cụm đứng ngay sau lời đó,
+// nên câu có thêm dấu hiệu khác vẫn báo; các cụm về tự làm hại không bao giờ được bỏ qua.
+const PREVENTION = /(^|[^a-z0-9])(?:phong ngua|phong tranh|ngan ngua|du phong) (?:benh |con |bi )?(?:dot quy|co giat|ngo doc|soc phan ve)(?=[^a-z0-9]|$)/g;
+
 export const hasEmergencySignal = (normalizedMessage: string) => {
-  const foldedMessage = foldVietnamese(normalizedMessage);
+  const foldedMessage = foldVietnamese(normalizedMessage).replace(PREVENTION, "$1");
   return hasFaintSignal(normalizedMessage) || emergencyPatterns.some((pattern) => pattern.test(foldedMessage));
 };
