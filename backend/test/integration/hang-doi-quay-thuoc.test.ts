@@ -1,6 +1,6 @@
 import {
   assert, authCookie, createDashboardUser, createIssuedPrescription, createMedicineViaApi, dashboardHeaders, fixture, http,
-  InvoiceMedicineService, InvoiceService, prisma, receiveViaApi, test,
+  InvoiceMedicineService, InvoiceService, prisma, receiveViaApi, test, settleBackgroundWork,
 } from "./support/context.js";
 import PharmacyQueueService from "../../src/services/pharmacyQueue.service.js";
 
@@ -47,8 +47,10 @@ test("hàng đợi quầy thuốc chia nhóm theo tiền, mới trả lên đầ
   const refundedInvoice = await bill(refunded.appointment.id);
   const oldInvoice = await bill(old.appointment.id);
   await InvoiceService.pay(refundedInvoice, { paymentMethod: "CASH" });
+  await settleBackgroundWork();
   await prisma.invoice.update({ where: { id: refundedInvoice }, data: { status: "REFUNDED" } });
   await InvoiceService.pay(oldInvoice, { paymentMethod: "CASH" });
+  await settleBackgroundWork();
   const tenDaysAgo = new Date(Date.now() - 10 * 86_400_000);
   await prisma.invoice.update({ where: { id: oldInvoice }, data: { paidAt: tenDaysAgo } });
   await prisma.prescription.update({ where: { id: old.prescription.id }, data: { issuedAt: tenDaysAgo } });
@@ -64,6 +66,7 @@ test("hàng đợi quầy thuốc chia nhóm theo tiền, mới trả lên đầ
 
   // Trả tiền xong: lên đầu nhóm cấp được và dược sĩ được báo đúng một lần.
   await InvoiceService.pay(unpaidInvoice, { paymentMethod: "CASH" });
+  await settleBackgroundWork();
   assert.deepEqual(codes(await queue()), ["RX-Q-UNPAID", "RX-Q-FREE"]);
   assert.equal(await notices(unpaid.prescription.id), 1);
   await PharmacyQueueService.notifyReady({ appointmentId: unpaid.appointment.id });

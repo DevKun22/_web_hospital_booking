@@ -104,6 +104,7 @@ export function BannersTab({
     if (!canManage) return;
     onError("");
     onNotice("");
+    setSaving(true);
     try {
       await apiRequest<Banner>(`/dashboard/banners/${banner.id}`, { method: "PATCH", body: { isActive: !banner.isActive } });
       close();
@@ -111,6 +112,8 @@ export function BannersTab({
       await invalidate();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Không cập nhật được ảnh quảng bá");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -248,8 +251,8 @@ export function BannersTab({
             <div className="ds-form-actions">
               {current ? (
                 <>
-                  <DsButton onClick={() => void toggle(current)}>{current.isActive ? "Tắt ngay" : "Bật ngay"}</DsButton>
-                  {canWrite ? <DsButton variant="ghost" onClick={() => void askDelete()}>Xoá</DsButton> : null}
+                  <DsButton disabled={saving} onClick={() => void toggle(current)}>{current.isActive ? "Tắt ngay" : "Bật ngay"}</DsButton>
+                  {canWrite ? <DsButton variant="ghost" disabled={saving} onClick={() => void askDelete()}>Xoá</DsButton> : null}
                 </>
               ) : null}
               <DsButton onClick={close}>Đóng</DsButton>

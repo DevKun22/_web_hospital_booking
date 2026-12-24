@@ -93,6 +93,7 @@ export function FaqsTab({
     if (!canManage) return;
     onError("");
     onNotice("");
+    setSaving(true);
     try {
       await apiRequest<DashboardFAQ>(`/dashboard/faqs/${faq.id}`, { method: "PATCH", body: { isActive: !faq.isActive } });
       close();
@@ -100,6 +101,8 @@ export function FaqsTab({
       await invalidate();
     } catch (err) {
       onError(err instanceof Error ? err.message : "Không cập nhật được câu hỏi");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -205,8 +208,8 @@ export function FaqsTab({
             <div className="ds-form-actions">
               {current ? (
                 <>
-                  <DsButton onClick={() => void toggle(current)}>{current.isActive ? "Tắt ngay" : "Bật ngay"}</DsButton>
-                  {canWrite ? <DsButton variant="ghost" onClick={() => void askDelete()}>Xoá</DsButton> : null}
+                  <DsButton disabled={saving} onClick={() => void toggle(current)}>{current.isActive ? "Tắt ngay" : "Bật ngay"}</DsButton>
+                  {canWrite ? <DsButton variant="ghost" disabled={saving} onClick={() => void askDelete()}>Xoá</DsButton> : null}
                 </>
               ) : null}
               <DsButton onClick={close}>Đóng</DsButton>

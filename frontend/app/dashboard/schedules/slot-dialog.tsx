@@ -1,8 +1,10 @@
 "use client";
 
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import { DsButton, DsEditDialog, DsField, DsKeyValue, DsNotice, DsStatusPill, DsTextarea, useConfirm } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
+import { showUpdatedItem } from "@/lib/live-query";
 import { formatVietnamDate, isVietnamSlotStartInPast } from "@/lib/date";
 import type { DoctorTimeSlot, TimeSlotStatus } from "@/lib/types";
 import { doctorName, effectiveSlotStatus } from "./schedule-model";
@@ -29,6 +31,7 @@ export function SlotDialog({
   const [lockOpen, setLockOpen] = useState(false);
   const [lockReason, setLockReason] = useState("");
   const confirm = useConfirm();
+  const queryClient = useQueryClient();
   const [saving, setSaving] = useState(false);
 
   const status = effectiveSlotStatus(slot);
@@ -36,16 +39,19 @@ export function SlotDialog({
   const editable = canManageSlots && !slot.appointment && slot.status !== "BOOKED" && !past;
 
   // Thao tác một bước: báo kết quả, làm mới danh sách; lỗi hiện thành thông báo.
-  const act = async (request: () => Promise<unknown>, success: string, failure: string, after?: () => void) => {
+  const act = async (request: () => Promise<DoctorTimeSlot>, success: string, failure: string, after?: () => void) => {
     onError("");
     onNotice("");
+    setSaving(true);
     try {
-      await request();
+      showUpdatedItem(queryClient, ["dashboard", "doctor-time-slots"], await request());
       onNotice(success);
       after?.();
       await invalidateSlots();
     } catch (err) {
       onError(err instanceof Error ? err.message : failure);
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -76,7 +82,6 @@ export function SlotDialog({
       onError("Lý do khóa khung giờ cần có ít nhất 2 ký tự");
       return;
     }
-    setSaving(true);
     await act(
       () => apiRequest<DoctorTimeSlot>(`/dashboard/doctor-time-slots/${slot.id}/lock`, { method: "PATCH", body: { lockReason: reason } }),
       "Đã khóa khung giờ khám",
@@ -86,7 +91,6 @@ export function SlotDialog({
         setLockReason("");
       },
     );
-    setSaving(false);
   };
 
   return (
@@ -134,19 +138,19 @@ export function SlotDialog({
             ) : (
               <div style={{ display: "flex", gap: 8, flexWrap: "wrap" }}>
                 {slot.status === "LOCKED" ? (
-                  <DsButton variant="primary" onClick={unlock}>
+                  <DsButton variant="primary" disabled={saving} onClick={unlock}>
                     Mở khóa
                   </DsButton>
                 ) : (
                   <DsButton onClick={() => { setLockOpen(true); setLockReason(slot.lockReason || ""); }}>Khóa khung giờ</DsButton>
                 )}
-                {canWrite && slot.status !== "AVAILABLE" ? <DsButton onClick={() => setStatusTo("AVAILABLE")}>Đặt lại còn trống</DsButton> : null}
-                {canWrite && slot.status !== "CANCELLED" ? <DsButton onClick={() => setStatusTo("CANCELLED")}>Huỷ khung giờ</DsButton> : null}
+                {canWrite && slot.status !== "AVAILABLE" ? <DsButton disabled={saving} onClick={() => setStatusTo("AVAILABLE")}>Đặt lại còn trống</DsButton> : null}
+                {canWrite && slot.status !== "CANCELLED" ? <DsButton disabled={saving} onClick={() => setStatusTo("CANCELLED")}>Huỷ khung giờ</DsButton> : null}
               </div>
             )}
             {canWrite ? (
               <div>
-                  <DsButton variant="ghost" onClick={() => void askDelete()}>
+                  <DsButton variant="ghost" disabled={saving} onClick={() => void askDelete()}>
                     Xoá khung giờ
                   </DsButton>
                 </div>

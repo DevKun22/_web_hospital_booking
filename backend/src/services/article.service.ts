@@ -7,6 +7,7 @@ import { createSlug } from "../utils/slug.js";
 import KnowledgeService from "./chatbot/rag/knowledge.service.js";
 import MediaAssetService from "./mediaAsset.service.js";
 import { roleHasAnyPermission } from "./rbac.service.js";
+import { runInBackground } from "../utils/backgroundWork.js";
 
 // Bài viết kiến thức sức khỏe, đi qua ba giai đoạn:
 //   chờ duyệt  → bác sĩ duyệt nội dung bằng tài khoản của mình (người duyệt không gõ tay, người viết không tự duyệt)
@@ -278,7 +279,7 @@ class ArticleService {
 
   /** Cập nhật kho tri thức của chatbot ngay (chỉ đoạn đổi mới được nhúng lại); lỗi không làm hỏng thao tác lưu bài. */
   private refreshKnowledge() {
-    void KnowledgeService.sync().catch((error) => logger.warn("[ARTICLE] Không đồng bộ được kho tri thức:", error));
+    runInBackground("article knowledge sync", () => KnowledgeService.sync());
   }
 
   private async assertDepartment(departmentId?: string | null) {

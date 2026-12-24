@@ -29,6 +29,7 @@ import { useAuth } from "@/lib/auth";
 import { useDashboardDoctorSchedules, useDashboardDoctorTimeSlots, useDashboardScheduleDoctors } from "@/lib/dashboard-schedules-query";
 import { formatVietnamDate } from "@/lib/date";
 import { can } from "@/lib/permissions";
+import { refreshQueries } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
 import type {
   Facility,
@@ -135,21 +136,9 @@ export default function SchedulesPage() {
   const selectedSchedule = pane?.kind === "schedule" ? schedules.find((item) => item.id === pane.id) ?? null : null;
   const selectedRequest = pane?.kind === "request" ? requests.find((item) => item.id === pane.id) ?? null : null;
 
-  const invalidateSchedules = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "doctor-schedules"] }),
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "schedule-change-requests"] }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.publicBootstrap() }),
-    ]);
-  };
+  const invalidateSchedules = () => refreshQueries(queryClient, [["dashboard", "doctor-schedules"], ["dashboard", "schedule-change-requests"], queryKeys.publicBootstrap()]);
 
-  const invalidateSlots = async () => {
-    await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "doctor-time-slots"] }),
-      queryClient.invalidateQueries({ queryKey: ["public", "available-slots"] }),
-      queryClient.invalidateQueries({ queryKey: queryKeys.publicBootstrap() }),
-    ]);
-  };
+  const invalidateSlots = () => refreshQueries(queryClient, [["dashboard", "doctor-time-slots"], ["public", "available-slots"], queryKeys.publicBootstrap()]);
 
   // Kết quả thao tác hiện thành thông báo nổi ở góc trên phải; lỗi tải dữ liệu vẫn hiện trong trang vì cần giữ lại.
   useActionToast({ notice, error, clear: () => { setNotice(""); setError(""); } });
@@ -219,6 +208,7 @@ export default function SchedulesPage() {
 
   const deleteSchedule = async () => {
     if (!canWrite || pane?.kind !== "schedule") return;
+    setSaving(true);
     setError("");
     setNotice("");
     try {
@@ -229,6 +219,8 @@ export default function SchedulesPage() {
       await invalidateSchedules();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không xoá được lịch làm việc");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -627,7 +619,7 @@ export default function SchedulesPage() {
           <div style={{ display: "grid", gap: 12 }}>
             {scheduleFormFields(true)}
             <div>
-                <DsButton variant="ghost" onClick={() => void askDelete()}>
+                <DsButton variant="ghost" disabled={saving} onClick={() => void askDelete()}>
                   Xoá lịch mẫu
                 </DsButton>
               </div>

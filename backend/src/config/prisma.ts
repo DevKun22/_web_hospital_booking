@@ -34,6 +34,7 @@ export const databasePool = new Pool({
   max: getDatabasePoolSize(),
   connectionTimeoutMillis: getDatabasePoolConnectionTimeoutMs(),
   idleTimeoutMillis: getDatabasePoolIdleTimeoutMs(),
+  keepAlive: true,
 });
 
 const adapter = new PrismaPg(databasePool, {

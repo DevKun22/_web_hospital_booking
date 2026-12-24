@@ -554,7 +554,7 @@ class PaymentService {
         duplicate ? "duplicate-payment" : "unapplied-payment",
       );
     }
-    if (settlement.medicineSync) await InvoiceService.afterPaid(transaction.invoice.appointment.id, settlement.medicineSync.id);
+    if (settlement.medicineSync) InvoiceService.afterPaid(transaction.invoice.appointment.id, settlement.medicineSync.id);
     return done(settlement.unappliedTo !== null);
   }
 

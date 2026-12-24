@@ -5,6 +5,7 @@ import { prisma } from "../config/prisma.js";
 import OutboxEventService from "./outboxEvent.service.js";
 import { getReminderDispatchConcurrency } from "../config/environment.js";
 import { AppError } from "../utils/appError.js";
+import { runInBackground } from "../utils/backgroundWork.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
 import { desiredMedicineLine } from "../utils/medicineBilling.js";
 import { CODE_PREFIX, generateDatedCode } from "../utils/datedCode.js";
@@ -485,20 +486,20 @@ class InvoiceService {
       return { paidInvoice, notificationId: notification.id, medicineSyncId: medicineSync.id };
     });
 
-    await this.afterPaid(transition.paidInvoice.appointment.id, transition.medicineSyncId);
+    this.afterPaid(transition.paidInvoice.appointment.id, transition.medicineSyncId);
     return transition.paidInvoice;
   }
 
   /**
-   * Việc tự động sau khi hóa đơn được thu (tiền mặt hoặc VNPay), mỗi việc độc lập và không làm hỏng việc thu tiền:
+   * Việc tự động sau khi hóa đơn được thu (tiền mặt hoặc VNPay), chạy phía sau và không làm hỏng việc thu tiền:
    * đơn phát hành lúc hóa đơn còn chờ thì nay tính thành hóa đơn bổ sung; hồ sơ đủ điều kiện thì tự công bố.
    */
-  async afterPaid(appointmentId: string, medicineSyncId: string) {
-    await OutboxEventService.dispatchById(medicineSyncId).catch((error) => {
-      logger.error("[INVOICE_MEDICINE] cannot sync medicines after payment:", error);
-    });
-    await MedicalRecordService.publishWhenReady(appointmentId).catch((error) => {
-      logger.error("[AUTO_PUBLISH] cannot publish after payment:", error);
+  afterPaid(appointmentId: string, medicineSyncId: string) {
+    runInBackground("after payment", async () => {
+      await OutboxEventService.dispatchById(medicineSyncId).catch((error) => {
+        logger.error("[INVOICE_MEDICINE] cannot sync medicines after payment:", error);
+      });
+      await MedicalRecordService.publishWhenReady(appointmentId);
     });
   }
 

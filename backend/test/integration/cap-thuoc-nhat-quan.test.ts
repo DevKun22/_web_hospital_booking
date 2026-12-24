@@ -1,7 +1,7 @@
 import {
   assert, authCookie, createDashboardUser, createIssuedPrescription,
   createMedicineViaApi, dashboardHeaders, fixture, http, InvoiceMedicineService,
-  PrescriptionService, prisma, receiveViaApi, test, isoDateFromToday,
+  PrescriptionService, prisma, receiveViaApi, test, isoDateFromToday, settleBackgroundWork,
 } from "./support/context.js";
 
 function deferred() {
@@ -89,6 +89,7 @@ test("đồng bộ đang chờ phải đọc lại đơn đã hủy để không
   await read.promise;
   try {
     await PrescriptionService.cancel(prescription.id, { userId: fixture.doctorOneUser.id, role: "DOCTOR" });
+    await settleBackgroundWork();
   } finally {
     resume.resolve();
   }
@@ -141,6 +142,7 @@ test("xử lý dòng thuốc với trạng thái cũ bị từ chối sau khi đ
   await read.promise;
   try {
     await PrescriptionService.cancel(prescription.id, actor);
+    await settleBackgroundWork();
   } finally {
     resume.resolve();
   }
@@ -201,6 +203,7 @@ test("phát hành với bản nháp cũ không thể khôi phục đơn vừa b�
   await read.promise;
   try {
     await PrescriptionService.cancel(prescription.id, actor);
+    await settleBackgroundWork();
   } finally {
     resume.resolve();
   }

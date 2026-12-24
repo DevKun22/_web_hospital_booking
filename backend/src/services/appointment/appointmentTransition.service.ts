@@ -14,7 +14,7 @@ import {
   type RescheduleAppointmentInput,
 } from "./appointment.shared.js";
 import { AppointmentServiceSupport } from "./appointment.support.js";
-import { logger } from "../../observability/logger.js";
+import { runInBackground } from "../../utils/backgroundWork.js";
 export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
   async confirm(id: string, actor: Actor) {
     const transition = await prisma.$transaction(async (tx) => {
@@ -44,9 +44,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
       };
     });
 
-    await StaffNotificationService.notifyAppointmentEvent(id, "CONFIRMED", {
-      actorId: actor.userId,
-    });
+    runInBackground("appointment notice", () => StaffNotificationService.notifyAppointmentEvent(id, "CONFIRMED", { actorId: actor.userId }));
     return transition.appointment;
   }
 
@@ -90,9 +88,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
       return { appointment, notificationId: notification.id };
     });
 
-    await StaffNotificationService.notifyAppointmentEvent(id, "CANCELLED", {
-      actorId: actor.userId,
-    });
+    runInBackground("appointment notice", () => StaffNotificationService.notifyAppointmentEvent(id, "CANCELLED", { actorId: actor.userId }));
     return transition.appointment;
   }
 
@@ -291,11 +287,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
       };
     });
 
-    await StaffNotificationService.notifyAppointmentEvent(
-      transition.appointment.id,
-      "RESCHEDULED",
-      { actorId: actor.userId },
-    );
+    runInBackground("appointment notice", () => StaffNotificationService.notifyAppointmentEvent(transition.appointment.id, "RESCHEDULED", { actorId: actor.userId }));
     return transition.appointment;
   }
 
@@ -323,9 +315,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
       return { appointment, notificationId: notification.id };
     });
 
-    await StaffNotificationService.notifyAppointmentEvent(id, "CHECKED_IN", {
-      actorId: actor.userId,
-    });
+    runInBackground("appointment notice", () => StaffNotificationService.notifyAppointmentEvent(id, "CHECKED_IN", { actorId: actor.userId }));
     return transition.appointment;
   }
 
@@ -397,15 +387,14 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
       return { appointment, notificationId: notification.id, invoiceEventId: invoiceEvent.id };
     });
 
-    // Hóa đơn (phí khám + tiền thuốc đã kê) tự tạo ngay khi khám xong; lễ tân chỉ còn việc thu tiền. Lỗi ở đây không làm
-    // hỏng việc hoàn thành khám: việc lập hóa đơn đã nằm trong hàng đợi nên sẽ tự làm lại.
-    await OutboxEventService.dispatchById(transition.invoiceEventId).catch((error) => {
-      logger.error("[AUTO_INVOICE] cannot create invoice after completion:", error);
-    });
-    await StaffNotificationService.notifyAppointmentEvent(id, "COMPLETED", {
-      actorId: actor.userId,
-      includeDoctor: false,
-      includeReception: true,
+    // Hóa đơn (phí khám + tiền thuốc đã kê) tự tạo ngay sau khi khám xong rồi mới báo quầy thu; bác sĩ không phải đợi.
+    // Việc lập hóa đơn đã nằm trong hàng đợi nên lỡ dở thì tự làm lại.
+    runInBackground("invoice after completion", async () => {
+      try {
+        await OutboxEventService.dispatchById(transition.invoiceEventId);
+      } finally {
+        await StaffNotificationService.notifyAppointmentEvent(id, "COMPLETED", { actorId: actor.userId, includeDoctor: false, includeReception: true });
+      }
     });
     return transition.appointment;
   }

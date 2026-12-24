@@ -1,6 +1,7 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
+import { runInBackground } from "../utils/backgroundWork.js";
 import { getVietnamToday, hasTimeOverlap, validateTimeRange } from "../utils/time.js";
 import FacilityService from "./facility.service.js";
 import SlotPlannerService from "./slotPlanner.service.js";
@@ -203,7 +204,7 @@ class DoctorScheduleService {
       }
       return { updated, released, generated: structural && updated.isActive ? await SlotPlannerService.refreshDoctor(doctorId, tx) : null };
     });
-    await SlotPlannerService.notifyAffected(doctorId, released.affected, "đổi lịch làm việc theo tuần");
+    runInBackground("schedule notice", () => SlotPlannerService.notifyAffected(doctorId, released.affected, "đổi lịch làm việc theo tuần"));
     return { ...updated, impact: { generatedSlots: generated?.generatedCount ?? 0, ...released } };
   }
 
@@ -216,7 +217,7 @@ class DoctorScheduleService {
       await tx.doctorSchedule.delete({ where: { id } });
       return { schedule, released };
     });
-    await SlotPlannerService.notifyAffected(doctorId, released.affected, "xóa lịch làm việc theo tuần");
+    runInBackground("schedule notice", () => SlotPlannerService.notifyAffected(doctorId, released.affected, "xóa lịch làm việc theo tuần"));
 
     return { ...schedule, impact: { generatedSlots: 0, ...released } };
   }

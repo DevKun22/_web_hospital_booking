@@ -216,6 +216,7 @@ export default function DoctorsPage() {
     setError("");
     setNotice("");
 
+    setSaving(true);
     try {
       await apiRequest<DoctorProfile>(`/dashboard/doctors/${doctor.id}/availability`, { method: "PATCH", body: { isAvailable: !doctor.isAvailable } });
       setNotice(doctor.isAvailable ? "Đã tạm ngừng nhận lịch" : "Đã sẵn sàng nhận lịch");
@@ -223,6 +224,8 @@ export default function DoctorsPage() {
       await invalidateDoctors();
     } catch (err) {
       setError(err instanceof Error ? err.message : "Không cập nhật được trạng thái");
+    } finally {
+      setSaving(false);
     }
   };
 
@@ -458,7 +461,7 @@ export default function DoctorsPage() {
         {canWrite ? (
           <div className="ds-form-actions">
             {editing ? (
-              <DsButton onClick={() => void handleAvailability(editing)}>{editing.isAvailable ? "Tạm ngừng nhận lịch" : "Mở lại nhận lịch"}</DsButton>
+              <DsButton disabled={saving} onClick={() => void handleAvailability(editing)}>{editing.isAvailable ? "Tạm ngừng nhận lịch" : "Mở lại nhận lịch"}</DsButton>
             ) : null}
             <DsButton onClick={closePane}>Đóng</DsButton>
             <DsButton type="submit" variant="primary" disabled={saving || !form.departmentId || (!editing && !form.userId)}>
@@ -468,7 +471,7 @@ export default function DoctorsPage() {
         ) : null}
         {editing && canDelete ? (
           <div>
-              <DsButton variant="ghost" onClick={() => void askDelete()}>
+              <DsButton variant="ghost" disabled={saving} onClick={() => void askDelete()}>
                 Xóa hồ sơ
               </DsButton>
             </div>

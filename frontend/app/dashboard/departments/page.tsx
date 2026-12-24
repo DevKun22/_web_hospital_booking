@@ -445,7 +445,7 @@ export default function DepartmentsPage() {
 
         {editing && canDelete ? (
           <div>
-              <DsButton variant="ghost" onClick={() => void askDelete()}>
+              <DsButton variant="ghost" disabled={saving} onClick={() => void askDelete()}>
                 Xóa chuyên khoa
               </DsButton>
             </div>

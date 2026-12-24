@@ -5,6 +5,7 @@ import { prisma } from "../config/prisma.js";
 import InvoiceMedicineService from "./invoiceMedicine.service.js";
 import OutboxEventService from "./outboxEvent.service.js";
 import { AppError } from "../utils/appError.js";
+import { runInBackground } from "../utils/backgroundWork.js";
 import { CODE_PREFIX, generateDatedCode } from "../utils/datedCode.js";
 import MedicineAvailabilityService from "./medicineAvailability.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
@@ -378,9 +379,8 @@ class PrescriptionService {
       return { updatedPrescription, notificationId: notification.id, medicineSyncId: medicineSync.id };
     });
 
-    await OutboxEventService.dispatchById(transition.medicineSyncId).catch((error) => {
-      logger.error("[INVOICE_MEDICINE] cannot add prescribed medicines to invoice:", error);
-    });
+    // Tiền thuốc vào hóa đơn: sự kiện đã nằm trong hàng đợi nên bác sĩ không phải đợi.
+    runInBackground("medicine sync after issue", () => OutboxEventService.dispatchById(transition.medicineSyncId));
     return transition.updatedPrescription;
   }
 
@@ -428,10 +428,10 @@ class PrescriptionService {
       }, tx);
       return { prescription: cancelled, medicineSyncId: medicineSync.id };
     });
-    await OutboxEventService.dispatchById(cancelled.medicineSyncId).catch((error) => {
-      logger.error("[INVOICE_MEDICINE] cannot remove cancelled medicines from invoice:", error);
+    runInBackground("medicine sync after cancel", async () => {
+      await OutboxEventService.dispatchById(cancelled.medicineSyncId);
+      await this.notifyRefundPending(id);
     });
-    await this.notifyRefundPending(id);
     return cancelled.prescription;
   }
 
@@ -490,7 +490,7 @@ class PrescriptionService {
     await OutboxEventService.dispatchById(medicineSync.id).catch((error) => {
       logger.error("[INVOICE_MEDICINE] cannot sync after resolving item:", error);
     });
-    await this.notifyRefundPending(prescriptionId);
+    runInBackground("refund notice", () => this.notifyRefundPending(prescriptionId));
     return this.getById(prescriptionId, actor);
   }
 
@@ -554,8 +554,10 @@ class PrescriptionService {
         entityId: prescriptionId,
         eventKey: `supplement:${supplementId}:declined:${prescriptionId}`,
       };
-      await StaffNotificationService.notifyRoles(["STAFF", "ADMIN"], event);
-      await StaffNotificationService.notifyUsers([prescription.doctor.userId], event);
+      runInBackground("declined medicine notice", async () => {
+        await StaffNotificationService.notifyRoles(["STAFF", "ADMIN"], event);
+        await StaffNotificationService.notifyUsers([prescription.doctor.userId], event);
+      });
     }
   }
 

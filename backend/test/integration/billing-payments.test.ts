@@ -1,4 +1,5 @@
-import { AppointmentService, AuthOtpService, AuthSessionService, InvoiceService, InvoiceMedicineService, InvoiceRefundService, MedicalRecordService, NotificationService, PolicyService, PrescriptionService, RbacService, ScheduleReconciliationService, activeDatabase, activeDatabaseMarker, activeDatabaseSchema, activeDatabaseUrl, after, assert, authCookie, before, beforeEach, bookingBody, buildVnpayCallbackQuery, buildVnpayQueryResponse, buildVnpayRefundResponse, callVnpayRefund, createApp, createDashboardUser, createIssuedPrescription, createMedicineViaApi, createPayableInvoice, createStoredAppointment, createVnpayPaidInvoice, createVnpayPayment, dashboardCall, dashboardHeaders, dateOnly, emailBookingBody, fixture, futureDate, generateDashboardAccessToken, generatePatientAccessToken, getCookie, http, isFirebaseAdminConfigured, isoDateFromToday, jwt, loginPatient, moveAppointmentStart, prisma, receiveViaApi, resetDatabase, seedFixture, startHttpServer, test, vietnamClock, vnpayIpn, withStubbedVnpayQuery, withStubbedVnpayRefund, appointmentLogs, emailOf } from "./support/context.js";
+import { AppointmentService, AuthOtpService, AuthSessionService, InvoiceService, InvoiceMedicineService, InvoiceRefundService, MedicalRecordService, NotificationService, PolicyService, PrescriptionService, RbacService, ScheduleReconciliationService, activeDatabase, activeDatabaseMarker, activeDatabaseSchema, activeDatabaseUrl, after, assert, authCookie, before, beforeEach, bookingBody, buildVnpayCallbackQuery, buildVnpayQueryResponse, buildVnpayRefundResponse, callVnpayRefund, createApp, createDashboardUser, createIssuedPrescription, createMedicineViaApi, createPayableInvoice, createStoredAppointment, createVnpayPaidInvoice, createVnpayPayment, dashboardCall, dashboardHeaders, dateOnly, emailBookingBody, fixture, futureDate, generateDashboardAccessToken, generatePatientAccessToken, getCookie, http, isFirebaseAdminConfigured, isoDateFromToday, jwt, loginPatient, moveAppointmentStart, prisma, receiveViaApi, resetDatabase, seedFixture, startHttpServer, test, vietnamClock, vnpayIpn, withStubbedVnpayQuery, withStubbedVnpayRefund, appointmentLogs, emailOf, settleBackgroundWork,
+} from "./support/context.js";
 
 test("invoice creation is rejected until the appointment is COMPLETED", async () => {
   const appointment = await createStoredAppointment({ status: "CONFIRMED" });
@@ -606,6 +607,7 @@ test("an abandoned VNPay payment stops blocking counter collection once the late
   // Đã quá cửa sổ chờ: khách bỏ ngang thì quầy phải thu được, không bị chặn mãi.
   await expire(24 * 60);
   const paid = await InvoiceService.pay(invoice.id, { paymentMethod: "CASH" }, fixture.adminUser.id);
+  await settleBackgroundWork();
   assert.equal(paid.status, "PAID");
   assert.equal(
     (await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).paymentMethod,
@@ -806,6 +808,7 @@ test("clinical and billing transitions create deep-linkable patient notification
 
   await MedicalRecordService.publish(record.id, actor);
   await PrescriptionService.issue(prescription.id, actor);
+  await settleBackgroundWork();
   const invoice = await InvoiceService.createForAppointment(appointment.id, {});
   assert.deepEqual(
     invoice.items.map((item) => ({
@@ -820,6 +823,7 @@ test("clinical and billing transitions create deep-linkable patient notification
     invoice.totalAmount,
   );
   await InvoiceService.pay(invoice.id, { paymentMethod: "CASH" });
+  await settleBackgroundWork();
   await InvoiceRefundService.refund(invoice.id, { refundReason: "Integration test" });
 
   const notifications = await prisma.notification.findMany({
@@ -1207,6 +1211,7 @@ test("VNPay refund API never retries an unverifiable result and allows manual co
 test("VNPay refund API refuses non-VNPAY invoices and users without invoice.refund", async () => {
   const cash = await createPayableInvoice({ bookingCode: "VNPAY-REFUND-CASH" });
   await InvoiceService.pay(cash.invoice.id, { paymentMethod: "CASH" }, fixture.adminUser.id);
+  await settleBackgroundWork();
   const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
   const staff = await createDashboardUser("STAFF", "0900000099");
   const staffCookie = await authCookie(staff.id, "STAFF");
@@ -1261,6 +1266,7 @@ test("only a doctor finishes an exam by default, and invoice adjustments are aud
   // Hoàn tiền thủ công cũng để lại dấu vết (dùng lại hóa đơn trên sau khi thu tiền mặt).
   const paid = { invoice };
   await InvoiceService.pay(paid.invoice.id, { paymentMethod: "CASH" }, fixture.adminUser.id);
+  await settleBackgroundWork();
   const refunded = await dashboardCall(
     "PATCH",
     `/api/v1/dashboard/invoices/${paid.invoice.id}/refund`,
@@ -1515,6 +1521,7 @@ test("a prescription issued after the invoice was paid becomes a supplement coll
 
   const doctorActor = { userId: fixture.doctorOneUser.id, role: "DOCTOR" as const };
   await PrescriptionService.issue(prescription.id, doctorActor);
+  await settleBackgroundWork();
   // Hóa đơn chính đã thu không bị sửa; tiền thuốc thành hóa đơn bổ sung chưa thu (2 x 3000 + 4 x 1000).
   const main = await prisma.invoice.findUniqueOrThrow({ where: { id: invoiceId }, include: { items: true, supplements: { include: { items: true } } } });
   assert.equal(main.totalAmount, baseTotal);
@@ -1604,6 +1611,7 @@ test("a patient can decline unpaid supplement medicine, which removes the amount
   const invoiceId = created.body.data.id as string;
   await prisma.invoice.update({ where: { id: invoiceId }, data: { status: "PAID", paymentMethod: "CASH", paidAt: new Date() } });
   await PrescriptionService.issue(prescription.id, { userId: fixture.doctorOneUser.id, role: "DOCTOR" });
+  await settleBackgroundWork();
   const supplement = await prisma.invoiceSupplement.findFirstOrThrow({ where: { invoiceId } });
 
   const headers = { authorization: `Bearer ${(await loginPatient("0944000097")).accessToken}` };
@@ -1643,6 +1651,7 @@ test("issuing a prescription adds its medicine to an unpaid invoice, and an out-
   // Phát hành đơn: tiền thuốc (4 x 2500) vào hóa đơn ngay; phát hành lần nữa không tính hai lần.
   const doctorActor = { userId: fixture.doctorOneUser.id, role: "DOCTOR" as const };
   await PrescriptionService.issue(prescription.id, doctorActor);
+  await settleBackgroundWork();
   const afterIssue = await prisma.invoice.findUniqueOrThrow({ where: { id: created.body.data.id }, include: { items: true } });
   assert.equal(afterIssue.totalAmount, baseTotal + 10000);
   assert.equal(afterIssue.items.filter((item) => item.type === "MEDICINE").length, 1);

@@ -1,3 +1,4 @@
+import KnowledgeService from "../../src/services/chatbot/rag/knowledge.service.js";
 import { assert, authCookie, dashboardHeaders, fixture, http, prisma, test } from "./support/context.js";
 
 // Nội dung công khai của chuyên khoa, gói khám, bác sĩ: lưu theo cấu trúc, bác sĩ soạn rồi quản trị duyệt mới hiện.
@@ -256,4 +257,31 @@ test("editing intro content reaches the chatbot knowledge base without a manual 
   } finally {
     delete process.env.KNOWLEDGE_SYNC_DELAY_MS;
   }
+});
+
+test("sửa nội dung đúng lúc kho tri thức đang nạp: bản mới vẫn vào kho ngay ở lượt kế tiếp", async (t) => {
+  const delegate = prisma.chatKnowledgeChunk;
+  const original = delegate.findMany;
+  t.after(() => { delegate.findMany = original; });
+  let reached = () => {};
+  let resume = () => {};
+  const paused = new Promise<void>((resolve) => { reached = resolve; });
+  const gate = new Promise<void>((resolve) => { resume = resolve; });
+  // Dừng lượt đầu ngay sau khi nó đã đọc xong dữ liệu nguồn.
+  delegate.findMany = (async (args: Parameters<typeof original>[0]) => {
+    delegate.findMany = original;
+    reached();
+    await gate;
+    return original.call(delegate, args);
+  }) as unknown as typeof original;
+
+  const first = KnowledgeService.sync();
+  await paused;
+  await prisma.doctorProfile.update({ where: { id: fixture.doctorOne.id }, data: { motto: "Tâm niệm sửa giữa chừng" } });
+  const second = KnowledgeService.sync();
+  assert.equal(KnowledgeService.sync(), second);
+  resume();
+  await Promise.all([first, second]);
+  const chunk = await prisma.chatKnowledgeChunk.findFirst({ where: { sourceType: "DOCTOR", sourceId: fixture.doctorOne.id } });
+  assert.match(chunk?.content ?? "", /Tâm niệm sửa giữa chừng/);
 });

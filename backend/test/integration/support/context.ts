@@ -11,8 +11,9 @@ import {
   buildVnpayRefundResponse,
 } from "../../support/vnpay.js";
 import { toAppointmentAuditAction } from "../../../src/services/appointmentLog.service.js";
+import { settleBackgroundWork } from "../../../src/utils/backgroundWork.js";
 import { hashPassword } from "../../../src/utils/password.js";
-export { assert, after, before, beforeEach, test, jwt, getCookie, startHttpServer, buildVnpayCallbackQuery, buildVnpayQueryResponse, buildVnpayRefundResponse };
+export { assert, after, before, beforeEach, test, jwt, getCookie, startHttpServer, settleBackgroundWork, buildVnpayCallbackQuery, buildVnpayQueryResponse, buildVnpayRefundResponse };
 
 
 if (process.env.NODE_ENV !== "test") {
@@ -93,6 +94,8 @@ export const futureDate = (daysFromNow: number) => {
 export const dateOnly = (value: string) => new Date(`${value}T00:00:00.000Z`);
 
 export const resetDatabase = async () => {
+  // Việc nền của ca trước phải xong trước khi dọn bảng.
+  await settleBackgroundWork();
   const targetTables = [
     "AuthAttempt",
     "OtpSecurityBlock",
@@ -379,11 +382,14 @@ before(async () => {
 
 beforeEach(async () => {
   await resetDatabase();
+  // Chính sách không nằm trong các bảng bị dọn: tệp trước đổi thì tệp sau không được thừa hưởng.
+  await PolicyService.reset();
   fixture = await seedFixture();
 });
 
 after(async () => {
   await http.close();
+  await settleBackgroundWork();
   await prisma.$disconnect();
 });
 

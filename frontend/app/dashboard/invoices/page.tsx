@@ -35,7 +35,9 @@ import {
 import { formatVietnamDate } from "@/lib/date";
 import { can } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/format";
-import { useRefreshVisitData } from "@/lib/live-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { queryKeys } from "@/lib/query-keys";
+import { showUpdatedItem, useRefreshVisitData } from "@/lib/live-query";
 import type {
   Invoice,
 } from "@/lib/types";
@@ -119,6 +121,7 @@ export default function InvoicesPage() {
       setError("");
     },
   });
+  const queryClient = useQueryClient();
   const invalidateInvoices = useRefreshVisitData();
 
   useEffect(() => {
@@ -188,6 +191,7 @@ export default function InvoicesPage() {
   const updateSelectedInvoice = async (invoice: Invoice, message: string) => {
     setSelected(invoice);
     resetActionState();
+    showUpdatedItem(queryClient, queryKeys.dashboardInvoices, invoice);
     setNotice(message);
     await invalidateInvoices();
   };
@@ -210,13 +214,14 @@ export default function InvoicesPage() {
     setError("");
     setNotice("");
     try {
-      await apiRequest<Invoice>(`/dashboard/invoices/${invoice.id}/pay`, {
+      const paid = await apiRequest<Invoice>(`/dashboard/invoices/${invoice.id}/pay`, {
         method: "PATCH",
         body: { paymentMethod: "CASH" },
       });
       setNotice(
         `Đã thu ${formatCurrency(invoice.finalAmount)} tiền mặt · ${invoice.invoiceCode}`,
       );
+      showUpdatedItem(queryClient, queryKeys.dashboardInvoices, paid);
       await invalidateInvoices();
     } catch (err) {
       setError(

@@ -5,6 +5,7 @@ import StaffNotificationService from "./staffNotification.service.js";
 import type { ScheduleChangeRequestStatus, ScheduleChangeRequestType } from "../../generated/prisma/enums.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
+import { runInBackground } from "../utils/backgroundWork.js";
 import { hasTimeOverlap, parseDateOnly, validateTimeRange } from "../utils/time.js";
 import type { Actor } from "../types/actor.js";
 
@@ -150,7 +151,7 @@ class ScheduleChangeRequestService {
         await this.claimPending(tx, id, { status: "REJECTED", reviewerNote: input.reviewerNote?.trim() || null, reviewedById: actor.userId, reviewedAt: new Date() });
         return tx.scheduleChangeRequest.findUniqueOrThrow({ where: { id }, select: requestSelect });
       });
-      await this.notifyReviewed(request.id, request.requestedById, "REJECTED", input.reviewerNote, actor.userId);
+      runInBackground("schedule notice", () => this.notifyReviewed(request.id, request.requestedById, "REJECTED", input.reviewerNote, actor.userId));
       return rejected;
     }
 
@@ -217,8 +218,8 @@ class ScheduleChangeRequestService {
       const approved = await tx.scheduleChangeRequest.update({ where: { id }, data: { scheduleId }, select: requestSelect });
       return { approved, released, generated };
     });
-    await SlotPlannerService.notifyAffected(request.doctorId, released.affected, "duyệt đổi lịch làm việc", actor);
-    await this.notifyReviewed(request.id, request.requestedById, "APPROVED", input.reviewerNote, actor.userId);
+    runInBackground("schedule notice", () => SlotPlannerService.notifyAffected(request.doctorId, released.affected, "duyệt đổi lịch làm việc", actor));
+    runInBackground("schedule notice", () => this.notifyReviewed(request.id, request.requestedById, "APPROVED", input.reviewerNote, actor.userId));
     return { ...approved, impact: { generatedSlots: generated?.generatedCount ?? 0, ...released } };
   }
 

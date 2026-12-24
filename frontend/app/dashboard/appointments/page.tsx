@@ -38,7 +38,8 @@ import {
 import { formatVietnamDate, formatVietnamDateTime } from "@/lib/date";
 import { can } from "@/lib/permissions";
 import { formatCurrency } from "@/lib/format";
-import { useRefreshVisitData } from "@/lib/live-query";
+import { useQueryClient } from "@tanstack/react-query";
+import { showUpdatedItem, useRefreshVisitData } from "@/lib/live-query";
 import type { Appointment } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { CancelAppointmentDialog } from "./cancel-appointment-dialog";
@@ -122,6 +123,7 @@ export default function AppointmentsPage() {
   // Kết quả thao tác hiện thành thông báo nổi ngay chỗ đang làm việc (không nằm ở đầu trang).
   useActionToast({ notice, error, clear: () => { setNotice(""); setError(""); } });
 
+  const queryClient = useQueryClient();
   const invalidateAppointments = useRefreshVisitData();
 
   useEffect(() => {
@@ -174,6 +176,7 @@ export default function AppointmentsPage() {
           : await apiRequest<Appointment>(`/dashboard/appointments/${appointment.id}${path}`, { method: "PATCH", body });
       if (!updated) return false;
       setSelected(updated);
+      showUpdatedItem(queryClient, ["dashboard", "appointments"], updated);
       setNotice(message);
       await invalidateAppointments();
       // Bác sĩ bắt đầu khám thì vào thẳng hồ sơ khám của ca đó.

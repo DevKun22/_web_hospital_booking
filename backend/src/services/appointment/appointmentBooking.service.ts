@@ -15,6 +15,7 @@ import {
   parseDateOnly,
 } from "../../utils/time.js";
 import StaffNotificationService from "../staffNotification.service.js";
+import { runInBackground } from "../../utils/backgroundWork.js";
 import {
   signBookingHoldReleaseGrant,
   verifyBookingHoldReleaseGrant,
@@ -384,11 +385,11 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
         );
         confirmed = true;
         try {
-          await StaffNotificationService.notifyAppointmentEvent(
+          runInBackground("appointment notice", () => StaffNotificationService.notifyAppointmentEvent(
             confirmedAppointment.id,
             "CREATED",
             { includeReception: true },
-          );
+          ));
         } catch (error) {
           // Lịch đã xác nhận; lỗi báo lễ tân không được làm mất lịch của người khám.
           logger.error(
@@ -772,11 +773,11 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       "OTP",
     );
 
-    await StaffNotificationService.notifyAppointmentEvent(
+    runInBackground("appointment notice", () => StaffNotificationService.notifyAppointmentEvent(
       updatedAppointment.id,
       "CREATED",
       { includeReception: true },
-    );
+    ));
     return updatedAppointment;
   }
 
@@ -853,11 +854,11 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       return { appointment: updatedAppointment, notificationId: notification.id };
     });
 
-    await StaffNotificationService.notifyAppointmentEvent(
+    runInBackground("appointment notice", () => StaffNotificationService.notifyAppointmentEvent(
       transition.appointment.id,
       "CANCELLED",
       { includeReception: true },
-    );
+    ));
     return transition.appointment;
   }
 }

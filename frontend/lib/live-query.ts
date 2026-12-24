@@ -30,9 +30,23 @@ export const visitDataKeys: readonly (readonly string[])[] = [
   ["public", "bootstrap"],
 ];
 
-/** Màn đang mở tải lại ngay, màn chưa mở tải lại khi được mở. */
-export const refreshVisitData = async (client: QueryClient) => {
-  await Promise.all(visitDataKeys.map((queryKey) => client.invalidateQueries({ queryKey })));
+/**
+ * Bắt đầu tải lại các dữ liệu này: màn đang mở tải ngay, màn chưa mở tải khi được mở. Cố ý không chờ tải xong: thao tác đã
+ * lưu ở máy chủ nên nút phải nhả ra ngay.
+ */
+export const refreshQueries = async (client: QueryClient, keys: readonly (readonly unknown[])[]) => {
+  keys.forEach((queryKey) => void client.invalidateQueries({ queryKey }));
+};
+
+export const refreshVisitData = (client: QueryClient) => refreshQueries(client, visitDataKeys);
+
+/** Đưa bản máy chủ vừa trả vào các danh sách đang hiện, để dòng đổi trạng thái ngay mà không đợi tải lại. */
+export const showUpdatedItem = <T extends { id: string }>(client: QueryClient, listKey: readonly unknown[], updated: T) => {
+  client.setQueriesData<{ items?: T[] }>({ queryKey: listKey }, (data) =>
+    Array.isArray(data?.items) && data.items.some((item) => item.id === updated.id)
+      ? { ...data, items: data.items.map((item) => (item.id === updated.id ? { ...item, ...updated } : item)) }
+      : data,
+  );
 };
 
 /** Gọi sau mọi thao tác trên lịch hẹn, hồ sơ, đơn thuốc, hóa đơn hay cấp thuốc. */
