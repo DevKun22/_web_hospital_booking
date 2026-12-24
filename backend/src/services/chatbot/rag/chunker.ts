@@ -144,6 +144,9 @@ export const packageDoc = (pack: {
   };
 };
 
+const durationText = (minutes: number) =>
+  [minutes >= 60 ? `${Math.floor(minutes / 60)} giờ` : "", minutes % 60 ? `${minutes % 60} phút` : ""].filter(Boolean).join(" ");
+
 export const policyDoc = (policy: {
   bookingHoldMinutes: number;
   reminderLeadMinutes: number;
@@ -158,7 +161,7 @@ export const policyDoc = (policy: {
     policy.patientCancelCutoffHours > 0
       ? `Người khám tự hủy lịch được cho đến ${policy.patientCancelCutoffHours} giờ trước giờ khám; sau mốc này cần liên hệ nhân viên.`
       : "Người khám có thể tự hủy lịch bất cứ lúc nào trước giờ khám.",
-    `Hệ thống nhắc lịch khám trước giờ hẹn khoảng ${Math.round(policy.reminderLeadMinutes / 60)} giờ.`,
+    `Hệ thống nhắc lịch khám trước giờ hẹn khoảng ${durationText(policy.reminderLeadMinutes)}.`,
     "Lịch đặt online sau khi xác thực OTP được xác nhận ngay.",
   ),
 });

@@ -1,6 +1,9 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../config/prisma.js";
 import { getRuntimeConfig } from "../../config/runtimeConfig.js";
+import { configurationChanges, type AuditContext } from "../../utils/configurationAudit.js";
+import { runWithConflictRetry } from "../../utils/serializableRetry.js";
+import AuditLogService from "../auditLog.service.js";
 
 const CHATBOT_RUNTIME_SETTING_KEY = "chatbot_runtime";
 
@@ -20,6 +23,17 @@ const DEFAULT_CHATBOT_RUNTIME_SETTINGS: ChatbotRuntimeSettings = {
   model: "gemini-flash-lite-latest",
   maxSuggestedActions: 4,
   sessionExpiresDays: 7,
+};
+
+// Nhãn dùng trong nhật ký, trùng với nhãn trên trang cấu hình.
+const SETTING_FIELDS: Record<keyof ChatbotRuntimeSettings | "isActive", { label: string; unit?: string }> = {
+  isActive: { label: "Bật trợ lý Kun" },
+  aiEnabled: { label: "Bật trả lời bằng AI" },
+  faqEnabled: { label: "Bật kho tri thức" },
+  fallbackEnabled: { label: "Bật câu trả lời dự phòng" },
+  model: { label: "Mô hình trả lời" },
+  maxSuggestedActions: { label: "Số hành động gợi ý", unit: "gợi ý" },
+  sessionExpiresDays: { label: "Thời hạn phiên trò chuyện", unit: "ngày" },
 };
 
 const isObject = (value: unknown): value is Record<string, unknown> =>
@@ -165,30 +179,40 @@ class ChatbotSettingsService {
     return normalized;
   }
 
-  async updateRuntimeSettings(input: UpdateRuntimeSettingsInput) {
-    const current = await this.getRuntimeSettings();
+  async updateRuntimeSettings(input: UpdateRuntimeSettingsInput, context: AuditContext) {
+    await this.getRuntimeSettings();
     const { isActive, ...runtimeInput } = input;
-    const nextValue = normalizeRuntimeSettings({
-      ...current.value,
-      ...runtimeInput,
-    });
+    const where = { scope_key: { scope: "CHATBOT" as const, key: CHATBOT_RUNTIME_SETTING_KEY } };
 
-    const setting = await prisma.appSetting.update({
-      where: { scope_key: { scope: "CHATBOT", key: CHATBOT_RUNTIME_SETTING_KEY } },
-      data: {
-        value: toPrismaJson(nextValue),
-        isActive: typeof isActive === "boolean" ? isActive : current.isActive,
-      },
-      select: {
-        id: true,
-        key: true,
-        value: true,
-        description: true,
-        isActive: true,
-        createdAt: true,
-        updatedAt: true,
-      },
-    });
+    // Đọc lại ngay lúc ghi: hai người lưu cùng lúc không đè mất phần của nhau, và nhật ký ghi đúng giá trị cũ.
+    const setting = await runWithConflictRetry(() => prisma.$transaction(async (tx) => {
+      const current = await tx.appSetting.findUniqueOrThrow({ where });
+      const before = normalizeRuntimeSettings(current.value);
+      const after = normalizeRuntimeSettings({ ...before, ...runtimeInput });
+      const active = isActive ?? current.isActive;
+      const changes = configurationChanges(SETTING_FIELDS, { ...before, isActive: current.isActive }, { ...after, isActive: active });
+      const saved = await tx.appSetting.update({
+        where,
+        data: { value: toPrismaJson(after), isActive: active },
+        select: {
+          id: true,
+          key: true,
+          value: true,
+          description: true,
+          isActive: true,
+          createdAt: true,
+          updatedAt: true,
+        },
+      });
+      if (changes.length) await AuditLogService.record({
+        ...context,
+        action: "SYSTEM_CONFIGURATION_UPDATED",
+        targetType: "APP_SETTING",
+        targetId: CHATBOT_RUNTIME_SETTING_KEY,
+        meta: { changes },
+      }, tx);
+      return saved;
+    }, { isolationLevel: "Serializable" }));
 
     const normalized = {
       ...setting,

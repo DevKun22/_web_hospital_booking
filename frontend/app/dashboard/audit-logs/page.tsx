@@ -22,6 +22,11 @@ type AuditEntry = {
   createdAt: string;
 };
 
+type ConfigurationChange = { key: string; label: string; unit: string; from: unknown; to: unknown };
+
+const changesOf = (meta: AuditEntry["meta"]) => (Array.isArray(meta?.changes) ? (meta.changes as ConfigurationChange[]) : null);
+const changeValue = (value: unknown, unit: string) => (typeof value === "boolean" ? (value ? "Bật" : "Tắt") : `${String(value)} ${unit}`.trim());
+
 type AuditList = { items: AuditEntry[]; pagination: Pagination };
 
 const actionLabels: Record<string, string> = {
@@ -148,6 +153,7 @@ export default function AuditLogsPage() {
     </DsPanel>
   );
 
+  const changes = selected ? changesOf(selected.meta) : null;
   const pane = selected ? (
     <DsPane title={actionLabels[selected.action] ?? selected.action} onClose={() => setSelectedId(null)}>
       <div style={{ display: "grid", gap: 12 }}>
@@ -162,8 +168,14 @@ export default function AuditLogsPage() {
           ]}
         />
         <div>
-          <strong style={{ fontSize: 13 }}>Dữ liệu kèm theo</strong>
-          {selected.meta ? (
+          <strong style={{ fontSize: 13 }}>{changes ? "Nội dung thay đổi" : "Dữ liệu kèm theo"}</strong>
+          {changes?.length ? (
+            <DsKeyValue items={changes.map(({ label, unit, from, to }) => ({ label, value: `${changeValue(from, unit)} → ${changeValue(to, unit)}` }))} />
+          ) : changes ? (
+            <p className="ds-hint" style={{ margin: "6px 0 0" }}>
+              Không có giá trị nào thay đổi.
+            </p>
+          ) : selected.meta ? (
             <pre style={{ margin: "6px 0 0", maxHeight: 320, overflow: "auto", padding: 10, borderRadius: 6, background: "var(--ds-sunken)", fontSize: 12, whiteSpace: "pre-wrap", wordBreak: "break-all" }}>
               {JSON.stringify(selected.meta, null, 2)}
             </pre>

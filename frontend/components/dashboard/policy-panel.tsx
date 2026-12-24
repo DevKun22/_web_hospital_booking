@@ -15,10 +15,12 @@ const groups = [
 ];
 
 type PolicyField = { min: number; max: number; label: string; hint: string; unit: string; group: string };
+type PolicyRelation = { lower: string; lowerFactor: number; upper: string; upperFactor: number; message: string };
 type PolicyData = {
   policy: Record<string, number>;
   limits: Record<string, PolicyField>;
   defaults: Record<string, number>;
+  relations?: PolicyRelation[];
 };
 
 const queryKey = ["dashboard", "policy"];
@@ -39,6 +41,11 @@ export function PolicyPanel({ canEdit }: { canEdit: boolean }) {
     const number = Number(value);
     return !field || value.trim() === "" || !Number.isInteger(number) || number < field.min || number > field.max;
   }).map(([key]) => key));
+
+  const valueOf = (key: string) => Number(edits[key] ?? data?.policy[key]);
+  // Chỉ xét cặp có tham số đang sửa, cùng quy tắc với máy chủ.
+  const conflicts = invalid.size ? [] : (data?.relations ?? []).filter(({ lower, lowerFactor, upper, upperFactor }) =>
+    changes.some(([key]) => key === lower || key === upper) && valueOf(lower) * lowerFactor > valueOf(upper) * upperFactor);
 
   const onDone = (next: PolicyData) => {
     setEdits({});
@@ -77,7 +84,7 @@ export function PolicyPanel({ canEdit }: { canEdit: boolean }) {
     <DsPanel title="Tham số dùng chung" actions={canEdit && data ? (
       <div className="flex flex-wrap items-center gap-2">
         <DsButton disabled={busy} onClick={() => void askReset()}>Khôi phục mặc định</DsButton>
-        <DsButton variant="primary" loading={save.isPending} disabled={busy || !changes.length || invalid.size > 0} onClick={() => save.mutate()}>
+        <DsButton variant="primary" loading={save.isPending} disabled={busy || !changes.length || invalid.size > 0 || conflicts.length > 0} onClick={() => save.mutate()}>
           {changes.length ? `Lưu thay đổi (${changes.length})` : "Lưu thay đổi"}
         </DsButton>
       </div>
@@ -97,6 +104,7 @@ export function PolicyPanel({ canEdit }: { canEdit: boolean }) {
           })} value={group} onChange={setGroup} />
           {!canEdit ? <DsNotice>Tài khoản của bạn có quyền xem cấu hình.</DsNotice> : null}
           {invalid.size ? <DsNotice tone="warn">Sửa {invalid.size} giá trị chưa hợp lệ trước khi lưu.</DsNotice> : null}
+          {conflicts.map(({ message }) => <DsNotice key={message} tone="warn">{message}</DsNotice>)}
           <div className="grid gap-x-6 gap-y-5 sm:grid-cols-2 xl:grid-cols-3">
             {Object.entries(data.limits).filter(([, field]) => field.group === group).map(([key, field]) => {
               const id = `policy-${key}`;
