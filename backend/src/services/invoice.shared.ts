@@ -20,6 +20,15 @@ export const heldOnlinePaymentWhere = (now = new Date()): Prisma.PaymentTransact
   rawResponse: { path: ["held"], equals: true },
 });
 
+/** Cùng quy tắc với heldOnlinePaymentWhere, dùng khi đã có sẵn giao dịch: báo cho người khám thay vì mời trả lại. */
+export const isHeldOnlinePayment = (
+  payment: { status: string; expiredAt: Date; rawResponse: unknown },
+  now = new Date(),
+) =>
+  payment.status !== "SUCCESS" &&
+  payment.expiredAt.getTime() > now.getTime() - HELD_PAYMENT_WINDOW_MS &&
+  (payment.rawResponse as { held?: unknown } | null)?.held === true;
+
 export const blockingOnlinePaymentWhere = (now = new Date()): Prisma.PaymentTransactionWhereInput => ({
   OR: [
     { status: "PENDING" },

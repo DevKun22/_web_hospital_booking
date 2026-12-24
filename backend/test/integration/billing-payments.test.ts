@@ -413,11 +413,15 @@ test("a payment VNPay holds for review is not a failure and nobody can collect t
   assert.equal((await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: payment.id } })).status, "PENDING");
   assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, "UNPAID");
 
+  const seenByPatient = async () => (await http.request(`/api/v1/me/payments/${payment.id}`, { headers: { authorization } })).body.data;
+  assert.equal((await seenByPatient()).underReview, true);
+
   // Hết hạn 2 giờ, qua cửa sổ chờ thường: vẫn không ai thu hay trả lại lần nữa.
   await prisma.paymentTransaction.update({
     where: { id: payment.id },
     data: { status: "EXPIRED", activeKey: null, expiredAt: new Date(Date.now() - 2 * 60 * 60_000) },
   });
+  assert.equal((await seenByPatient()).underReview, true);
   const blocked = (error: unknown) => (error as { code?: string }).code === "ONLINE_PAYMENT_PENDING";
   await assert.rejects(() => InvoiceService.pay(invoice.id, { paymentMethod: "CASH" }, fixture.adminUser.id), blocked);
   const again = await http.request(`/api/v1/me/invoices/${invoice.id}/payments`, {
@@ -433,6 +437,7 @@ test("a payment VNPay holds for review is not a failure and nobody can collect t
 
   // VNPAY kết luận thành công thì hóa đơn được ghi nhận.
   assert.equal((await vnpayIpn(buildVnpayCallbackQuery({ transactionCode: payment.transactionCode, amount: 300000 }))).body.RspCode, "00");
+  assert.equal((await seenByPatient()).underReview, false);
   assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, "PAID");
 });
 

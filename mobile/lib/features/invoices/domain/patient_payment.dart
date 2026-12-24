@@ -2,6 +2,9 @@ import 'package:hospital_booking_mobile/core/network/json_readers.dart';
 
 enum PatientPaymentStatus {
   pending,
+
+  /// Ngân hàng có thể đã trừ tiền nhưng cổng còn kiểm tra: không mời thanh toán lại.
+  review,
   success,
   failed,
   cancelled,
@@ -18,7 +21,7 @@ enum PatientPaymentStatus {
         _ => unknown,
       };
 
-  bool get isFinal => this != pending && this != unknown;
+  bool get isFinal => this != pending && this != review && this != unknown;
 }
 
 class PatientPaymentProvider {
@@ -72,7 +75,9 @@ class PatientPaymentTransaction {
       PatientPaymentTransaction(
         id: json['id']?.toString() ?? '',
         provider: json['provider']?.toString() ?? '',
-        status: PatientPaymentStatus.fromJson(json['status']),
+        status: json['underReview'] == true
+            ? PatientPaymentStatus.review
+            : PatientPaymentStatus.fromJson(json['status']),
         amount: (json['amount'] as num?)?.toInt() ?? 0,
         transactionCode: json['transactionCode']?.toString() ?? '',
         paymentUrl: _optionalString(json['paymentUrl']),

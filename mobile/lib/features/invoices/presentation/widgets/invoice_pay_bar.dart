@@ -11,7 +11,7 @@ import 'package:hospital_booking_mobile/features/invoices/domain/patient_invoice
 import 'package:hospital_booking_mobile/features/invoices/domain/patient_payment.dart';
 
 /// Thanh thanh toán dính đáy màn chi tiết hóa đơn: nút thanh toán kèm số tiền, và khi đã có giao dịch
-/// thì hiện trạng thái (đang chờ, thành công, thất bại, hết hạn) cùng việc kế tiếp.
+/// thì hiện trạng thái (đang chờ, đang kiểm tra, thành công, thất bại, hết hạn) cùng việc kế tiếp.
 class InvoicePayBar extends ConsumerStatefulWidget {
   const InvoicePayBar({super.key, required this.invoice});
 
@@ -130,6 +130,12 @@ class _InvoicePayBarState extends ConsumerState<InvoicePayBar>
                   ),
                 ],
               )
+            else if (state.isUnderReview)
+              OutlinedButton.icon(
+                onPressed: state.isRefreshing ? null : notifier.refresh,
+                icon: const Icon(Icons.refresh_outlined),
+                label: const Text('Kiểm tra lại'),
+              )
             else if (payment?.status == PatientPaymentStatus.success)
               const SizedBox.shrink()
             else
@@ -201,6 +207,13 @@ class _StatusPanel extends StatelessWidget {
         colors.successContainer,
         colors.success,
       ),
+      PatientPaymentStatus.review => (
+        'Giao dịch đang được kiểm tra',
+        'Ngân hàng có thể đã trừ tiền nhưng VNPay chưa xác nhận. Vui lòng khoan thanh toán lại; cần gấp hãy liên hệ quầy thu ngân và đọc mã ${payment.transactionCode}.',
+        Icons.policy_outlined,
+        colors.infoContainer,
+        colors.info,
+      ),
       PatientPaymentStatus.failed => (
         'Chưa thanh toán được',
         'Bạn có thể thử lại.',
@@ -238,7 +251,7 @@ class _StatusPanel extends StatelessWidget {
       ),
       child: Row(
         children: [
-          pending && isRefreshing
+          !payment.status.isFinal && isRefreshing
               ? SizedBox.square(
                   dimension: 22,
                   child: CircularProgressIndicator(

@@ -65,6 +65,7 @@ class InvoicePaymentState {
   final String? errorMessage;
 
   bool get isPending => transaction?.status == PatientPaymentStatus.pending;
+  bool get isUnderReview => transaction?.status == PatientPaymentStatus.review;
 
   InvoicePaymentState copyWith({
     PatientPaymentTransaction? transaction,
@@ -262,6 +263,8 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
       return;
     }
     _timer?.cancel();
+    // Còn chờ cổng kết luận: giữ mã giao dịch để mở lại app vẫn thấy, không mời trả lần hai.
+    if (payment.status == PatientPaymentStatus.review) return;
     unawaited(_forget());
     if (payment.status == PatientPaymentStatus.success) {
       ref.invalidate(invoiceDetailProvider(invoiceId));
