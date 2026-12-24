@@ -89,110 +89,119 @@ class BannerService {
       ? await MediaAssetService.getUsableAsset(input.mobileImageAssetId)
       : null;
 
-    const banner = await prisma.banner.create({
-      data: {
-        title: input.title,
-        subtitle: input.subtitle,
-        image: imageAsset?.url || input.image || "",
-        mobileImage: mobileImageAsset?.url || input.mobileImage,
-        linkUrl: input.linkUrl,
-        target: input.target,
-        position: input.position || "HOME_HERO",
-        order: input.order || 0,
-        isActive: input.isActive ?? true,
-        startAt: parseDate(input.startAt),
-        endAt: parseDate(input.endAt),
-      },
-      select: bannerSelect,
+    return prisma.$transaction(async (tx) => {
+      const banner = await tx.banner.create({
+        data: {
+          title: input.title,
+          subtitle: input.subtitle,
+          image: imageAsset?.url || input.image || "",
+          mobileImage: mobileImageAsset?.url || input.mobileImage,
+          linkUrl: input.linkUrl,
+          target: input.target,
+          position: input.position || "HOME_HERO",
+          order: input.order || 0,
+          isActive: input.isActive ?? true,
+          startAt: parseDate(input.startAt),
+          endAt: parseDate(input.endAt),
+        },
+        select: bannerSelect,
+      });
+
+      if (imageAsset) {
+        await MediaAssetService.attachAsset(imageAsset.id, "BANNER", banner.id, tx);
+      }
+      if (mobileImageAsset) {
+        await MediaAssetService.attachAsset(
+          mobileImageAsset.id,
+          "BANNER",
+          banner.id,
+          tx,
+        );
+      }
+
+      return banner;
     });
-
-    if (imageAsset) {
-      await MediaAssetService.attachAsset(imageAsset.id, "BANNER", banner.id);
-    }
-    if (mobileImageAsset) {
-      await MediaAssetService.attachAsset(
-        mobileImageAsset.id,
-        "BANNER",
-        banner.id,
-      );
-    }
-
-    return banner;
   }
 
   async update(id: string, input: BannerInput) {
     const currentBanner = await this.getById(id);
-    const imageAsset =
-      input.imageAssetId === undefined
-        ? null
-        : input.imageAssetId
-          ? await MediaAssetService.attachAsset(
-              input.imageAssetId,
-              "BANNER",
-              id,
-            )
-          : null;
-    const mobileImageAsset =
-      input.mobileImageAssetId === undefined
-        ? null
-        : input.mobileImageAssetId
-          ? await MediaAssetService.attachAsset(
-              input.mobileImageAssetId,
-              "BANNER",
-              id,
-            )
-          : null;
+    return prisma.$transaction(async (tx) => {
+      const imageAsset =
+        input.imageAssetId === undefined
+          ? null
+          : input.imageAssetId
+            ? await MediaAssetService.attachAsset(
+                input.imageAssetId,
+                "BANNER",
+                id,
+                tx,
+              )
+            : null;
+      const mobileImageAsset =
+        input.mobileImageAssetId === undefined
+          ? null
+          : input.mobileImageAssetId
+            ? await MediaAssetService.attachAsset(
+                input.mobileImageAssetId,
+                "BANNER",
+                id,
+                tx,
+              )
+            : null;
 
-    const banner = await prisma.banner.update({
-      where: { id },
-      data: {
-        title: input.title,
-        subtitle: input.subtitle,
-        image: imageAsset ? imageAsset.url : input.image,
-        mobileImage:
-          input.mobileImageAssetId === null
-            ? null
-            : mobileImageAsset
-              ? mobileImageAsset.url
-              : input.mobileImage,
-        linkUrl: input.linkUrl,
-        target: input.target,
-        position: input.position,
-        order: input.order,
-        isActive: input.isActive,
-        startAt: parseDate(input.startAt),
-        endAt: parseDate(input.endAt),
-      },
-      select: bannerSelect,
+      const banner = await tx.banner.update({
+        where: { id },
+        data: {
+          title: input.title,
+          subtitle: input.subtitle,
+          image: imageAsset ? imageAsset.url : input.image,
+          mobileImage:
+            input.mobileImageAssetId === null
+              ? null
+              : mobileImageAsset
+                ? mobileImageAsset.url
+                : input.mobileImage,
+          linkUrl: input.linkUrl,
+          target: input.target,
+          position: input.position,
+          order: input.order,
+          isActive: input.isActive,
+          startAt: parseDate(input.startAt),
+          endAt: parseDate(input.endAt),
+        },
+        select: bannerSelect,
+      });
+
+      const nextImage = imageAsset ? imageAsset.url : input.image;
+      const nextMobileImage =
+        input.mobileImageAssetId === null
+          ? null
+          : mobileImageAsset
+            ? mobileImageAsset.url
+            : input.mobileImage;
+
+      if (nextImage !== undefined && nextImage !== currentBanner.image) {
+        await MediaAssetService.detachOwnerAssetByUrl(
+          "BANNER",
+          id,
+          currentBanner.image,
+          tx,
+        );
+      }
+      if (
+        nextMobileImage !== undefined &&
+        nextMobileImage !== currentBanner.mobileImage
+      ) {
+        await MediaAssetService.detachOwnerAssetByUrl(
+          "BANNER",
+          id,
+          currentBanner.mobileImage,
+          tx,
+        );
+      }
+
+      return banner;
     });
-
-    const nextImage = imageAsset ? imageAsset.url : input.image;
-    const nextMobileImage =
-      input.mobileImageAssetId === null
-        ? null
-        : mobileImageAsset
-          ? mobileImageAsset.url
-          : input.mobileImage;
-
-    if (nextImage !== undefined && nextImage !== currentBanner.image) {
-      await MediaAssetService.detachOwnerAssetByUrl(
-        "BANNER",
-        id,
-        currentBanner.image,
-      );
-    }
-    if (
-      nextMobileImage !== undefined &&
-      nextMobileImage !== currentBanner.mobileImage
-    ) {
-      await MediaAssetService.detachOwnerAssetByUrl(
-        "BANNER",
-        id,
-        currentBanner.mobileImage,
-      );
-    }
-
-    return banner;
   }
 
   async delete(id: string) {

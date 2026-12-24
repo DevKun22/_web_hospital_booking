@@ -1,6 +1,5 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
-import { logger } from "../observability/logger.js";
 import { AppError } from "../utils/appError.js";
 import { findArticleImages } from "../utils/articleImages.js";
 import { createSlug } from "../utils/slug.js";
@@ -126,22 +125,25 @@ class ArticleService {
     await this.assertDepartment(input.departmentId);
     const cover = input.imageAssetId ? await MediaAssetService.getUsableAsset(input.imageAssetId) : null;
     const author = await prisma.user.findUnique({ where: { id: actor.userId }, select: { fullName: true } });
-    const article = await prisma.article.create({
-      data: {
-        slug,
-        title: input.title,
-        summary: blankToNull(input.summary),
-        content: input.content,
-        category: blankToNull(input.category),
-        coverImage: cover?.url ?? null,
-        departmentId: input.departmentId || null,
-        authorId: actor.userId,
-        authorName: author?.fullName ?? null,
-      },
-      select: dashboardDetailSelect,
+    const article = await prisma.$transaction(async (tx) => {
+      const article = await tx.article.create({
+        data: {
+          slug,
+          title: input.title,
+          summary: blankToNull(input.summary),
+          content: input.content,
+          category: blankToNull(input.category),
+          coverImage: cover?.url ?? null,
+          departmentId: input.departmentId || null,
+          authorId: actor.userId,
+          authorName: author?.fullName ?? null,
+        },
+        select: dashboardDetailSelect,
+      });
+      if (cover) await MediaAssetService.attachAsset(cover.id, "ARTICLE", article.id, tx);
+      await this.syncImages(article.id, article.content, article.coverImage, tx);
+      return article;
     });
-    if (cover) await MediaAssetService.attachAsset(cover.id, "ARTICLE", article.id);
-    await this.syncImages(article.id, article.content, article.coverImage);
     this.refreshKnowledge();
     return article;
   }
@@ -158,8 +160,6 @@ class ArticleService {
     }
     if (input.departmentId !== undefined) await this.assertDepartment(input.departmentId);
     if (input.content !== undefined) await this.assertContentImages(input.content, id);
-    // Ảnh bìa: đổi hoặc gỡ ảnh không phải đổi nội dung nên không xóa dấu duyệt.
-    const cover = input.imageAssetId ? await MediaAssetService.attachAsset(input.imageAssetId, "ARTICLE", id) : input.imageAssetId === null ? null : undefined;
 
     // Đường dẫn khóa sau lần xuất bản đầu: đổi sẽ làm hỏng liên kết đã chia sẻ, kết quả tìm kiếm và nguồn trích của chatbot.
     const wantsNewSlug = input.slug !== undefined && input.slug !== current.slug;
@@ -173,22 +173,27 @@ class ArticleService {
       (input.content !== undefined && input.content !== current.content) ||
       (input.summary !== undefined && blankToNull(input.summary) !== blankToNull(current.summary));
 
-    const article = await prisma.article.update({
-      where: { id },
-      data: {
-        slug,
-        title: input.title,
-        summary: input.summary === undefined ? undefined : blankToNull(input.summary),
-        content: input.content,
-        category: input.category === undefined ? undefined : blankToNull(input.category),
-        departmentId: input.departmentId === undefined ? undefined : input.departmentId || null,
-        coverImage: cover === undefined ? undefined : cover?.url ?? null,
-        // Nội dung đổi: dấu duyệt không còn đúng, bài đang xuất bản trở về bản nháp chờ duyệt lại.
-        ...(contentChanged ? { reviewedById: null, reviewerName: null, reviewedAt: null, status: "DRAFT" as const } : {}),
-      },
-      select: dashboardDetailSelect,
+    const article = await prisma.$transaction(async (tx) => {
+      // Ảnh bìa: đổi hoặc gỡ ảnh không phải đổi nội dung nên không xóa dấu duyệt.
+      const cover = input.imageAssetId ? await MediaAssetService.attachAsset(input.imageAssetId, "ARTICLE", id, tx) : input.imageAssetId === null ? null : undefined;
+      const updated = await tx.article.update({
+        where: { id },
+        data: {
+          slug,
+          title: input.title,
+          summary: input.summary === undefined ? undefined : blankToNull(input.summary),
+          content: input.content,
+          category: input.category === undefined ? undefined : blankToNull(input.category),
+          departmentId: input.departmentId === undefined ? undefined : input.departmentId || null,
+          coverImage: cover === undefined ? undefined : cover?.url ?? null,
+          // Nội dung đổi: dấu duyệt không còn đúng, bài đang xuất bản trở về bản nháp chờ duyệt lại.
+          ...(contentChanged ? { reviewedById: null, reviewerName: null, reviewedAt: null, status: "DRAFT" as const } : {}),
+        },
+        select: dashboardDetailSelect,
+      });
+      if (cover !== undefined || input.content !== undefined) await this.syncImages(id, updated.content, updated.coverImage, tx);
+      return updated;
     });
-    if (cover !== undefined || input.content !== undefined) await this.syncImages(id, article.content, article.coverImage);
     if (contentChanged || current.status === "PUBLISHED") this.refreshKnowledge();
     return article;
   }
@@ -241,8 +246,10 @@ class ArticleService {
   async remove(id: string) {
     const exists = await prisma.article.findUnique({ where: { id }, select: { id: true } });
     if (!exists) throw new AppError("Không tìm thấy bài viết", 404);
-    await prisma.article.delete({ where: { id } });
-    await MediaAssetService.detachOwnerAssets("ARTICLE", id).catch((error) => logger.warn("[ARTICLE] Không gỡ được ảnh bìa của bài đã xóa:", error));
+    await prisma.$transaction(async (tx) => {
+      await tx.article.delete({ where: { id } });
+      await MediaAssetService.detachOwnerAssets("ARTICLE", id, undefined, tx);
+    });
     this.refreshKnowledge();
   }
 
@@ -266,15 +273,13 @@ class ArticleService {
   }
 
   /** Đánh dấu mọi ảnh bài đang dùng (bìa và trong nội dung) để không bị dọn; ảnh không còn dùng được trả về kho. */
-  private async syncImages(articleId: string, content: string, coverUrl: string | null) {
+  private async syncImages(articleId: string, content: string, coverUrl: string | null, tx: Prisma.TransactionClient) {
     const urls = [...new Set([...findArticleImages(content).map((image) => image.url), ...(coverUrl ? [coverUrl] : [])])];
-    await prisma.$transaction([
-      prisma.mediaAsset.updateMany({ where: { url: { in: urls } }, data: { isUsed: true, ownerType: "ARTICLE", ownerId: articleId } }),
-      prisma.mediaAsset.updateMany({
-        where: { ownerType: "ARTICLE", ownerId: articleId, url: { notIn: urls } },
-        data: { isUsed: false, ownerType: null, ownerId: null },
-      }),
-    ]);
+    await tx.mediaAsset.updateMany({ where: { url: { in: urls } }, data: { isUsed: true, ownerType: "ARTICLE", ownerId: articleId } });
+    await tx.mediaAsset.updateMany({
+      where: { ownerType: "ARTICLE", ownerId: articleId, url: { notIn: urls } },
+      data: { isUsed: false, ownerType: null, ownerId: null },
+    });
   }
 
   /** Cập nhật kho tri thức của chatbot ngay (chỉ đoạn đổi mới được nhúng lại); lỗi không làm hỏng thao tác lưu bài. */

@@ -152,37 +152,40 @@ class DepartmentService {
       throw new AppError("Tên hoặc slug chuyên khoa đã tồn tại", 409);
     }
 
-    const department = await prisma.department.create({
-      data: {
-        name: input.name,
-        slug,
-        description: normalizeOptionalString(input.description),
-        ...contentData(input),
-        image: imageAsset?.url || normalizeOptionalString(input.image),
-        symptomKeywords: input.symptomKeywords || [],
-        triageDescription: normalizeOptionalString(input.triageDescription),
-        isTriageFallback: input.isTriageFallback ?? false,
-        isActive: input.isActive ?? true,
-      },
-      select: departmentSelect,
-    });
-
-    if (department.isTriageFallback) {
-      await prisma.department.updateMany({
-        where: { id: { not: department.id }, isTriageFallback: true },
-        data: { isTriageFallback: false },
+    return prisma.$transaction(async (tx) => {
+      const department = await tx.department.create({
+        data: {
+          name: input.name,
+          slug,
+          description: normalizeOptionalString(input.description),
+          ...contentData(input),
+          image: imageAsset?.url || normalizeOptionalString(input.image),
+          symptomKeywords: input.symptomKeywords || [],
+          triageDescription: normalizeOptionalString(input.triageDescription),
+          isTriageFallback: input.isTriageFallback ?? false,
+          isActive: input.isActive ?? true,
+        },
+        select: departmentSelect,
       });
-    }
 
-    if (imageAsset) {
-      await MediaAssetService.attachAsset(
-        imageAsset.id,
-        "DEPARTMENT",
-        department.id,
-      );
-    }
+      if (department.isTriageFallback) {
+        await tx.department.updateMany({
+          where: { id: { not: department.id }, isTriageFallback: true },
+          data: { isTriageFallback: false },
+        });
+      }
 
-    return department;
+      if (imageAsset) {
+        await MediaAssetService.attachAsset(
+          imageAsset.id,
+          "DEPARTMENT",
+          department.id,
+          tx,
+        );
+      }
+
+      return department;
+    });
   }
 
   async update(id: string, input: UpdateDepartmentInput) {
@@ -215,54 +218,58 @@ class DepartmentService {
       }
     }
 
-    const imageAsset =
-      input.imageAssetId === null
-        ? null
-        : input.imageAssetId
-          ? await MediaAssetService.attachAsset(
-              input.imageAssetId,
-              "DEPARTMENT",
-              id,
-            )
-          : undefined;
+    return prisma.$transaction(async (tx) => {
+      const imageAsset =
+        input.imageAssetId === null
+          ? null
+          : input.imageAssetId
+            ? await MediaAssetService.attachAsset(
+                input.imageAssetId,
+                "DEPARTMENT",
+                id,
+                tx,
+              )
+            : undefined;
 
-    const department = await prisma.department.update({
-      where: { id },
-      data: {
-        name: input.name,
-        slug: nextSlug,
-        description: normalizeOptionalString(input.description),
-        ...contentData(input, current.sections),
-        image:
-          input.imageAssetId === null
-            ? null
-            : imageAsset
-              ? imageAsset.url
-              : normalizeOptionalString(input.image),
-        symptomKeywords: input.symptomKeywords,
-        triageDescription: normalizeOptionalString(input.triageDescription),
-        isTriageFallback: input.isTriageFallback,
-        isActive: input.isActive,
-      },
-      select: departmentSelect,
-    });
-
-    if (department.isTriageFallback) {
-      await prisma.department.updateMany({
-        where: { id: { not: department.id }, isTriageFallback: true },
-        data: { isTriageFallback: false },
+      const department = await tx.department.update({
+        where: { id },
+        data: {
+          name: input.name,
+          slug: nextSlug,
+          description: normalizeOptionalString(input.description),
+          ...contentData(input, current.sections),
+          image:
+            input.imageAssetId === null
+              ? null
+              : imageAsset
+                ? imageAsset.url
+                : normalizeOptionalString(input.image),
+          symptomKeywords: input.symptomKeywords,
+          triageDescription: normalizeOptionalString(input.triageDescription),
+          isTriageFallback: input.isTriageFallback,
+          isActive: input.isActive,
+        },
+        select: departmentSelect,
       });
-    }
 
-    if (imageAsset || input.imageAssetId === null) {
-      await MediaAssetService.detachOwnerAssets(
-        "DEPARTMENT",
-        id,
-        imageAsset?.id,
-      );
-    }
+      if (department.isTriageFallback) {
+        await tx.department.updateMany({
+          where: { id: { not: department.id }, isTriageFallback: true },
+          data: { isTriageFallback: false },
+        });
+      }
 
-    return department;
+      if (imageAsset || input.imageAssetId === null) {
+        await MediaAssetService.detachOwnerAssets(
+          "DEPARTMENT",
+          id,
+          imageAsset?.id,
+          tx,
+        );
+      }
+
+      return department;
+    });
   }
 
   async delete(id: string) {

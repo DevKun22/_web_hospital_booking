@@ -233,43 +233,45 @@ class PackageService {
       ? await MediaAssetService.getUsableAsset(input.imageAssetId)
       : null;
 
-    const packageItem = await prisma.package.create({
-      data: {
-        name: input.name,
-        slug,
-        description: normalizeOptionalString(input.description),
-        departmentId: normalizeOptionalString(input.departmentId),
-        basePrice: input.basePrice,
-        serviceFee: input.serviceFee ?? 0,
-        summary: normalizeOptionalString(input.summary),
-        note: normalizeOptionalString(input.note),
-        audience: input.audience,
-        resultTime: normalizeOptionalString(input.resultTime),
-        faq: input.faq,
-        image: imageAsset?.url || normalizeOptionalString(input.image),
-        isPopular: input.isPopular ?? false,
-        isBHYTSupport: input.isBHYTSupport ?? false,
-        isActive: input.isActive ?? true,
-        items: input.items?.length
-          ? {
-              create: input.items.map((item, index) => ({
-                name: item.name,
-                description: normalizeOptionalString(item.description),
-                price: item.price ?? 0,
-                included: item.included ?? true,
-                order: item.order ?? index,
-              })),
-            }
-          : undefined,
-      },
-      select: packageSelect,
+    return prisma.$transaction(async (tx) => {
+      const packageItem = await tx.package.create({
+        data: {
+          name: input.name,
+          slug,
+          description: normalizeOptionalString(input.description),
+          departmentId: normalizeOptionalString(input.departmentId),
+          basePrice: input.basePrice,
+          serviceFee: input.serviceFee ?? 0,
+          summary: normalizeOptionalString(input.summary),
+          note: normalizeOptionalString(input.note),
+          audience: input.audience,
+          resultTime: normalizeOptionalString(input.resultTime),
+          faq: input.faq,
+          image: imageAsset?.url || normalizeOptionalString(input.image),
+          isPopular: input.isPopular ?? false,
+          isBHYTSupport: input.isBHYTSupport ?? false,
+          isActive: input.isActive ?? true,
+          items: input.items?.length
+            ? {
+                create: input.items.map((item, index) => ({
+                  name: item.name,
+                  description: normalizeOptionalString(item.description),
+                  price: item.price ?? 0,
+                  included: item.included ?? true,
+                  order: item.order ?? index,
+                })),
+              }
+            : undefined,
+        },
+        select: packageSelect,
+      });
+
+      if (imageAsset) {
+        await MediaAssetService.attachAsset(imageAsset.id, "PACKAGE", packageItem.id, tx);
+      }
+
+      return withFinalPrice(packageItem);
     });
-
-    if (imageAsset) {
-      await MediaAssetService.attachAsset(imageAsset.id, "PACKAGE", packageItem.id);
-    }
-
-    return withFinalPrice(packageItem);
   }
 
   async update(id: string, input: UpdatePackageInput) {
@@ -295,45 +297,47 @@ class PackageService {
 
     await this.ensureDepartmentExists(input.departmentId);
 
-    const imageAsset =
-      input.imageAssetId === null
-        ? null
-        : input.imageAssetId
-          ? await MediaAssetService.attachAsset(input.imageAssetId, "PACKAGE", id)
-          : undefined;
+    return prisma.$transaction(async (tx) => {
+      const imageAsset =
+        input.imageAssetId === null
+          ? null
+          : input.imageAssetId
+            ? await MediaAssetService.attachAsset(input.imageAssetId, "PACKAGE", id, tx)
+            : undefined;
 
-    const packageItem = await prisma.package.update({
-      where: { id },
-      data: {
-        name: input.name,
-        slug: nextSlug,
-        description: normalizeOptionalString(input.description),
-        departmentId: normalizeOptionalString(input.departmentId),
-        basePrice: input.basePrice,
-        serviceFee: input.serviceFee,
-        summary: normalizeOptionalString(input.summary),
-        note: normalizeOptionalString(input.note),
-        audience: input.audience,
-        resultTime: normalizeOptionalString(input.resultTime),
-        faq: input.faq,
-        image:
-          input.imageAssetId === null
-            ? null
-            : imageAsset
-              ? imageAsset.url
-              : normalizeOptionalString(input.image),
-        isPopular: input.isPopular,
-        isBHYTSupport: input.isBHYTSupport,
-        isActive: input.isActive,
-      },
-      select: packageSelect,
+      const packageItem = await tx.package.update({
+        where: { id },
+        data: {
+          name: input.name,
+          slug: nextSlug,
+          description: normalizeOptionalString(input.description),
+          departmentId: normalizeOptionalString(input.departmentId),
+          basePrice: input.basePrice,
+          serviceFee: input.serviceFee,
+          summary: normalizeOptionalString(input.summary),
+          note: normalizeOptionalString(input.note),
+          audience: input.audience,
+          resultTime: normalizeOptionalString(input.resultTime),
+          faq: input.faq,
+          image:
+            input.imageAssetId === null
+              ? null
+              : imageAsset
+                ? imageAsset.url
+                : normalizeOptionalString(input.image),
+          isPopular: input.isPopular,
+          isBHYTSupport: input.isBHYTSupport,
+          isActive: input.isActive,
+        },
+        select: packageSelect,
+      });
+
+      if (imageAsset || input.imageAssetId === null) {
+        await MediaAssetService.detachOwnerAssets("PACKAGE", id, imageAsset?.id, tx);
+      }
+
+      return withFinalPrice(packageItem);
     });
-
-    if (imageAsset || input.imageAssetId === null) {
-      await MediaAssetService.detachOwnerAssets("PACKAGE", id, imageAsset?.id);
-    }
-
-    return withFinalPrice(packageItem);
   }
 
   async delete(id: string) {
@@ -343,8 +347,9 @@ class PackageService {
       throw new AppError("Không thể xóa gói khám đã có lịch hẹn", 409);
     }
 
-    await prisma.package.delete({
-      where: { id },
+    await prisma.$transaction(async (tx) => {
+      await tx.package.delete({ where: { id } });
+      await MediaAssetService.detachOwnerAssets("PACKAGE", id, undefined, tx);
     });
 
     return packageItem;
