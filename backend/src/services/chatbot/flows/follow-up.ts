@@ -3,6 +3,7 @@ import type { ChatBookingDraft, ChatFocus, ChatOperation, SuggestedAction } from
 import ChatbotDraftReducer from "../workflow/draft.reducer.js";
 import type { KnowledgeChunk } from "../rag/rag.types.js";
 import { understand } from "../language/understand.js";
+import { asksField, asksSchedule } from "../rag/excerpt.js";
 
 // Gợi ý bước tiếp theo sau một câu trả lời thông tin. Chọn bằng quy tắc từ chính đoạn tri thức đã dùng để trả lời (bác sĩ, chuyên khoa,
 // gói khám, chính sách...), không gọi thêm AI nên không tốn thời gian và không thể bịa: mã bác sĩ, khoa, gói đều đọc từ DB.
@@ -75,8 +76,14 @@ class FollowUpService {
       ];
     }
     if (topic?.type === "package") {
+      const booking: SuggestedAction = {
+        type: "START_BOOKING",
+        label: "Chọn ngày và đặt lịch",
+        payload: { prefill: { packageId: topic.id, departmentId: topic.departmentId } },
+      };
       return [
-        ask("Gói này gồm những gì?", `${topic.name} gồm những hạng mục nào?`),
+        ...(asksSchedule(question) ? [booking] : []),
+        ...(asksField("PACKAGE", "Hạng mục gồm:", question) ? [] : [ask("Gói này gồm những gì?", `${topic.name} gồm những hạng mục nào?`)]),
         { type: "VIEW_PACKAGE", label: "Chọn gói này", payload: { packageId: topic.id, departmentId: topic.departmentId } },
         { type: "VIEW_PACKAGES", label: "Xem gói khác", payload: {} },
       ];

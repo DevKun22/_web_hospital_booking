@@ -15,4 +15,19 @@ void main() {
       'Tôi muốn tìm hiểu và đặt lịch với bác sĩ BS. CKI Nguyễn Văn An.',
     );
   });
+
+  test('tên đã có sẵn "Gói khám", "Khoa" thì không lặp chữ', () {
+    String prompt(ChatbotEntryKind kind, String name) => Uri.parse(
+      chatbotLocationForContext(kind: kind, displayName: name),
+    ).queryParameters['prompt']!;
+
+    expect(
+      prompt(ChatbotEntryKind.medicalPackage, 'Gói khám tim mạch'),
+      'Tôi muốn tìm hiểu gói khám tim mạch và lịch phù hợp.',
+    );
+    expect(
+      prompt(ChatbotEntryKind.department, 'Khoa tim mạch'),
+      'Tôi cần tư vấn lịch khám chuyên khoa tim mạch.',
+    );
+  });
 }

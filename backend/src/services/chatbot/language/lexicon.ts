@@ -150,7 +150,7 @@ export const SUBJECTS = {
     title: "Kiến thức sức khỏe",
     group: "PAGE",
     description: "bài viết kiến thức sức khỏe",
-    phrases: ["kiến thức sức khỏe", "kiến thức", "bài viết"],
+    phrases: ["kiến thức sức khỏe", "kiến thức", "bài viết", "bài viết mới", "bài viết nào mới", "bài viết gì mới", "bài mới", "bài nào mới"],
     screen: { kind: "article", web: "/kien-thuc", app: "/articles" },
   },
   SUPPORT: {

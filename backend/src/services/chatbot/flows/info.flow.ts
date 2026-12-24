@@ -10,9 +10,11 @@ import { decide, understand } from "../language/understand.js";
 import type { ChatbotSource, RetrievedChunk } from "../rag/rag.types.js";
 import { buildFactCards } from "./fact-cards.js";
 import { loadSourceMeta, sourceMetaKey } from "../rag/source-meta.js";
+import { asksSchedule } from "../rag/excerpt.js";
+import { appScreenOf } from "../rag/source-screen.js";
 
 // Hỏi thông tin (giá, giờ làm việc, chính sách, bác sĩ, quy trình): truy hồi trong kho tri thức rồi để AI trả lời có căn cứ.
-// AI không dùng được thì trả nguyên văn đoạn khớp nhất; không có đoạn đủ liên quan thì nói thẳng là chưa có thông tin.
+// AI không dùng được thì chọn dòng đúng điều được hỏi trong đoạn khớp nhất (rag/excerpt.ts); không có đoạn đủ liên quan thì nói thẳng là chưa có thông tin.
 
 /** Điểm truy hồi của từng đoạn, ghi vào vết để soi vì sao câu trả lời dựa vào đoạn đó. */
 export type RetrievalTrace = { id: string; type: string; score: number; coverage: number; similarity: number | null };
@@ -101,6 +103,7 @@ const toSources = async (chunks: RetrievedChunk[], ids: string[]): Promise<Chatb
       type: item.chunk.sourceType,
       title: item.chunk.title,
       url: item.chunk.url,
+      app: appScreenOf({ type: item.chunk.sourceType, sourceId: item.chunk.sourceId, url: item.chunk.url }),
       ...(info ? { reviewedBy: info.reviewedBy, updatedAt: info.updatedAt } : {}),
     };
   });
@@ -123,6 +126,9 @@ export const withConversationTopic = (message: string, previous: { message: stri
 
 /** Nội dung sức khỏe luôn kèm lời nhắc, do mã thêm vào chứ không nhờ AI nhớ. */
 const HEALTH_DISCLAIMER = "Đây là thông tin tham khảo, không thay thế tư vấn của bác sĩ.";
+
+/** Hỏi về lịch mà câu trả lời lấy từ kho tri thức (không biết giờ trống): chỉ tới nút xem ngày, không để câu hỏi rơi mất. */
+const SCHEDULE_HINT = "Quý khách bấm nút bên dưới để xem ngày còn trống nhé.";
 
 /** Hỏi lại đúng câu vừa hỏi mà vẫn chưa có thông tin: nói thẳng và đưa người dùng tới nhân viên, không lặp y nguyên. */
 export const noInformationRepeatOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
@@ -223,7 +229,8 @@ class InfoFlow {
     const followUp = await FollowUp.forChunks(usedChunks, input.message);
     const usedTypes = usedChunks.map((chunk) => chunk.sourceType);
     const hasFaq = usedTypes.includes("FAQ");
-    const reply = usedTypes.includes("ARTICLE") && !answer.reply.includes(HEALTH_DISCLAIMER) ? `${answer.reply} ${HEALTH_DISCLAIMER}` : answer.reply;
+    const base = !grounded && followUp.focus && asksSchedule(input.message) ? `${answer.reply} ${SCHEDULE_HINT}` : answer.reply;
+    const reply = usedTypes.includes("ARTICLE") && !base.includes(HEALTH_DISCLAIMER) ? `${base} ${HEALTH_DISCLAIMER}` : base;
     const result: InfoResult = {
       output: {
         reply,

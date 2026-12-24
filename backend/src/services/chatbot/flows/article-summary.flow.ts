@@ -7,6 +7,7 @@ import { TtlCache } from "../../../utils/ttlCache.js";
 import { stripArticleImages } from "../../../utils/articleImages.js";
 import { vary } from "../rules/variants.js";
 import { withFocus } from "./follow-up.js";
+import { appScreenOf } from "../rag/source-screen.js";
 
 // Tóm tắt một bài viết kiến thức theo yêu cầu của người đọc (nút "Tóm tắt với Kun" ở trang bài viết).
 // Đọc thẳng nội dung bài đã xuất bản trong DB (không qua truy hồi nên không lẫn bài khác); AI không dùng được hoặc kết quả không đáng tin
@@ -31,20 +32,46 @@ const plainLead = (markdown: string) => {
   return paragraph ? paragraph.slice(0, FALLBACK_LEAD_CHARS).trim() : "";
 };
 
-const MAX_POINT_CHARS = 200;
+const MAX_POINT_CHARS = 280;
+const LIST_ITEM = /^\s*([-*+]|\d+[.)])\s+/;
+/** Mục nói khi nào cần đi khám, dấu hiệu nguy hiểm, gọi cấp cứu (xét cả tiêu đề lẫn nội dung mục): không được cắt bớt. */
+const SAFETY = /khi nào|đi khám|đi ngay|dấu hiệu|cấp cứu|nguy hiểm|đột ngột|\b115\b/iu;
 
-/** Ý đầu của từng mục trong bài, để bản tóm tắt không cần AI vẫn có nội dung chứ không chỉ tên mục. */
+const plainLine = (line: string) => line.replace(LIST_ITEM, "").replace(/^\s*>\s*/, "").replace(/[*_`]/g, "").trim();
+const clip = (text: string) => (text.length > MAX_POINT_CHARS ? `${text.slice(0, MAX_POINT_CHARS - 1).trimEnd()}…` : text);
+
+/** Mục dạng danh sách: ghép các ý ngắn, bỏ bớt cả ý chứ không cắt giữa chừng. */
+const joinItems = (items: string[], whole: boolean) => {
+  const kept: string[] = [];
+  for (const item of items) {
+    if (!whole && kept.length && [...kept, item].join("; ").length > MAX_POINT_CHARS) break;
+    kept.push(item.replace(/[.;,]+$/, ""));
+  }
+  return `${kept.join("; ")}${kept.length < items.length ? "; và các ý khác trong bài" : ""}.`;
+};
+
+/** Ý chính của từng mục trong bài, để bản tóm tắt không cần AI vẫn có nội dung chứ không chỉ tên mục. */
 const sectionPoints = (markdown: string) =>
   stripArticleImages(markdown)
     .split(/^#{2,3}\s+/m)
     .slice(1)
     .flatMap((block) => {
       const [heading, ...body] = block.split("\n");
-      const line = body.map((item) => item.replace(/^\s*([-*+]|\d+\.|>)\s*/, "").replace(/[*_`]/g, "").trim()).find(Boolean);
-      if (!line) return [];
-      const sentence = line.match(/^.*?[.!?](\s|$)/)?.[0].trim() ?? line;
-      const point = sentence.length > MAX_POINT_CHARS ? `${sentence.slice(0, MAX_POINT_CHARS - 1).trimEnd()}…` : sentence;
-      return [`• ${heading.replace(/#+\s*$/, "").trim()}: ${point}`];
+      const title = heading.replace(/#+\s*$/, "").trim();
+      const whole = SAFETY.test(block);
+      const filled = body.filter((item) => plainLine(item));
+      const items = filled.filter((item) => LIST_ITEM.test(item)).map(plainLine);
+      const lead = filled.filter((item) => !LIST_ITEM.test(item)).map(plainLine);
+      if (!lead.length && !items.length) return [];
+      if (whole) {
+        // Giữ thứ tự như trong bài: câu dẫn trước hay sau danh sách đều có nghĩa.
+        const parts = [lead.join(" "), items.length ? joinItems(items, true) : ""];
+        return [`• ${title}: ${(LIST_ITEM.test(filled[0]) ? parts.reverse() : parts).filter(Boolean).join(" ")}`];
+      }
+      if (!lead.length || LIST_ITEM.test(filled[0]) || lead[0].endsWith(":")) {
+        return [`• ${title}: ${[LIST_ITEM.test(filled[0]) ? "" : lead[0], joinItems(items.length ? items : lead, false)].filter(Boolean).join(" ")}`];
+      }
+      return [`• ${title}: ${clip(lead[0].match(/^.*?[.!?](\s|$)/)?.[0].trim() ?? lead[0])}`];
     });
 
 /** Bản tóm tắt không cần AI: đoạn mô tả của bài (hoặc đoạn mở đầu) và các mục chính. */
@@ -122,6 +149,7 @@ class ArticleSummaryFlow {
             type: "ARTICLE",
             title: article.title,
             url: `/kien-thuc/${article.slug}`,
+            app: appScreenOf({ type: "ARTICLE", sourceId: article.id, url: `/kien-thuc/${article.slug}` }),
             ...(article.reviewedAt ? { reviewedBy: article.reviewerName, updatedAt: article.reviewedAt.toISOString() } : {}),
           },
         ],

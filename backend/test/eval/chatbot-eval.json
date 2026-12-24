@@ -196,6 +196,7 @@
         { "message": "cho mình link gói khám", "operation": "OPEN_SCREEN", "subjects": ["PACKAGE"] },
         { "message": "nút đăng ký khám", "operation": "OPEN_SCREEN", "subjects": ["BOOKING"] },
         { "message": "bài viết sức khỏe ở đâu", "operation": "OPEN_SCREEN", "subjects": ["ARTICLE"] },
+        { "message": "có bài viết nào mới không", "operation": "OPEN_SCREEN", "subjects": ["ARTICLE"] },
         { "message": "nút hỗ trợ", "operation": "OPEN_SCREEN", "subjects": ["SUPPORT"] },
         { "message": "mở hồ sơ của tôi", "operation": "OPEN_SCREEN", "subjects": ["PROFILE"] },
         { "message": "nút thêm người thân", "operation": "OPEN_SCREEN", "subjects": ["DEPENDENT"] },
