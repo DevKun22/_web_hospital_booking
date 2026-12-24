@@ -22,7 +22,17 @@ type UpdateMedicalRecordInput = {
   treatment?: string | null;
   doctorNotes?: string | null;
   resultPdfUrl?: string | null;
+  previous?: Partial<Record<RecordField, string | null>>;
 };
+
+const recordFieldLabel = {
+  symptoms: "Triệu chứng",
+  diagnosis: "Chẩn đoán",
+  treatment: "Hướng điều trị",
+  doctorNotes: "Ghi chú",
+  resultPdfUrl: "Tệp kết quả",
+};
+type RecordField = keyof typeof recordFieldLabel;
 
 type LabResultInput = {
   testName: string;
@@ -277,7 +287,13 @@ class MedicalRecordService {
   async update(id: string, input: UpdateMedicalRecordInput, actor: Actor) {
     const current = await this.getById(id, actor);
 
-    const result = await prisma.$transaction(async (tx) => {
+    const { result, previousUrl } = await prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "MedicalRecord" WHERE "id" = ${id} FOR UPDATE`);
+      const stored = await tx.medicalRecord.findUniqueOrThrow({
+        where: { id },
+        select: { symptoms: true, diagnosis: true, treatment: true, doctorNotes: true, resultPdfUrl: true },
+      });
+      this.assertFieldsUnchanged(stored, input);
       const updated = await tx.medicalRecord.update({
         where: { id },
         data: {
@@ -295,14 +311,14 @@ class MedicalRecordService {
         medicalRecordId: id,
         note: "Cập nhật hồ sơ khám",
       });
-      return updated;
+      return { result: updated, previousUrl: stored.resultPdfUrl };
     });
 
     if (input.resultPdfUrl !== undefined) {
       await MediaAssetService.syncMedicalFile({
         ownerId: id,
         url: result.resultPdfUrl,
-        previousUrl: current.resultPdfUrl,
+        previousUrl,
       });
     }
     // Bác sĩ ghi kết luận sau khi hóa đơn đã thu: hồ sơ đủ điều kiện nên mở cho người khám ngay.
@@ -312,6 +328,22 @@ class MedicalRecordService {
       });
     }
     return result;
+  }
+
+  /** Ô người dùng gửi mà nơi khác vừa đổi thì không ghi đè. Bản lưu đã đúng bằng nội dung gửi lên thì coi như xong (gửi lại). */
+  private assertFieldsUnchanged(stored: Record<RecordField, string | null>, input: UpdateMedicalRecordInput) {
+    const changed = (Object.keys(recordFieldLabel) as RecordField[]).filter((field) => {
+      if (input[field] === undefined || input.previous?.[field] === undefined) return false;
+      const now = normalizeOptionalString(stored[field]);
+      return now !== normalizeOptionalString(input.previous[field]) && now !== normalizeOptionalString(input[field]);
+    });
+    if (changed.length > 0) {
+      throw new AppError(
+        `${changed.map((field) => recordFieldLabel[field]).join(", ")} vừa được sửa ở nơi khác nên chưa lưu. Hãy tải lại hồ sơ để xem nội dung mới.`,
+        409,
+        "RECORD_FIELD_CHANGED",
+      );
+    }
   }
 
   /**

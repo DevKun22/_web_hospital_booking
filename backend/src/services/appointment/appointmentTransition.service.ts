@@ -3,7 +3,6 @@ import { AppError } from "../../utils/appError.js";
 import { isSlotStartInPastVietnamTime } from "../../utils/time.js";
 import BookingLimits from "./bookingLimits.js";
 import PatientReschedule from "./patientReschedule.js";
-import InvoiceService from "../invoice.service.js";
 import MedicalRecordService from "../medicalRecord.service.js";
 import NotificationService from "../notification.service.js";
 import OutboxEventService from "../outboxEvent.service.js";
@@ -393,16 +392,15 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
         id,
         "COMPLETED",
       );
+      const invoiceEvent = await OutboxEventService.enqueueAppointmentInvoice(id, tx);
       const appointment = await this.getTransitionResult(tx, id);
-      return { appointment, notificationId: notification.id };
+      return { appointment, notificationId: notification.id, invoiceEventId: invoiceEvent.id };
     });
 
-    // Hóa đơn (phí khám + tiền thuốc đã kê) tự tạo ngay khi khám xong; lễ tân chỉ còn việc thu tiền. Lỗi ở đây không được
-    // làm hỏng việc hoàn thành khám: hóa đơn vẫn lập tay được ở mục Hóa đơn.
-    await InvoiceService.createForAppointment(id, {}).catch((error) => {
-      if ((error as { code?: string }).code !== "INVOICE_ALREADY_EXISTS") {
-        logger.error("[AUTO_INVOICE] cannot create invoice after completion:", error);
-      }
+    // Hóa đơn (phí khám + tiền thuốc đã kê) tự tạo ngay khi khám xong; lễ tân chỉ còn việc thu tiền. Lỗi ở đây không làm
+    // hỏng việc hoàn thành khám: việc lập hóa đơn đã nằm trong hàng đợi nên sẽ tự làm lại.
+    await OutboxEventService.dispatchById(transition.invoiceEventId).catch((error) => {
+      logger.error("[AUTO_INVOICE] cannot create invoice after completion:", error);
     });
     await StaffNotificationService.notifyAppointmentEvent(id, "COMPLETED", {
       actorId: actor.userId,

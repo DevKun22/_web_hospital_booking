@@ -50,11 +50,12 @@ import {
   toRecordForm,
   rebaseRecordForm,
   changedFieldLabels,
-  buildRecordChanges,
+  keepEditStart,
   buildRecordPayload,
   statusTabs,
   textFields,
 } from "./record-model";
+import { saveRecordChanges } from "./save-record";
 
 // Hồ sơ khám: danh sách rộng cả trang; chọn một hồ sơ thì mở màn khám gần kín màn hình (bệnh án bên trái, đơn thuốc bên phải).
 // Ca đang khám thì hồ sơ nháp tự lưu khi ngừng gõ. Ca đã hoàn thành phải bấm Lưu: máy chủ tự công bố hồ sơ đã thu tiền ngay khi
@@ -148,10 +149,13 @@ export default function MedicalRecordsPage() {
   // Hồ sơ được tải lại định kỳ và sau mỗi thao tác. Ô chưa sửa nhận nội dung mới từ máy chủ, ô đang gõ dở giữ nguyên;
   // thiếu bước này thì bản tự lưu sẽ ghi đè nội dung mới bằng chữ cũ.
   const [formBase, setFormBase] = useState<MedicalRecord | null>(null);
+  const [editStart, setEditStart] = useState<Partial<RecordForm>>({});
+  const [sentForm, setSentForm] = useState<RecordForm | null>(null);
   if (selected !== formBase) {
     setFormBase(selected);
     if (selected) {
       const fresh = toRecordForm(selected);
+      setEditStart(formBase?.id === selected.id ? keepEditStart(editStart, recordForm, toRecordForm(formBase), fresh, sentForm) : {});
       setRecordForm((current) => (formBase?.id === selected.id ? rebaseRecordForm(current, toRecordForm(formBase), fresh) : fresh));
     }
   }
@@ -164,6 +168,11 @@ export default function MedicalRecordsPage() {
     await queryClient.cancelQueries({ queryKey });
     queryClient.setQueryData(queryKey, updated);
     setSelected(updated);
+  };
+
+  const sendChanges = (record: MedicalRecord) => {
+    setSentForm(recordForm);
+    return saveRecordChanges(record, recordForm, editStart, confirm);
   };
 
   const openDetail = (record: MedicalRecord) => {
@@ -195,7 +204,7 @@ export default function MedicalRecordsPage() {
     if (!selected) return false;
     setSaving(true);
     try {
-      const updated = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${selected.id}`, { method: "PATCH", body: buildRecordChanges(recordForm, toRecordForm(selected)) });
+      const updated = await sendChanges(selected);
       await storeRecord(updated);
       setAutoFailed("");
       return true;
@@ -220,11 +229,9 @@ export default function MedicalRecordsPage() {
 
   const closeDetail = async () => {
     if (rxPending && !(await confirm({ title: "Đóng khi đơn còn phần chưa lưu?", message: "Dòng thuốc chưa đủ cách dùng sẽ không được giữ lại.", confirmLabel: "Vẫn đóng", tone: "danger" }))) return;
-    if (dirty) {
-      if (autoSaves) {
-        if (!(await saveDraft())) return;
-      } else if (!(await confirm({ title: "Bỏ phần chưa lưu?", confirmLabel: "Bỏ thay đổi", tone: "danger" }))) return;
-    }
+    // Tự lưu trước khi đóng; không lưu được (mất mạng, nơi khác vừa sửa) thì hỏi thay vì giữ bác sĩ lại màn này.
+    const saved = !dirty || (autoSaves && (await saveDraft()));
+    if (!saved && !(await confirm({ title: "Bỏ phần chưa lưu?", confirmLabel: "Bỏ thay đổi", tone: "danger" }))) return;
     setSelected(null);
     setExamTab("record");
     setRxPending(false);
@@ -238,10 +245,7 @@ export default function MedicalRecordsPage() {
     setError("");
     setNotice("");
     try {
-      const updated = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${selected.id}`, {
-        method: "PATCH",
-        body: buildRecordChanges(recordForm, toRecordForm(selected)),
-      });
+      const updated = await sendChanges(selected);
       await storeRecord(updated);
       setRecordForm(toRecordForm(updated));
       setNotice("Đã lưu hồ sơ khám");
@@ -332,7 +336,7 @@ export default function MedicalRecordsPage() {
     try {
       let record = selected;
       if (dirty) {
-        record = await apiRequest<MedicalRecord>(`/dashboard/medical-records/${selected.id}`, { method: "PATCH", body: buildRecordChanges(recordForm, toRecordForm(selected)) });
+        record = await sendChanges(selected);
         await storeRecord(record);
         setRecordForm(toRecordForm(record));
       }

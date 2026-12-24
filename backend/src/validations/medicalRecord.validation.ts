@@ -13,6 +13,17 @@ export const updateMedicalRecordSchema = z.object({
   treatment: z.string().trim().nullable().optional(),
   doctorNotes: z.string().trim().nullable().optional(),
   resultPdfUrl: medicalFileUrl.nullable().optional(),
+  // Nội dung các ô ngay trước khi người dùng sửa, để máy chủ biết ô đó có vừa bị nơi khác đổi hay không.
+  previous: z
+    .object({
+      symptoms: z.string().nullable(),
+      diagnosis: z.string().nullable(),
+      treatment: z.string().nullable(),
+      doctorNotes: z.string().nullable(),
+      resultPdfUrl: z.string().nullable(),
+    })
+    .partial()
+    .optional(),
 });
 
 export const createLabResultSchema = z.object({

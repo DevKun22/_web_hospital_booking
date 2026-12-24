@@ -298,12 +298,9 @@ class PrescriptionService {
   async update(id: string, input: UpdatePrescriptionInput, actor: Actor) {
     await this.ensureDraft(id, actor);
 
-    return prisma.prescription.update({
-      where: { id },
-      data: {
-        note: normalizeOptionalString(input.note),
-      },
-      select: prescriptionSelect,
+    return prisma.$transaction(async (tx) => {
+      await this.lockDraft(tx, id);
+      return tx.prescription.update({ where: { id }, data: { note: normalizeOptionalString(input.note) }, select: prescriptionSelect });
     });
   }
 
@@ -341,13 +338,15 @@ class PrescriptionService {
     }
 
     const transition = await prisma.$transaction(async (tx) => {
-      const claimed = await tx.prescription.updateMany({
-        where: { id, status: "DRAFT" },
-        data: { status: "ISSUED", issuedAt: new Date(), cancelledAt: null },
-      });
-      if (claimed.count !== 1) {
-        throw new AppError("Đơn thuốc đã được xử lý, vui lòng tải lại.", 409, "PRESCRIPTION_STATE_CONFLICT");
+      await this.lockDraft(tx, id);
+      // Số lượng và tồn kho ở trên được xét theo các dòng đã đọc: dòng nào vừa đổi thì bác sĩ phải xem lại rồi mới phát hành.
+      const lines = await tx.prescriptionItem.findMany({ where: { prescriptionId: id }, select: { id: true, medicineId: true, quantity: true, fulfillmentStatus: true } });
+      const lineKey = (item: (typeof lines)[number]) => [item.id, item.medicineId, item.quantity, item.fulfillmentStatus].join("|");
+      const checked = new Set(prescription.items.map(lineKey));
+      if (lines.length !== checked.size || lines.some((item) => !checked.has(lineKey(item)))) {
+        throw new AppError("Đơn thuốc vừa được sửa ở nơi khác. Hãy xem lại đơn rồi phát hành.", 409, "PRESCRIPTION_STATE_CONFLICT");
       }
+      await tx.prescription.update({ where: { id }, data: { status: "ISSUED", issuedAt: new Date(), cancelledAt: null }, select: { id: true } });
       if (shortItems.length > 0) {
         await tx.prescriptionItem.updateMany({
           where: { id: { in: shortItems.map((item) => item.id) } },
@@ -568,28 +567,23 @@ class PrescriptionService {
     await this.ensureDraft(prescriptionId, actor);
     const medicineId = await this.resolveMedicineId(input.medicineId);
 
-    const sortOrder =
-      input.sortOrder ??
-      (await prisma.prescriptionItem.count({
-        where: {
+    await prisma.$transaction(async (tx) => {
+      await this.lockDraft(tx, prescriptionId);
+      await tx.prescriptionItem.create({
+        data: {
           prescriptionId,
+          medicineId: medicineId ?? null,
+          medicineName: input.medicineName,
+          dosage: normalizeOptionalString(input.dosage),
+          frequency: normalizeOptionalString(input.frequency),
+          duration: normalizeOptionalString(input.duration),
+          quantity: input.quantity,
+          unit: normalizeOptionalString(input.unit),
+          instruction: normalizeOptionalString(input.instruction),
+          sortOrder: input.sortOrder ?? (await tx.prescriptionItem.count({ where: { prescriptionId } })),
+          ...itemFulfillment(medicineId, input.buyOutside),
         },
-      }));
-
-    await prisma.prescriptionItem.create({
-      data: {
-        prescriptionId,
-        medicineId: medicineId ?? null,
-        medicineName: input.medicineName,
-        dosage: normalizeOptionalString(input.dosage),
-        frequency: normalizeOptionalString(input.frequency),
-        duration: normalizeOptionalString(input.duration),
-        quantity: input.quantity,
-        unit: normalizeOptionalString(input.unit),
-        instruction: normalizeOptionalString(input.instruction),
-        sortOrder,
-        ...itemFulfillment(medicineId, input.buyOutside),
-      },
+      });
     });
 
     return this.getById(prescriptionId, actor);
@@ -602,25 +596,28 @@ class PrescriptionService {
     actor: Actor,
   ) {
     await this.ensureDraft(prescriptionId, actor);
-    const current = await this.getItem(prescriptionId, itemId);
     const medicineId = await this.resolveMedicineId(input.medicineId);
-    // Thuốc sau khi sửa: undefined = giữ nguyên gắn kết cũ; null = bỏ gắn thuốc kho (thành mua ngoài).
-    const medicineIdAfter = input.medicineId === undefined ? current.medicineId : (medicineId ?? null);
-    const buyOutside = input.buyOutside ?? (input.medicineId === undefined && current.fulfillmentStatus === "OUTSIDE");
 
-    await prisma.prescriptionItem.update({
-      where: { id: itemId },
-      data: {
-        ...itemFulfillment(medicineIdAfter, buyOutside),
-        medicineName: input.medicineName,
-        dosage: normalizeOptionalString(input.dosage),
-        frequency: normalizeOptionalString(input.frequency),
-        duration: normalizeOptionalString(input.duration),
-        quantity: input.quantity,
-        unit: normalizeOptionalString(input.unit),
-        instruction: normalizeOptionalString(input.instruction),
-        sortOrder: input.sortOrder,
-      },
+    await prisma.$transaction(async (tx) => {
+      await this.lockDraft(tx, prescriptionId);
+      const current = await this.getItem(prescriptionId, itemId, tx);
+      // Thuốc sau khi sửa: undefined = giữ nguyên gắn kết cũ; null = bỏ gắn thuốc kho (thành mua ngoài).
+      const medicineIdAfter = input.medicineId === undefined ? current.medicineId : (medicineId ?? null);
+      const buyOutside = input.buyOutside ?? (input.medicineId === undefined && current.fulfillmentStatus === "OUTSIDE");
+      await tx.prescriptionItem.update({
+        where: { id: itemId },
+        data: {
+          ...itemFulfillment(medicineIdAfter, buyOutside),
+          medicineName: input.medicineName,
+          dosage: normalizeOptionalString(input.dosage),
+          frequency: normalizeOptionalString(input.frequency),
+          duration: normalizeOptionalString(input.duration),
+          quantity: input.quantity,
+          unit: normalizeOptionalString(input.unit),
+          instruction: normalizeOptionalString(input.instruction),
+          sortOrder: input.sortOrder,
+        },
+      });
     });
 
     return this.getById(prescriptionId, actor);
@@ -628,13 +625,12 @@ class PrescriptionService {
 
   async deleteItem(prescriptionId: string, itemId: string, actor: Actor) {
     await this.ensureDraft(prescriptionId, actor);
-    const item = await this.getItem(prescriptionId, itemId);
-
-    await prisma.prescriptionItem.delete({
-      where: { id: itemId },
+    return prisma.$transaction(async (tx) => {
+      await this.lockDraft(tx, prescriptionId);
+      const item = await this.getItem(prescriptionId, itemId, tx);
+      await tx.prescriptionItem.delete({ where: { id: itemId } });
+      return item;
     });
-
-    return item;
   }
 
   private withActorScope(where: Prisma.PrescriptionWhereInput, actor: Actor) {
@@ -757,8 +753,17 @@ class PrescriptionService {
     return prescription;
   }
 
-  private async getItem(prescriptionId: string, itemId: string) {
-    const item = await prisma.prescriptionItem.findFirst({
+  /** Mọi thay đổi đơn nháp đi qua đây: khóa đơn rồi xét lại, để không sửa được đơn vừa phát hành ở nơi khác. */
+  private async lockDraft(tx: Prisma.TransactionClient, id: string) {
+    await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Prescription" WHERE "id" = ${id} FOR UPDATE`);
+    const current = await tx.prescription.findUnique({ where: { id }, select: { status: true } });
+    if (current?.status !== "DRAFT") {
+      throw new AppError("Đơn thuốc đã được xử lý, vui lòng tải lại.", 409, "PRESCRIPTION_STATE_CONFLICT");
+    }
+  }
+
+  private async getItem(prescriptionId: string, itemId: string, client: Prisma.TransactionClient | typeof prisma = prisma) {
+    const item = await client.prescriptionItem.findFirst({
       where: {
         id: itemId,
         prescriptionId,

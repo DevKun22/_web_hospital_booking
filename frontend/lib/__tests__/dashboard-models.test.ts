@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
 import { buildPatientInfoForm, buildPatientInfoPayload, canEditPatientInfoStatus, toDateInputValue } from "../../app/dashboard/appointments/appointment-model";
-import { buildLabPayload, buildRecordChanges, buildRecordPayload, rebaseRecordForm } from "../../app/dashboard/medical-records/record-model";
+import { buildLabPayload, buildRecordChanges, buildRecordPayload, buildRecordUpdate, keepEditStart, rebaseRecordForm } from "../../app/dashboard/medical-records/record-model";
 import { buildItemPayload, getIncludedItemsTotal } from "../../app/dashboard/packages/package-model";
 import type { Appointment, PackageItem } from "../types";
 
@@ -84,5 +84,16 @@ describe("hồ sơ khám: nạp lại từ máy chủ không làm mất phần �
   it("không sửa gì thì bằng bản máy chủ", () => {
     const fresh = { ...baseline, diagnosis: "viêm họng" };
     assert.deepEqual(rebaseRecordForm(baseline, baseline, fresh), fresh);
+  });
+
+  it("nhớ nội dung lúc bắt đầu sửa khi nơi khác đổi ô đang gõ, bỏ qua lần lưu của chính mình", () => {
+    const current = { ...baseline, diagnosis: "viêm họng cấp" };
+    const elsewhere = { ...baseline, diagnosis: "cảm cúm" };
+    const start = keepEditStart({}, current, baseline, elsewhere, null);
+    assert.deepEqual(start, { diagnosis: "" });
+    assert.deepEqual(keepEditStart(start, current, elsewhere, { ...elsewhere }, null), start);
+    assert.deepEqual(buildRecordUpdate(current, elsewhere, start), { changes: { diagnosis: "viêm họng cấp" }, previous: { diagnosis: null } });
+    const sent = { ...baseline, diagnosis: "viêm họng " };
+    assert.deepEqual(keepEditStart({}, current, baseline, { ...baseline, diagnosis: "viêm họng" }, sent), {});
   });
 });

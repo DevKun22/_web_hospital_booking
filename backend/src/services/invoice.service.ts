@@ -171,28 +171,6 @@ class InvoiceService {
       );
     }
 
-    const invoiceItems = buildInvoiceItems(appointment);
-    // Tiền thuốc của các đơn đã phát hành của lịch này (đã cấp thì theo số lượng thực cấp, chưa cấp thì theo số kê).
-    const prescribed = await prisma.prescriptionItem.findMany({
-      where: { prescription: { appointmentId: appointment.id, status: "ISSUED" }, medicineId: { not: null } },
-      orderBy: [{ prescription: { issuedAt: "asc" } }, { sortOrder: "asc" }],
-      select: billableItemSelect,
-    });
-    for (const item of prescribed) {
-      const line = desiredMedicineLine(item);
-      if (line) invoiceItems.push({ type: "MEDICINE", sortOrder: invoiceItems.length, ...line });
-    }
-    const totalAmount = invoiceItems.reduce(
-      (sum, item) => sum + item.amount,
-      0,
-    );
-    const insurance = calculateInsurance(
-      input,
-      totalAmount,
-      { hasBHYT: appointment.patientInfo?.hasBHYT ?? false, package: appointment.package },
-      appointment.bhytDiscount,
-    );
-
     let transition: {
       createdInvoice: Prisma.InvoiceGetPayload<{ select: typeof invoiceSelect }>;
       notificationId: string;
@@ -200,6 +178,31 @@ class InvoiceService {
 
     try {
       transition = await prisma.$transaction(async (tx) => {
+        const invoiceItems = buildInvoiceItems(appointment);
+        // Khóa các đơn trước khi đọc (cùng thứ tự đơn rồi hóa đơn như lúc đồng bộ tiền thuốc): đơn đang phát hành hoặc hủy dở thì
+        // chờ xong, đơn đổi sau đó sẽ thấy hóa đơn này và tự đồng bộ.
+        await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Prescription" WHERE "appointmentId" = ${appointment.id} ORDER BY "id" FOR UPDATE`);
+        // Tiền thuốc của các đơn đã phát hành của lịch này (đã cấp thì theo số lượng thực cấp, chưa cấp thì theo số kê).
+        const prescribed = await tx.prescriptionItem.findMany({
+          where: { prescription: { appointmentId: appointment.id, status: "ISSUED" }, medicineId: { not: null } },
+          orderBy: [{ prescription: { issuedAt: "asc" } }, { sortOrder: "asc" }],
+          select: billableItemSelect,
+        });
+        for (const item of prescribed) {
+          const line = desiredMedicineLine(item);
+          if (line) invoiceItems.push({ type: "MEDICINE", sortOrder: invoiceItems.length, ...line });
+        }
+        const totalAmount = invoiceItems.reduce(
+          (sum, item) => sum + item.amount,
+          0,
+        );
+        const insurance = calculateInsurance(
+          input,
+          totalAmount,
+          { hasBHYT: appointment.patientInfo?.hasBHYT ?? false, package: appointment.package },
+          appointment.bhytDiscount,
+        );
+
         const invoice = await tx.invoice.create({
           data: {
             invoiceCode: await this.generateUniqueInvoiceCode(tx),
@@ -285,60 +288,32 @@ class InvoiceService {
     actor?: InvoiceActor,
     ipAddress?: string,
   ) {
-    const invoice = await prisma.invoice.findUnique({
-      where: { id },
-      select: {
-        id: true,
-        status: true,
-        totalAmount: true,
-        bhytDiscount: true,
-        finalAmount: true,
-        appointment: {
-          select: {
-            id: true,
-            patientInfo: { select: { hasBHYT: true } },
-            package: {
-              select: {
-                isBHYTSupport: true,
-              },
-            },
+    return prisma.$transaction(async (tx) => {
+      // Khóa rồi mới đọc số tiền: tiền thuốc có thể vừa được cộng vào hóa đơn ở thao tác khác.
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${id} FOR UPDATE`);
+      const invoice = await tx.invoice.findUnique({
+        where: { id },
+        select: {
+          status: true,
+          totalAmount: true,
+          bhytDiscount: true,
+          finalAmount: true,
+          appointment: {
+            select: { id: true, patientInfo: { select: { hasBHYT: true } }, package: { select: { isBHYTSupport: true } } },
           },
         },
-      },
-    });
-
-    if (!invoice) {
-      throw new AppError("Không tìm thấy hóa đơn", 404);
-    }
-
-    if (!["UNPAID", "CANCELLED"].includes(invoice.status)) {
-      throw new AppError(
-        "Chỉ có thể chỉnh sửa hóa đơn chưa thanh toán hoặc đã hủy",
-        400,
-      );
-    }
-
-    const insurance = calculateInsurance(
-      input,
-      invoice.totalAmount,
-      { hasBHYT: invoice.appointment.patientInfo?.hasBHYT ?? false, package: invoice.appointment.package },
-      invoice.bhytDiscount,
-    );
-
-    return prisma.$transaction(async (tx) => {
-      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${id} FOR UPDATE`);
-      const currentInvoice = await tx.invoice.findUniqueOrThrow({
-        where: { id },
-        select: { status: true },
       });
-      if (!["UNPAID", "CANCELLED"].includes(currentInvoice.status)) {
-        throw new AppError(
-          "Hóa đơn đã được xử lý ở thao tác khác. Vui lòng tải lại dữ liệu.",
-          409,
-          "INVOICE_STATE_CONFLICT",
-        );
+      if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+      if (!["UNPAID", "CANCELLED"].includes(invoice.status)) {
+        throw new AppError("Chỉ có thể chỉnh sửa hóa đơn chưa thanh toán hoặc đã hủy. Vui lòng tải lại dữ liệu.", 409, "INVOICE_STATE_CONFLICT");
       }
-      if (currentInvoice.status === "UNPAID") {
+      const insurance = calculateInsurance(
+        input,
+        invoice.totalAmount,
+        { hasBHYT: invoice.appointment.patientInfo?.hasBHYT ?? false, package: invoice.appointment.package },
+        invoice.bhytDiscount,
+      );
+      if (invoice.status === "UNPAID") {
         const pendingPayment = await tx.paymentTransaction.count({
           where: { invoiceId: id, ...blockingOnlinePaymentWhere() },
         });
@@ -363,13 +338,13 @@ class InvoiceService {
         appointmentId: invoice.appointment.id,
         action: "INVOICE_CREATED",
         note:
-          currentInvoice.status === "CANCELLED"
+          invoice.status === "CANCELLED"
             ? "Hóa đơn đã được điều chỉnh và mở lại"
             : "Hóa đơn đã được điều chỉnh",
       });
 
       const updated = await tx.invoice.updateMany({
-        where: { id, status: currentInvoice.status },
+        where: { id, status: invoice.status },
         data: {
           status: "UNPAID",
           bhytDiscount: insurance.bhytDiscount,
@@ -393,7 +368,7 @@ class InvoiceService {
           targetId: id,
           ipAddress,
           meta: {
-            reopened: currentInvoice.status === "CANCELLED",
+            reopened: invoice.status === "CANCELLED",
             before: { discount: invoice.bhytDiscount, finalAmount: invoice.finalAmount },
             after: { discount: insurance.bhytDiscount, finalAmount: insurance.finalAmount },
           },

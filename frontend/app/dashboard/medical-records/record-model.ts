@@ -58,7 +58,7 @@ export const rebaseRecordForm = (current: RecordForm, baseline: RecordForm, fres
   return next;
 };
 
-const fieldLabel: Record<keyof RecordForm, string> = { symptoms: "Triệu chứng", diagnosis: "Chẩn đoán", treatment: "Hướng điều trị", doctorNotes: "Ghi chú", resultPdfUrl: "Tệp kết quả" };
+export const fieldLabel: Record<keyof RecordForm, string> = { symptoms: "Triệu chứng", diagnosis: "Chẩn đoán", treatment: "Hướng điều trị", doctorNotes: "Ghi chú", resultPdfUrl: "Tệp kết quả" };
 
 /** Tên các ô đã sửa mà chưa lưu, để dải trạng thái nói rõ phần nào còn chưa lưu. */
 export const changedFieldLabels = (current: RecordForm, saved: RecordForm) =>
@@ -85,6 +85,28 @@ export const buildRecordPayload = (form: RecordForm) => ({
 export const buildRecordChanges = (form: RecordForm, saved: RecordForm) => {
   const before = buildRecordPayload(saved);
   return Object.fromEntries(Object.entries(buildRecordPayload(form)).filter(([key, value]) => value !== before[key as keyof RecordForm]));
+};
+
+/**
+ * Nội dung mỗi ô lúc bác sĩ bắt đầu sửa, chỉ nhớ khi máy chủ đổi ô đó trong lúc đang gõ. `sent` là bản vừa gửi: máy chủ trả
+ * về đúng bản đó thì là lần lưu của chính mình, không phải nơi khác sửa.
+ */
+export const keepEditStart = (start: Partial<RecordForm>, current: RecordForm, baseline: RecordForm, fresh: RecordForm, sent: RecordForm | null) => {
+  const next: Partial<RecordForm> = {};
+  (Object.keys(current) as (keyof RecordForm)[]).forEach((key) => {
+    if (current[key] === baseline[key] || fresh[key] === sent?.[key].trim()) return;
+    const began = start[key] ?? (fresh[key] !== baseline[key] ? baseline[key] : undefined);
+    if (began !== undefined) next[key] = began;
+  });
+  return next;
+};
+
+/** Các ô đã sửa kèm nội dung trước khi sửa, để máy chủ biết ô đó có vừa bị nơi khác đổi hay không. */
+export const buildRecordUpdate = (form: RecordForm, saved: RecordForm, editStart: Partial<RecordForm>) => {
+  const changes = buildRecordChanges(form, saved);
+  const before = buildRecordPayload({ ...saved, ...editStart });
+  const previous: Partial<Record<keyof RecordForm, string | null>> = Object.fromEntries(Object.keys(changes).map((key) => [key, before[key as keyof RecordForm]]));
+  return { changes: changes as typeof previous, previous };
 };
 
 export const buildLabPayload = (form: LabForm) => ({
