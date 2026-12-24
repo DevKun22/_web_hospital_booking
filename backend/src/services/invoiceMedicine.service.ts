@@ -3,6 +3,7 @@ import { writeAppointmentLog } from "./appointmentLog.service.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
 import { desiredMedicineLine, diffMedicineLines, type BillableItem } from "../utils/medicineBilling.js";
+import { NO_BILLING } from "../utils/prescriptionState.js";
 import { CODE_PREFIX, generateDatedCode } from "../utils/datedCode.js";
 import { normalizeOptionalString } from "../utils/text.js";
 import { generateUniqueCode } from "../utils/uniqueCode.js";
@@ -13,6 +14,9 @@ import { billableItemSelect, blockingOnlinePaymentWhere, invoiceSelect, type Inv
 
 // Tiền thuốc trên hóa đơn: đồng bộ từ đơn thuốc, hóa đơn bổ sung thu tại quầy, điều kiện cấp thuốc và hoàn tiền thuốc không
 // được cấp. Hóa đơn chính (lập, thu, hủy, hoàn tiền toàn phần) nằm ở invoice.service.ts.
+type MedicineCoverage = { billableAmount: number; invoiceStatus: "UNPAID" | "PAID" | "CANCELLED" | "REFUNDED" | null; covered: boolean };
+const NOTHING_TO_COVER: MedicineCoverage = { billableAmount: 0, invoiceStatus: null, covered: true };
+
 class InvoiceMedicineService {
   /** Đồng bộ tiền thuốc của mọi đơn đã phát hành của một lịch (gọi sau khi hóa đơn được thanh toán). */
   async syncAppointmentMedicine(appointmentId: string, actor?: InvoiceActor) {
@@ -438,44 +442,53 @@ class InvoiceMedicineService {
 
   /** Tiền của một đơn thuốc: đã thu, còn phải thu, chờ hoàn, đã hoàn. */
   async prescriptionBilling(prescriptionId: string) {
-    const prescription = await prisma.prescription.findUniqueOrThrow({
-      where: { id: prescriptionId },
-      select: { status: true, items: { select: { id: true, fulfillmentStatus: true } } },
-    });
-    const notDelivered = new Set(
-      prescription.items
-        .filter((item) => prescription.status === "CANCELLED" || item.fulfillmentStatus === "OUTSIDE" || item.fulfillmentStatus === "OUT_OF_STOCK")
-        .map((item) => item.id),
-    );
-    const ids = prescription.items.map((item) => item.id);
-    const [mainLines, supplementLines] = await Promise.all([
-      prisma.invoiceItem.findMany({
-        where: { prescriptionItemId: { in: ids } },
-        select: { prescriptionItemId: true, amount: true, refundedAt: true, invoice: { select: { status: true, invoiceCode: true } } },
-      }),
-      prisma.invoiceSupplementItem.findMany({
-        where: { prescriptionItemId: { in: ids } },
-        select: { prescriptionItemId: true, amount: true, refundedAt: true, supplement: { select: { status: true, supplementCode: true } } },
-      }),
-    ]);
+    return (await this.prescriptionBillings([prescriptionId])).get(prescriptionId) ?? { ...NO_BILLING };
+  }
+
+  /** Như trên cho nhiều đơn, chỉ một lượt truy vấn. */
+  async prescriptionBillings(prescriptionIds: string[]) {
+    const items = prescriptionIds.length
+      ? await prisma.prescriptionItem.findMany({
+          where: { prescriptionId: { in: prescriptionIds } },
+          select: { id: true, prescriptionId: true, fulfillmentStatus: true, prescription: { select: { status: true } } },
+        })
+      : [];
+    const results = new Map(prescriptionIds.map((id) => [id, { ...NO_BILLING, documents: [] as string[] }]));
+    const owner = new Map(items.map((item) => [item.id, item]));
+    const ids = [...owner.keys()];
+    const [mainLines, supplementLines] = ids.length
+      ? await Promise.all([
+          prisma.invoiceItem.findMany({
+            where: { prescriptionItemId: { in: ids } },
+            select: { prescriptionItemId: true, amount: true, refundedAt: true, invoice: { select: { status: true, invoiceCode: true } } },
+          }),
+          prisma.invoiceSupplementItem.findMany({
+            where: { prescriptionItemId: { in: ids } },
+            select: { prescriptionItemId: true, amount: true, refundedAt: true, supplement: { select: { status: true, supplementCode: true } } },
+          }),
+        ])
+      : [[], []];
     const lines = [
-      ...mainLines.map((line) => ({ ...line, code: line.invoice.invoiceCode, status: line.invoice.status as string })),
-      ...supplementLines.map((line) => ({ ...line, code: line.supplement.supplementCode, status: line.supplement.status as string })),
+      ...mainLines.map((line) => ({ ...line, code: line.invoice.invoiceCode, status: line.invoice.status as string, atCounter: false })),
+      // Hóa đơn bổ sung chỉ thu tại quầy.
+      ...supplementLines.map((line) => ({ ...line, code: line.supplement.supplementCode, status: line.supplement.status as string, atCounter: true })),
     ];
-    const result = { collected: 0, unpaid: 0, unpaidAtCounter: 0, refundPending: 0, refunded: 0, documents: [...new Set(lines.map((line) => line.code))] };
     for (const line of lines) {
+      const item = line.prescriptionItemId ? owner.get(line.prescriptionItemId) : undefined;
+      const result = item && results.get(item.prescriptionId);
+      if (!item || !result) continue;
+      if (!result.documents.includes(line.code)) result.documents.push(line.code);
       if (line.refundedAt || line.status === "REFUNDED") result.refunded += line.amount;
       else if (line.status === "UNPAID") {
         result.unpaid += line.amount;
-        // Hóa đơn bổ sung chỉ thu tại quầy.
-        if ("supplement" in line) result.unpaidAtCounter += line.amount;
-      }
-      else if (line.status === "PAID") {
+        if (line.atCounter) result.unpaidAtCounter += line.amount;
+      } else if (line.status === "PAID") {
         result.collected += line.amount;
-        if (line.prescriptionItemId && notDelivered.has(line.prescriptionItemId)) result.refundPending += line.amount;
+        const notDelivered = item.prescription.status === "CANCELLED" || item.fulfillmentStatus === "OUTSIDE" || item.fulfillmentStatus === "OUT_OF_STOCK";
+        if (notDelivered) result.refundPending += line.amount;
       }
     }
-    return result;
+    return results;
   }
 
   /** Các dòng tiền thuốc đang chờ hoàn của một hóa đơn đã thanh toán, kèm tổng tiền. */
@@ -624,40 +637,58 @@ class InvoiceMedicineService {
     prescriptionId: string,
     excludeItemIds: string[] = [],
     tx?: Prisma.TransactionClient,
-  ) {
-    const client = tx ?? prisma;
-    const prescription = await client.prescription.findUnique({
-      where: { id: prescriptionId },
-      select: { appointmentId: true, items: { orderBy: { sortOrder: "asc" }, select: billableItemSelect } },
-    });
-    if (!prescription) return { billableAmount: 0, invoiceStatus: null, covered: true };
-    const excluded = new Set(excludeItemIds);
-    const wanted = prescription.items
-      .filter((item) => !excluded.has(item.id) && item.fulfillmentStatus === "PENDING")
-      .map((item) => desiredMedicineLine(item))
-      .filter((line): line is NonNullable<typeof line> => line !== null);
-    const billableAmount = wanted.reduce((sum, line) => sum + line.amount, 0);
-    if (billableAmount <= 0) return { billableAmount: 0, invoiceStatus: null, covered: true };
+  ): Promise<MedicineCoverage> {
+    return (await this.medicineCoverages([prescriptionId], excludeItemIds, tx)).get(prescriptionId) ?? NOTHING_TO_COVER;
+  }
 
+  /** Như trên cho nhiều đơn; số lần đọc cơ sở dữ liệu không tăng theo số đơn. */
+  async medicineCoverages(prescriptionIds: string[], excludeItemIds: string[] = [], tx?: Prisma.TransactionClient) {
+    const client = tx ?? prisma;
+    const result = new Map<string, MedicineCoverage>();
+    if (!prescriptionIds.length) return result;
+    const prescriptions = await client.prescription.findMany({
+      where: { id: { in: prescriptionIds } },
+      select: { id: true, appointmentId: true, items: { orderBy: { sortOrder: "asc" }, select: billableItemSelect } },
+    });
+    const excluded = new Set(excludeItemIds);
+    const billable = prescriptions.flatMap((prescription) => {
+      const wanted = prescription.items
+        .filter((item) => !excluded.has(item.id) && item.fulfillmentStatus === "PENDING")
+        .map((item) => desiredMedicineLine(item))
+        .filter((line): line is NonNullable<typeof line> => line !== null);
+      const billableAmount = wanted.reduce((sum, line) => sum + line.amount, 0);
+      if (billableAmount > 0) return [{ ...prescription, wanted, billableAmount }];
+      result.set(prescription.id, NOTHING_TO_COVER);
+      return [];
+    });
+    if (!billable.length) return result;
+
+    const appointmentIds = [...new Set(billable.map((prescription) => prescription.appointmentId))].sort();
     if (tx) {
       // Giữ hóa đơn ổn định cho tới khi cấp thuốc và ghi sổ kho hoàn tất.
-      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "appointmentId" = ${prescription.appointmentId} FOR UPDATE`);
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "appointmentId" IN (${Prisma.join(appointmentIds)}) ORDER BY "id" FOR UPDATE`);
     }
-    const invoice = await client.invoice.findUnique({
-      where: { appointmentId: prescription.appointmentId },
+    const invoices = await client.invoice.findMany({
+      where: { appointmentId: { in: appointmentIds } },
       select: {
+        appointmentId: true,
         status: true,
         items: { where: { refundedAt: null }, select: { prescriptionItemId: true } },
         supplements: { where: { status: "PAID" }, select: { items: { where: { refundedAt: null }, select: { prescriptionItemId: true } } } },
       },
     });
-    if (!invoice) return { billableAmount, invoiceStatus: null, covered: false };
-    const linked = new Set([
-      ...invoice.items.map((line) => line.prescriptionItemId),
-      ...invoice.supplements.flatMap((supplement) => supplement.items.map((line) => line.prescriptionItemId)),
-    ].filter(Boolean));
-    const allLinked = wanted.every((line) => linked.has(line.prescriptionItemId));
-    return { billableAmount, invoiceStatus: invoice.status, covered: invoice.status === "PAID" && allLinked };
+    const invoiceOf = new Map(invoices.map((invoice) => [invoice.appointmentId, invoice]));
+    for (const { id, appointmentId, wanted, billableAmount } of billable) {
+      const invoice = invoiceOf.get(appointmentId);
+      const linked = new Set(
+        invoice
+          ? [...invoice.items, ...invoice.supplements.flatMap((supplement) => supplement.items)].map((line) => line.prescriptionItemId).filter(Boolean)
+          : [],
+      );
+      const covered = invoice?.status === "PAID" && wanted.every((line) => linked.has(line.prescriptionItemId));
+      result.set(id, { billableAmount, invoiceStatus: invoice?.status ?? null, covered });
+    }
+    return result;
   }
 }
 

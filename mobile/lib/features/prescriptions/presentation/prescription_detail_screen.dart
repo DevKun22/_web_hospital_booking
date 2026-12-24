@@ -1,11 +1,14 @@
 import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:flutter/material.dart';
+import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/application/prescriptions_controller.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/domain/patient_prescription.dart';
+import 'package:hospital_booking_mobile/features/prescriptions/presentation/widgets/prescription_row.dart';
 
 class PrescriptionDetailScreen extends ConsumerWidget {
   const PrescriptionDetailScreen({required this.prescriptionId, super.key});
@@ -59,28 +62,12 @@ class _DetailContent extends StatelessWidget {
     children: [
       _PrescriptionHeader(prescription: prescription),
       const SizedBox(height: AppSpacing.md),
-      Container(
-        padding: const EdgeInsets.all(AppSpacing.md),
-        decoration: BoxDecoration(
-          color: Theme.of(context).colorScheme.tertiaryContainer,
-          borderRadius: BorderRadius.circular(AppRadius.lg),
-        ),
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            const Icon(Icons.info_outline),
-            const SizedBox(width: AppSpacing.sm),
-            const Expanded(
-              child: Text(
-                'Dùng thuốc đúng liều, đúng thời điểm và đủ thời gian theo chỉ định. Liên hệ bác sĩ nếu có phản ứng bất thường.',
-              ),
-            ),
-          ],
-        ),
-      ),
+      _StateCard(prescription: prescription),
       const SizedBox(height: AppSpacing.md),
       Text(
-        'Danh sách thuốc (${prescription.items.length})',
+        prescription.isCancelled
+            ? 'Thuốc trong đơn đã hủy'
+            : 'Thuốc và cách dùng',
         style: Theme.of(
           context,
         ).textTheme.titleMedium?.copyWith(fontWeight: AppFontWeight.strong),
@@ -94,11 +81,23 @@ class _DetailContent extends StatelessWidget {
         )
       else
         for (var index = 0; index < prescription.items.length; index++) ...[
-          _MedicineCard(index: index + 1, item: prescription.items[index]),
+          _MedicineCard(
+            item: prescription.items[index],
+            cancelled: prescription.isCancelled,
+            // Đơn một thuốc thì tình trạng đã nằm ở thẻ trên cùng.
+            showFulfillment: prescription.items.length > 1,
+          ),
           if (index != prescription.items.length - 1)
             const SizedBox(height: AppSpacing.sm),
         ],
-      if (prescription.note != null) ...[
+      if (!prescription.isCancelled) ...[
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          'Dùng đúng liều bác sĩ ghi. Có dấu hiệu bất thường thì liên hệ cơ sở khám.',
+          style: Theme.of(context).textTheme.bodySmall,
+        ),
+      ],
+      if (prescription.note != null && !prescription.isCancelled) ...[
         const SizedBox(height: AppSpacing.md),
         Card(
           margin: EdgeInsets.zero,
@@ -127,160 +126,149 @@ class _PrescriptionHeader extends StatelessWidget {
   final PatientPrescription prescription;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.lg),
+  Widget build(BuildContext context) {
+    final text = Theme.of(context).textTheme;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Text(
+          'Đơn thuốc ${prescription.prescriptionCode}',
+          style: text.titleLarge,
+        ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          [
+            if (prescription.isDependentPrescription &&
+                prescription.patientName != null)
+              'Kê cho ${prescription.patientName}',
+            if (prescription.doctorName.isNotEmpty) prescription.doctorName,
+            ?prescription.departmentName,
+            if (prescription.issuedAt != null)
+              formatDateTimeVi(prescription.issuedAt!),
+          ].join(' · '),
+          style: text.bodyMedium?.copyWith(color: context.colors.muted),
+        ),
+      ],
+    );
+  }
+}
+
+/// Tình trạng của đơn và việc phải làm: đến quầy nào, đọc mã gì; đơn đã hủy thì nói rõ không dùng.
+class _StateCard extends StatelessWidget {
+  const _StateCard({required this.prescription});
+
+  final PatientPrescription prescription;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final color = prescription.tone.of(colors);
+    final related = prescription.related;
+    // Việc phải làm với chính đơn này lấy từ cùng danh sách việc của lần khám.
+    final hint = related?.todos
+        .where((todo) => todo.targetId == prescription.id)
+        .firstOrNull
+        ?.hint;
+    final refund = prescription.refundPending;
+    final lines = [
+      if (prescription.isCancelled)
+        'Không dùng thuốc trong đơn này.${prescription.cancelledAt == null ? '' : ' Hủy lúc ${formatDateTimeVi(prescription.cancelledAt!)}.'}',
+      ?prescription.stateNote,
+      if (hint != null && hint != prescription.stateNote) hint,
+      if (refund > 0)
+        'Đến quầy thu ngân và đọc mã hóa đơn để nhận lại ${formatVnd(refund)}.',
+    ];
+    return Container(
+      width: double.infinity,
+      padding: const EdgeInsets.all(AppSpacing.md),
+      decoration: BoxDecoration(
+        color: colors.surface,
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        border: Border.all(color: color, width: 1.5),
+      ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              const AppStatusBadge(
-                label: 'Đã phát hành',
-                tone: AppStatusTone.success,
-                icon: Icons.verified_outlined,
-              ),
-              const Spacer(),
-              Text(
-                prescription.prescriptionCode,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  fontWeight: AppFontWeight.strong,
-                ),
-              ),
-            ],
+          Text(
+            prescription.stateLabel,
+            style: text.titleMedium?.copyWith(color: color),
           ),
-          const SizedBox(height: AppSpacing.md),
-          _IconLine(
-            icon: Icons.calendar_today_outlined,
-            value:
-                '${formatDateVi(prescription.appointmentDate)} · ${formatTimeRange(prescription.startTime, prescription.endTime)}',
-          ),
-          if (prescription.isDependentPrescription &&
-              prescription.patientName != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            _IconLine(
-              icon: Icons.family_restroom_outlined,
-              value: 'Người đến khám: ${prescription.patientName}',
-            ),
+          for (final line in lines) ...[
+            const SizedBox(height: AppSpacing.xxs),
+            Text(line, style: text.bodyMedium),
           ],
-          const SizedBox(height: AppSpacing.sm),
-          _IconLine(
-            icon: Icons.person_outline_outlined,
-            value: prescription.doctorName.isEmpty
-                ? 'Bác sĩ kê đơn'
-                : prescription.doctorName,
-          ),
-          if (prescription.specialization != null) ...[
+          if (related?.invoiceId != null &&
+              (refund > 0 || prescription.awaitingPayment)) ...[
             const SizedBox(height: AppSpacing.sm),
-            _IconLine(
-              icon: Icons.local_hospital_outlined,
-              value: prescription.specialization!,
-            ),
-          ],
-          if (prescription.issuedAt != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            _IconLine(
-              icon: Icons.edit_calendar_outlined,
-              value: 'Phát hành ${formatDateTimeVi(prescription.issuedAt!)}',
+            OutlinedButton(
+              key: const Key('prescription-open-invoice'),
+              onPressed: () => context.push('/invoices/${related!.invoiceId}'),
+              child: const Text('Mở hóa đơn'),
             ),
           ],
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _MedicineCard extends StatelessWidget {
-  const _MedicineCard({required this.index, required this.item});
+  const _MedicineCard({
+    required this.item,
+    required this.cancelled,
+    required this.showFulfillment,
+  });
 
-  final int index;
   final PrescriptionMedicine item;
+  final bool cancelled;
+  final bool showFulfillment;
 
   @override
-  Widget build(BuildContext context) => Card(
-    margin: EdgeInsets.zero,
-    child: Padding(
-      padding: const EdgeInsets.all(AppSpacing.md),
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final fulfillment = [
+      if (showFulfillment) ?item.fulfillmentLabel,
+      ?item.fulfillmentNote,
+    ];
+    return AppSurfaceCard(
       child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              CircleAvatar(
-                radius: 17,
-                backgroundColor: Theme.of(context).colorScheme.primaryContainer,
-                child: Text(
-                  '$index',
-                  style: TextStyle(
-                    color: Theme.of(context).colorScheme.primary,
-                    fontWeight: AppFontWeight.strong,
-                  ),
-                ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Text(
-                  item.medicineName,
-                  style: Theme.of(context).textTheme.titleMedium?.copyWith(
-                    fontWeight: AppFontWeight.strong,
-                  ),
-                ),
-              ),
-              if (item.quantityLabel != null)
-                AppStatusBadge(
-                  label: item.quantityLabel!,
-                  tone: AppStatusTone.info,
-                ),
-            ],
+          Text(
+            item.nameWithQuantity,
+            style: text.titleSmall?.copyWith(
+              color: cancelled ? colors.muted : colors.ink,
+              decoration: cancelled ? TextDecoration.lineThrough : null,
+            ),
           ),
-          if (item.fulfillmentLabel != null) ...[
-            const SizedBox(height: AppSpacing.sm),
-            Align(
-              alignment: Alignment.centerLeft,
-              child: AppStatusBadge(
-                label: item.fulfillmentNote == null
-                    ? item.fulfillmentLabel!
-                    : '${item.fulfillmentLabel!} · ${item.fulfillmentNote}',
-                tone: switch (item.fulfillmentStatus) {
-                  'DISPENSED' => AppStatusTone.success,
-                  'OUT_OF_STOCK' => AppStatusTone.warning,
-                  _ => AppStatusTone.info,
-                },
+          if (!cancelled) ...[
+            if (fulfillment.isNotEmpty)
+              Text(
+                fulfillment.join(' · '),
+                style: text.bodySmall?.copyWith(color: colors.textSoft),
               ),
-            ),
-          ],
-          const SizedBox(height: AppSpacing.md),
-          _MedicineRow(label: 'Liều dùng', value: item.dosage),
-          _MedicineRow(label: 'Tần suất', value: item.frequency),
-          _MedicineRow(label: 'Thời gian', value: item.duration),
-          if (item.instruction != null) ...[
-            const Divider(height: 22),
-            Row(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Icon(
-                  Icons.tips_and_updates_outlined,
-                  size: 20,
-                  color: Theme.of(context).colorScheme.primary,
-                ),
-                const SizedBox(width: AppSpacing.xs),
-                Expanded(child: Text(item.instruction!)),
-              ],
-            ),
+            const SizedBox(height: AppSpacing.xs),
+            for (final (label, value) in [
+              ('Mỗi lần', item.dosage),
+              ('Mỗi ngày', item.frequency),
+              ('Trong', item.duration),
+              ('Cách dùng', item.instruction),
+            ])
+              if (value != null) _MedicineRow(label: label, value: value),
           ],
         ],
       ),
-    ),
-  );
+    );
+  }
 }
 
 class _MedicineRow extends StatelessWidget {
   const _MedicineRow({required this.label, required this.value});
 
   final String label;
-  final String? value;
+  final String value;
 
   @override
   Widget build(BuildContext context) => Padding(
@@ -288,39 +276,23 @@ class _MedicineRow extends StatelessWidget {
     child: Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        SizedBox(
-          width: 82,
+        Expanded(
           child: Text(
             label,
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onSurfaceVariant,
-            ),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: context.colors.muted),
           ),
         ),
         Expanded(
+          flex: 2,
           child: Text(
-            value ?? 'Theo hướng dẫn của bác sĩ',
+            value,
             style: const TextStyle(fontWeight: AppFontWeight.strong),
           ),
         ),
       ],
     ),
-  );
-}
-
-class _IconLine extends StatelessWidget {
-  const _IconLine({required this.icon, required this.value});
-
-  final IconData icon;
-  final String value;
-
-  @override
-  Widget build(BuildContext context) => Row(
-    children: [
-      Icon(icon, size: 20, color: Theme.of(context).colorScheme.primary),
-      const SizedBox(width: AppSpacing.sm),
-      Expanded(child: Text(value)),
-    ],
   );
 }
 

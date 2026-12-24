@@ -3,33 +3,14 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Download, Stethoscope } from "lucide-react";
+import { PrescriptionRow } from "@/components/patient/prescription-row";
 import { RelatedLinks } from "@/components/patient/related-links";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { useMedicalRecord } from "@/features/portal/hooks";
-import { formatCurrency, formatLongDate } from "@/lib/format";
-import type { PatientMedicalRecord } from "@/lib/patient-portal-types";
+import { formatLongDate } from "@/lib/format";
 
 const CARD = "rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5";
 const VALUE = "mt-1.5 whitespace-pre-line rounded-lg bg-[var(--public-surface-muted)] p-3 text-sm leading-6";
-
-type RecordPrescription = NonNullable<PatientMedicalRecord["prescriptions"]>[number];
-
-// Tiền của một đơn: còn phải trả, đang chờ cơ sở khám hoàn, đã hoàn, đã trả.
-function PrescriptionMoney({ billing }: { billing: RecordPrescription["billing"] }) {
-  const lines = [
-    billing.unpaid ? { text: `${billing.unpaidAtCounter === billing.unpaid ? "Cần trả tại quầy" : "Chưa thanh toán"} ${formatCurrency(billing.unpaid)}`, tone: "text-[var(--public-warning)]" } : null,
-    billing.refundPending ? { text: `Cơ sở khám sẽ hoàn ${formatCurrency(billing.refundPending)}`, tone: "text-[var(--public-warning)]" } : null,
-    billing.refunded ? { text: `Đã hoàn ${formatCurrency(billing.refunded)}`, tone: "text-[var(--public-muted)]" } : null,
-    billing.collected - billing.refundPending > 0 ? { text: `Đã thanh toán ${formatCurrency(billing.collected - billing.refundPending)}`, tone: "text-[var(--public-success)]" } : null,
-  ].filter((line) => line !== null);
-  return (
-    <>
-      {lines.map((line) => (
-        <p key={line.text} className={`mt-1 text-sm font-semibold ${line.tone}`}>{line.text}</p>
-      ))}
-    </>
-  );
-}
 
 export default function MedicalRecordDetailPage() {
   const id = String(useParams<{ id: string }>().id || "");
@@ -87,25 +68,8 @@ export default function MedicalRecordDetailPage() {
           {record.prescriptions?.length ? (
             <section className={CARD}>
               <h2 className="text-base font-bold">Đơn thuốc</h2>
-              <ul className="mt-3 space-y-3">
-                {record.prescriptions.map((prescription) => (
-                  <li key={prescription.id} className="rounded-lg border border-[var(--public-border)] p-4">
-                    <div className="flex flex-wrap items-center justify-between gap-2">
-                      <h3 className="font-semibold">{prescription.prescriptionCode}{prescription.status === "CANCELLED" ? " · đã huỷ" : ""}</h3>
-                      {prescription.status === "ISSUED" ? (
-                        <Link href={`/tai-khoan/ho-so-suc-khoe/don-thuoc/${prescription.id}`} className="inline-flex min-h-11 items-center text-sm font-semibold text-[var(--public-primary)]">
-                          Xem cách dùng
-                        </Link>
-                      ) : null}
-                    </div>
-                    <ul className={`mt-1 text-sm text-[var(--public-text-soft)] ${prescription.status === "CANCELLED" ? "line-through" : ""}`}>
-                      {prescription.items.map((medicine) => (
-                        <li key={medicine.id}>{medicine.medicineName}{medicine.quantity ? ` · ${medicine.quantity} ${medicine.unit || ""}` : ""}</li>
-                      ))}
-                    </ul>
-                    <PrescriptionMoney billing={prescription.billing} />
-                  </li>
-                ))}
+              <ul className="mt-3 divide-y divide-[var(--public-divider)] rounded-lg border border-[var(--public-border)]">
+                {record.prescriptions.map((prescription) => <li key={prescription.id}><PrescriptionRow prescription={prescription} /></li>)}
               </ul>
             </section>
           ) : null}

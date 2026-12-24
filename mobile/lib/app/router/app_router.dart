@@ -500,8 +500,12 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/prescriptions',
-        builder: (_, _) =>
-            const AuthGate(title: 'đơn thuốc', child: PrescriptionsScreen()),
+        builder: (_, state) => AuthGate(
+          title: 'đơn thuốc',
+          child: PrescriptionsScreen(
+            visitId: state.uri.queryParameters['visit'],
+          ),
+        ),
         routes: [
           GoRoute(
             path: ':prescriptionId',

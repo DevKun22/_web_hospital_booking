@@ -68,6 +68,8 @@ class AppointmentDetailScreen extends ConsumerWidget {
               await ref.read(appointmentDetailProvider(appointmentId).future);
             }
 
+            final completed =
+                appointment.status == PatientAppointmentStatus.completed;
             final details = <Widget>[
               AppointmentStatusHeader(appointment: appointment),
               if (_supportsVisitActions(appointment.status)) ...[
@@ -91,9 +93,17 @@ class AppointmentDetailScreen extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: AppSpacing.md),
-              AppointmentJourneyTimeline(status: appointment.status),
-              const SizedBox(height: AppSpacing.md),
-              AppointmentInformationCard(appointment: appointment),
+              VisitTodosSection(related: appointment.related),
+              RelatedLinksSection(
+                related: appointment.related,
+                current: RelatedScreen.appointment,
+              ),
+              if (!completed) ...[
+                const SizedBox(height: AppSpacing.md),
+                AppointmentJourneyTimeline(status: appointment.status),
+                const SizedBox(height: AppSpacing.md),
+                AppointmentInformationCard(appointment: appointment),
+              ],
               if (userId != null &&
                   AppointmentPreparationCard.supports(appointment.status)) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -103,8 +113,11 @@ class AppointmentDetailScreen extends ConsumerWidget {
                   appointment: appointment,
                 ),
               ],
-              const SizedBox(height: AppSpacing.md),
-              AppointmentPriceInformation(appointment: appointment),
+              // Có hóa đơn thì số tiền thật nằm ở "Hồ sơ lần khám".
+              if (appointment.related?.invoiceId == null) ...[
+                const SizedBox(height: AppSpacing.md),
+                AppointmentPriceInformation(appointment: appointment),
+              ],
               if (appointment.reason != null) ...[
                 const SizedBox(height: AppSpacing.md),
                 AppointmentInfoCard(
@@ -167,14 +180,9 @@ class AppointmentDetailScreen extends ConsumerWidget {
                   ),
                 ),
               ],
-              const SizedBox(height: AppSpacing.md),
-              RelatedLinksSection(
-                related: appointment.related,
-                current: RelatedScreen.appointment,
-              ),
             ];
             // Khám xong mới đánh giá được: khi đó màn chia hai tab.
-            if (appointment.status == PatientAppointmentStatus.completed) {
+            if (completed) {
               return AppDetailTabbedBody(
                 keyPrefix: 'appointment',
                 header: const SizedBox.shrink(),

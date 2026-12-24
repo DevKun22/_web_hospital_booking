@@ -1637,6 +1637,78 @@ test("cancelling a paid prescription tells the patient about the money waiting t
   assert.equal(invoiceDetail.body.data.related.appointmentId, appointment.id);
   const appointmentDetail = await http.request(`/api/v1/me/appointments/${appointment.id}`, { headers: patientHeaders });
   assert.equal(appointmentDetail.body.data.related.invoiceId, created.body.data.id);
+  // Đơn đã hủy vẫn mở được và nói rõ tình trạng; lần khám nêu việc nhận lại tiền.
+  const cancelledDetail = await http.request(`/api/v1/me/prescriptions/${prescription.id}`, { headers: patientHeaders });
+  assert.equal(cancelledDetail.status, 200);
+  assert.equal(cancelledDetail.body.data.state, "CANCELLED");
+  assert.equal(cancelledDetail.body.data.stateNote, "Chờ hoàn 8.000 đ");
+  const { related } = appointmentDetail.body.data;
+  assert.deepEqual(related.todos.map((todo: { kind: string; title: string }) => [todo.kind, todo.title]), [["REFUND", "Nhận lại 8.000 đ"]]);
+  assert.match(related.links.find((link: { kind: string }) => link.kind === "invoice").note, /Đã thanh toán · chờ hoàn 8\.000 đ/);
+});
+
+test("prescriptions are paged by visit, keep one visit together and tell the patient what to do", async () => {
+  const medicine = await prisma.medicine.create({ data: { code: "VS-1", name: "Thuốc thử 200 mg", unit: "viên", unitPrice: 3000 } });
+  const { appointment, prescription } = await createIssuedPrescription({
+    code: "RX-VISIT-1",
+    phone: "0944000095",
+    timeSlotId: fixture.slotOne.id,
+    items: [{ medicineName: "Thuốc thử 200 mg 200 mg", quantity: 2, medicineId: medicine.id }],
+  });
+  const extra = (code: string, data: { status: "ISSUED" | "CANCELLED" | "DRAFT"; issuedAt?: Date }) =>
+    prisma.prescription.create({
+      data: {
+        prescriptionCode: code, medicalRecordId: prescription.medicalRecordId, appointmentId: appointment.id, patientId: appointment.patientId, doctorId: appointment.doctorId, ...data,
+        items: { create: [{ medicineName: "Thuốc tự mua", quantity: 1, unit: "viên", fulfillmentStatus: "OUTSIDE", sortOrder: 0 }] },
+      },
+    });
+  await extra("RX-VISIT-HUY", { status: "CANCELLED", issuedAt: new Date() });
+  await extra("RX-VISIT-MUA", { status: "ISSUED", issuedAt: new Date() });
+  // Bản nháp, kể cả bị hủy trước khi phát hành, chưa từng tới tay người khám.
+  await extra("RX-VISIT-NHAP", { status: "DRAFT" });
+  await extra("RX-VISIT-NHAP-HUY", { status: "CANCELLED" });
+  const headers = { authorization: `Bearer ${(await loginPatient("0944000095")).accessToken}` };
+  const read = () => http.request("/api/v1/me/prescriptions?limit=1", { headers });
+  const list = async () => (await read()).body;
+
+  const before = await list();
+  assert.equal(before.meta.total, 1);
+  assert.equal(before.meta.hasNextPage, false);
+  assert.deepEqual(before.data.map((item: { state: string }) => item.state).sort(), ["CANCELLED", "PREPARING", "SELF_BUY"]);
+  assert.equal(before.data.at(-1).prescriptionCode, "RX-VISIT-HUY");
+  assert.equal(before.data.find((item: { state: string }) => item.state === "PREPARING").items[0].medicineName, "Thuốc thử 200 mg");
+
+  const staff = await createDashboardUser("STAFF", "0900000095");
+  const created = await http.request(`/api/v1/dashboard/invoices/appointments/${appointment.id}`, { method: "POST", headers: dashboardHeaders(await authCookie(staff.id, "STAFF")), body: {} });
+  assert.equal(created.status, 201);
+  assert.equal((await list()).data[0].state, "UNPAID");
+  await prisma.invoice.update({ where: { id: created.body.data.id }, data: { status: "PAID", paymentMethod: "CASH", paidAt: new Date() } });
+  const paid = await list();
+  assert.equal(paid.data[0].state, "WAITING");
+  assert.equal(paid.data[0].stateNote, "Đã trả 6.000 đ");
+
+  const detail = await http.request(`/api/v1/me/appointments/${appointment.id}`, { headers });
+  assert.equal(detail.body.data.related.todos[0].kind, "PICKUP");
+  assert.match(detail.body.data.related.todos[0].hint, /RX-VISIT-1/);
+  const link = detail.body.data.related.links.find((item: { kind: string }) => item.kind === "prescriptions");
+  assert.equal(link.label, "Đơn thuốc (3)");
+  assert.equal(link.note, "1 chờ nhận · 1 tự mua · 1 đã hủy");
+
+  // Thêm đơn còn chờ cấp không được làm tăng số lần đọc cơ sở dữ liệu.
+  const queries = async () => Number((await read()).headers.get("x-database-query-count"));
+  const queriesBefore = await queries();
+  await prisma.prescription.create({
+    data: {
+      prescriptionCode: "RX-VISIT-THEM", medicalRecordId: prescription.medicalRecordId, appointmentId: appointment.id, patientId: appointment.patientId, doctorId: appointment.doctorId, status: "ISSUED", issuedAt: new Date(),
+      items: { create: [{ medicineName: "Thuốc thử 200 mg", quantity: 1, unit: "viên", medicineId: medicine.id, sortOrder: 0 }] },
+    },
+  });
+  assert.ok(queriesBefore > 0);
+  assert.equal(await queries(), queriesBefore);
+
+  // Hoàn tiền cả hóa đơn khi thuốc chưa cấp: chỉ về quầy, không đoán là còn được nhận.
+  await prisma.invoice.update({ where: { id: created.body.data.id }, data: { status: "REFUNDED" } });
+  assert.equal((await list()).data[0].state, "CONTACT");
 });
 
 test("a VNPAY invoice needs a refund reference for the partial medicine refund, and then no longer refunds in full automatically", async () => {

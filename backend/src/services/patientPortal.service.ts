@@ -3,6 +3,7 @@ import type { AppointmentStatus, InvoiceStatus } from "../../generated/prisma/en
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
 import { paginationMeta } from "../utils/pagination.js";
+import { withoutRepeatedStrength } from "../utils/medicineName.js";
 import { parseDateOnly } from "../utils/time.js";
 import PatientAppointmentReadRepository from "../repositories/patientAppointmentRead.repository.js";
 import AppointmentService, { HEALTH_CONSENT_VERSION } from "./appointment.service.js";
@@ -11,6 +12,7 @@ import PatientReschedule from "./appointment/patientReschedule.js";
 import { activeUntilOf } from "../utils/appointmentValidity.js";
 import { cancelDeadlineOf } from "../utils/cancelDeadline.js";
 import InvoiceMedicineService from "./invoiceMedicine.service.js";
+import { describePrescriptions, PATIENT_VISIBLE_PRESCRIPTION, visitSummaryOf } from "./patientVisit.service.js";
 
 const medicalRecordSelect = {
   id: true,
@@ -64,6 +66,7 @@ const prescriptionSelect = {
   note: true,
   issuedAt: true,
   dispenseStatus: true,
+  cancelledAt: true,
   createdAt: true,
   appointment: {
     select: {
@@ -82,6 +85,7 @@ const prescriptionSelect = {
       title: true,
       specialization: true,
       user: { select: { fullName: true, avatar: true } },
+      department: { select: { name: true } },
     },
   },
   items: {
@@ -170,27 +174,6 @@ const invoiceSelect = {
   },
 } satisfies Prisma.InvoiceSelect;
 
-/** Các hồ sơ cùng một lần khám, để màn chi tiết dẫn qua nhau. Chỉ phiếu khám đã công bố mới được dẫn tới. */
-const relatedOf = async (patientId: string, appointmentId: string) => {
-  const [invoice, record] = await Promise.all([
-    prisma.invoice.findFirst({
-      where: { appointmentId, patientId },
-      select: { id: true, status: true },
-      orderBy: { createdAt: "desc" },
-    }),
-    prisma.medicalRecord.findFirst({
-      where: { appointmentId, patientId, status: "PUBLISHED" },
-      select: { id: true },
-    }),
-  ]);
-  return {
-    appointmentId,
-    invoiceId: invoice?.id ?? null,
-    invoiceStatus: invoice?.status ?? null,
-    recordId: record?.id ?? null,
-  };
-};
-
 const withSupplementDue = <T extends { status: InvoiceStatus; supplements: { status: string; amount: number }[] }>(invoice: T) => ({
   ...invoice,
   // Hóa đơn chính đã hoàn hoặc hủy thì khoản bổ sung chưa thu không còn đòi nữa.
@@ -201,7 +184,8 @@ const withSupplementDue = <T extends { status: InvoiceStatus; supplements: { sta
 });
 
 // Tiền thuốc không được cấp của từng hóa đơn: đang chờ cơ sở khám hoàn và đã hoàn.
-const withRefunds = async <T extends { id: string }>(invoices: T[]) => {
+type PricedLine = { description: string };
+const withRefunds = async <T extends { id: string; items: PricedLine[]; supplements: { items: PricedLine[] }[] }>(invoices: T[]) => {
   const ids = invoices.map((invoice) => invoice.id);
   const select = { id: true, description: true, amount: true, refundedAt: true } as const;
   const [pending, mainDone, supplementDone] = await Promise.all([
@@ -214,14 +198,17 @@ const withRefunds = async <T extends { id: string }>(invoices: T[]) => {
     const waiting = pending.filter((line) => line.invoiceId === invoice.id);
     const paidBack = done.filter((line) => line.invoiceId === invoice.id);
     const sum = (lines: { amount: number }[]) => lines.reduce((total, line) => total + line.amount, 0);
+    const named = <L extends { description: string }>(line: L) => ({ ...line, description: withoutRepeatedStrength(line.description) });
     return {
       ...invoice,
+      items: invoice.items.map(named),
+      supplements: invoice.supplements.map((supplement) => ({ ...supplement, items: supplement.items.map(named) })),
       refundPending: sum(waiting),
       refunded: sum(paidBack),
       refundLines: [
         ...waiting.map(({ id, description, amount, reason }) => ({ id, description, amount, reason, refundedAt: null })),
         ...paidBack.map(({ id, description, amount, refundedAt }) => ({ id, description, amount, reason: null, refundedAt })),
-      ],
+      ].map(named),
     };
   });
 };
@@ -413,6 +400,7 @@ class PatientPortalService {
     const { patientCancelCutoffHours } = await PolicyService.get();
     return {
       ...item,
+      related: await visitSummaryOf(patientId, item.id),
       activeUntil: activeUntilOf(item),
       cancelDeadline: cancelDeadlineOf(item, patientCancelCutoffHours),
       reschedule: await PatientReschedule.stateOf(item),
@@ -458,44 +446,48 @@ class PatientPortalService {
       select: medicalRecordSelect,
     });
     if (!record) throw new AppError("Không tìm thấy kết quả khám", 404);
-    // Đơn thuốc thuộc phiếu khám, kèm tiền của từng đơn. Đơn đã huỷ chỉ hiện khi từng thu tiền (đang chờ hoặc đã hoàn).
     const prescriptions = await prisma.prescription.findMany({
-      where: { medicalRecordId: record.id, patientId, status: { in: ["ISSUED", "CANCELLED"] } },
+      where: { medicalRecordId: record.id, patientId, ...PATIENT_VISIBLE_PRESCRIPTION },
       select: prescriptionSelect,
-      orderBy: { issuedAt: "asc" },
     });
-    const withBilling = await Promise.all(
-      prescriptions.map(async (item) => ({ ...item, billing: await InvoiceMedicineService.prescriptionBilling(item.id) })),
-    );
     return {
       ...mapMedicalRecord(record),
-      related: await relatedOf(patientId, record.appointment.id),
-      prescriptions: withBilling.filter((item) => item.status === "ISSUED" || item.billing.refundPending > 0 || item.billing.refunded > 0),
+      related: await visitSummaryOf(patientId, record.appointment.id),
+      prescriptions: await describePrescriptions(prescriptions),
     };
   }
 
+  /** Chia trang theo lịch khám chứ không theo đơn, để các đơn của một lần khám luôn nằm cùng trang. */
   async listPrescriptions(patientId: string, input: { page: number; limit: number }) {
-    const where: Prisma.PrescriptionWhereInput = { patientId, status: "ISSUED" };
-    const [items, total] = await Promise.all([
-      prisma.prescription.findMany({
+    const where: Prisma.AppointmentWhereInput = { patientId, prescriptions: { some: PATIENT_VISIBLE_PRESCRIPTION } };
+    const [visits, total] = await Promise.all([
+      prisma.appointment.findMany({
         where,
-        select: prescriptionSelect,
-        orderBy: { issuedAt: "desc" },
+        select: { id: true },
+        orderBy: [{ appointmentDate: "desc" }, { startTime: "desc" }, { id: "desc" }],
         skip: (input.page - 1) * input.limit,
         take: input.limit,
       }),
-      prisma.prescription.count({ where }),
+      prisma.appointment.count({ where }),
     ]);
-    return { items, meta: paginationMeta(input.page, input.limit, total) };
+    const order = visits.map((visit) => visit.id);
+    const rows = await prisma.prescription.findMany({
+      where: { patientId, appointmentId: { in: order }, ...PATIENT_VISIBLE_PRESCRIPTION },
+      select: prescriptionSelect,
+    });
+    rows.sort((a, b) => order.indexOf(a.appointment.id) - order.indexOf(b.appointment.id));
+    return { items: await describePrescriptions(rows), meta: paginationMeta(input.page, input.limit, total) };
   }
 
+  /** Đơn đã hủy vẫn mở được: người khám cần biết không dùng thuốc trong đơn nữa. */
   async getPrescription(patientId: string, id: string) {
     const item = await prisma.prescription.findFirst({
-      where: { id, patientId, status: "ISSUED" },
+      where: { id, patientId, ...PATIENT_VISIBLE_PRESCRIPTION },
       select: prescriptionSelect,
     });
     if (!item) throw new AppError("Không tìm thấy đơn thuốc", 404);
-    return { ...item, related: await relatedOf(patientId, item.appointment.id) };
+    const [described] = await describePrescriptions([item]);
+    return { ...described, related: await visitSummaryOf(patientId, item.appointment.id) };
   }
 
   async listInvoices(patientId: string, input: { page: number; limit: number; status?: InvoiceStatus }) {
@@ -524,7 +516,7 @@ class PatientPortalService {
     if (!item) throw new AppError("Không tìm thấy hóa đơn", 404);
     const [invoice] = await withRefunds([withSupplementDue(item)]);
     const owner = await prisma.invoice.findUniqueOrThrow({ where: { id: item.id }, select: { appointmentId: true } });
-    return { ...invoice, related: await relatedOf(patientId, owner.appointmentId) };
+    return { ...invoice, related: await visitSummaryOf(patientId, owner.appointmentId) };
   }
 
   async getMedicalFileSource(patientId: string, recordId: string, labResultId?: string) {

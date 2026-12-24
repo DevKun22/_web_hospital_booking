@@ -107,6 +107,7 @@ class _DetailContent extends StatelessWidget {
     padding: const EdgeInsets.only(bottom: AppSpacing.md),
     child: Consumer(
       builder: (context, ref, _) => InvoiceSupplementSection(
+        invoice: invoice,
         supplement: supplement,
         onDecline:
             supplement.isUnpaid && invoice.status == PatientInvoiceStatus.paid
@@ -127,20 +128,25 @@ class _DetailContent extends StatelessWidget {
     children: [
       InvoiceHeader(invoice: invoice),
       const SizedBox(height: AppSpacing.md),
+      if (invoice.refundPending > 0) ...[
+        InvoiceRefundNotice(invoice: invoice),
+        const SizedBox(height: AppSpacing.md),
+      ],
       for (final supplement in invoice.supplements)
         if (supplement.isUnpaid) _supplement(context, supplement),
       InvoicePaymentSummary(invoice: invoice),
       const SizedBox(height: AppSpacing.md),
-      if (invoice.refundLines.isNotEmpty) ...[
-        InvoiceRefundSection(invoice: invoice),
-        const SizedBox(height: AppSpacing.md),
-      ],
       for (final supplement in invoice.supplements)
         if (!supplement.isUnpaid) _supplement(context, supplement),
-      InvoiceInsuranceSection(invoice: invoice),
-      const SizedBox(height: AppSpacing.md),
-      InvoiceStatusGuidance(invoice: invoice),
-      const SizedBox(height: AppSpacing.md),
+      if (invoice.hasInsuranceBenefit) ...[
+        InvoiceInsuranceSection(invoice: invoice),
+        const SizedBox(height: AppSpacing.md),
+      ],
+      // Đã trả thì nhãn trạng thái và phần tổng hợp đã nói đủ.
+      if (invoice.status != PatientInvoiceStatus.paid) ...[
+        InvoiceStatusGuidance(invoice: invoice),
+        const SizedBox(height: AppSpacing.md),
+      ],
       RelatedLinksSection(
         related: invoice.related,
         current: RelatedScreen.invoice,

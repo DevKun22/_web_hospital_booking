@@ -398,9 +398,11 @@ test("patient v1 auth scopes profile and resources to the authenticated owner", 
   assert.equal(appointmentDetail.status, 200);
   assert.equal(appointmentDetail.body.data.id, ownAppointment.id);
   assert.equal(appointmentDetail.body.data.doctor.id, fixture.doctorOne.id);
+  const detailQueries = Number(appointmentDetail.headers.get("x-database-query-count"));
+  // Lịch, chính sách, hóa đơn, kết quả, đơn thuốc, dòng tiền, danh mục thuốc: mỗi bảng đọc theo lô, không đọc theo từng đơn.
   assert.ok(
-    Number(appointmentDetail.headers.get("x-database-query-count")) <= 2,
-    "appointment detail should use one auth query and one joined read query",
+    detailQueries <= 18,
+    `appointment detail with its visit summary used ${detailQueries} queries, expected at most 18`,
   );
 
   const medical = await http.request("/api/v1/me/medical-records", {

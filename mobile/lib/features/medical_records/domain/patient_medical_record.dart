@@ -5,6 +5,7 @@ import 'package:hospital_booking_mobile/core/formatters/professional_name_format
 
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
 import 'package:hospital_booking_mobile/core/state/patient_list_page.dart';
+import 'package:hospital_booking_mobile/features/prescriptions/domain/patient_prescription.dart';
 
 class MedicalFileAvailability {
   const MedicalFileAvailability({required this.available});
@@ -54,58 +55,6 @@ class PatientLabResult {
     if (resultValue == null) return null;
     return unit == null ? resultValue : '$resultValue $unit';
   }
-}
-
-/// Đơn thuốc thuộc phiếu khám, kèm tiền của đơn (chỉ có ở màn chi tiết).
-class RecordPrescription {
-  const RecordPrescription({
-    required this.id,
-    required this.code,
-    required this.cancelled,
-    required this.medicines,
-    required this.collected,
-    required this.unpaid,
-    required this.unpaidAtCounter,
-    required this.refundPending,
-    required this.refunded,
-  });
-
-  factory RecordPrescription.fromJson(Map<String, dynamic> json) {
-    final billing = jsonMap(json['billing']);
-    final rawItems = json['items'];
-    return RecordPrescription(
-      id: jsonText(json['id']),
-      code: jsonText(json['prescriptionCode']),
-      cancelled: json['status'] == 'CANCELLED',
-      medicines: rawItems is List
-          ? rawItems
-                .whereType<Map>()
-                .map((item) {
-                  final line = Map<String, dynamic>.from(item);
-                  final quantity = jsonInt(line['quantity']);
-                  final unit = jsonNullableString(line['unit']) ?? '';
-                  final name = jsonText(line['medicineName']);
-                  return quantity > 0 ? '$name · $quantity $unit'.trim() : name;
-                })
-                .toList(growable: false)
-          : const [],
-      collected: jsonInt(billing['collected']),
-      unpaid: jsonInt(billing['unpaid']),
-      unpaidAtCounter: jsonInt(billing['unpaidAtCounter']),
-      refundPending: jsonInt(billing['refundPending']),
-      refunded: jsonInt(billing['refunded']),
-    );
-  }
-
-  final String id;
-  final String code;
-  final bool cancelled;
-  final List<String> medicines;
-  final int collected;
-  final int unpaid;
-  final int unpaidAtCounter;
-  final int refundPending;
-  final int refunded;
 }
 
 class PatientMedicalRecord {
@@ -187,7 +136,7 @@ class PatientMedicalRecord {
           ? rawPrescriptions
                 .whereType<Map>()
                 .map(
-                  (item) => RecordPrescription.fromJson(
+                  (item) => PatientPrescription.fromJson(
                     Map<String, dynamic>.from(item),
                   ),
                 )
@@ -219,7 +168,7 @@ class PatientMedicalRecord {
   final String? departmentName;
   final List<PatientLabResult> labResults;
   final MedicalFileAvailability resultFile;
-  final List<RecordPrescription> prescriptions;
+  final List<PatientPrescription> prescriptions;
 
   String get careUnit => departmentName ?? specialization ?? '';
   bool get isDependentRecord => dependentProfileId != null;

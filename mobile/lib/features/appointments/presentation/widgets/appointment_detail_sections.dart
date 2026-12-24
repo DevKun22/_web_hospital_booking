@@ -55,10 +55,25 @@ class AppointmentStatusHeader extends StatelessWidget {
                   style: text.titleSmall?.copyWith(color: foreground),
                 ),
                 const SizedBox(height: AppSpacing.hair),
-                Text(
+                for (final line in [
+                  // Khám xong thì ngày giờ, bác sĩ gói gọn ở đây, không cần thẻ thông tin riêng.
+                  if (appointment.status ==
+                      PatientAppointmentStatus.completed) ...[
+                    '${formatDateVi(appointment.appointmentDate)} · ${formatTimeRange(appointment.startTime, appointment.endTime)}',
+                    if (appointment.patientName.isNotEmpty)
+                      'Khám cho ${appointment.patientName}',
+                    [
+                      appointment.doctorName,
+                      appointment.careUnit,
+                    ].where((part) => part.isNotEmpty).join(' · '),
+                    ?appointment.facilityName,
+                  ],
                   appointment.statusGuidance,
-                  style: text.bodySmall?.copyWith(color: colors.ink),
-                ),
+                ])
+                  Text(
+                    line,
+                    style: text.bodySmall?.copyWith(color: colors.ink),
+                  ),
               ],
             ),
           ),

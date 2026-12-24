@@ -20,7 +20,8 @@ export const availabilityTone: Record<MedicineAvailability, DsTone> = {
 };
 
 export const medicineDisplayName = (option: Pick<MedicineOption, "name" | "strength">) =>
-  [option.name, option.strength].filter(Boolean).join(" ");
+  // Nhiều thuốc đã ghi hàm lượng ngay trong tên.
+  option.strength && !option.name.includes(option.strength) ? `${option.name} ${option.strength}` : option.name;
 
 // Ô tìm thuốc khi kê đơn: gõ, chọn bằng phím mũi tên, Enter để thêm. Bác sĩ chỉ thấy mức khả dụng, không thấy số tồn hay giá.
 // Dòng cuối luôn là "thêm ngoài danh mục" để gõ tay thuốc người khám tự mua.

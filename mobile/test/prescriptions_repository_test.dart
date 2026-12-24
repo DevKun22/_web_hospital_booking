@@ -102,7 +102,7 @@ void main() {
     ]);
     expect(
       detail.items.first.usageSummary,
-      '1 viên · Khi sốt hoặc đau · 3 ngày',
+      'Mỗi lần 1 viên, Khi sốt hoặc đau, 3 ngày',
     );
     expect(detail.items.first.quantityLabel, '10 viên');
     expect(requests.first.queryParameters, {'page': 1, 'limit': 20});

@@ -24,11 +24,17 @@ export type PatientUser = {
   } | null;
 };
 
+/** Việc còn lại và hồ sơ của một lần khám, máy chủ soạn sẵn chữ để web và app nói giống nhau. */
+export type VisitTodo = { kind: string; title: string; detail: string; hint: string; target: { kind: "invoice" | "prescription"; id: string } };
+export type VisitLink = { kind: "appointment" | "record" | "prescriptions" | "invoice"; id: string | null; label: string; note: string };
+
 export type RelatedRecords = {
   appointmentId: string;
   invoiceId: string | null;
   invoiceStatus: string | null;
   recordId: string | null;
+  todos: VisitTodo[];
+  links: VisitLink[];
 };
 
 export type PatientAppointment = {
@@ -75,12 +81,7 @@ export type PatientMedicalRecord = {
   /** Chỉ có ở màn chi tiết. */
   related?: RelatedRecords;
   /** Chỉ có ở màn chi tiết. */
-  prescriptions?: Array<
-    Pick<PatientPrescription, "id" | "prescriptionCode" | "items"> & {
-      status: "ISSUED" | "CANCELLED";
-      billing: { collected: number; unpaid: number; unpaidAtCounter: number; refundPending: number; refunded: number };
-    }
-  >;
+  prescriptions?: PatientPrescription[];
   id: string;
   recordCode: string;
   diagnosis: string | null;
@@ -101,11 +102,18 @@ export type PatientPrescription = {
   related?: RelatedRecords;
   id: string;
   prescriptionCode: string;
+  state: "UNPAID" | "PREPARING" | "WAITING" | "CONTACT" | "DISPENSED" | "SELF_BUY" | "OUT_OF_STOCK" | "CANCELLED";
+  stateLabel: string;
+  stateTone: "TODO" | "DONE" | "NEUTRAL" | "CANCELLED";
+  /** Tiền của đơn trong một dòng. */
+  stateNote: string | null;
+  billing: { collected: number; refundPending: number; refunded: number };
+  cancelledAt?: string | null;
   issuedAt: string | null;
   note?: string | null;
   createdAt: string;
-  appointment?: { bookingCode: string; patientName?: string; dependentProfileId?: string | null };
-  doctor: { title: string | null; user: { fullName: string } };
+  appointment: { id: string; bookingCode: string; patientName?: string; dependentProfileId?: string | null; appointmentDate: string; startTime: string };
+  doctor: { title: string | null; user: { fullName: string }; department?: { name: string } | null };
   items: Array<{ id: string; medicineName: string; dosage: string; frequency: string; duration?: string | null; quantity?: number | null; unit?: string | null; instruction?: string | null; fulfillmentStatus?: "PENDING" | "DISPENSED" | "OUTSIDE" | "OUT_OF_STOCK"; fulfillmentNote?: string | null }>;
 };
 

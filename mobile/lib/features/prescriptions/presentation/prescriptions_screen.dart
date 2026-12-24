@@ -1,5 +1,4 @@
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -8,14 +7,21 @@ import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/application/prescriptions_controller.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/domain/patient_prescription.dart';
+import 'package:hospital_booking_mobile/features/prescriptions/presentation/widgets/prescription_row.dart';
 
 class PrescriptionsScreen extends ConsumerWidget {
-  const PrescriptionsScreen({super.key});
+  const PrescriptionsScreen({this.visitId, super.key});
+
+  /// Mở từ một lần khám: chỉ hiện đơn của lần khám đó, kèm lối xem tất cả.
+  final String? visitId;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final state = ref.watch(prescriptionsControllerProvider);
     final controller = ref.read(prescriptionsControllerProvider.notifier);
+    final all = PrescriptionVisit.group(state.items);
+    final only = all.where((visit) => visit.appointmentId == visitId).toList();
+    final visits = only.isEmpty ? all : only;
     return Scaffold(
       appBar: AppBar(
         leading: Navigator.of(context).canPop()
@@ -57,15 +63,20 @@ class PrescriptionsScreen extends ConsumerWidget {
                       ),
                       sliver: SliverList.list(
                         children: [
-                          AppGradientOverviewCard(
-                            icon: Icons.medication_outlined,
-                            title: '${state.total} đơn thuốc đã phát hành',
-                            subtitle: state.items.length < state.total
-                                ? 'Đang hiển thị ${state.items.length} đơn gần nhất'
-                                : 'Theo dõi đúng liều lượng và hướng dẫn của bác sĩ',
+                          Text(
+                            'Dùng đúng liều bác sĩ ghi, không tự dùng lại đơn cũ.',
+                            style: Theme.of(context).textTheme.bodySmall,
                           ),
-                          const SizedBox(height: AppSpacing.sm),
-                          const _SafetyNotice(),
+                          if (only.isNotEmpty)
+                            Align(
+                              alignment: Alignment.centerLeft,
+                              child: TextButton(
+                                key: const Key('prescriptions-show-all'),
+                                onPressed: () =>
+                                    context.pushReplacement('/prescriptions'),
+                                child: const Text('Xem tất cả đơn thuốc'),
+                              ),
+                            ),
                           if (state.error != null) ...[
                             const SizedBox(height: AppSpacing.md),
                             AppErrorBanner(
@@ -102,21 +113,14 @@ class PrescriptionsScreen extends ConsumerWidget {
                           AppSpacing.lg,
                         ),
                         sliver: SliverList.separated(
-                          itemCount: state.items.length,
+                          itemCount: visits.length,
                           separatorBuilder: (_, _) =>
                               const SizedBox(height: AppSpacing.sm),
-                          itemBuilder: (context, index) {
-                            final prescription = state.items[index];
-                            return _PrescriptionCard(
-                              prescription: prescription,
-                              onTap: () => context.push(
-                                '/prescriptions/${prescription.id}',
-                              ),
-                            );
-                          },
+                          itemBuilder: (context, index) =>
+                              _VisitCard(visit: visits[index]),
                         ),
                       ),
-                    if (state.hasNextPage)
+                    if (state.hasNextPage && only.isEmpty)
                       SliverPadding(
                         padding: const EdgeInsets.fromLTRB(
                           AppSpacing.md,
@@ -140,7 +144,7 @@ class PrescriptionsScreen extends ConsumerWidget {
                             label: Text(
                               state.isLoadingMore
                                   ? 'Đang tải thêm…'
-                                  : 'Xem thêm đơn thuốc',
+                                  : 'Xem thêm lần khám',
                             ),
                           ),
                         ),
@@ -153,101 +157,77 @@ class PrescriptionsScreen extends ConsumerWidget {
   }
 }
 
-class _SafetyNotice extends StatelessWidget {
-  const _SafetyNotice();
+/// Một lần khám: đầu thẻ là lịch khám, bên trong là mọi đơn thuốc của lịch đó.
+class _VisitCard extends StatelessWidget {
+  const _VisitCard({required this.visit});
 
-  @override
-  Widget build(BuildContext context) => Container(
-    padding: const EdgeInsets.all(AppSpacing.sm),
-    decoration: BoxDecoration(
-      color: Theme.of(context).colorScheme.tertiaryContainer,
-      borderRadius: BorderRadius.circular(AppRadius.lg),
-    ),
-    child: Row(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Icon(
-          Icons.health_and_safety_outlined,
-          color: Theme.of(context).colorScheme.onTertiaryContainer,
-        ),
-        const SizedBox(width: AppSpacing.sm),
-        Expanded(
-          child: Text(
-            'Không tự ý đổi liều, ngừng thuốc hoặc dùng lại đơn cũ nếu chưa hỏi bác sĩ.',
-            style: Theme.of(context).textTheme.bodySmall?.copyWith(
-              color: Theme.of(context).colorScheme.onTertiaryContainer,
-            ),
-          ),
-        ),
-      ],
-    ),
-  );
-}
-
-class _PrescriptionCard extends StatelessWidget {
-  const _PrescriptionCard({required this.prescription, required this.onTap});
-
-  final PatientPrescription prescription;
-  final VoidCallback onTap;
+  final PrescriptionVisit visit;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final items = prescription.items;
-    return AppRecordCard(
-      onTap: onTap,
-      badge: const AppStatusBadge(
-        label: 'Đã phát hành',
-        tone: AppStatusTone.success,
-        icon: Icons.verified_outlined,
+    final first = visit.first;
+    return Material(
+      key: Key('prescription-visit-${visit.appointmentId}'),
+      color: colors.surface,
+      shape: RoundedRectangleBorder(
+        borderRadius: BorderRadius.circular(AppRadius.lg),
+        side: BorderSide(color: colors.border),
       ),
-      code: prescription.prescriptionCode,
-      title: prescription.doctorName.isEmpty
-          ? 'Bác sĩ kê đơn'
-          : prescription.doctorName,
-      subtitles: [?prescription.specialization],
-      meta: [
-        if (prescription.isDependentPrescription &&
-            prescription.patientName != null)
-          AppRecordMeta(
-            Icons.family_restroom_outlined,
-            'Người khám: ${prescription.patientName}',
-          ),
-      ],
-      footer: AppRecordFooter(
-        icon: Icons.medication_liquid_outlined,
-        label: '${items.length} loại thuốc',
-        trailing: Text(
-          formatDateVi(prescription.appointmentDate),
-          style: text.bodyMedium?.copyWith(color: colors.primaryDark),
-        ),
-      ),
-      extra: items.isEmpty
-          ? null
-          : Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                for (final item in items.take(2))
-                  Padding(
-                    padding: const EdgeInsets.only(bottom: AppSpacing.xxs),
-                    child: Text(
-                      '• ${item.medicineName}${item.usageSummary == null ? '' : ' — ${item.usageSummary}'}',
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.bodyMedium?.copyWith(color: colors.textSoft),
-                    ),
-                  ),
-                if (items.length > 2)
+      clipBehavior: Clip.antiAlias,
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          ColoredBox(
+            color: colors.primarySoft,
+            child: Padding(
+              padding: const EdgeInsets.fromLTRB(
+                AppSpacing.md,
+                AppSpacing.sm,
+                AppSpacing.md,
+                AppSpacing.xxs,
+              ),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
                   Text(
-                    '+ ${items.length - 2} thuốc khác',
-                    style: text.bodySmall?.copyWith(
-                      color: colors.primary,
-                      fontWeight: AppFontWeight.strong,
-                    ),
+                    'Lịch khám ${formatDateVi(first.appointmentDate)} · ${formatTimeShort(first.startTime)}',
+                    style: text.titleSmall,
                   ),
-              ],
+                  if (first.isDependentPrescription &&
+                      first.patientName != null)
+                    Text(
+                      'Khám cho ${first.patientName}',
+                      style: text.bodySmall,
+                    ),
+                  Wrap(
+                    spacing: AppSpacing.sm,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        '${first.doctorName} · ${visit.prescriptions.length} đơn',
+                        style: text.bodySmall,
+                      ),
+                      TextButton(
+                        key: Key('open-visit-${visit.appointmentId}'),
+                        onPressed: () => context.push(
+                          '/appointments/${visit.appointmentId}',
+                        ),
+                        child: const Text('Xem lịch'),
+                      ),
+                    ],
+                  ),
+                ],
+              ),
             ),
+          ),
+          for (final (index, prescription) in visit.prescriptions.indexed) ...[
+            if (index > 0) const Divider(height: 1),
+            PrescriptionRow(prescription: prescription),
+          ],
+        ],
+      ),
     );
   }
 }
@@ -260,7 +240,6 @@ class _PrescriptionsLoading extends StatelessWidget {
     padding: const EdgeInsets.all(AppSpacing.md),
     itemCount: 4,
     separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.sm),
-    itemBuilder: (_, index) =>
-        AppLoadingSkeleton(height: index == 0 ? 112 : 210),
+    itemBuilder: (_, _) => const AppLoadingSkeleton(height: 210),
   );
 }

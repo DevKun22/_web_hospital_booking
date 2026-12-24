@@ -65,7 +65,7 @@ const prescriptionRows = async (patientId: string): Promise<Row[]> => {
     day: dayOf(item.issuedAt),
     at: timeOf(item.issuedAt),
     relative: Boolean(item.appointment?.dependentProfileId),
-    status: item.dispenseStatus === "DISPENSED" ? "DISPENSED" : "WAITING",
+    status: item.state,
     title: `Đơn thuốc ngày ${label(dayOf(item.issuedAt))}`,
     subtitle: [item.prescriptionCode, doctorOf(item.doctor), visitOf(item.appointment, dayOf(item.issuedAt))].filter(Boolean).join(" · "),
   }));
@@ -235,7 +235,7 @@ const todo = async (patientId: string): Promise<Section> => {
     ["Lịch sắp tới", upcoming],
     ["Chờ trả", invoices.filter((row) => row.status === "UNPAID")],
     ["Chờ hoàn", invoices.filter((row) => row.status === "REFUND_PENDING")],
-    ["Đơn thuốc chờ cấp", prescriptions.filter((row) => row.status === "WAITING")],
+    ["Đơn thuốc cần nhận", prescriptions.filter((row) => row.status === "WAITING" || row.status === "CONTACT")],
   ]
     .filter(([, rows]) => (rows as Row[]).length)
     // Màn mở của Kun chỉ hiện thẻ, không có tiêu đề nhóm, nên thẻ giữ nhãn trạng thái.
