@@ -25,6 +25,8 @@ export type Understanding = {
   general: boolean;
   /** Hỏi số lượng ("có mấy bác sĩ"). */
   count: boolean;
+  /** Xin liệt kê danh mục ("có những khoa nào"). */
+  list: boolean;
   /** Chỉ hỏi mục gần nhất. "3 hóa đơn gần nhất" thì không: người dùng muốn nhiều hơn một. */
   latest: boolean;
   /** Hỏi còn giờ trống, còn chỗ, bác sĩ có rảnh không. */
@@ -189,6 +191,7 @@ export const understand = (message: string): Understanding => {
     reference: has("reference"),
     general: has("general"),
     count: has("count"),
+    list: has("list"),
     latest: has("latest") && !words.some((word) => /^\d+$/.test(word) || NUMBER_WORDS.has(word)),
     available: AVAILABILITY.some((phrase) => ` ${words.join(" ")} `.includes(` ${phrase} `)),
     doctorGender: gender >= 0,

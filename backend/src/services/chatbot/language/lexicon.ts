@@ -273,6 +273,10 @@ const COUNT_NOUNS: { key: SubjectKey; nouns: string[] }[] = [
   { key: "NOTIFICATION", nouns: ["thông báo"] },
 ];
 
+/** Xin liệt kê danh mục ("có những khoa nào", "danh sách gói khám"). Mục của tài khoản không cần: gọi tên là đã liệt kê. */
+const LIST_WORDS = ["những", "các", "danh sách", "danh sách các", "liệt kê", "liệt kê các", "kể tên", "kể tên các", "tên các", "tất cả các"];
+const listPhrases = (noun: string) => [...LIST_WORDS.map((word) => `${word} ${noun}`), `có ${noun} nào`, `có ${noun} gì`];
+
 /** Từ đệm: có hay không cũng không đổi ý câu. */
 const FILLERS = [
   "cho", "xem", "coi", "tra cứu", "kiểm tra", "liệt kê", "danh sách", "các", "những", "nhiều", "anh", "chị", "ơi", "của", "giúp", "giùm", "hộ", "với", "nhé", "nha", "nhỉ", "ạ", "à", "đi", "dạ",
@@ -285,7 +289,7 @@ export type Tag =
   | { type: "act"; key: Act }
   | { type: "talk"; key: Talk }
   | { type: "period"; key: Period }
-  | { type: "count" | "general" | "relative" | "me" | "bot" | "reference" | "latest" | "filler" };
+  | { type: "count" | "list" | "general" | "relative" | "me" | "bot" | "reference" | "latest" | "filler" };
 
 /** `spoken`: cách viết có dấu, dùng khi câu có dấu để "tim" (tim mạch) không thành "tìm", "già" không thành "giá". */
 export type Phrase = { words: string[]; tags: Tag[]; spoken?: Set<string> };
@@ -319,6 +323,7 @@ const build = (): Phrase[] => {
   for (const [key, phrases] of Object.entries(PERIODS)) add(phrases, { type: "period", key: key as Period });
   for (const { key, nouns } of COUNT_NOUNS) {
     add(COUNT_WORDS.flatMap((word) => nouns.map((noun) => `${word} ${noun}`)), { type: "count" }, { type: "subject", key });
+    if (subjectOf(key).group === "CATALOG") add(nouns.flatMap(listPhrases), { type: "list" }, { type: "subject", key });
   }
   add(COUNT, { type: "count" });
   add(GENERAL, { type: "general" });
