@@ -8,6 +8,7 @@ Future<String?> showReasonDialog(
   required String label,
   required String confirmLabel,
   String? helper,
+  String? initialValue,
   int minLength = 2,
 }) => showDialog<String>(
   context: context,
@@ -16,6 +17,7 @@ Future<String?> showReasonDialog(
     label: label,
     confirmLabel: confirmLabel,
     helper: helper,
+    initialValue: initialValue,
     minLength: minLength,
   ),
 );
@@ -27,12 +29,14 @@ class _ReasonDialog extends StatefulWidget {
     required this.confirmLabel,
     required this.minLength,
     this.helper,
+    this.initialValue,
   });
 
   final String title;
   final String label;
   final String confirmLabel;
   final String? helper;
+  final String? initialValue;
   final int minLength;
 
   @override
@@ -40,7 +44,7 @@ class _ReasonDialog extends StatefulWidget {
 }
 
 class _ReasonDialogState extends State<_ReasonDialog> {
-  final _controller = TextEditingController();
+  late final _controller = TextEditingController(text: widget.initialValue);
 
   @override
   void dispose() {

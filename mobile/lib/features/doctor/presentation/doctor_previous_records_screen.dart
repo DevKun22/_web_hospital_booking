@@ -23,7 +23,7 @@ class DoctorPreviousRecordsScreen extends ConsumerWidget {
         .watch(doctorRecordDetailProvider(recordId))
         .value
         ?.patientName;
-    final fallback = '/doctor/records/$recordId';
+    const fallback = '/doctor/records';
     final muted = Theme.of(
       context,
     ).textTheme.bodySmall?.copyWith(color: context.colors.muted);
@@ -31,7 +31,7 @@ class DoctorPreviousRecordsScreen extends ConsumerWidget {
       fallbackLocation: fallback,
       child: Scaffold(
         appBar: AppBar(
-          leading: AppRouteBackButton(fallbackLocation: fallback),
+          leading: const AppRouteBackButton(fallbackLocation: fallback),
           title: const Text('Lần khám trước'),
         ),
         body: previous.when(
@@ -77,7 +77,9 @@ class DoctorPreviousRecordsScreen extends ConsumerWidget {
                       item.diagnosis ?? 'Chưa ghi chẩn đoán',
                       ?item.treatment,
                     ],
-                    onTap: () => context.push('/doctor/records/${item.id}'),
+                    onTap: () => context.push(
+                      '/doctor/appointments/${item.appointmentId}',
+                    ),
                   ),
                 );
               },

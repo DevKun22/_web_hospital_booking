@@ -6,13 +6,16 @@ import 'package:hospital_booking_mobile/core/network/json_readers.dart';
 import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
 
-/// Cách xem danh sách lịch hẹn của bác sĩ, ánh xạ sang tham số của `/dashboard/appointments`.
+/// Cách xem danh sách lịch khám của bác sĩ, ánh xạ sang tham số của `/dashboard/appointments`.
 enum DoctorAppointmentView {
-  /// Lịch còn việc phải làm (đang khám, đã đến, đã xác nhận, chờ xác nhận), xếp theo mức ưu tiên.
-  active,
-
   /// Mọi lịch của hôm nay.
   today,
+
+  /// Lịch chưa khám từ ngày mai.
+  upcoming,
+
+  /// Lịch quá giờ mà chưa ghi nhận đến khám hoặc khám xong.
+  overdue,
 
   /// Lịch đã khám xong.
   done,
@@ -31,8 +34,9 @@ class DoctorAppointmentsRepository {
     CancelToken? cancelToken,
   }) => guardApi(() async {
     final filter = switch (view) {
-      DoctorAppointmentView.active => {'view': 'ACTIVE'},
       DoctorAppointmentView.today => {'date': formatApiDate(vietnamToday())},
+      DoctorAppointmentView.upcoming => {'view': 'UPCOMING'},
+      DoctorAppointmentView.overdue => {'view': 'OVERDUE'},
       DoctorAppointmentView.done => {'status': 'COMPLETED'},
     };
     final response = await _dio.get<dynamic>(

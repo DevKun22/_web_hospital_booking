@@ -13,6 +13,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_schedule_providers.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_schedule.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_action_guard.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_reason_dialog.dart';
 
 /// Số ngày hiện trên dải chọn ngày (khớp cửa sổ đặt lịch của người khám).
@@ -31,6 +32,7 @@ class _DoctorSlotsPageState extends ConsumerState<DoctorSlotsPage> {
   late final List<DateTime> _days;
   late DateTime _selected;
   String? _busySlotId;
+  bool _showPast = false;
 
   @override
   void initState() {
@@ -57,7 +59,7 @@ class _DoctorSlotsPageState extends ConsumerState<DoctorSlotsPage> {
     setState(() => _busySlotId = slot.id);
     try {
       if (slot.isAvailable) {
-        await actions.lock(_date, slot.id, reason!);
+        await actions.lock(_date, [slot.id], reason!);
       } else {
         await actions.unlock(_date, slot.id);
       }
@@ -75,6 +77,76 @@ class _DoctorSlotsPageState extends ConsumerState<DoctorSlotsPage> {
     } finally {
       if (mounted) setState(() => _busySlotId = null);
     }
+  }
+
+  Future<void> _lockSession(String session, List<DoctorSlot> open) async {
+    final reason = await showReasonDialog(
+      context,
+      title: 'Khóa ${session.toLowerCase()}',
+      label: 'Lý do khóa',
+      helper:
+          'Khóa ${open.length} khung giờ còn trống. Lịch đã đặt giữ nguyên.',
+      confirmLabel: 'Khóa buổi',
+    );
+    if (reason == null || !mounted) return;
+    setState(() => _busySlotId = session);
+    await runDoctorAction(
+      context,
+      () => ref.read(doctorScheduleActionsProvider).lock(_date, [
+        for (final slot in open) slot.id,
+      ], reason),
+      'Đã khóa ${open.length} khung giờ.',
+    );
+    if (mounted) setState(() => _busySlotId = null);
+  }
+
+  /// Khung đã qua gọn lại một dòng; phần còn lại chia theo buổi.
+  List<Widget> _rows(List<DoctorSlot> items, bool canLock) {
+    final past = [
+      for (final slot in items)
+        if (slot.isPast) slot,
+    ];
+    final sessions = <String, List<DoctorSlot>>{};
+    for (final slot in items) {
+      if (!slot.isPast) sessions.putIfAbsent(slot.session, () => []).add(slot);
+    }
+    _SlotRow row(DoctorSlot slot) => _SlotRow(
+      slot: slot,
+      canLock: canLock && _busySlotId == null,
+      busy: _busySlotId == slot.id,
+      onToggle: () => unawaited(_toggle(slot)),
+    );
+    return [
+      if (past.isNotEmpty)
+        TextButton.icon(
+          key: const Key('doctor-past-slots'),
+          onPressed: () => setState(() => _showPast = !_showPast),
+          icon: Icon(
+            _showPast ? Icons.expand_less_outlined : Icons.expand_more_outlined,
+          ),
+          label: Text('${past.length} khung giờ đã qua'),
+        ),
+      if (_showPast)
+        for (final slot in past) row(slot),
+      for (final MapEntry(key: session, value: slots) in sessions.entries) ...[
+        _SessionHeader(
+          title: session,
+          busy: _busySlotId == session,
+          onLock:
+              canLock &&
+                  _busySlotId == null &&
+                  slots.any((slot) => slot.isAvailable)
+              ? () => unawaited(
+                  _lockSession(session, [
+                    for (final slot in slots)
+                      if (slot.isAvailable) slot,
+                  ]),
+                )
+              : null,
+        ),
+        for (final slot in slots) row(slot),
+      ],
+    ];
   }
 
   @override
@@ -99,9 +171,35 @@ class _DoctorSlotsPageState extends ConsumerState<DoctorSlotsPage> {
                     ? 'Hôm nay'
                     : '${weekdayLabel(day.weekday % 7).replaceFirst('Chủ nhật', 'CN')} ${day.day}/${day.month}',
                 selected: day == _selected,
-                onTap: () => setState(() => _selected = day),
+                onTap: () => setState(() {
+                  _selected = day;
+                  _showPast = false;
+                }),
               );
             },
+          ),
+        ),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+          child: Align(
+            alignment: Alignment.centerLeft,
+            child: Wrap(
+              spacing: AppSpacing.xs,
+              children: [
+                if (canLock)
+                  OutlinedButton.icon(
+                    key: const Key('doctor-time-off'),
+                    onPressed: () => context.push('/doctor/schedule/time-off'),
+                    icon: const Icon(Icons.event_busy_outlined),
+                    label: const Text('Báo nghỉ'),
+                  ),
+                OutlinedButton(
+                  key: const Key('doctor-shifts'),
+                  onPressed: () => context.push('/doctor/schedule/shifts'),
+                  child: const Text('Ca cố định và yêu cầu đổi'),
+                ),
+              ],
+            ),
           ),
         ),
         Expanded(
@@ -133,7 +231,7 @@ class _DoctorSlotsPageState extends ConsumerState<DoctorSlotsPage> {
                         ),
                       ],
                     )
-                  : ListView.builder(
+                  : ListView(
                       physics: const AlwaysScrollableScrollPhysics(),
                       padding: const EdgeInsets.fromLTRB(
                         AppSpacing.page,
@@ -141,13 +239,7 @@ class _DoctorSlotsPageState extends ConsumerState<DoctorSlotsPage> {
                         AppSpacing.page,
                         AppSpacing.xl,
                       ),
-                      itemCount: items.length,
-                      itemBuilder: (context, index) => _SlotRow(
-                        slot: items[index],
-                        canLock: canLock,
-                        busy: _busySlotId == items[index].id,
-                        onToggle: () => unawaited(_toggle(items[index])),
-                      ),
+                      children: _rows(items, canLock),
                     ),
             ),
           ),
@@ -155,6 +247,39 @@ class _DoctorSlotsPageState extends ConsumerState<DoctorSlotsPage> {
       ],
     );
   }
+}
+
+class _SessionHeader extends StatelessWidget {
+  const _SessionHeader({
+    required this.title,
+    required this.busy,
+    required this.onLock,
+  });
+
+  final String title;
+  final bool busy;
+
+  /// Null khi không còn khung trống hoặc vai không được khóa.
+  final VoidCallback? onLock;
+
+  @override
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(title, style: Theme.of(context).textTheme.titleSmall),
+        ),
+        if (busy)
+          const SizedBox.square(
+            dimension: 24,
+            child: CircularProgressIndicator(strokeWidth: 2),
+          )
+        else if (onLock != null)
+          TextButton(onPressed: onLock, child: const Text('Khóa buổi')),
+      ],
+    ),
+  );
 }
 
 class _SlotRow extends StatelessWidget {
@@ -180,11 +305,13 @@ class _SlotRow extends StatelessWidget {
       DoctorSlot(isAvailable: true) => ('Trống', AppStatusTone.success),
       _ => ('Đã đóng', AppStatusTone.danger),
     };
-    final action = canLock && (slot.isAvailable || slot.isLocked);
+    final opensVisit = slot.isBooked && slot.appointmentId != null;
+    final action =
+        canLock && !slot.isPast && (slot.isAvailable || slot.isLocked);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: AppSurfaceCard(
-        onTap: slot.isBooked && slot.appointmentId != null
+        onTap: opensVisit
             ? () => context.push('/doctor/appointments/${slot.appointmentId}')
             : null,
         child: Row(
@@ -209,11 +336,8 @@ class _SlotRow extends StatelessWidget {
                       slot.lockReason!,
                       style: text.bodySmall?.copyWith(color: colors.muted),
                     ),
-                  if (slot.isBooked && slot.bookingCode != null)
-                    Text(
-                      'Mã ${slot.bookingCode}',
-                      style: text.bodySmall?.copyWith(color: colors.muted),
-                    ),
+                  if (slot.isBooked && slot.patientName != null)
+                    Text(slot.patientName!, style: text.bodyMedium),
                 ],
               ),
             ),
@@ -226,6 +350,11 @@ class _SlotRow extends StatelessWidget {
               TextButton(
                 onPressed: onToggle,
                 child: Text(slot.isAvailable ? 'Khóa' : 'Mở khóa'),
+              )
+            else if (opensVisit)
+              Text(
+                'Xem ca',
+                style: text.labelLarge?.copyWith(color: colors.primary),
               ),
           ],
         ),

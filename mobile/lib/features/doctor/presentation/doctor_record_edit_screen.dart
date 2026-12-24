@@ -2,8 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
@@ -57,6 +57,25 @@ class _FormState extends ConsumerState<_Form> {
   bool _saving = false;
   ApiException? _error;
 
+  bool get _dirty =>
+      _symptoms.text != (widget.record.symptoms ?? '') ||
+      _diagnosis.text != (widget.record.diagnosis ?? '') ||
+      _treatment.text != (widget.record.treatment ?? '') ||
+      _notes.text != (widget.record.doctorNotes ?? '');
+
+  Future<void> _confirmLeave() async {
+    final navigator = Navigator.of(context);
+    final leave = await showAppConfirmDialog(
+      context,
+      title: 'Bỏ nội dung chưa lưu?',
+      message: 'Phần bạn vừa ghi chưa được lưu vào hồ sơ.',
+      confirmLabel: 'Bỏ nội dung',
+      cancelLabel: 'Ghi tiếp',
+      danger: true,
+    );
+    if (leave && mounted) navigator.pop();
+  }
+
   @override
   void dispose() {
     _symptoms.dispose();
@@ -89,7 +108,7 @@ class _FormState extends ConsumerState<_Form> {
         'Đã lưu nội dung khám.',
         tone: AppStatusTone.success,
       );
-      context.pop();
+      Navigator.of(context).pop();
     } on ApiException catch (error) {
       if (mounted) setState(() => _error = error);
     } finally {
@@ -115,30 +134,41 @@ class _FormState extends ConsumerState<_Form> {
       );
 
   @override
-  Widget build(BuildContext context) => SafeArea(
-    child: ListView(
-      padding: const EdgeInsets.all(AppSpacing.page),
-      children: [
-        if (_error != null) ...[
-          AppErrorBanner(error: _error!),
-          const SizedBox(height: AppSpacing.md),
+  Widget build(BuildContext context) => PopScope(
+    canPop: false,
+    onPopInvokedWithResult: (didPop, _) {
+      if (didPop) return;
+      if (_dirty) {
+        unawaited(_confirmLeave());
+      } else {
+        Navigator.of(context).pop();
+      }
+    },
+    child: SafeArea(
+      child: ListView(
+        padding: const EdgeInsets.all(AppSpacing.page),
+        children: [
+          if (_error != null) ...[
+            AppErrorBanner(error: _error!),
+            const SizedBox(height: AppSpacing.md),
+          ],
+          _field('Triệu chứng', _symptoms, key: const Key('record-symptoms')),
+          _field('Chẩn đoán', _diagnosis, key: const Key('record-diagnosis')),
+          _field(
+            'Hướng điều trị',
+            _treatment,
+            key: const Key('record-treatment'),
+          ),
+          _field('Ghi chú của bác sĩ', _notes, key: const Key('record-notes')),
+          const SizedBox(height: AppSpacing.sm),
+          AppPrimaryButton(
+            key: const Key('record-save'),
+            label: 'Lưu nội dung khám',
+            loading: _saving,
+            onPressed: _saving ? null : () => unawaited(_save()),
+          ),
         ],
-        _field('Triệu chứng', _symptoms, key: const Key('record-symptoms')),
-        _field('Chẩn đoán', _diagnosis, key: const Key('record-diagnosis')),
-        _field(
-          'Hướng điều trị',
-          _treatment,
-          key: const Key('record-treatment'),
-        ),
-        _field('Ghi chú của bác sĩ', _notes, key: const Key('record-notes')),
-        const SizedBox(height: AppSpacing.sm),
-        AppPrimaryButton(
-          key: const Key('record-save'),
-          label: 'Lưu nội dung khám',
-          loading: _saving,
-          onPressed: _saving ? null : () => unawaited(_save()),
-        ),
-      ],
+      ),
     ),
   );
 }

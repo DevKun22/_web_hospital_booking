@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/lifecycle/foreground_poller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_notifications_controller.dart';
 
-/// Khung của khu vực bác sĩ: thanh điều hướng dưới với các tab Hôm nay, Lịch hẹn, Hồ sơ, Ca làm, Tài khoản; Thông báo là chuông
+/// Khung của khu vực bác sĩ: thanh điều hướng dưới với các tab Lịch khám, Hồ sơ, Lịch làm việc, Tài khoản; Thông báo là chuông
 /// ở thanh trên (`DoctorBellAction`). Thêm tab là thêm một nhánh ở router và một mục ở [_destinations]. Số thông báo chưa
 /// đọc làm mới định kỳ khi ứng dụng ở tiền cảnh (xuống nền thì dừng, không gọi API vô ích).
 class DoctorShell extends ConsumerStatefulWidget {
@@ -13,10 +13,9 @@ class DoctorShell extends ConsumerStatefulWidget {
   final StatefulNavigationShell navigationShell;
 
   static const _destinations = <({IconData icon, String label})>[
-    (icon: Icons.today_outlined, label: 'Hôm nay'),
-    (icon: Icons.event_note_outlined, label: 'Lịch hẹn'),
+    (icon: Icons.event_note_outlined, label: 'Lịch khám'),
     (icon: Icons.folder_open_outlined, label: 'Hồ sơ'),
-    (icon: Icons.calendar_month_outlined, label: 'Ca làm'),
+    (icon: Icons.calendar_month_outlined, label: 'Lịch làm việc'),
     (icon: Icons.person_outline_outlined, label: 'Tài khoản'),
   ];
 

@@ -14,7 +14,7 @@ const appointment = { id: "a1", bookingCode: "BK1", appointmentDate: "2026-12-21
 async function mockWorkspace(page: Page) {
   const state = {
     record: {
-      id: "r1", recordCode: "BK1", symptoms: "ho", diagnosis: null as string | null, treatment: null as string | null, doctorNotes: null as string | null,
+      id: "r1", recordCode: "BK1", gaps: ["CONCLUSION"], symptoms: "ho", diagnosis: null as string | null, treatment: null as string | null, doctorNotes: null as string | null,
       status: "DRAFT", resultPdfUrl: null, publishedAt: null, createdAt: now, updatedAt: now,
       patient: { id: "p1", fullName: "Nguyễn An", phone: "0900000000", email: null }, doctor, appointment,
       labResults: [] as unknown[], prescriptions: [] as unknown[], prescriptionAccess: true,

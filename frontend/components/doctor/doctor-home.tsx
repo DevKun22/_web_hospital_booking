@@ -23,7 +23,7 @@ import {
 } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { examRecordHref } from "@/lib/exam-navigation";
-import { confirmCompleteWithRecordCheck } from "@/lib/exam-completion-guard";
+import { confirmCompleteWithRecordCheck, recordGapsText } from "@/lib/exam-completion-guard";
 import { useAuth } from "@/lib/auth";
 import { useDoctorDashboardOverview } from "@/lib/dashboard-overview-query";
 import { formatVietnamDate, getVietnamDateInput } from "@/lib/date";
@@ -92,8 +92,8 @@ export function DoctorHome() {
       caption: `${item.bookingCode} · ${item.startTime} – ${item.endTime}`,
       warn: false,
       appointmentId: item.id,
-      href: "/dashboard/medical-records",
-      action: "Mở hồ sơ",
+      href: "",
+      action: "Xem ca",
     })),
     ...waiting
       .filter((item) => item.status === "CHECKED_IN")
@@ -109,12 +109,12 @@ export function DoctorHome() {
       })),
     ...draftRecords.slice(0, 3).map((item) => ({
       id: `record-${item.id}`,
-      title: `Hồ sơ ${item.recordCode} còn nháp`,
-      caption: `${item.patient.fullName} · ${formatVietnamDate(item.appointment.appointmentDate)}`,
+      title: `Hồ sơ của ${item.appointment.patientName} chưa công bố`,
+      caption: `${formatVietnamDate(item.appointment.appointmentDate)} · ${item.gaps.length ? `còn thiếu: ${recordGapsText(item.gaps)}` : "đủ nội dung"}`,
       warn: true,
       appointmentId: "",
-      href: "/dashboard/medical-records",
-      action: "Hoàn thiện",
+      href: examRecordHref(item.appointment.bookingCode),
+      action: item.gaps.length ? "Ghi tiếp" : "Xem và công bố",
     })),
     ...draftPrescriptions.slice(0, 2).map((item) => ({
       id: `prescription-${item.id}`,
@@ -172,6 +172,9 @@ export function DoctorHome() {
     { id: "done", label: "Hoàn tất", count: done.length },
   ];
 
+  const counts = data?.counts;
+  const remaining = counts ? counts.inProgress + counts.checkedIn + counts.draftRecords + counts.draftPrescriptions : 0;
+
   const recordFor = (appointment: Appointment) => draftRecords.find((item) => item.appointment.bookingCode === appointment.bookingCode);
   const prescriptionFor = (appointment: Appointment) =>
     draftPrescriptions.find((item) => item.appointment.bookingCode === appointment.bookingCode);
@@ -193,7 +196,7 @@ export function DoctorHome() {
               Kết thúc khám
             </DsButton>
           ) : null}
-          <Link href="/dashboard/medical-records" className="ds-btn ds-btn--primary">
+          <Link href={examRecordHref(selected.bookingCode)} className="ds-btn ds-btn--primary">
             Mở hồ sơ khám
           </Link>
         </>
@@ -215,7 +218,7 @@ export function DoctorHome() {
             title: "Hồ sơ khám",
             detail: recordFor(selected) ? `Bản nháp ${recordFor(selected)?.recordCode}` : "Mở để xem hoặc hoàn thiện",
             action: (
-              <Link href="/dashboard/medical-records" className="ds-link">
+              <Link href={examRecordHref(selected.bookingCode)} className="ds-link">
                 Mở
               </Link>
             ),
@@ -225,7 +228,7 @@ export function DoctorHome() {
             title: "Kết quả cận lâm sàng",
             detail: "Thêm trong hồ sơ khám",
             action: (
-              <Link href="/dashboard/medical-records" className="ds-link">
+              <Link href={examRecordHref(selected.bookingCode)} className="ds-link">
                 Thêm
               </Link>
             ),
@@ -274,7 +277,7 @@ export function DoctorHome() {
       <DsSplit
         list={
           <>
-            <DsPanel title="Cần xử lý ngay" flush>
+            <DsPanel title={remaining ? `Cần xử lý ngay (${remaining})` : "Cần xử lý ngay"} flush>
               {todos.length ? (
                 todos.map((todo) => (
                   <div key={todo.id} className="ds-todo">

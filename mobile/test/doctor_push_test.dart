@@ -140,16 +140,8 @@ class _Workspace extends DoctorWorkspaceRepository {
   _Workspace() : super(Dio());
 
   @override
-  Future<DoctorWorkspace> fetch(String date) async => const DoctorWorkspace(
-    today: [],
-    checkedInCount: 0,
-    inProgressCount: 0,
-    draftRecordCount: 0,
-    draftPrescriptionCount: 0,
-    slotTotal: 0,
-    slotBooked: 0,
-    slotLocked: 0,
-  );
+  Future<DoctorWorkspace> fetch(String date) async =>
+      const DoctorWorkspace(today: [], overdueCount: 0, draftRecordCount: 0);
 }
 
 class _Setup {
@@ -207,7 +199,7 @@ void main() {
           entityType: 'SCHEDULE_CHANGE_REQUEST',
           entityId: 'r1',
         ),
-        '/doctor/schedule',
+        '/doctor/schedule/shifts?tab=requests',
       );
       expect(
         DoctorNotification.destinationOf(entityType: 'SYSTEM', entityId: 'x'),

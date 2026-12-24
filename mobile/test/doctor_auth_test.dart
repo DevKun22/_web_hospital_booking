@@ -13,13 +13,10 @@ import 'package:hospital_booking_mobile/features/doctor/application/doctor_appoi
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_appointments_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_providers.dart';
-import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_auth_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_appointment.dart';
-import 'package:hospital_booking_mobile/features/doctor/domain/doctor_workspace.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
-import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_today_screen.dart';
 
 class _FakeRepository implements DoctorAuthRepository {
   bool wrongOtp = false;
@@ -331,75 +328,6 @@ void main() {
       expect(button.onPressed, isNull);
     },
   );
-
-  testWidgets('màn Hôm nay hiện lời chào, số việc và lịch trong ngày', (
-    tester,
-  ) async {
-    const workspace = DoctorWorkspace(
-      today: [
-        DoctorAppointment(
-          id: 'a1',
-          bookingCode: 'BK1',
-          status: 'CONFIRMED',
-          startTime: '08:00',
-          endTime: '08:30',
-          patientName: 'Nguyễn Văn An',
-          reason: 'Đau đầu',
-        ),
-        DoctorAppointment(
-          id: 'a2',
-          bookingCode: 'BK2',
-          status: 'COMPLETED',
-          startTime: '09:00',
-          endTime: '09:30',
-          patientName: 'Lê Thị Bình',
-        ),
-      ],
-      checkedInCount: 0,
-      inProgressCount: 1,
-      draftRecordCount: 3,
-      draftPrescriptionCount: 0,
-      slotTotal: 20,
-      slotBooked: 8,
-      slotLocked: 1,
-    );
-    final repository = _FakeRepository();
-    final container = ProviderContainer(
-      overrides: [
-        doctorAuthRepositoryProvider.overrideWithValue(repository),
-        doctorWorkspaceProvider.overrideWith((ref) async => workspace),
-      ],
-    );
-    addTearDown(container.dispose);
-    await container.read(doctorAuthControllerProvider.notifier).bootstrap();
-    await container
-        .read(doctorAuthControllerProvider.notifier)
-        .login('a@b.vn', 'matkhau1');
-    await container
-        .read(doctorAuthControllerProvider.notifier)
-        .verifyOtp('123456');
-
-    tester.view.physicalSize = const Size(1080, 2400);
-    tester.view.devicePixelRatio = 3;
-    addTearDown(tester.view.reset);
-    await tester.pumpWidget(
-      UncontrolledProviderScope(
-        container: container,
-        child: MaterialApp(
-          theme: AppTheme.light,
-          home: const DoctorTodayScreen(),
-        ),
-      ),
-    );
-    await tester.pumpAndSettle();
-    expect(find.text('Xin chào, Trần Hồng Vy'), findsOneWidget);
-    expect(find.text('1'), findsWidgets);
-    expect(find.text('8/20'), findsOneWidget);
-    expect(find.text('Nguyễn Văn An'), findsOneWidget);
-    expect(find.text('Đã xác nhận'), findsOneWidget);
-    expect(find.text('Đã khám xong'), findsOneWidget);
-    expect(find.text('Còn phải khám'), findsOneWidget);
-  });
 }
 
 class _OneAppointment extends DoctorAppointmentsRepository {

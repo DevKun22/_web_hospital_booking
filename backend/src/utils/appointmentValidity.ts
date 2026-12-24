@@ -1,4 +1,6 @@
+import type { Prisma } from "../../generated/prisma/client.js";
 import type { AppointmentStatus } from "../../generated/prisma/enums.js";
+import { getVietnamNowParts, getVietnamToday } from "./time.js";
 
 // Nơi duy nhất quyết định một lịch hẹn còn hiệu lực đến lúc nào và đang thuộc nhóm nào.
 // Web, app, Kun và việc xóa tài khoản đều dựa vào đây, không nơi nào tự tính lại từ ngày giờ khám.
@@ -34,4 +36,15 @@ export const appointmentGroupOf = (item: Timed, now = new Date()): AppointmentGr
   if (item.status === "COMPLETED") return "DONE";
   if (item.status === "RESCHEDULED") return "MOVED";
   return item.status === "NO_SHOW" ? "NO_SHOW" : "CANCELLED";
+};
+
+/** Cùng quy tắc với appointmentGroupOf, viết thành điều kiện truy vấn: lịch chưa đóng đã quá giờ (OVERDUE, UNCLOSED). */
+export const pastDueWhere = (now = new Date()): Prisma.AppointmentWhereInput => {
+  const today = getVietnamToday(now);
+  return {
+    OR: [
+      { status: { in: OPEN_APPOINTMENT_STATUSES }, appointmentDate: { lt: today } },
+      { status: { in: [...WAITING] }, appointmentDate: today, endTime: { lte: getVietnamNowParts(now).time } },
+    ],
+  };
 };

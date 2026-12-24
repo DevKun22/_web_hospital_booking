@@ -33,6 +33,28 @@ class DoctorScheduleRepository {
     await _dio.patch<dynamic>('/dashboard/doctor-time-slots/$id/unlock');
   });
 
+  /// Báo nghỉ: đóng mọi khung giờ trống từ [from] đến [to] (yyyy-MM-dd). Lịch đã đặt không bị hủy.
+  Future<DoctorTimeOffResult> closeRange(
+    String from,
+    String to,
+    String reason,
+  ) => guardApi(() async {
+    final response = await _dio.post<dynamic>(
+      '/dashboard/doctor-time-slots/close-range',
+      data: {'from': from, 'to': to, 'reason': reason},
+    );
+    return DoctorTimeOffResult.fromJson(requireDataMap(response.data));
+  });
+
+  /// Mở lại các khung giờ đã khóa trong khoảng ngày; trả số khung đã mở.
+  Future<int> reopenRange(String from, String to) => guardApi(() async {
+    final response = await _dio.post<dynamic>(
+      '/dashboard/doctor-time-slots/reopen-range',
+      data: {'from': from, 'to': to},
+    );
+    return jsonInt(requireDataMap(response.data)['reopenedSlots']);
+  });
+
   Future<List<DoctorShift>> shifts() => guardApi(() async {
     final response = await _dio.get<dynamic>(
       '/dashboard/doctor-schedules',

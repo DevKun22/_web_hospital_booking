@@ -9,6 +9,7 @@ class DoctorAppointment {
     required this.startTime,
     required this.endTime,
     required this.patientName,
+    this.timeGroup = 'UPCOMING',
     this.date,
     this.reason,
     this.facilityName,
@@ -29,6 +30,7 @@ class DoctorAppointment {
         startTime: jsonString(json['startTime']),
         endTime: jsonString(json['endTime']),
         patientName: jsonString(json['patientName']),
+        timeGroup: jsonString(json['timeGroup']),
         date: jsonDateTime(json['appointmentDate']),
         reason: jsonNullableString(json['reason']),
         facilityName: jsonNullableString(jsonMap(json['facility'])['name']),
@@ -47,6 +49,9 @@ class DoctorAppointment {
   final String startTime;
   final String endTime;
   final String patientName;
+
+  /// Nhóm lịch do máy chủ xếp theo giờ khám; app không tự tính lại.
+  final String timeGroup;
 
   /// Ngày khám (chỉ phần ngày có nghĩa), theo giờ Việt Nam.
   final DateTime? date;
@@ -75,18 +80,15 @@ class DoctorAppointment {
       const {'PENDING_CONFIRM', 'CONFIRMED', 'CHECKED_IN'}.contains(status);
   bool get awaitsCheckIn => status == 'CONFIRMED';
 
-  /// Lịch đã qua ngày khám mà chưa hoàn tất hoặc hủy: cần xử lý hoặc hủy cho gọn danh sách.
-  bool isOverdue(DateTime today) {
-    final day = date;
-    if (day == null) return false;
-    return DateTime.utc(day.year, day.month, day.day).isBefore(today) &&
-        const {
-          'PENDING_CONFIRM',
-          'CONFIRMED',
-          'CHECKED_IN',
-          'IN_PROGRESS',
-        }.contains(status);
-  }
+  /// Quá giờ khám mà chưa ghi nhận đến khám hoặc chưa ghi nhận khám xong.
+  bool get isOverdue => const {'OVERDUE', 'UNCLOSED'}.contains(timeGroup);
+
+  /// Việc bác sĩ làm tiếp được ngay với lịch này; null khi còn chờ lễ tân hoặc đã đóng.
+  String? get nextStep => switch (status) {
+    'CHECKED_IN' => 'Bắt đầu khám',
+    'IN_PROGRESS' => 'Khám tiếp',
+    _ => null,
+  };
 }
 
 String doctorAppointmentStatusLabel(String status) => switch (status) {

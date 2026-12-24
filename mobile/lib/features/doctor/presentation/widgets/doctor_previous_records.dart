@@ -59,7 +59,9 @@ class DoctorPreviousRecordsSection extends ConsumerWidget {
                 for (final item in page.items.take(_preview))
                   InkWell(
                     key: Key('doctor-previous-${item.id}'),
-                    onTap: () => context.push('/doctor/records/${item.id}'),
+                    onTap: () => context.push(
+                      '/doctor/appointments/${item.appointmentId}',
+                    ),
                     child: Padding(
                       padding: const EdgeInsets.symmetric(
                         vertical: AppSpacing.xs,

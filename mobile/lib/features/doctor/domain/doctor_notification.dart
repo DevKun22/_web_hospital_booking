@@ -58,7 +58,8 @@ class DoctorNotification {
     if (id == null || id.trim().isEmpty) return null;
     return switch (entityType?.toUpperCase()) {
       'APPOINTMENT' => '/doctor/appointments/${Uri.encodeComponent(id)}',
-      'SCHEDULE_CHANGE_REQUEST' || 'SCHEDULE_REQUEST' => '/doctor/schedule',
+      'SCHEDULE_CHANGE_REQUEST' ||
+      'SCHEDULE_REQUEST' => '/doctor/schedule/shifts?tab=requests',
       _ => null,
     };
   }

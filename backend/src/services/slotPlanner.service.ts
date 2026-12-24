@@ -239,11 +239,24 @@ class SlotPlannerService {
     }
   }
 
+  /** Bác sĩ thao tác trên lịch của chính mình nên không phải gửi mã; quản trị và lễ tân phải chọn bác sĩ. */
+  private async targetDoctor(doctorId: string | undefined, actor: Actor) {
+    if (!doctorId && actor.role !== "DOCTOR") throw new AppError("Vui lòng chọn bác sĩ", 400);
+    const doctor = await prisma.doctorProfile.findUnique({
+      where: doctorId ? { id: doctorId } : { userId: actor.userId },
+      select: { id: true, userId: true },
+    });
+    if (!doctor) throw new AppError("Không tìm thấy bác sĩ", 404);
+    this.assertDoctorScope(doctor.userId, actor);
+    return doctor.id;
+  }
+
   /** Bác sĩ nghỉ (phép, họp, việc đột xuất) trong một khoảng ngày: khóa các khung giờ còn trống, báo lịch đã đặt. */
   async closeRange(
-    input: { doctorId: string; from: string; to: string; reason: string },
+    request: { doctorId?: string; from: string; to: string; reason: string },
     actor: Actor,
   ) {
+    const input = { ...request, doctorId: await this.targetDoctor(request.doctorId, actor) };
     const today = getVietnamToday();
     const from = parseDateOnly(input.from);
     const to = parseDateOnly(input.to);
@@ -251,13 +264,6 @@ class SlotPlannerService {
     this.assertRange(from, to);
     const reason = input.reason.trim();
     if (!reason) throw new AppError("Vui lòng nhập lý do nghỉ", 400);
-
-    const doctor = await prisma.doctorProfile.findUnique({
-      where: { id: input.doctorId },
-      select: { id: true, userId: true },
-    });
-    if (!doctor) throw new AppError("Không tìm thấy bác sĩ", 404);
-    this.assertDoctorScope(doctor.userId, actor);
 
     // Sinh trước để các ngày chưa có khung giờ cũng được khóa, tránh tự mở lại khi sinh sau này.
     await this.generateRange(input.doctorId, from, to);
@@ -299,19 +305,13 @@ class SlotPlannerService {
   }
 
   /** Mở lại các khung giờ đã khóa trong khoảng ngày (không đụng khung giờ đã có lịch). */
-  async reopenRange(input: { doctorId: string; from: string; to: string }, actor: Actor) {
+  async reopenRange(request: { doctorId?: string; from: string; to: string }, actor: Actor) {
+    const input = { ...request, doctorId: await this.targetDoctor(request.doctorId, actor) };
     const today = getVietnamToday();
     const from = parseDateOnly(input.from);
     const to = parseDateOnly(input.to);
     if (to < today) throw new AppError("Khoảng ngày đã qua", 409, "RANGE_IN_PAST");
     this.assertRange(from, to);
-    const doctor = await prisma.doctorProfile.findUnique({
-      where: { id: input.doctorId },
-      select: { userId: true },
-    });
-    if (!doctor) throw new AppError("Không tìm thấy bác sĩ", 404);
-    this.assertDoctorScope(doctor.userId, actor);
-
     const reopened = await prisma.doctorTimeSlot.updateMany({
       where: {
         doctorId: input.doctorId,

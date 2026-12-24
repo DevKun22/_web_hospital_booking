@@ -232,7 +232,6 @@ export default function SchedulesPage() {
     }
   };
 
-  const ownDoctorId = schedules[0]?.doctor?.id ?? "";
 
   const slotColumns: DsColumn<DoctorTimeSlot>[] = [
     {
@@ -400,7 +399,7 @@ export default function SchedulesPage() {
                     <strong>
                       {formatVietnamDate(slot.date)} · {slot.startTime} - {slot.endTime}
                     </strong>
-                    <small>{isDoctor ? slot.appointment?.bookingCode || "Chưa có lịch hẹn" : doctorName(slot.doctor)}</small>
+                    <small>{isDoctor ? slot.appointment ? slot.appointment.patientName || slot.appointment.bookingCode : "Chưa có lịch hẹn" : doctorName(slot.doctor)}</small>
                   </span>
                   <DsStatusPill tone={status.tone}>{status.label}</DsStatusPill>
                 </button>
@@ -681,7 +680,6 @@ export default function SchedulesPage() {
       <TimeOffDialog
         doctors={doctors}
         isDoctor={isDoctor}
-        ownDoctorId={ownDoctorId}
         onClose={closePane}
         onNotice={setNotice}
         onError={setError}

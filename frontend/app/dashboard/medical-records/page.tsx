@@ -33,7 +33,7 @@ import {
 } from "@/lib/dashboard-medical-records-query";
 import { useDashboardPrescription } from "@/lib/dashboard-prescriptions-query";
 import { formatVietnamDate, getVietnamDateInput } from "@/lib/date";
-import { confirmCompleteWithoutConclusion } from "@/lib/exam-completion-guard";
+import { confirmCompleteWithGaps } from "@/lib/exam-completion-guard";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 import { can } from "@/lib/permissions";
@@ -346,7 +346,9 @@ export default function MedicalRecordsPage() {
         if (!proceed) return;
         await apiRequest(`/dashboard/prescriptions/${prescription.id}/issue`, { method: "PATCH", body: acknowledgeShortage ? { acknowledgeShortage: true } : undefined });
       }
-      if (!record.diagnosis?.trim() && !record.treatment?.trim() && !(await confirmCompleteWithoutConclusion(record.appointment.bookingCode, confirm))) return;
+      // Đơn nháp vừa được phát hành ở trên, chỉ còn xét phần kết luận.
+      const gaps = record.gaps.filter((gap) => gap === "CONCLUSION");
+      if (!(await confirmCompleteWithGaps(record.appointment.bookingCode, gaps, confirm))) return;
       await apiRequest(`/dashboard/appointments/${record.appointment.id}/complete`, { method: "PATCH" });
       setNotice("Đã kết thúc khám. Hóa đơn được tạo tự động, người khám sẽ thấy kết quả sau khi thanh toán.");
       await Promise.all([refreshSelectedRecord(record.id), invalidateMedicalRecords()]);

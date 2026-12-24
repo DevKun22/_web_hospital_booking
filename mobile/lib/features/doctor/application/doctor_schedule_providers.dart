@@ -45,9 +45,31 @@ class DoctorScheduleActions {
   DoctorScheduleRepository get _repository =>
       _ref.read(doctorScheduleRepositoryProvider);
 
-  Future<void> lock(String date, String slotId, String reason) async {
-    await _repository.lockSlot(slotId, reason);
-    _ref.invalidate(doctorSlotsProvider(date));
+  /// Khóa một khung giờ hoặc cả buổi. Khung nào lỗi thì dừng ở đó, danh sách vẫn tải lại để thấy phần đã khóa.
+  Future<void> lock(String date, List<String> slotIds, String reason) async {
+    try {
+      for (final id in slotIds) {
+        await _repository.lockSlot(id, reason);
+      }
+    } finally {
+      _ref.invalidate(doctorSlotsProvider(date));
+    }
+  }
+
+  Future<DoctorTimeOffResult> closeRange(
+    String from,
+    String to,
+    String reason,
+  ) async {
+    final result = await _repository.closeRange(from, to, reason);
+    _ref.invalidate(doctorSlotsProvider);
+    return result;
+  }
+
+  Future<int> reopenRange(String from, String to) async {
+    final reopened = await _repository.reopenRange(from, to);
+    _ref.invalidate(doctorSlotsProvider);
+    return reopened;
   }
 
   Future<void> unlock(String date, String slotId) async {

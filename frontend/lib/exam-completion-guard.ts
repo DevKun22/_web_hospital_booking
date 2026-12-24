@@ -1,33 +1,34 @@
 import type { ConfirmFn } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
+import type { RecordGap } from "@/lib/types";
 
-type RecordLookup = {
-  items: Array<{ diagnosis: string | null; treatment: string | null }>;
+const gapLabel: Record<RecordGap, string> = {
+  CONCLUSION: "chẩn đoán hoặc hướng điều trị",
+  DRAFT_PRESCRIPTION: "phát hành đơn thuốc nháp",
 };
 
-/** Hộp hỏi lại khi hồ sơ chưa có chẩn đoán hoặc hướng điều trị. Trả về true khi bác sĩ vẫn muốn hoàn thành. */
-export const confirmCompleteWithoutConclusion = (bookingCode: string, confirm: ConfirmFn) =>
+/** Phần hồ sơ còn thiếu viết thành lời. Máy chủ xét thiếu gì, web chỉ diễn đạt (app cũng đọc cùng danh sách này). */
+export const recordGapsText = (gaps: RecordGap[]) => gaps.map((gap) => gapLabel[gap]).join(", ");
+
+/** Hỏi lại khi hồ sơ còn thiếu; đủ rồi thì cho qua. Trả về true khi nên tiếp tục hoàn thành. */
+export const confirmCompleteWithGaps = async (bookingCode: string, gaps: RecordGap[], confirm: ConfirmFn) =>
+  !gaps.length ||
   confirm({
-    title: "Hoàn thành khám khi chưa có kết luận?",
-    message: `Lịch ${bookingCode} chưa có chẩn đoán hoặc hướng điều trị trong hồ sơ khám.`,
+    title: "Hoàn thành khám khi hồ sơ còn thiếu?",
+    message: `Lịch ${bookingCode} còn thiếu: ${recordGapsText(gaps)}.`,
     confirmLabel: "Vẫn hoàn thành",
   });
 
-/**
- * Cảnh báo mềm trước khi hoàn thành lịch khám: nếu chưa có hồ sơ hoặc hồ sơ chưa có
- * chẩn đoán/hướng điều trị thì hỏi lại bác sĩ. Không chặn: bác sĩ vẫn hoàn thành được.
- * Trả về true khi nên tiếp tục hoàn thành. Lỗi tra cứu không được cản việc hoàn thành.
- */
+/** Tra hồ sơ của lịch rồi hỏi lại nếu còn thiếu. Không chặn: lỗi tra cứu không được cản việc hoàn thành. */
 export async function confirmCompleteWithRecordCheck(bookingCode: string, confirm: ConfirmFn): Promise<boolean> {
-  let missing = false;
+  let gaps: RecordGap[];
   try {
-    const result = await apiRequest<RecordLookup>("/dashboard/medical-records", {
+    const result = await apiRequest<{ items: Array<{ gaps: RecordGap[] }> }>("/dashboard/medical-records", {
       query: { q: bookingCode, limit: 1 },
     });
-    const record = result.items[0];
-    missing = !record || (!record.diagnosis?.trim() && !record.treatment?.trim());
+    gaps = result.items[0]?.gaps ?? ["CONCLUSION"];
   } catch {
     return true;
   }
-  return missing ? confirmCompleteWithoutConclusion(bookingCode, confirm) : true;
+  return confirmCompleteWithGaps(bookingCode, gaps, confirm);
 }

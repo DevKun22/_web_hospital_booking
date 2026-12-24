@@ -12,6 +12,7 @@ import {
 import type { Actor } from "../types/actor.js";
 import { logger } from "../observability/logger.js";
 import { MAX_AVAILABLE_DATE_RANGE_DAYS, summarizeAvailableDates } from "../utils/availableDates.js";
+import { loadViewerPermissions } from "./dataVisibility.js";
 import BookingWindowService from "./bookingWindow.service.js";
 import { isOpenForBooking } from "../utils/bookingWindow.js";
 
@@ -30,6 +31,7 @@ const doctorTimeSlotSelect = {
       id: true,
       bookingCode: true,
       status: true,
+      patientName: true,
     },
   },
   doctor: {
@@ -106,8 +108,14 @@ class DoctorTimeSlotService {
       prisma.doctorTimeSlot.count({ where }),
     ]);
 
+    // Tên người khám trong khung giờ chỉ dành cho người được xem lịch hẹn.
+    const seesPatient = (await loadViewerPermissions(actor.role)).has("appointment.view");
     return {
-      items,
+      items: items.map((slot) => ({
+        ...slot,
+        appointment: slot.appointment && { ...slot.appointment, patientName: seesPatient ? slot.appointment.patientName : null },
+        isPast: isSlotStartInPastVietnamTime(slot.date, slot.startTime),
+      })),
       pagination: {
         page,
         limit,
@@ -251,6 +259,9 @@ class DoctorTimeSlotService {
 
     if (slot.status === "BOOKED" || slot.appointment) {
       throw new AppError("Không thể khóa slot đã được đặt", 409);
+    }
+    if (isSlotStartInPastVietnamTime(slot.date, slot.startTime)) {
+      throw new AppError("Khung giờ này đã qua, không cần khóa", 409, "SLOT_IN_PAST");
     }
 
     const mutationStartedAt = performance.now();
