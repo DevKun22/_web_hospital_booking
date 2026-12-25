@@ -10,8 +10,11 @@ import { paymentState, pharmacyPrescriptionKey, usePharmacyPrescription, usePhar
 
 const dosageText = (item: QueueItem) => [item.dosage, item.frequency, item.duration].filter(Boolean).join(" · ") || "Chưa có liều dùng";
 
+/** Số lượng luôn đếm theo đơn vị của kho; thuốc ngoài danh mục thì theo chữ trong đơn. */
+const unitOf = (item: QueueItem) => item.medicine?.unit ?? item.unit ?? "";
+
 const issueText = (item: QueueItem) => {
-  const unit = item.medicine?.unit ?? item.unit ?? "";
+  const unit = unitOf(item);
   if (item.stock?.issue === "SHORT") return `Không đủ thuốc còn hạn, trong kho còn ${item.stock.available} ${unit}`;
   if (item.stock?.issue === "INACTIVE") return "Thuốc đã ngừng sử dụng, cần báo bác sĩ đổi thuốc";
   if (item.stock?.issue === "NO_QUANTITY") return "Đơn chưa ghi số lượng, cần báo bác sĩ bổ sung";
@@ -21,7 +24,7 @@ const issueText = (item: QueueItem) => {
 /** Dòng dưới tên thuốc: đã cấp, người khám tự mua, hay sẽ lấy từ lô nào. */
 function SourceLine({ item }: { item: QueueItem }) {
   const note = item.fulfillmentNote ? ` · ${item.fulfillmentNote}` : "";
-  if (item.fulfillmentStatus === "DISPENSED") return <small>Đã cấp {item.dispensedQuantity} {item.medicine?.unit ?? item.unit}</small>;
+  if (item.fulfillmentStatus === "DISPENSED") return <small>Đã cấp {item.dispensedQuantity} {unitOf(item)}</small>;
   if (item.fulfillmentStatus === "OUT_OF_STOCK") return <small>Kho hết thuốc, người khám mua ngoài{note}</small>;
   if (!item.stock) return <small>Người khám tự mua, không lấy từ kho{note}</small>;
   const issue = issueText(item);
@@ -30,7 +33,7 @@ function SourceLine({ item }: { item: QueueItem }) {
   if (item.stock.unbatched > 0) lots.push(`${item.stock.unbatched} chưa gắn lô`);
   return (
     <small>
-      Lấy {lots.join("; ")} · kho còn {item.stock.available} {item.medicine?.unit ?? item.unit}
+      Lấy {lots.join("; ")} · kho còn {item.stock.available} {unitOf(item)}
     </small>
   );
 }
@@ -122,7 +125,7 @@ function OrderPane({ order, canDispense, onClose, onOpen }: { order: QueuePrescr
                   <SourceLine item={item} />
                 </div>
                 <strong style={{ whiteSpace: "nowrap" }}>
-                  {item.quantity ?? "—"} {item.unit || ""}
+                  {item.quantity ?? "—"} {unitOf(item)}
                 </strong>
               </div>
             ))}

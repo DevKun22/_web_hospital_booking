@@ -37,6 +37,7 @@ class _World {
   int collected = 0;
   String? resultFile;
   DoctorPrescriptionItemInput? lastItem;
+  List<DoctorMedicineOption> medicines = const [];
 
   String status = 'DRAFT';
   String appointmentStatus = 'IN_PROGRESS';
@@ -264,7 +265,7 @@ class _Prescriptions extends DoctorPrescriptionsRepository {
   Future<List<DoctorMedicineOption>> medicineOptions(
     String query, {
     CancelToken? cancelToken,
-  }) async => const [];
+  }) async => world.medicines;
 
   @override
   Future<String> create(
@@ -470,6 +471,8 @@ Future<void> _fillDosing(
   required String days,
 }) async {
   await tester.enterText(find.byKey(const Key('rx-dose')), dose);
+  await tester.ensureVisible(find.byKey(const Key('rx-frequency')));
+  await tester.pumpAndSettle();
   await tester.tap(find.byKey(const Key('rx-frequency')));
   await tester.pumpAndSettle();
   await tester.tap(find.text(frequency).last);
@@ -730,6 +733,48 @@ void main() {
     await tester.tap(find.byKey(const Key('rx-quantity-auto')));
     await tester.pumpAndSettle();
     expect(_quantityOf(tester), '11');
+  });
+
+  testWidgets('đổi sang thuốc khác thì đơn vị đổi theo thuốc mới', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    DoctorMedicineOption option(String id, String unit) => DoctorMedicineOption(
+      id: id,
+      name: 'Thuốc $id',
+      unit: unit,
+      availability: 'IN_STOCK',
+    );
+    final world = _World()
+      ..prescriptions.add(_rx('DRAFT'))
+      ..medicines = [option('a', 'viên'), option('b', 'gói')];
+    await tester.pumpWidget(
+      _app(world, initial: '/doctor/records/r1/prescriptions/p1'),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm thuốc'));
+    await tester.pumpAndSettle();
+    for (final id in ['a', 'b']) {
+      await tester.tap(find.byKey(const Key('rx-pick-medicine')));
+      await tester.pumpAndSettle();
+      await tester.tap(find.byKey(Key('medicine-$id')));
+      await tester.pumpAndSettle();
+    }
+    await _fillDosing(tester, dose: '1', frequency: '2 lần/ngày', days: '2');
+    expect(_quantityOf(tester), '4');
+    expect(find.text('Số lượng cấp (gói)'), findsOneWidget);
+
+    // Gõ đơn vị liều khác đơn vị kho: báo rõ và vẫn gửi đơn vị của kho.
+    await tester.enterText(find.byKey(const Key('rx-unit')), 'viên');
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Kho cấp theo gói'), findsOneWidget);
+    await tester.drag(find.byType(ListView).last, const Offset(0, -600));
+    await tester.pumpAndSettle();
+    await tester.ensureVisible(find.byKey(const Key('rx-item-save')));
+    await tester.tap(find.byKey(const Key('rx-item-save')));
+    await tester.pumpAndSettle();
+    expect(world.lastItem?.medicineId, 'b');
+    expect(world.lastItem?.unit, 'gói');
   });
 
   testWidgets('kho thiếu thuốc: hỏi lại, đồng ý thì phát hành kèm xác nhận', (

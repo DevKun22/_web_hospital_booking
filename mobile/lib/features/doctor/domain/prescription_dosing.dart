@@ -33,6 +33,7 @@ class PrescriptionDosing {
   const PrescriptionDosing({
     this.dose = '',
     this.unit = '',
+    this.stockUnit = '',
     this.frequencyId = '',
     this.customText = '',
     this.customPerDay = '',
@@ -47,6 +48,7 @@ class PrescriptionDosing {
     String? frequency,
     String? duration,
     String? unit,
+    bool fromStock = false,
   }) {
     final savedUnit = unit ?? '';
     final savedDose = (dosage ?? '').trim();
@@ -54,9 +56,13 @@ class PrescriptionDosing {
       r'^(\d+(?:[.,]\d+)?)\s*(.*)$',
     ).firstMatch(savedDose);
     final rest = doseMatch?.group(2) ?? '';
+    final otherUnit =
+        fromStock &&
+        !_sameUnit(rest, savedUnit) &&
+        RegExp(r'^\D{1,20}$').hasMatch(rest);
     final readable =
         doseMatch != null &&
-        (rest.isEmpty || rest.toLowerCase() == savedUnit.toLowerCase());
+        (rest.isEmpty || _sameUnit(rest, savedUnit) || otherUnit);
     final savedFrequency = (frequency ?? '').trim();
     final preset = dosingPresets
         .where(
@@ -69,7 +75,8 @@ class PrescriptionDosing {
       caseSensitive: false,
     ).firstMatch(savedDays);
     return PrescriptionDosing(
-      unit: savedUnit,
+      unit: otherUnit ? rest : savedUnit,
+      stockUnit: fromStock ? savedUnit : '',
       dose: readable ? doseMatch.group(1)!.replaceAll('.', ',') : '',
       doseRaw: readable ? '' : savedDose,
       frequencyId:
@@ -81,7 +88,12 @@ class PrescriptionDosing {
   }
 
   final String dose;
+
+  /// Đơn vị của liều mỗi lần.
   final String unit;
+
+  /// Đơn vị kho cấp (gói, chai...); rỗng với thuốc ngoài danh mục.
+  final String stockUnit;
 
   /// Mã gợi ý trong [dosingPresets], [customFrequency] hoặc rỗng khi chưa chọn.
   final String frequencyId;
@@ -108,8 +120,16 @@ class PrescriptionDosing {
     return value != null && value >= 1 ? value : null;
   }
 
-  /// Số lượng cần cấp = liều mỗi lần x số lần mỗi ngày x số ngày, làm tròn lên; null khi chưa đủ dữ kiện hoặc "Khi cần".
+  /// Liều ghi theo đơn vị khác với đơn vị kho cấp, ví dụ liều 10 ml của thuốc cấp theo chai.
+  bool get unitsDiffer =>
+      stockUnit.isNotEmpty &&
+      unit.trim().isNotEmpty &&
+      !_sameUnit(unit, stockUnit);
+
+  /// Số lượng cần cấp = liều mỗi lần x số lần mỗi ngày x số ngày, làm tròn lên; null khi chưa đủ dữ kiện, "Khi cần"
+  /// hoặc hai đơn vị khác nhau.
   int? get autoQuantity {
+    if (unitsDiffer) return null;
     final perDay = isCustom ? parseDoseNumber(customPerDay) : _preset?.perDay;
     final dayCount = _days;
     if (perDay == null || perDay <= 0 || dayCount == null) return null;
@@ -172,5 +192,8 @@ class PrescriptionDosing {
       ? 'Nhập tổng mỗi ngày.'
       : null;
 }
+
+bool _sameUnit(String a, String b) =>
+    a.trim().toLowerCase() == b.trim().toLowerCase();
 
 String? _orNull(String value) => value.trim().isEmpty ? null : value.trim();

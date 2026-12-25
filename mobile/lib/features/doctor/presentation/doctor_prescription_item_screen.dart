@@ -44,6 +44,7 @@ class _DoctorPrescriptionItemScreenState
     frequency: widget.item?.frequency,
     duration: widget.item?.duration,
     unit: widget.item?.unit,
+    fromStock: widget.item?.medicineId != null,
   );
   late final _dose = TextEditingController(text: _saved.dose);
   late final _days = TextEditingController(text: _saved.days);
@@ -53,7 +54,8 @@ class _DoctorPrescriptionItemScreenState
   late final _quantity = TextEditingController(
     text: widget.item?.quantity?.toString(),
   );
-  late final _unit = TextEditingController(text: widget.item?.unit);
+  late final _unit = TextEditingController(text: _saved.unit);
+  late String _stockUnit = _saved.stockUnit;
   late final _instruction = TextEditingController(
     text: widget.item?.instruction,
   );
@@ -75,6 +77,7 @@ class _DoctorPrescriptionItemScreenState
   PrescriptionDosing get _dosing => PrescriptionDosing(
     dose: _dose.text,
     unit: _unit.text,
+    stockUnit: _stockUnit,
     frequencyId: _frequencyId,
     customText: _customText.text,
     customPerDay: _customPerDay.text,
@@ -113,15 +116,19 @@ class _DoctorPrescriptionItemScreenState
       _picked = option;
       _medicineId = option.id;
       _name.text = option.name;
-      if (_unit.text.trim().isEmpty) _unit.text = option.unit;
+      // Mỗi thuốc một đơn vị: đổi thuốc thì đổi theo, không giữ đơn vị của thuốc trước.
+      _unit.text = option.unit;
+      _stockUnit = option.unit;
       // Thuốc hết hàng: gợi ý mua ngoài ngay để đơn không kẹt ở khâu cấp thuốc.
       _buyOutside = option.isOut;
     });
+    _recalculate();
   }
 
   void _clearMedicine() => setState(() {
     _medicineId = null;
     _picked = null;
+    _stockUnit = '';
     _buyOutside = false;
   });
 
@@ -140,7 +147,7 @@ class _DoctorPrescriptionItemScreenState
       frequency: dosing.frequencyText,
       duration: dosing.durationText,
       quantity: int.tryParse(_quantity.text.trim()),
-      unit: _unit.text,
+      unit: _stockUnit.isEmpty ? _unit.text : _stockUnit,
       instruction: _instruction.text,
     );
     final actions = ref.read(doctorRecordActionsProvider);
@@ -291,7 +298,7 @@ class _DoctorPrescriptionItemScreenState
                       controller: _unit,
                       onChanged: (_) => _recalculate(),
                       decoration: const InputDecoration(
-                        labelText: 'Đơn vị',
+                        labelText: 'Đơn vị liều',
                         hintText: 'viên',
                       ),
                     ),
@@ -379,9 +386,13 @@ class _DoctorPrescriptionItemScreenState
                     inputFormatters: [FilteringTextInputFormatter.digitsOnly],
                     onChanged: (_) => setState(() => _quantityManual = true),
                     decoration: InputDecoration(
-                      labelText: 'Số lượng cấp',
+                      labelText: _stockUnit.isEmpty
+                          ? 'Số lượng cấp'
+                          : 'Số lượng cấp ($_stockUnit)',
                       helperMaxLines: 3,
-                      helperText: auto == null
+                      helperText: dosing.unitsDiffer
+                          ? 'Kho cấp theo $_stockUnit, liều đang ghi theo ${_unit.text.trim()}. Kiểm tra đơn vị liều và tự nhập số $_stockUnit cần cấp.'
+                          : auto == null
                           ? 'Nhập đủ liều, số lần và số ngày để tự tính.'
                           : quantity != null && quantity < auto
                           ? 'Ít hơn lượng cần dùng ($auto). Kiểm tra lại nếu chưa cố ý.'

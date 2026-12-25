@@ -28,6 +28,23 @@ void main() {
     );
   });
 
+  test('liều khác đơn vị kho: giữ nguyên liều, không tự nhân ra số lượng', () {
+    PrescriptionDosing read(String dosage, String unit) =>
+        PrescriptionDosing.parse(
+          dosage: dosage,
+          frequency: '2 lần/ngày',
+          duration: '2 ngày',
+          unit: unit,
+          fromStock: true,
+        );
+    final syrup = read('10 ml', 'chai');
+    expect([syrup.dose, syrup.unit, syrup.stockUnit], ['10', 'ml', 'chai']);
+    expect(syrup.dosageText, '10 ml');
+    expect(syrup.unitsDiffer, isTrue);
+    expect(syrup.autoQuantity, isNull);
+    expect(read('1 gói', 'gói').autoQuantity, 4);
+  });
+
   test('đọc lại chuỗi đã lưu, giữ nguyên giá trị cũ không đọc được', () {
     final saved = PrescriptionDosing.parse(
       dosage: '2 viên',

@@ -237,3 +237,28 @@ test("the patient sees the record's prescriptions with what is owed and what wil
   assert.equal(byId.get(first.id)?.billing.refundPending, 2000);
   assert.equal(byId.get(second.id)?.billing.unpaidAtCounter, 3000);
 });
+
+test("a stock medicine always keeps the unit of the catalogue, whatever the client sends", async () => {
+  const pharmacist = await createDashboardUser("PHARMACIST", "0900000509");
+  const cookie = await authCookie(pharmacist.id, "PHARMACIST");
+  const sachet = await createMedicineViaApi(cookie, { code: "UNIT-A", name: "Thuốc gói", unit: "gói", unitPrice: 1000 });
+  const bottle = await createMedicineViaApi(cookie, { code: "UNIT-B", name: "Thuốc chai", unit: "chai", unitPrice: 1000 });
+  const { record } = await createRecord("UNIT-RECORD", "0955700009", fixture.slotTwo.id);
+  const created = await PrescriptionService.createForMedicalRecord(
+    record.id,
+    { items: [{ medicineName: "Thuốc gói", medicineId: sachet.id, quantity: 4, unit: "viên" }] },
+    doctorActor(),
+  );
+  assert.equal(created.items[0].unit, "gói");
+
+  // Đổi sang thuốc khác: đơn vị đổi theo, liều dùng giữ nguyên chữ bác sĩ ghi.
+  const swapped = await PrescriptionService.updateItem(created.id, created.items[0].id, { medicineName: "Thuốc chai", medicineId: bottle.id, dosage: "10 ml", quantity: 1, unit: "gói" }, doctorActor());
+  assert.deepEqual([swapped.items[0].medicineId, swapped.items[0].unit, swapped.items[0].dosage], [bottle.id, "chai", "10 ml"]);
+  const renamed = await PrescriptionService.updateItem(created.id, created.items[0].id, { unit: "viên" }, doctorActor());
+  assert.equal(renamed.items[0].unit, "chai");
+
+  const outside = await PrescriptionService.createItem(created.id, { medicineName: "Thuốc ngoài", quantity: 2, unit: "ống" }, doctorActor());
+  assert.equal(outside.items.find((item) => item.medicineName === "Thuốc ngoài")?.unit, "ống");
+  const added = await PrescriptionService.createItem(created.id, { medicineName: "Thuốc gói", medicineId: sachet.id, quantity: 2, unit: "viên" }, doctorActor());
+  assert.equal(added.items.find((item) => item.medicineId === sachet.id)?.unit, "gói");
+});

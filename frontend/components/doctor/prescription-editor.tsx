@@ -240,7 +240,7 @@ export function PrescriptionEditor({
           <>
             <MedicinePicker
               onPick={(option) =>
-                addRow({ ...emptyItemForm, medicineId: option.id, medicineName: medicineDisplayName(option), dosing: { ...emptyItemForm.dosing, unit: option.unit || "" } }, option.availability)
+                addRow({ ...emptyItemForm, medicineId: option.id, medicineName: medicineDisplayName(option), dosing: { ...emptyItemForm.dosing, unit: option.unit || "", stockUnit: option.unit || "" } }, option.availability)
               }
               onCustom={(name) => addRow({ ...emptyItemForm, medicineName: name })}
             />

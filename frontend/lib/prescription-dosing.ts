@@ -18,7 +18,10 @@ export const DAY_SUGGESTIONS = ["3", "5", "7", "10", "14"];
 
 export type DosingForm = {
   dose: string;
+  // Đơn vị của liều mỗi lần.
   unit: string;
+  // Đơn vị kho cấp (gói, chai...); rỗng với thuốc ngoài danh mục. Khác đơn vị liều thì không tự nhân ra số lượng được.
+  stockUnit: string;
   freqId: string; // id gợi ý, "custom" hoặc "" (chưa chọn)
   customFreq: string;
   customPerDay: string;
@@ -28,7 +31,7 @@ export type DosingForm = {
   daysRaw: string;
 };
 
-export const emptyDosing: DosingForm = { dose: "", unit: "", freqId: "", customFreq: "", customPerDay: "", days: "", doseRaw: "", daysRaw: "" };
+export const emptyDosing: DosingForm = { dose: "", unit: "", stockUnit: "", freqId: "", customFreq: "", customPerDay: "", days: "", doseRaw: "", daysRaw: "" };
 
 export const parseNumber = (text: string) => {
   const value = Number(text.trim().replace(",", "."));
@@ -39,13 +42,23 @@ export const formatNumber = (value: number) => String(Math.round(value * 100) / 
 const presetByLabel = (text: string) => FREQUENCY_PRESETS.find((item) => item.label.toLowerCase() === text.trim().toLowerCase());
 const presetById = (id: string) => FREQUENCY_PRESETS.find((item) => item.id === id);
 
+const sameUnit = (a: string, b: string) => a.trim().toLowerCase() === b.trim().toLowerCase();
+
+/** Liều ghi theo đơn vị khác với đơn vị kho cấp, ví dụ liều 10 ml của thuốc cấp theo chai. */
+export const unitsDiffer = (form: DosingForm) => Boolean(form.stockUnit && form.unit.trim()) && !sameUnit(form.unit, form.stockUnit);
+
 /** Đọc lại các chuỗi đã lưu của một dòng thuốc thành biểu mẫu. */
-export function parseDosing(saved: { dosage: string | null; frequency: string | null; duration: string | null; unit: string | null }): DosingForm {
-  const form: DosingForm = { ...emptyDosing, unit: saved.unit || "" };
+export function parseDosing(saved: { dosage: string | null; frequency: string | null; duration: string | null; unit: string | null; medicineId?: string | null }): DosingForm {
+  const stockUnit = saved.medicineId ? saved.unit || "" : "";
+  const form: DosingForm = { ...emptyDosing, unit: saved.unit || "", stockUnit };
   const dosage = (saved.dosage || "").trim();
   const doseMatch = dosage.match(/^(\d+(?:[.,]\d+)?)\s*(.*)$/);
-  if (doseMatch && (!doseMatch[2] || doseMatch[2].toLowerCase() === (saved.unit || "").toLowerCase())) form.dose = doseMatch[1].replace(".", ",");
-  else form.doseRaw = dosage;
+  const doseUnit = doseMatch?.[2] ?? "";
+  if (doseMatch && (!doseUnit || sameUnit(doseUnit, saved.unit || ""))) form.dose = doseMatch[1].replace(".", ",");
+  else if (doseMatch && stockUnit && /^\D{1,20}$/.test(doseUnit)) {
+    form.dose = doseMatch[1].replace(".", ",");
+    form.unit = doseUnit;
+  } else form.doseRaw = dosage;
   const frequency = (saved.frequency || "").trim();
   const preset = presetByLabel(frequency);
   if (preset) form.freqId = preset.id;
@@ -65,8 +78,9 @@ export const perDayOf = (form: DosingForm) => {
   return presetById(form.freqId)?.perDay ?? NaN;
 };
 
-/** Số lượng cần cấp = liều mỗi lần × số lần mỗi ngày × số ngày, làm tròn lên. null khi chưa đủ dữ kiện (hoặc "khi cần"). */
+/** Số lượng cần cấp = liều mỗi lần × số lần mỗi ngày × số ngày, làm tròn lên. null khi chưa đủ dữ kiện, "khi cần" hoặc hai đơn vị khác nhau. */
 export function autoQuantity(form: DosingForm): number | null {
+  if (unitsDiffer(form)) return null;
   const dose = parseNumber(form.dose);
   const days = parseNumber(form.days);
   const perDay = perDayOf(form);
@@ -124,5 +138,6 @@ export function validateDosing(form: DosingForm, options: { quantity: string; bu
   if (!options.buyOutside && !(quantity >= 1)) errors.quantity = "Thuốc lấy từ kho cần có số lượng để phát hành đơn.";
   const auto = autoQuantity(form);
   if (quantity >= 1 && auto !== null && quantity < auto) errors.quantityWarning = `Số lượng ít hơn lượng cần dùng (${auto}). Kiểm tra lại nếu chưa cố ý.`;
+  if (unitsDiffer(form)) errors.quantityWarning = `Kho cấp thuốc này theo ${form.stockUnit}, liều đang ghi theo ${form.unit.trim()}. Kiểm tra đơn vị liều và tự nhập số ${form.stockUnit} cần cấp.`;
   return errors;
 }
