@@ -1,9 +1,10 @@
 /* eslint-disable @next/next/no-img-element */
-import type { ImgHTMLAttributes } from "react";
+import type { ComponentProps } from "react";
 import { imageSrcSet, resizedImageUrl } from "@/lib/image-sizes";
 
-type SmartImageProps = Omit<ImgHTMLAttributes<HTMLImageElement>, "src" | "srcSet"> & {
-  src: string;
+type SmartImageProps = Omit<ComponentProps<"img">, "src" | "srcSet"> & {
+  /** `undefined` khi ảnh nằm trong bộ nhớ trình duyệt và nơi gọi tự gắn địa chỉ qua `ref`. */
+  src: string | undefined;
   /** Các bề rộng cần có (px). Có thì tự dựng `srcset` và dùng bề rộng giữa làm `src`; `sizes` mô tả bề rộng hiển thị. */
   widths?: readonly number[];
 };
@@ -14,8 +15,8 @@ export function SmartImage({ src, widths, loading, decoding, alt = "", ...rest }
   const middle = widths ? widths[Math.floor((widths.length - 1) / 2)] : undefined;
   return (
     <img
-      src={widths && middle ? resizedImageUrl(src, middle) : src}
-      srcSet={widths ? imageSrcSet(src, widths) : undefined}
+      src={src && middle ? resizedImageUrl(src, middle) : src}
+      srcSet={src && widths ? imageSrcSet(src, widths) : undefined}
       alt={alt}
       loading={loading ?? (rest.fetchPriority === "high" ? undefined : "lazy")}
       decoding={decoding ?? "async"}

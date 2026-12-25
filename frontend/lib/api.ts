@@ -244,6 +244,20 @@ export async function uploadMedicalFile(file: File) {
   return payload.data.item;
 }
 
+/** Tải nội dung tệp kết quả khám để xem ngay trong trang (cookie dashboard đi kèm). */
+export async function fetchMedicalFile(path: string) {
+  const sessionSignal = dashboardRequests.signal;
+  const response = await dashboardFetch(buildUrl(path), { credentials: "include", headers: { [DASHBOARD_REQUEST_HEADER]: "1" } });
+  if (!response.ok) {
+    const payload = await readApiJson(response);
+    if (response.status !== 401) sessionSignal.throwIfAborted();
+    throw new ApiError(payload?.message || "Không tải được tệp", response.status);
+  }
+  const blob = await response.blob();
+  sessionSignal.throwIfAborted();
+  return blob;
+}
+
 // Tải một báo cáo CSV từ backend (cookie dashboard đi kèm) rồi lưu thành tệp trên máy.
 export async function downloadCsv(
   path: string,

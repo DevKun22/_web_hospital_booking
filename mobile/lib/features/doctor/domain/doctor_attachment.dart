@@ -12,6 +12,8 @@ class DoctorAttachment {
 
   int get size => bytes.length;
 
+  bool get isImage => mimeType?.startsWith('image/') ?? false;
+
   /// Lỗi bằng tiếng Việt khi tệp không đính kèm được (sai loại, rỗng, quá dung lượng); null khi hợp lệ.
   String? get problem {
     if (mimeType == null) {

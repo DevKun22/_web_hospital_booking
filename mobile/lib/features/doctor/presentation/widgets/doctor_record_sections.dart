@@ -69,7 +69,7 @@ class DoctorResultFileSection extends StatelessWidget {
   );
 }
 
-/// Khối "Xét nghiệm": các kết quả đã nhập; chạm một dòng để sửa (khi được phép).
+/// Khối "Xét nghiệm": các kết quả đã nhập; chạm một dòng để sửa (khi được phép), chạm biểu tượng tệp để xem tệp.
 class DoctorLabSection extends StatelessWidget {
   const DoctorLabSection({
     required this.record,
@@ -136,10 +136,17 @@ class DoctorLabSection extends StatelessWidget {
                             ),
                           ),
                           if (lab.hasFile)
-                            Icon(
-                              Icons.attach_file_outlined,
-                              size: AppIconSize.sm,
-                              color: colors.muted,
+                            IconButton(
+                              key: Key('doctor-lab-file-${lab.id}'),
+                              tooltip: 'Xem tệp',
+                              onPressed: () => context.push(
+                                '/doctor/records/${record.id}/lab/${lab.id}/file',
+                                extra: lab.fileUrl,
+                              ),
+                              icon: Icon(
+                                Icons.attach_file_outlined,
+                                color: colors.primary,
+                              ),
                             ),
                         ],
                       ),

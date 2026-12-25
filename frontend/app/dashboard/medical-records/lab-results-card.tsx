@@ -2,9 +2,9 @@
 
 import { FormEvent, useState } from "react";
 import { DsButton, DsField, DsInput, DsTextarea } from "@/components/ds";
-import { apiRequest, apiUrl, uploadMedicalFile } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
 import type { LabResult } from "@/lib/types";
-import { FileDrop } from "./file-drop";
+import { MedicalFileField, MedicalFileViewer, type MedicalFileRef } from "./medical-file";
 import { buildLabPayload, emptyLabForm, toLabForm, type LabForm } from "./record-model";
 
 // Thẻ kết quả cận lâm sàng của một hồ sơ: danh sách, thêm, sửa, xoá (có xác nhận ngay tại dòng) và tải tệp đính kèm.
@@ -30,7 +30,10 @@ export function LabResultsCard({
   const [deleteTarget, setDeleteTarget] = useState<LabResult | null>(null);
   const [form, setForm] = useState<LabForm>(emptyLabForm);
   const [uploading, setUploading] = useState(false);
+  const [viewing, setViewing] = useState<MedicalFileRef | null>(null);
   const [busy, setBusy] = useState(false);
+
+  const filePath = (lab: LabResult) => `/dashboard/medical-records/${recordId}/lab-results/${lab.id}/file`;
 
   const patch = (changes: Partial<LabForm>) => setForm((current) => ({ ...current, ...changes }));
 
@@ -58,22 +61,7 @@ export function LabResultsCard({
     setOpen(false);
     setEditing(null);
     setForm(emptyLabForm);
-  };
-
-  const uploadFile = async (file: File | undefined) => {
-    if (!file) return;
-    setUploading(true);
-    onError("");
-    onNotice("");
-    try {
-      const asset = await uploadMedicalFile(file);
-      patch({ fileUrl: asset.url });
-      onNotice("Đã tải tệp cận lâm sàng lên");
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "Không tải được tệp cận lâm sàng lên");
-    } finally {
-      setUploading(false);
-    }
+    setUploading(false);
   };
 
   const save = async (event: FormEvent) => {
@@ -133,9 +121,9 @@ export function LabResultsCard({
             </small>
             {lab.conclusion ? <small>{lab.conclusion}</small> : null}
             {lab.fileUrl ? (
-              <a href={apiUrl(`/dashboard/medical-records/${recordId}/lab-results/${lab.id}/file`)} target="_blank" rel="noopener" className="ds-link">
-                Mở tệp
-              </a>
+              <button type="button" className="ds-link" style={{ minHeight: 32, padding: 0, border: 0, background: "none", cursor: "pointer" }} onClick={() => setViewing({ url: lab.fileUrl!, path: filePath(lab), title: lab.testName })}>
+                Xem tệp
+              </button>
             ) : null}
             {deleteTarget?.id === lab.id ? (
               <div style={{ display: "flex", gap: 8, marginTop: 8, alignItems: "center", flexWrap: "wrap" }}>
@@ -178,25 +166,26 @@ export function LabResultsCard({
           <DsField label="Kết luận" htmlFor="lab-conclusion">
             <DsTextarea id="lab-conclusion" rows={2} value={form.conclusion} onChange={(event) => patch({ conclusion: event.target.value })} />
           </DsField>
-          {form.fileUrl ? (
-            <div className="ds-file">
-              <div className="ds-file__text">
-                <strong>Đã có tệp đính kèm</strong>
-              </div>
-              <DsButton variant="ghost" onClick={() => patch({ fileUrl: "" })}>
-                Gỡ
-              </DsButton>
-            </div>
-          ) : null}
-          <FileDrop inputId="lab-file" busy={uploading} onFile={(file) => void uploadFile(file)} />
+          <MedicalFileField
+            inputId="lab-file"
+            url={form.fileUrl}
+            savedUrl={editing?.fileUrl ?? null}
+            path={editing ? filePath(editing) : ""}
+            title={form.testName || "Tệp xét nghiệm"}
+            canEdit
+            pendingHint={editing ? "bấm Lưu kết quả để đính kèm" : "bấm Thêm kết quả để đính kèm"}
+            onChange={(url) => patch({ fileUrl: url })}
+            onBusyChange={setUploading}
+          />
           <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
             <DsButton onClick={cancelForm}>Hủy</DsButton>
             <DsButton type="submit" variant="primary" disabled={busy || uploading}>
-              {editing ? "Lưu kết quả" : "Thêm kết quả"}
+              {uploading ? "Đang tải tệp..." : editing ? "Lưu kết quả" : "Thêm kết quả"}
             </DsButton>
           </div>
         </form>
       ) : null}
+      {viewing ? <MedicalFileViewer file={viewing} onClose={() => setViewing(null)} /> : null}
     </div>
   );
 }

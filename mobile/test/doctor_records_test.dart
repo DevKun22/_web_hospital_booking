@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:typed_data';
 
 import 'package:dio/dio.dart';
@@ -176,22 +177,34 @@ class _Records extends DoctorRecordsRepository {
 
   final uploads = <String>[];
 
+  /// Lần tải lên đầu báo lỗi, để thử nút Thử lại.
+  bool failFirstUpload = false;
+  int fetches = 0;
+
   @override
   Future<String> uploadMedicalFile(
     DoctorAttachment file, {
     CancelToken? cancelToken,
   }) async {
     uploads.add(file.name);
+    if (failFirstUpload && uploads.length == 1) {
+      throw const ApiException(
+        kind: ApiErrorKind.network,
+        message: 'Mất kết nối khi tải tệp.',
+      );
+    }
     return 'https://files.example/${file.name}';
   }
 
   @override
-  Future<MedicalDocument> fetchFile(String id, {String? labId}) async =>
-      MedicalDocument(
-        bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
-        contentType: 'text/plain',
-        fileName: 'x.txt',
-      );
+  Future<MedicalDocument> fetchFile(String id, {String? labId}) async {
+    fetches += 1;
+    return MedicalDocument(
+      bytes: Uint8List.fromList([0xFF, 0xD8, 0xFF]),
+      contentType: 'text/plain',
+      fileName: 'x.txt',
+    );
+  }
 
   @override
   Future<DoctorRecord> addLab(String id, DoctorLabInput input) async {
@@ -237,6 +250,11 @@ class _Appointments extends DoctorAppointmentsRepository {
     patientName: 'Nguyễn Văn An',
   );
 }
+
+/// Ảnh thật nhỏ nhất, để ảnh thu nhỏ và màn xem giải mã được.
+final _onePixelPng = base64Decode(
+  'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==',
+);
 
 class _Picker implements DoctorFilePicker {
   DoctorAttachment? next;
@@ -355,11 +373,13 @@ Widget _app(
   String initial = '/doctor/appointments/a1',
   double textScale = 1,
   _Picker? picker,
+  _Records? records,
 }) {
-  final records = _Records(world);
   return ProviderScope(
     overrides: [
-      doctorRecordsRepositoryProvider.overrideWithValue(records),
+      doctorRecordsRepositoryProvider.overrideWithValue(
+        records ?? _Records(world),
+      ),
       doctorPrescriptionsRepositoryProvider.overrideWithValue(
         _Prescriptions(world),
       ),
@@ -415,6 +435,7 @@ Widget _app(
             builder: (_, state) => DoctorLabFileScreen(
               recordId: state.pathParameters['id']!,
               labId: state.pathParameters['labId']!,
+              version: state.extra as String?,
             ),
           ),
           GoRoute(
@@ -1013,7 +1034,7 @@ void main() {
     _bigScreen(tester);
     final world = _World();
     final picker = _Picker()
-      ..next = DoctorAttachment(name: 'phieu.jpg', bytes: Uint8List(2048));
+      ..next = DoctorAttachment(name: 'phieu.jpg', bytes: _onePixelPng);
     await tester.pumpWidget(_app(world, picker: picker));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Thêm'));
@@ -1023,7 +1044,14 @@ void main() {
     await tester.pumpAndSettle();
     expect(picker.photos, 1);
     expect(find.text('phieu.jpg'), findsOneWidget);
-    expect(find.textContaining('sẽ tải lên khi bạn bấm Lưu'), findsOneWidget);
+    // Tải lên ngay khi chọn, xem lại được mà chưa cần lưu.
+    expect(find.textContaining('đã tải lên, bấm Lưu'), findsOneWidget);
+    expect(find.byKey(const Key('lab-attachment-thumb')), findsOneWidget);
+    await tester.tap(find.byKey(const Key('lab-attachment-view')));
+    await tester.pumpAndSettle();
+    expect(find.byType(InteractiveViewer), findsOneWidget);
+    await tester.pageBack();
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('lab-save')));
     await tester.pumpAndSettle();
@@ -1032,6 +1060,59 @@ void main() {
       'lab:Công thức máu:file=https://files.example/phieu.jpg',
     );
   });
+
+  testWidgets('tải tệp lỗi: tệp vẫn còn, bấm Lưu thì tự tải lại rồi mới lưu', (
+    tester,
+  ) async {
+    _bigScreen(tester);
+    final world = _World();
+    final records = _Records(world)..failFirstUpload = true;
+    final picker = _Picker()
+      ..next = DoctorAttachment(name: 'phieu.pdf', bytes: Uint8List(2048));
+    await tester.pumpWidget(_app(world, picker: picker, records: records));
+    await tester.pumpAndSettle();
+    await tester.tap(find.text('Thêm'));
+    await tester.pumpAndSettle();
+    await tester.enterText(find.byKey(const Key('lab-name')), 'Công thức máu');
+    await tester.tap(find.byKey(const Key('lab-attach-document')));
+    await tester.pumpAndSettle();
+    expect(find.text('Mất kết nối khi tải tệp.'), findsOneWidget);
+    expect(find.byKey(const Key('lab-attachment-retry')), findsOneWidget);
+    expect(find.text('phieu.pdf'), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('lab-save')));
+    await tester.pumpAndSettle();
+    expect(records.uploads, ['phieu.pdf', 'phieu.pdf']);
+    expect(
+      world.log.last,
+      'lab:Công thức máu:file=https://files.example/phieu.pdf',
+    );
+  });
+
+  testWidgets(
+    'hồ sơ đã khóa vẫn mở được tệp xét nghiệm, mở lại không tải lại',
+    (tester) async {
+      _bigScreen(tester);
+      final world = _World()
+        ..status = 'ARCHIVED'
+        ..labs.add({
+          'id': 'l1',
+          'testName': 'Đường huyết',
+          'fileUrl': 'https://files.example/old.pdf',
+        });
+      final records = _Records(world);
+      await tester.pumpWidget(_app(world, records: records));
+      await tester.pumpAndSettle();
+      for (var turn = 0; turn < 2; turn += 1) {
+        await tester.tap(find.byKey(const Key('doctor-lab-file-l1')));
+        await tester.pumpAndSettle();
+        expect(find.text('Tệp xét nghiệm'), findsOneWidget);
+        await tester.pageBack();
+        await tester.pumpAndSettle();
+      }
+      expect(records.fetches, 1);
+    },
+  );
 
   testWidgets('tệp sai loại bị từ chối ngay, không đính kèm', (tester) async {
     _bigScreen(tester);
