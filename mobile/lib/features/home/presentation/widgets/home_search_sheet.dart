@@ -1,12 +1,15 @@
 import 'dart:async';
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/features/home/application/home_search_provider.dart';
 import 'package:hospital_booking_mobile/features/home/data/home_search_history_store.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_content.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_search_history_entry.dart';
+import 'package:hospital_booking_mobile/features/home/domain/home_search_result.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 
 void showHomeSearch(
@@ -36,7 +39,7 @@ void showHomeSearch(
   );
 }
 
-class _HomeSearchSheet extends StatefulWidget {
+class _HomeSearchSheet extends ConsumerStatefulWidget {
   const _HomeSearchSheet({
     required this.content,
     required this.historyStore,
@@ -48,11 +51,22 @@ class _HomeSearchSheet extends StatefulWidget {
   final ValueChanged<String> onSelected;
 
   @override
-  State<_HomeSearchSheet> createState() => _HomeSearchSheetState();
+  ConsumerState<_HomeSearchSheet> createState() => _HomeSearchSheetState();
 }
 
-class _HomeSearchSheetState extends State<_HomeSearchSheet> {
+class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
+  static const _debounce = Duration(milliseconds: 300);
+  static const _perKind = 4;
+
+  final _field = TextEditingController();
+  Timer? _timer;
+
+  /// Từ đang gõ và từ đã gửi lên máy chủ (chờ ngừng gõ một chút mới gửi).
   String _query = '';
+  String _sent = '';
+
+  /// Kết quả gần nhất, giữ trên màn trong lúc chờ kết quả của từ mới.
+  HomeSearchResults? _shown;
   List<HomeSearchHistoryEntry> _recent = const [];
 
   @override
@@ -61,67 +75,89 @@ class _HomeSearchSheetState extends State<_HomeSearchSheet> {
     unawaited(_loadRecent());
   }
 
-  List<_HomeSearchResult> get _results {
-    final results = <_HomeSearchResult>[
-      for (final item in widget.content.departments)
-        _HomeSearchResult(
-          title: item.name,
-          subtitle: 'Chuyên khoa',
-          icon: Icons.local_hospital_outlined,
-          kind: HomeSearchHistoryKind.department,
-          location: '/departments/${Uri.encodeComponent(item.id)}',
-        ),
-      for (final item in widget.content.doctors)
-        _HomeSearchResult(
-          title: item.displayName,
-          subtitle:
-              distinctSpecialization(
-                item.specialization,
-                item.departmentName,
-              ) ??
-              item.departmentName,
-          icon: Icons.person_search_outlined,
-          kind: HomeSearchHistoryKind.doctor,
-          location: '/doctors/${Uri.encodeComponent(item.id)}',
-        ),
-      for (final item in widget.content.packages)
-        _HomeSearchResult(
-          title: item.name,
-          subtitle: 'Gói khám • ${formatVnd(item.finalPrice)}',
-          icon: Icons.health_and_safety_outlined,
-          kind: HomeSearchHistoryKind.medicalPackage,
-          location: item.slug == null
-              ? '/booking?packageId=${Uri.encodeQueryComponent(item.id)}'
-              : '/packages/${Uri.encodeComponent(item.slug!)}',
-        ),
-    ];
-    final normalized = _query.trim().toLowerCase();
-    if (normalized.isEmpty) return results.take(10).toList(growable: false);
-    final matches = results
-        .where(
-          (item) =>
-              item.title.toLowerCase().contains(normalized) ||
-              item.subtitle.toLowerCase().contains(normalized),
-        )
-        .toList(growable: false);
-    final encoded = Uri.encodeQueryComponent(_query.trim());
-    return [
-      ...matches,
+  @override
+  void dispose() {
+    _timer?.cancel();
+    _field.dispose();
+    super.dispose();
+  }
+
+  void _onChanged(String value) {
+    _timer?.cancel();
+    final query = value.trim();
+    setState(() {
+      _query = query;
+      if (query.length < 2) {
+        _sent = '';
+        _shown = null;
+      }
+    });
+    if (query.length < 2 || query == _sent) return;
+    _timer = Timer(_debounce, () => setState(() => _sent = query));
+  }
+
+  /// Chưa gõ: gợi ý từ nội dung trang chủ đã tải sẵn.
+  List<_HomeSearchResult> get _suggestions => <_HomeSearchResult>[
+    for (final item in widget.content.departments)
       _HomeSearchResult(
-        title: 'Tìm tất cả bác sĩ',
-        subtitle: 'Kết quả đầy đủ cho “${_query.trim()}”',
-        icon: Icons.manage_search_outlined,
+        title: item.name,
+        subtitle: 'Chuyên khoa',
+        icon: Icons.local_hospital_outlined,
+        kind: HomeSearchHistoryKind.department,
+        location: '/departments/${Uri.encodeComponent(item.id)}',
+      ),
+    for (final item in widget.content.doctors)
+      _HomeSearchResult(
+        title: item.displayName,
+        subtitle:
+            distinctSpecialization(item.specialization, item.departmentName) ??
+            item.departmentName,
+        icon: Icons.person_search_outlined,
         kind: HomeSearchHistoryKind.doctor,
-        location: '/doctors?search=$encoded',
+        location: '/doctors/${Uri.encodeComponent(item.id)}',
       ),
+    for (final item in widget.content.packages)
       _HomeSearchResult(
-        title: 'Tìm tất cả gói khám',
-        subtitle: 'Kết quả đầy đủ cho “${_query.trim()}”',
-        icon: Icons.manage_search_outlined,
+        title: item.name,
+        subtitle: 'Gói khám • ${formatVnd(item.finalPrice)}',
+        icon: Icons.health_and_safety_outlined,
         kind: HomeSearchHistoryKind.medicalPackage,
-        location: '/packages?search=$encoded',
+        location: item.slug == null
+            ? '/booking?packageId=${Uri.encodeQueryComponent(item.id)}'
+            : '/packages/${Uri.encodeComponent(item.slug!)}',
       ),
-    ];
+  ].take(10).toList(growable: false);
+
+  /// Vài mục đầu mỗi loại, kèm lối mở toàn bộ danh sách khi còn nhiều hơn.
+  List<_HomeSearchResult> _resultsOf(HomeSearchResults data) {
+    final rows = <_HomeSearchResult>[];
+    for (final kind in HomeSearchHistoryKind.values) {
+      final hits = data.hits.where((item) => item.kind == kind);
+      // Danh sách chuyên khoa không nhận từ khóa nên hiện hết ngay tại đây.
+      final all = switch (kind) {
+        HomeSearchHistoryKind.department => null,
+        HomeSearchHistoryKind.doctor => ('/doctors', 'bác sĩ'),
+        HomeSearchHistoryKind.medicalPackage => ('/packages', 'gói khám'),
+      };
+      rows.addAll(
+        (all == null ? hits : hits.take(_perKind)).map(
+          _HomeSearchResult.fromHit,
+        ),
+      );
+      final total = data.totals[kind] ?? 0;
+      if (all != null && total > _perKind) {
+        rows.add(
+          _HomeSearchResult(
+            title: 'Xem cả $total ${all.$2}',
+            subtitle: 'Kết quả cho “$_sent”',
+            icon: Icons.manage_search_outlined,
+            kind: kind,
+            location: '${all.$1}?search=${Uri.encodeQueryComponent(_sent)}',
+          ),
+        );
+      }
+    }
+    return rows;
   }
 
   Future<void> _loadRecent() async {
@@ -156,7 +192,20 @@ class _HomeSearchSheetState extends State<_HomeSearchSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final results = _results;
+    final searching = _query.length >= 2;
+    final search = _sent.isEmpty ? null : ref.watch(homeSearchProvider(_sent));
+    if (search != null && search.hasValue && !search.isLoading) {
+      _shown = search.value;
+    }
+    final waiting =
+        searching && (_query != _sent || (search?.isLoading ?? true));
+    final failed = searching && !waiting && (search?.hasError ?? false);
+    final shown = _shown;
+    final results = !searching
+        ? _suggestions
+        : shown == null
+        ? const <_HomeSearchResult>[]
+        : _resultsOf(shown);
     return Material(
       color: context.colors.surface,
       borderRadius: const BorderRadius.vertical(
@@ -205,7 +254,9 @@ class _HomeSearchSheetState extends State<_HomeSearchSheet> {
             child: TextField(
               key: const Key('home-search-field'),
               autofocus: true,
-              onChanged: (value) => setState(() => _query = value),
+              controller: _field,
+              textInputAction: TextInputAction.search,
+              onChanged: _onChanged,
               cursorColor: context.colors.primary,
               decoration: InputDecoration(
                 hintText: 'Tên bác sĩ, chuyên khoa hoặc gói khám',
@@ -215,6 +266,17 @@ class _HomeSearchSheetState extends State<_HomeSearchSheet> {
                   Icons.search_outlined,
                   color: context.colors.primary,
                 ),
+                suffixIcon: _field.text.isEmpty
+                    ? null
+                    : IconButton(
+                        key: const Key('home-search-clear'),
+                        tooltip: 'Xóa từ khóa',
+                        onPressed: () {
+                          _field.clear();
+                          _onChanged('');
+                        },
+                        icon: const Icon(Icons.cancel_outlined),
+                      ),
                 enabledBorder: OutlineInputBorder(
                   borderRadius: BorderRadius.circular(AppRadius.md),
                   borderSide: BorderSide(color: context.colors.border),
@@ -229,13 +291,42 @@ class _HomeSearchSheetState extends State<_HomeSearchSheet> {
               ),
             ),
           ),
-          const SizedBox(height: AppSpacing.sm),
+          SizedBox(
+            height: AppSpacing.sm,
+            child: waiting
+                ? const Align(child: LinearProgressIndicator(minHeight: 2))
+                : null,
+          ),
           Expanded(
-            child: results.isEmpty
-                ? const AppEmptyState(
+            child: failed
+                ? AppEmptyState(
+                    icon: Icons.cloud_off_outlined,
+                    title: 'Chưa tìm được',
+                    message: 'Kiểm tra kết nối rồi thử lại.',
+                    action: OutlinedButton(
+                      onPressed: () =>
+                          ref.invalidate(homeSearchProvider(_sent)),
+                      child: const Text('Thử lại'),
+                    ),
+                  )
+                : waiting && results.isEmpty
+                ? const SizedBox.shrink()
+                : results.isEmpty
+                ? AppEmptyState(
                     icon: Icons.search_off_outlined,
-                    title: 'Không tìm thấy kết quả',
-                    message: 'Thử từ khóa ngắn hơn hoặc chọn một dịch vụ khác.',
+                    title: 'Không tìm thấy “$_query”',
+                    message: 'Thử từ khóa ngắn hơn, hoặc hỏi Kun.',
+                    action: OutlinedButton.icon(
+                      key: const Key('home-search-ask-kun'),
+                      onPressed: () => widget.onSelected(
+                        Uri(
+                          path: '/chatbot',
+                          queryParameters: {'prompt': _query},
+                        ).toString(),
+                      ),
+                      icon: const Icon(Icons.auto_awesome_outlined),
+                      label: const Text('Hỏi Kun'),
+                    ),
                   )
                 : ListView(
                     keyboardDismissBehavior:
@@ -247,7 +338,7 @@ class _HomeSearchSheetState extends State<_HomeSearchSheet> {
                       AppSpacing.xl,
                     ),
                     children: [
-                      if (_query.trim().isEmpty && _recent.isNotEmpty) ...[
+                      if (!searching && _recent.isNotEmpty) ...[
                         Row(
                           children: [
                             Expanded(
@@ -307,15 +398,29 @@ class _HomeSearchResult {
       _HomeSearchResult(
         title: entry.title,
         subtitle: entry.subtitle,
-        icon: switch (entry.kind) {
-          HomeSearchHistoryKind.department => Icons.local_hospital_outlined,
-          HomeSearchHistoryKind.doctor => Icons.person_search_outlined,
-          HomeSearchHistoryKind.medicalPackage =>
-            Icons.health_and_safety_outlined,
-        },
+        icon: _iconOf(entry.kind),
         kind: entry.kind,
         location: entry.location,
       );
+
+  factory _HomeSearchResult.fromHit(HomeSearchHit hit) => _HomeSearchResult(
+    title: hit.title,
+    subtitle: switch (hit.kind) {
+      HomeSearchHistoryKind.department => 'Chuyên khoa',
+      HomeSearchHistoryKind.doctor => hit.departmentName ?? 'Bác sĩ',
+      HomeSearchHistoryKind.medicalPackage =>
+        hit.price == null ? 'Gói khám' : 'Gói khám • ${formatVnd(hit.price!)}',
+    },
+    icon: _iconOf(hit.kind),
+    kind: hit.kind,
+    location: hit.location,
+  );
+
+  static IconData _iconOf(HomeSearchHistoryKind kind) => switch (kind) {
+    HomeSearchHistoryKind.department => Icons.local_hospital_outlined,
+    HomeSearchHistoryKind.doctor => Icons.person_search_outlined,
+    HomeSearchHistoryKind.medicalPackage => Icons.health_and_safety_outlined,
+  };
 
   final String title;
   final String subtitle;

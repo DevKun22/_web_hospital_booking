@@ -27,6 +27,8 @@ const normalizeType = (type?: string): SearchDocumentType | "all" =>
 // `source` giữ giá trị "postgres" để không đổi hợp đồng API.
 type SearchResponse = {
   items: PublicSearchResult[];
+  /** Tổng số mục khớp của từng loại, kể cả phần chưa trả về. */
+  totals: Partial<Record<SearchDocumentType, number>>;
   source: "empty" | "postgres";
 };
 
@@ -41,6 +43,7 @@ type SearchRow = {
   departmentName: string | null;
   price: number | null;
   score: number | string;
+  total: number | bigint;
 };
 
 const toResult = (row: SearchRow): PublicSearchResult => {
@@ -121,10 +124,10 @@ class PublicSearchService {
 
   async search(query: PublicSearchQuery): Promise<SearchResponse> {
     const q = normalizeQuery(query.q);
-    if (q.length < 2) return { items: [], source: "empty" };
+    if (q.length < 2) return { items: [], totals: {}, source: "empty" };
 
-    const { tokens, phrase, tsQuery } = parseSearchText(q);
-    if (tokens.length === 0) return { items: [], source: "empty" };
+    const { tokens, phrase, tsQuery, forDoctor } = parseSearchText(q);
+    if (tokens.length === 0) return { items: [], totals: {}, source: "empty" };
 
     // View được dựng lúc migration; sau khi khởi động (hoặc sau khi nạp dữ liệu mẫu) làm mới một lần để khỏi trả dữ liệu cũ.
     if (!this.refreshedOnce) {
@@ -144,10 +147,14 @@ class PublicSearchService {
             WHEN 'package' THEN CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 24 ELSE 12 END
             ELSE CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 20 ELSE 10 END
           END
+          + CASE WHEN ${forDoctor} AND "type" = 'doctor' THEN 40 ELSE 0 END
+          -- Mọi từ đều nằm trong tiêu đề (đúng tên) thì đứng trên mục chỉ nhắc tới từ đó trong phần mô tả.
+          + CASE WHEN to_tsvector('simple', regexp_replace("titleFolded", '[^a-z0-9]+', ' ', 'g')) @@ query.tsq THEN 8 ELSE 0 END
           + "bonus"
           + CASE WHEN "titleFolded" LIKE ${phrase + "%"} THEN 3 ELSE 0 END
           + ts_rank("searchVector", query.tsq)
-        ) AS "score"
+        ) AS "score",
+        COUNT(*) OVER (PARTITION BY "type") AS "total"
       FROM ${searchDocumentTable}, to_tsquery('simple', ${tsQuery}) AS query(tsq)
       WHERE "searchVector" @@ query.tsq ${typeFilter}
       ORDER BY "score" DESC, "title" ASC
@@ -158,7 +165,8 @@ class PublicSearchService {
     if (rows.length === 0 && phrase.length >= MIN_FUZZY_LENGTH && tokens.length <= MAX_FUZZY_TOKENS) {
       rows = await prisma.$queryRaw<SearchRow[]>(Prisma.sql`
         SELECT "type", "id", "title", "description", "slug", "category", "image", "departmentName", "price",
-          similarity("titleFolded", ${phrase}) AS "score"
+          similarity("titleFolded", ${phrase}) AS "score",
+          COUNT(*) OVER (PARTITION BY "type") AS "total"
         FROM ${searchDocumentTable}
         WHERE "titleFolded" % ${phrase} ${typeFilter}
         ORDER BY "score" DESC, "title" ASC
@@ -166,7 +174,7 @@ class PublicSearchService {
       `);
     }
 
-    return { items: rows.map(toResult), source: "postgres" };
+    return { items: rows.map(toResult), totals: Object.fromEntries(rows.map((row) => [row.type, Number(row.total)])), source: "postgres" };
   }
 }
 

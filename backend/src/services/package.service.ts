@@ -415,14 +415,8 @@ class PackageService {
       isActive: true,
       isPopular: query.isPopular,
     };
-
-    if (query.search) {
-      where.OR = [
-        { name: { contains: query.search, mode: "insensitive" } },
-        { slug: { contains: query.search, mode: "insensitive" } },
-        { summary: { contains: query.search, mode: "insensitive" } },
-      ];
-    }
+    const matches = createFoldedMatcher(query.search);
+    const limit = query.limit ? Math.min(Math.max(Math.trunc(query.limit), 1), 50) : undefined;
 
     if (query.featured) {
       where.AND = [publicCompletePackageWhere];
@@ -439,12 +433,12 @@ class PackageService {
             { basePrice: "asc" },
           ]
         : [{ isPopular: "desc" }, { basePrice: "asc" }],
-      take: query.limit
-        ? Math.min(Math.max(Math.trunc(query.limit), 1), 50)
-        : undefined,
+      take: matches ? undefined : limit,
     });
 
-    return packages.map(withFinalPrice);
+    // Tìm không phân biệt dấu, cùng cách với danh mục gói khám.
+    const found = matches ? packages.filter((item) => matches([item.name, item.slug, item.summary])).slice(0, limit) : packages;
+    return found.map(withFinalPrice);
   }
 
   async publicCatalog(query: {

@@ -2016,3 +2016,45 @@ test("an unpaid supplement blocks a full refund, and the counter can offset the 
   assert.equal(after.supplements[0].status, "PAID");
   assert.equal(after.supplements[0].paymentMethod, "CASH");
 });
+
+test("tổng quan: lịch tới, việc cần làm kèm tổng tiền, lần khám gần nhất; mở kết quả thì hết nhắc", async () => {
+  const { appointment, prescription } = await createIssuedPrescription({
+    code: "RX-TQ-1", phone: "0944000096", timeSlotId: fixture.slotOne.id,
+    items: [{ medicineName: "Thuốc tự mua", quantity: 1 }],
+  });
+  const { patientId, doctorId, departmentId } = appointment;
+  const headers = { authorization: `Bearer ${(await loginPatient("0944000096")).accessToken}` };
+  const overview = async () => (await http.request("/api/v1/me/overview", { headers })).body.data;
+  const day = (offset: number) => new Date(Date.parse(new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10)) + offset * 86_400_000);
+  const base = { patientId, doctorId, departmentId, patientName: "Người khám", patientPhone: "0944000096", patientEmail: "tq@example.test", startTime: "09:00", endTime: "09:30", estimatedPrice: 1, serviceFee: 0, bhytDiscount: 0, finalAmount: 1 };
+  const visit = (bookingCode: string, status: "CONFIRMED" | "COMPLETED", offset: number) =>
+    prisma.appointment.create({ data: { ...base, bookingCode, status, appointmentDate: day(offset) } });
+  await visit("TQ-XA", "CONFIRMED", 9);
+  await visit("TQ-GAN", "CONFIRMED", 2);
+  await visit("TQ-QUA-GIO", "CONFIRMED", -2);
+  const done = await prisma.appointment.update({ where: { id: appointment.id }, data: { status: "COMPLETED", appointmentDate: day(-1) } });
+  const old = await visit("TQ-CU", "COMPLETED", -30);
+  const invoice = (code: string, appointmentId: string, finalAmount: number) =>
+    prisma.invoice.create({ data: { invoiceCode: code, barcode: code, appointmentId, patientId: patientId!, status: "UNPAID", totalAmount: finalAmount, bhytDiscount: 0, finalAmount } });
+  await invoice("INV-TQ-1", done.id, 200_000);
+  await prisma.medicalRecord.update({ where: { id: prescription.medicalRecordId }, data: { status: "PUBLISHED", publishedAt: new Date() } });
+  await prisma.notification.create({
+    data: { userId: patientId!, type: "MEDICAL_RESULT_PUBLISHED", title: "Kết quả", body: "Có kết quả", entityType: "MEDICAL_RECORD", entityId: prescription.medicalRecordId, publishedAt: new Date(), dedupeKey: "tq-1" },
+  });
+
+  const first = await overview();
+  assert.deepEqual([first.upcoming.total, first.upcoming.items.map((item: { bookingCode: string }) => item.bookingCode)], [2, ["TQ-GAN", "TQ-XA"]]);
+  assert.equal(first.lastVisit.appointment.id, done.id);
+  assert.ok(first.lastVisit.related.links.some((link: { kind: string }) => link.kind === "record"));
+  const pay = first.todos.find((item: { kind: string }) => item.kind === "PAY");
+  assert.equal(pay.amount, 200_000);
+  assert.ok(pay.target.id);
+  assert.ok(first.todos.some((item: { kind: string }) => item.kind === "RESULT"));
+
+  await invoice("INV-TQ-2", old.id, 50_000);
+  assert.equal((await http.request(`/api/v1/me/medical-records/${prescription.medicalRecordId}`, { headers })).status, 200);
+  const second = await overview();
+  const both = second.todos.find((item: { kind: string }) => item.kind === "PAY");
+  assert.deepEqual([both.amount, both.target.id], [250_000, null]);
+  assert.ok(!second.todos.some((item: { kind: string }) => item.kind === "RESULT"));
+});

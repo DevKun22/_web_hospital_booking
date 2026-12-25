@@ -12,7 +12,7 @@ const PATHS: Record<Exclude<VisitLink["kind"], "prescriptions"> | "prescription"
   prescription: "/tai-khoan/ho-so-suc-khoe/don-thuoc/",
 };
 
-const linkHref = (link: VisitLink, appointmentId: string) =>
+export const visitLinkHref = (link: VisitLink, appointmentId: string) =>
   link.kind !== "prescriptions"
     ? `${PATHS[link.kind]}${link.id}`
     : link.id
@@ -55,7 +55,7 @@ export function RelatedLinks({ related, current }: { related?: RelatedRecords; c
       <ul className="mt-3 grid gap-2 sm:grid-cols-2">
         {links.map((link) => (
           <li key={link.kind}>
-            <Link href={linkHref(link, related.appointmentId)} className={`${ROW} h-full border-[var(--public-border)]`}>
+            <Link href={visitLinkHref(link, related.appointmentId)} className={`${ROW} h-full border-[var(--public-border)]`}>
               <span className="min-w-0">
                 <span className="block font-semibold">{link.label}</span>
                 <span className="block text-xs text-[var(--public-muted)]">{link.note}</span>

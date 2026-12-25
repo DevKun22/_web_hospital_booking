@@ -1,6 +1,7 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import type { AppointmentStatus } from "../../generated/prisma/enums.js";
 import { databaseSchema, prisma } from "../config/prisma.js";
+import { OPEN_APPOINTMENT_STATUSES, pastDueWhere } from "../utils/appointmentValidity.js";
 
 type AppointmentReadRow = {
   id: string;
@@ -175,6 +176,23 @@ class PatientAppointmentReadRepository {
       prisma.appointment.count({ where }),
     ]);
 
+    return { items: rows.map(mapAppointment), total };
+  }
+
+  /** Lịch còn chờ khám của tài khoản, gần nhất trước; `total` đếm cả phần chưa trả về. */
+  async listUpcoming(patientId: string, limit: number, now = new Date()) {
+    const where: Prisma.AppointmentWhereInput = { patientId, status: { in: OPEN_APPOINTMENT_STATUSES }, NOT: pastDueWhere(now) };
+    const [found, total] = await Promise.all([
+      prisma.appointment.findMany({ where, orderBy: [{ appointmentDate: "asc" }, { startTime: "asc" }], take: limit, select: { id: true } }),
+      prisma.appointment.count({ where }),
+    ]);
+    if (!found.length) return { items: [], total };
+    const rows = await prisma.$queryRaw<AppointmentReadRow[]>(Prisma.sql`
+      SELECT ${appointmentProjection}
+      ${appointmentJoins}
+      WHERE a."patientId" = ${patientId} AND a."id" IN (${Prisma.join(found.map((item) => item.id))})
+      ORDER BY a."appointmentDate", a."startTime"
+    `);
     return { items: rows.map(mapAppointment), total };
   }
 

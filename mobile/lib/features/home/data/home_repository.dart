@@ -2,9 +2,11 @@ import 'package:dio/dio.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 import 'package:hospital_booking_mobile/core/network/api_contract.dart';
+import 'package:hospital_booking_mobile/core/network/api_guard.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:hospital_booking_mobile/features/home/data/home_content_cache.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_content.dart';
+import 'package:hospital_booking_mobile/features/home/domain/home_search_result.dart';
 
 class HomeRepository {
   HomeRepository({required Dio dio, required HomeContentCache cache})
@@ -15,6 +17,14 @@ class HomeRepository {
   final HomeContentCache _cache;
 
   Future<HomeContent?> readCached() => _cache.read();
+
+  Future<HomeSearchResults> search(String query) => guardApi(() async {
+    final response = await _dio.get<dynamic>(
+      '/search',
+      queryParameters: {'q': query, 'limit': 30},
+    );
+    return HomeSearchResults.fromJson(requireDataMap(response.data));
+  });
 
   Future<HomeFetchResult> fetchAndCache({HomeContent? fallback}) async {
     try {

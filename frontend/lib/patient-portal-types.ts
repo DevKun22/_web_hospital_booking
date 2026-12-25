@@ -205,15 +205,19 @@ export type PatientNotification = {
   isRead: boolean;
 };
 
-type Collection<T> = {
-  items: T[];
-  total: number;
+export type OverviewTodo = {
+  kind: "PAY" | "PAY_MORE" | "REFUND" | "PICKUP" | "CONTACT" | "RESULT";
+  title: string;
+  detail: string;
+  amount: number | null;
+  /** id null: nhiều mục, mở danh sách. */
+  target: { kind: "invoice" | "prescription" | "record"; id: string | null };
 };
 
-// Phần trang tổng quan hiển thị; tên người dùng lấy từ phiên đăng nhập, không lấy lại ở đây.
+// Trang tổng quan do máy chủ gom sẵn; phần nào null là phần đó chưa đọc được, các phần khác vẫn dùng được.
 export type PatientPortalOverview = {
-  appointments: Collection<PatientAppointment>;
-  medicalRecords: Collection<PatientMedicalRecord>;
-  invoices: Collection<PatientInvoice>;
+  upcoming: { total: number; items: PatientAppointment[] } | null;
+  todos: OverviewTodo[] | null;
+  lastVisit: { appointment: PatientAppointment | null; related: RelatedRecords | null } | null;
 };
 

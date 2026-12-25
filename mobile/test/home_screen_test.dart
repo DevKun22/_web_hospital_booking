@@ -14,6 +14,8 @@ import 'package:hospital_booking_mobile/features/auth/application/auth_state.dar
 import 'package:hospital_booking_mobile/features/auth/domain/patient_user.dart';
 import 'package:hospital_booking_mobile/features/home/application/home_content_controller.dart';
 import 'package:hospital_booking_mobile/features/home/application/home_search_history_provider.dart';
+import 'package:hospital_booking_mobile/features/home/application/home_search_provider.dart';
+import 'package:hospital_booking_mobile/features/home/domain/home_search_result.dart';
 import 'package:hospital_booking_mobile/features/home/data/home_search_history_store.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_content.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_search_history_entry.dart';
@@ -324,7 +326,10 @@ void main() {
     expect(find.text('HB-1001'), findsWidgets);
   });
 
-  testWidgets('home search filters synchronized content', (tester) async {
+  testWidgets('home search asks the server and handles no result', (
+    tester,
+  ) async {
+    final asked = <String>[];
     tester.view.physicalSize = const Size(800, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -337,6 +342,37 @@ void main() {
           homeContentControllerProvider.overrideWith(
             _LoadedHomeContentController.new,
           ),
+          homeSearchProvider.overrideWith((ref, query) async {
+            asked.add(query);
+            if (query != 'nguyen van an') {
+              return const HomeSearchResults(hits: [], totals: {});
+            }
+            return HomeSearchResults.fromJson({
+              'items': [
+                {
+                  'id': 'doctor-1',
+                  'type': 'doctor',
+                  'title': 'BS. Nguyễn Văn An',
+                  'url': '/bac-si/an',
+                  'departmentName': 'Tim mạch',
+                },
+                {
+                  'id': 'package-1',
+                  'type': 'package',
+                  'title': 'Gói tổng quát',
+                  'url': '/goi-kham/tong-quat',
+                  'price': 500000,
+                },
+                {
+                  'id': 'faq-1',
+                  'type': 'faq',
+                  'title': 'Hỏi',
+                  'url': '/hoi-dap',
+                },
+              ],
+              'totals': {'doctor': 9, 'package': 1, 'faq': 1},
+            });
+          }),
         ],
         child: const MaterialApp(home: HomeScreen()),
       ),
@@ -348,9 +384,15 @@ void main() {
 
     await tester.enterText(
       find.byKey(const Key('home-search-field')),
-      'Nguyễn Văn An',
+      'nguyen',
     );
-    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 100));
+    await tester.enterText(
+      find.byKey(const Key('home-search-field')),
+      'nguyen van an',
+    );
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(asked, ['nguyen van an']);
     expect(
       find.byKey(const ValueKey('home-search-result-/doctors/doctor-1')),
       findsOneWidget,
@@ -360,6 +402,26 @@ void main() {
         const ValueKey('home-search-result-/departments/department-1'),
       ),
       findsNothing,
+    );
+    expect(
+      find.byKey(const ValueKey('home-search-result-/packages/tong-quat')),
+      findsOneWidget,
+    );
+    expect(find.text('Xem cả 9 bác sĩ'), findsOneWidget);
+    expect(find.text('Hỏi'), findsNothing);
+
+    await tester.enterText(find.byKey(const Key('home-search-field')), 'zzzz');
+    await tester.pumpAndSettle(const Duration(milliseconds: 400));
+    expect(find.text('Không tìm thấy “zzzz”'), findsOneWidget);
+    expect(find.byKey(const Key('home-search-ask-kun')), findsOneWidget);
+
+    await tester.tap(find.byKey(const Key('home-search-clear')));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(
+        const ValueKey('home-search-result-/departments/department-1'),
+      ),
+      findsOneWidget,
     );
   });
 

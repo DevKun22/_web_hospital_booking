@@ -1,0 +1,93 @@
+import { expect, test, type Page } from "@playwright/test";
+
+test.describe.configure({ timeout: 60_000 });
+
+const doctor = (index: number) => ({ id: `d${index}`, type: "doctor", title: `BS. Tâm ${index}`, description: "Tim mạch", url: `/bac-si/tam-${index}`, imageUrl: null, departmentName: "Tim mạch", price: null, score: 1 });
+
+const mockSearch = async (page: Page) => {
+  let release: () => void = () => undefined;
+  const slow = new Promise<void>((resolve) => { release = resolve; });
+  await page.route("**/search?*", async (route) => {
+    const q = new URL(route.request().url()).searchParams.get("q") ?? "";
+    if (q === "tâm chậm") await slow;
+    const items = q.startsWith("tâm") ? [1, 2, 3, 4].map(doctor) : [];
+    await route.fulfill({ json: { success: true, data: { items, totals: items.length ? { doctor: 11 } : {}, source: "postgres" } } });
+  });
+  return () => release();
+};
+
+test("máy tính: giữ kết quả cũ khi gõ tiếp, xem cả danh sách, nhớ từ vừa tìm", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const release = await mockSearch(page);
+  await page.goto("/");
+  const field = page.locator("main").getByRole("searchbox").first();
+  await field.click();
+  await field.fill("tâm");
+  const first = page.getByRole("link", { name: /BS\. Tâm 1/ });
+  await expect(first).toBeVisible();
+  await expect(page.getByRole("link", { name: "Xem cả 11 kết quả bác sĩ" })).toHaveAttribute("href", /type=doctor/);
+  await field.fill("tâm chậm");
+  await page.waitForTimeout(700);
+  await expect(first).toBeVisible();
+  release();
+  await field.fill("tâm");
+  await page.getByRole("link", { name: "Xem cả 11 kết quả bác sĩ" }).click();
+  await page.waitForURL(/tim-kiem/);
+  await expect(page.getByText("Bác sĩ (11)")).toBeVisible();
+  await page.goto("/");
+  await field.click();
+  await expect(page.getByRole("region", { name: "Tìm gần đây" }).getByRole("button", { name: "tâm", exact: true })).toBeVisible();
+});
+
+test("điện thoại: chạm ô tìm lớn mở khung tìm toàn màn hình, không thấy thì hỏi Kun", async ({ page }, info) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await mockSearch(page);
+  await page.goto("/");
+  await page.waitForLoadState("networkidle");
+  await page.locator("main input").first().click();
+  const panel = page.locator("#public-header-search");
+  await expect(panel).toBeVisible();
+  const input = panel.locator("input");
+  await expect(input).toBeFocused();
+  await page.screenshot({ path: info.outputPath("tim-chua-go.png") });
+  await input.fill("zzzz");
+  await expect(panel.getByRole("button", { name: /Kun/ })).toBeVisible();
+  await page.screenshot({ path: info.outputPath("tim-khong-thay.png") });
+});
+
+const appointment = (id: string, status: string, day: number) => {
+  const date = new Date(Date.now() + day * 86_400_000);
+  return {
+    id, bookingCode: `HB-${id}`, status, appointmentDate: date.toISOString(), startTime: "09:00", endTime: "09:30", patientName: "Nguyễn Thử", activeUntil: new Date(date.getTime() + 3_600_000).toISOString(),
+    dependentProfileId: null, doctor: { id: "x", title: "BS.", user: { fullName: "Lê Tâm", avatar: null } }, department: { id: "k", name: "Tim mạch", slug: "tim-mach" }, facility: null, package: null,
+  };
+};
+const overview = {
+  upcoming: { total: 1, items: [appointment("a1", "CONFIRMED", 2)] },
+  todos: [
+    { kind: "PAY", title: "Cần thanh toán (2 hóa đơn)", detail: "Mở danh sách để xem từng hóa đơn", amount: 250000, target: { kind: "invoice", id: null } },
+    { kind: "RESULT", title: "Có kết quả khám mới", detail: "Của Nguyễn Thử · HS-1", amount: null, target: { kind: "record", id: "r1" } },
+  ],
+  lastVisit: { appointment: appointment("a0", "COMPLETED", -3), related: { appointmentId: "a0", todos: [], links: [{ kind: "appointment", id: "a0", label: "Lịch khám", note: "" }, { kind: "record", id: "r1", label: "Kết quả khám", note: "Đã có" }] } },
+};
+
+for (const width of [390, 1280]) {
+  test(`tổng quan: lịch tới, việc cần làm, lần khám gần nhất ở ${width}px; một phần lỗi không làm mất phần khác`, async ({ page }, info) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.context().addCookies([{ name: "hb_patient_access", value: "e2e-access-token", url: "http://localhost:3200" }]);
+    let data: unknown = overview;
+    await page.route("**/api/nguoi-kham/tong-quan", (route) => route.fulfill({ json: { success: true, data } }));
+    await page.goto("/tai-khoan");
+    const pay = page.getByRole("link", { name: /Cần thanh toán \(2 hóa đơn\)/ });
+    await expect(pay).toContainText("250.000");
+    await expect(pay).toHaveAttribute("href", "/tai-khoan/hoa-don");
+    const headings = await page.locator("main h2").allTextContents();
+    expect(headings.filter((text) => /Lịch khám tiếp theo|Cần làm|Lần khám gần nhất/.test(text))).toEqual(["Lịch khám tiếp theo", "Cần làm", "Lần khám gần nhất"]);
+    await expect(page.getByRole("link", { name: /Kết quả khám.*Đã có/ })).toHaveAttribute("href", "/tai-khoan/ho-so-suc-khoe/ket-qua/r1");
+    await page.screenshot({ path: info.outputPath("tong-quan.png"), fullPage: true });
+    data = { ...overview, todos: null };
+    await page.reload();
+    await expect(page.getByText("Chưa tải được việc cần làm.")).toBeVisible();
+    await expect(page.getByRole("link", { name: /Kết quả khám.*Đã có/ })).toBeVisible();
+  });
+}

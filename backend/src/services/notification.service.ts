@@ -257,6 +257,14 @@ class NotificationService {
     return toInboxItem(updated);
   }
 
+  /** Người khám đã mở chính mục mà thông báo nhắc tới thì thông báo đó coi như đã đọc. */
+  async markEntityRead(userId: string, entityType: string, entityId: string) {
+    await prisma.notification.updateMany({
+      where: { ...visibleNotificationWhere(userId), entityType, entityId, readAt: null },
+      data: { readAt: new Date() },
+    });
+  }
+
   async markAllRead(userId: string) {
     const result = await prisma.notification.updateMany({
       where: {

@@ -32,6 +32,8 @@ export type PublicSearchItem = {
 
 export type PublicSearchResponse = {
   items: PublicSearchItem[];
+  /** Tổng số mục khớp của từng loại, kể cả phần chưa hiện. */
+  totals?: Partial<Record<PublicSearchItem["type"], number>>;
   source: "empty" | "postgres";
 };
 

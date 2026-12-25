@@ -3,6 +3,7 @@
 import { Building2, ChevronRight, CircleHelp, Loader2, MessageCircle, PackageCheck, Stethoscope, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { HighlightText } from "@/components/public/search-highlight";
+import { rememberSearch } from "@/features/search/recent-searches";
 import { formatOptionalCurrency } from "@/lib/format";
 import { usePublicSearch, type PublicSearchItem } from "@/lib/public-search-query";
 import { openPublicChatbot } from "@/lib/public-ui-events";
@@ -31,9 +32,13 @@ export function SearchResults({ keyword, onDone }: { keyword: string; onDone: ()
   const debounced = useDebouncedValue(term, 220);
   const query = usePublicSearch({ q: debounced, type: "all", limit: 20 });
   const waiting = term !== debounced || query.isFetching;
-  const items = query.isPlaceholderData ? [] : query.data?.items ?? [];
+  // Trong lúc chờ kết quả của từ mới vẫn giữ kết quả cũ (làm mờ), để danh sách không biến mất rồi hiện lại theo từng chữ gõ.
+  const items = query.data?.items ?? [];
   const highlight = debounced || term;
-  const open = onDone;
+  const open = () => {
+    rememberSearch(term);
+    onDone();
+  };
 
   if (query.isError) {
     return (
@@ -45,7 +50,7 @@ export function SearchResults({ keyword, onDone }: { keyword: string; onDone: ()
   }
 
   return (
-    <div className="p-2">
+    <div className="p-2" aria-busy={waiting}>
       <p className="sr-only" aria-live="polite">{waiting ? "Đang tìm kiếm" : `${items.length} kết quả`}</p>
       {waiting && !items.length ? (
         <p className="flex items-center gap-2 px-3 py-4 text-sm text-[var(--public-muted)]">
@@ -53,10 +58,12 @@ export function SearchResults({ keyword, onDone }: { keyword: string; onDone: ()
           Đang tìm kiếm...
         </p>
       ) : null}
+      <div className={waiting ? "opacity-60 transition-opacity" : "transition-opacity"}>
       {GROUPS.map((group) => {
         const rows = items.filter((item) => item.type === group.type).slice(0, PER_GROUP);
         if (!rows.length) return null;
         const Icon = group.icon;
+        const total = query.data?.totals?.[group.type] ?? rows.length;
         return (
           <section key={group.type} aria-label={group.label}>
             <h3 className={SEARCH_HEADING}>{group.label}</h3>
@@ -76,13 +83,19 @@ export function SearchResults({ keyword, onDone }: { keyword: string; onDone: ()
                 </li>
               ))}
             </ul>
+            {total > rows.length ? (
+              <Link href={`/tim-kiem?q=${encodeURIComponent(highlight)}&type=${group.type}`} onClick={open} data-search-option className={`${SEARCH_ROW} font-semibold text-[var(--public-primary)]`}>
+                Xem cả {total} kết quả {group.label.toLowerCase()}
+              </Link>
+            ) : null}
           </section>
         );
       })}
+      </div>
       {!waiting && !items.length ? (
         <div>
           <p className="px-3 py-3 text-sm text-[var(--public-text-soft)]">Chưa có kết quả trùng với “{term}”.</p>
-          <button type="button" data-search-option onClick={() => askKun(term, open)} className={`${SEARCH_ROW} bg-[var(--public-primary-soft)]`}>
+          <button type="button" data-search-option onClick={() => askKun(term, onDone)} className={`${SEARCH_ROW} bg-[var(--public-primary-soft)]`}>
             <MessageCircle className="h-4 w-4 shrink-0 text-[var(--public-primary)]" aria-hidden="true" />
             <span className="min-w-0 flex-1"><span className="block truncate text-sm font-medium">Hỏi Kun về “{term}”</span><span className="block text-xs text-[var(--public-muted)]">Gợi ý chuyên khoa để tham khảo</span></span>
           </button>

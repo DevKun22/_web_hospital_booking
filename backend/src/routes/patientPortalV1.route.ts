@@ -11,6 +11,7 @@ import {
   getPatientMedicalRecordHandler,
   getPatientPrescriptionHandler,
   getPatientProfileHandler,
+  getPatientOverviewHandler,
   listPatientAppointmentsHandler,
   listPatientInvoicesHandler,
   listPatientMedicalRecordsHandler,
@@ -66,6 +67,7 @@ router.patch(
   updatePatientDependentHandler,
 );
 router.delete("/dependents/:id", archivePatientDependentHandler);
+router.get("/overview", getPatientOverviewHandler);
 router.get("/appointments", listPatientAppointmentsHandler);
 router.get("/appointments/:id", getPatientAppointmentHandler);
 router.post("/appointments/:id/cancel", validate(patientCancelAppointmentSchema), cancelPatientAppointmentHandler);
