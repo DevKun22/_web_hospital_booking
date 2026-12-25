@@ -23,6 +23,7 @@ async function mock(page: Page) {
       order("c", "Lê Văn C", { group: "WAITING_PAYMENT", appointment: { ...order("c", "Lê Văn C").appointment, invoice: { invoiceCode: "INV-c", status: "UNPAID" } } }),
     ],
     receipts: [] as unknown[],
+    counts: [] as unknown[],
     /** Bật lên thì mọi lần tải lại đều treo: kết quả thao tác vẫn phải hiện ngay. */
     holdReads: false,
   };
@@ -53,7 +54,8 @@ async function mock(page: Page) {
     if (path === "/dashboard/pharmacy/medicines") return reply({ items: [medicine], summary: { low: 1, expiring: 1 }, pagination: { page: 1, total: 1, totalPages: 1 } });
     if (path === "/dashboard/pharmacy/medicines/expiry-alerts") return reply({ items: [{ id: "l1", batchNumber: "PA00", expiryDate: "2027-01-20", quantity: 20, status: "EXPIRING", daysLeft: 27, medicine }], summary: { total: 1, expired: 0 } });
     if (path.endsWith("/receipts")) { state.receipts.push(req.postDataJSON()); return reply({}); }
-    if (path.endsWith("/batches")) return reply({ items: [{ id: "l1", batchNumber: "PA00", expiryDate: "2027-01-20", receivedQuantity: 20, quantity: 20, status: "EXPIRING", daysLeft: 27 }], summary: { stockQuantity: 480, sellableQuantity: 480, unbatchedQuantity: 0 } });
+    if (path.endsWith("/adjustments")) { state.counts.push(req.postDataJSON()); return reply({}); }
+    if (path.endsWith("/batches")) return reply({ items: [{ id: "l1", batchNumber: "PA00", expiryDate: "2027-01-20", receivedQuantity: 20, quantity: 20, status: "EXPIRING", daysLeft: 27 }], summary: { stockQuantity: 480, sellableQuantity: 480, unbatchedQuantity: 460 } });
     if (path.endsWith("/movements")) return reply({ items: [{ id: "v1", type: "RECEIPT", quantity: 20, balanceAfter: 480, reason: "Nhập kho", createdAt: "2026-12-20T02:00:00.000Z", batch: { id: "l1", batchNumber: "PA00", expiryDate: "2027-01-20" }, actor: { fullName: "Dược sĩ thử" }, prescriptionItem: null }], pagination: { total: 1 } });
     if (path === "/dashboard/pharmacy/medicines/m1") return reply(medicine);
     if (path.endsWith("/unread-count")) return reply({ unreadCount: 0 });
@@ -114,15 +116,42 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole("tab", { name: /Sắp hết hạn/ })).toHaveAttribute("aria-selected", "true");
     await noSideScroll(page);
     await shot(page, `rx-stock-${width}`);
-    await page.getByRole("button", { name: "Nhập kho", exact: true }).click();
-    const receive = page.getByRole("dialog", { name: "Nhập kho Paracetamol 500 mg" });
+    // Một nút nhập cho mọi thuốc: tìm, chọn, khai số lượng rồi sang thuốc khác không phải mở lại.
+    await page.getByRole("button", { name: "Nhập thuốc", exact: true }).click();
+    const search = page.getByRole("dialog", { name: "Nhập thuốc", exact: true });
+    await search.getByLabel("Tìm thuốc cần nhập").fill("para");
+    await expect(search.getByRole("button", { name: 'Tạo thuốc mới "para"' })).toBeVisible();
+    await shot(page, `rx-find-${width}`);
+    await search.getByRole("button", { name: /Paracetamol 500 mg/ }).click();
+    const receive = page.getByRole("dialog", { name: "Nhập thuốc Paracetamol 500 mg" });
     await receive.getByLabel(/^Số lượng/).fill("50");
+    await expect(receive.getByText("sau khi nhập là 530 viên")).toBeVisible();
+    await noSideScroll(page);
+    await shot(page, `rx-receive-${width}`);
+    await receive.getByRole("button", { name: "Nhập và sang thuốc khác" }).click();
+    await expect(search.getByLabel("Tìm thuốc cần nhập")).toHaveValue("");
+    await search.getByRole("button", { name: /Paracetamol 500 mg/ }).click();
+    await expect(receive.getByLabel(/^Số lượng/)).toHaveValue("");
+    await receive.getByLabel(/^Số lượng/).fill("5");
     await receive.getByRole("button", { name: "Nhập kho", exact: true }).click();
     await expect(receive).toHaveCount(0);
-    expect(state.receipts).toEqual([{ quantity: 50, reason: "Nhập kho", batchNumber: null, expiryDate: null }]);
+    expect(state.receipts).toEqual([50, 5].map((quantity) => ({ quantity, reason: "Nhập kho", batchNumber: null, expiryDate: null })));
     await page.getByRole("cell", { name: /Paracetamol 500 mg/ }).click();
     const detail = page.getByRole("dialog", { name: /Paracetamol 500 mg/ });
     await expect(detail.getByText("Lô PA00 · 20 viên")).toBeVisible();
     await shot(page, `rx-lots-${width}`);
+
+    // Kiểm kê: gõ số đếm được của lô, phần chênh do hệ thống tính.
+    await detail.getByRole("button", { name: "Kiểm kê" }).click();
+    const count = page.getByRole("dialog", { name: "Kiểm kê Paracetamol 500 mg" });
+    await count.getByLabel(/^Số đếm được/).fill("20");
+    await expect(count.getByRole("button", { name: "Lưu kiểm kê" })).toBeDisabled();
+    await count.getByLabel(/^Số đếm được/).fill("17");
+    await expect(count.getByText(/Thiếu 3 viên so với hệ thống/)).toBeVisible();
+    await noSideScroll(page);
+    await shot(page, `rx-count-${width}`);
+    await count.getByRole("button", { name: "Lưu kiểm kê" }).click();
+    await expect(count).toHaveCount(0);
+    expect(state.counts).toEqual([{ delta: -3, reason: "Kiểm kê", batchId: "l1" }]);
   });
 }
