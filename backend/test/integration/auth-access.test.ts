@@ -1041,7 +1041,7 @@ test("doctors upload private result files; content, size and role are enforced e
       assert.equal(options.resource_type, "raw");
       assert.equal(options.type, "authenticated");
       callback(null, {
-        secure_url: `https://res.cloudinary.com/demo/raw/authenticated/v1700000000/${options.folder}/${options.public_id}`,
+        secure_url: `https://res.cloudinary.com/demo/raw/authenticated/s--CHUKY123--/v1700000000/${options.folder}/${options.public_id}`,
         public_id: `${options.folder}/${options.public_id}`,
         bytes: buffer.length,
       });
@@ -1094,6 +1094,9 @@ test("doctors upload private result files; content, size and role are enforced e
     const asset = created.data.item;
     assert.match(asset.url, /\/raw\/authenticated\//);
     assert.equal(asset.mimeType, "application/pdf");
+    // Đường dẫn có chữ ký thì ai cũng mở được, nên không bao giờ rời máy chủ và không được lưu lại.
+    assert.doesNotMatch(asset.url, /s--/);
+    assert.doesNotMatch((await prisma.mediaAsset.findUniqueOrThrow({ where: { id: asset.id } })).url, /s--/);
 
     // Nội dung thật phải khớp: tệp thực thi đội lốt PDF, hoặc PDF khai báo là ảnh, đều bị từ chối.
     const fake = await upload(doctorCookie, Buffer.from("MZ\x90\x00 not a pdf"), "application/pdf");
@@ -1116,6 +1119,31 @@ test("doctors upload private result files; content, size and role are enforced e
     assert.equal(attached.isUsed, true);
     assert.equal(attached.ownerType, "MEDICAL_RESULT");
     assert.equal(attached.ownerId, record.id);
+
+    // Bản ghi cũ còn lưu đường dẫn có chữ ký: màn hồ sơ không nhận được chữ ký, và lưu lại hồ sơ vẫn bình thường.
+    const signed = asset.url.replace("/authenticated/", "/authenticated/s--CHUKYCU1--/");
+    await prisma.mediaAsset.update({ where: { id: asset.id }, data: { url: signed } });
+    await prisma.medicalRecord.update({ where: { id: record.id }, data: { resultPdfUrl: signed } });
+    await prisma.labResult.create({ data: { medicalRecordId: record.id, testName: "Công thức máu", fileUrl: signed } });
+    const opened = await dashboardCall("GET", `/api/v1/dashboard/medical-records/${record.id}`, doctorCookie);
+    assert.equal(opened.status, 200);
+    assert.equal(opened.body.data.resultPdfUrl, asset.url);
+    assert.doesNotMatch(JSON.stringify(opened.body), /s--/);
+    const resaved = await dashboardCall("PATCH", `/api/v1/dashboard/medical-records/${record.id}`, doctorCookie, {
+      resultPdfUrl: asset.url, symptoms: "Đau đầu", previous: { resultPdfUrl: asset.url, symptoms: null },
+    });
+    assert.equal(resaved.status, 200, JSON.stringify(resaved.body));
+
+    // Thư viện ảnh của quản trị không liệt kê, không xóa, không tải lên và không gắn được tệp kết quả khám.
+    for (const query of ["", "?folder=hospital/medical-results", "?isUsed=true"]) {
+      const library = await dashboardCall("GET", `/api/v1/uploads/images${query}`, adminCookie);
+      assert.equal(library.status, 200);
+      assert.doesNotMatch(JSON.stringify(library.body), /medical-results/, query);
+    }
+    const loose = (await (await upload(doctorCookie, pdfBytes, "application/pdf", "roi.pdf")).json()) as { data: { item: { id: string } } };
+    assert.equal((await dashboardCall("DELETE", `/api/v1/uploads/images/${loose.data.item.id}`, adminCookie)).status, 404);
+    const banner = await dashboardCall("POST", "/api/v1/dashboard/banners", adminCookie, { title: "Banner thử", image: "https://example.test/a.jpg", imageAssetId: loose.data.item.id });
+    assert.equal(banner.status, 404, JSON.stringify(banner.body));
 
     // Lệnh dọn tệp không dùng không bao giờ xóa tệp kết quả khám, kể cả tệp chưa gắn.
     const orphanResponse = await upload(doctorCookie, pdfBytes, "application/pdf", "mo-coi.pdf");

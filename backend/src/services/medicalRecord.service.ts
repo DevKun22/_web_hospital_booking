@@ -8,6 +8,7 @@ import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
 import { parseDateOnly } from "../utils/time.js";
 import { CODE_PREFIX, generateDatedCode } from "../utils/datedCode.js";
+import { withoutSignature } from "../utils/privateFileUrl.js";
 import MediaAssetService from "./mediaAsset.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
 import { normalizeOptionalString } from "../utils/text.js";
@@ -333,8 +334,10 @@ class MedicalRecordService {
   private assertFieldsUnchanged(stored: Record<RecordField, string | null>, input: UpdateMedicalRecordInput) {
     const changed = (Object.keys(recordFieldLabel) as RecordField[]).filter((field) => {
       if (input[field] === undefined || input.previous?.[field] === undefined) return false;
-      const now = normalizeOptionalString(stored[field]);
-      return now !== normalizeOptionalString(input.previous[field]) && now !== normalizeOptionalString(input[field]);
+      // Bản ghi cũ còn lưu đường dẫn tệp có chữ ký, màn hình thì chỉ nhận bản không có: so phần không có chữ ký.
+      const text = (value: string | null | undefined) => normalizeOptionalString(value && withoutSignature(value));
+      const now = text(stored[field]);
+      return now !== text(input.previous[field]) && now !== text(input[field]);
     });
     if (changed.length > 0) {
       throw new AppError(

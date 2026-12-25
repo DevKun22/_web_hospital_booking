@@ -1,3 +1,4 @@
+import { hideFileSignatures } from "./utils/privateFileUrl.js";
 import express from "express";
 import cors, { type CorsOptions } from "cors";
 import morgan from "morgan";
@@ -51,6 +52,7 @@ const getAllowedOrigins = (isProduction: boolean) => {
 
 export const createApp = (options: CreateAppOptions = {}) => {
   const app = express();
+  app.set("json replacer", hideFileSignatures);
   const isProduction = isProductionLike();
   const allowedOrigins = getAllowedOrigins(isProduction);
   const requestLogging = options.requestLogging ?? true;

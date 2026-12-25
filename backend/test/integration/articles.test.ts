@@ -283,6 +283,8 @@ test("trang chủ: số bài viết và khối hiện hay ẩn theo cấu hình 
   const home = async () => (await http.request("/api/v1/articles?placement=home&limit=1")).body.data.items.map((item: { slug: string }) => item.slug);
   const save = async (sections: object) => assert.equal((await dashboardCall("PATCH", "/api/v1/dashboard/homepage-config", admin, { sections })).status, 200);
 
+  // Lần chạy trước có thể để lại cấu hình trong cơ sở dữ liệu thử.
+  await save({ articles: { enabled: true, limit: 4 }, doctors: { enabled: true } });
   assert.deepEqual(await home(), ["bai-5", "bai-4", "bai-3", "bai-2"]);
   await save({ articles: { limit: 2 } });
   assert.deepEqual(await home(), ["bai-5", "bai-4"]);
