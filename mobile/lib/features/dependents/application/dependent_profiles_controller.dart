@@ -65,9 +65,11 @@ class DependentProfilesController
     _ownerId = ref.watch(
       authControllerProvider.select((state) => state.user?.id),
     );
-    ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
-      if (state.error?.isConnectionIssue ?? false) unawaited(refresh());
-    });
+    reloadWhenRestored(
+      ref,
+      error: () => state.error,
+      reload: () => unawaited(refresh()),
+    );
     if (_ownerId != null) Future<void>.microtask(load);
     return DependentProfilesState(isLoading: _ownerId != null);
   }

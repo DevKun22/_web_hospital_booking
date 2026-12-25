@@ -1,3 +1,5 @@
+import 'dart:async';
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
@@ -60,6 +62,11 @@ class PatientProfileController extends SyncedNotifier<PatientProfileState> {
     _requestVersion += 1;
     _patientId = ref.watch(
       authControllerProvider.select((state) => state.user?.id),
+    );
+    reloadWhenRestored(
+      ref,
+      error: () => state.error,
+      reload: () => unawaited(refresh()),
     );
     if (_patientId != null) Future<void>.microtask(load);
     return PatientProfileState(isInitialLoading: _patientId != null);

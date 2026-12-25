@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/app/navigation/app_back_button_dispatcher.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -55,6 +56,7 @@ class HospitalBookingApp extends ConsumerStatefulWidget {
 class _HospitalBookingAppState extends ConsumerState<HospitalBookingApp>
     with WidgetsBindingObserver {
   GoRouter? _router;
+  late AppBackButtonDispatcher _backButtonDispatcher;
 
   @override
   void initState() {
@@ -80,6 +82,7 @@ class _HospitalBookingAppState extends ConsumerState<HospitalBookingApp>
     if (identical(_router, router)) return;
     _router?.routeInformationProvider.removeListener(_dismissSnackBar);
     _router = router;
+    _backButtonDispatcher = AppBackButtonDispatcher(router);
     router.routeInformationProvider.addListener(_dismissSnackBar);
   }
 
@@ -148,7 +151,10 @@ class _HospitalBookingAppState extends ConsumerState<HospitalBookingApp>
       supportedLocales: const [Locale('vi')],
       localizationsDelegates: GlobalMaterialLocalizations.delegates,
       scaffoldMessengerKey: rootScaffoldMessengerKey,
-      routerConfig: router,
+      routeInformationProvider: router.routeInformationProvider,
+      routeInformationParser: router.routeInformationParser,
+      routerDelegate: router.routerDelegate,
+      backButtonDispatcher: _backButtonDispatcher,
       builder: (context, child) => AppOrientationPolicy(
         child: AppSystemUiStyle(
           child: AppConnectionOverlay(

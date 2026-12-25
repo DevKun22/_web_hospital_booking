@@ -91,9 +91,11 @@ class NotificationsController extends SyncedNotifier<NotificationsState> {
     _patientId = ref.watch(
       authControllerProvider.select((state) => state.user?.id),
     );
-    ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
-      if (state.error?.isConnectionIssue ?? false) unawaited(refresh());
-    });
+    reloadWhenRestored(
+      ref,
+      error: () => state.error,
+      reload: () => unawaited(refresh()),
+    );
     if (_patientId != null) Future<void>.microtask(load);
     return NotificationsState(isInitialLoading: _patientId != null);
   }

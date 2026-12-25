@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
+import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:dio/dio.dart';
@@ -44,14 +46,19 @@ final legalDocumentsProvider = FutureProvider.autoDispose<LegalDocuments>((
 ) async {
   final Dio dio = ref.watch(authDioProvider);
   try {
-    final response = await dio.get<dynamic>('/legal');
-    final data = requireDataMap(response.data);
+    final data = await reloadOnReconnect(ref, () async {
+      try {
+        return requireDataMap((await dio.get<dynamic>('/legal')).data);
+      } on DioException catch (error) {
+        throw ApiException.fromDio(error);
+      }
+    });
     return LegalDocuments(
       terms: LegalDocument.tryParse(data['terms']),
       privacy: LegalDocument.tryParse(data['privacy']),
     );
   } catch (_) {
-    // Không tải được thì coi như chưa có điều khoản; nếu máy chủ vẫn đòi, người dùng sẽ thấy thông báo lỗi rõ ràng.
+    // Không tải được thì coi như chưa có điều khoản, mạng trở lại sẽ tự tải lại; nếu máy chủ vẫn đòi, người dùng sẽ thấy thông báo lỗi rõ ràng.
     return LegalDocuments.empty;
   }
 });

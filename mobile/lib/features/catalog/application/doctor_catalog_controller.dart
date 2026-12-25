@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/providers/app_providers.dart';
@@ -59,9 +60,9 @@ class DoctorCatalogController
 /// Khoa làm chip lọc ở danh sách bác sĩ: lấy trang đầu theo mức thường đặt để dải chip
 /// không phình theo số khoa.
 final doctorFilterDepartmentsProvider = FutureProvider.autoDispose(
-  (ref) async =>
-      (await ref
-              .watch(catalogRepositoryProvider)
-              .fetchDepartmentCatalog(limit: 12))
-          .items,
+  (ref) async => (await reloadOnReconnect(
+    ref,
+    () =>
+        ref.watch(catalogRepositoryProvider).fetchDepartmentCatalog(limit: 12),
+  )).items,
 );

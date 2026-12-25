@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'dart:async';
 
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
@@ -82,6 +83,16 @@ class BookingFlowController extends Notifier<BookingFlowState> {
 
   @override
   BookingFlowState build() {
+    // Đã có danh mục thì chỉ tải lại giờ trống, giữ nguyên lựa chọn của người dùng.
+    reloadWhenRestored(
+      ref,
+      error: () => state.error,
+      reload: () => unawaited(
+        state.departments.isEmpty || state.selection.date == null
+            ? load()
+            : refreshSlots(),
+      ),
+    );
     Future<void>.microtask(load);
     return const BookingFlowState(isCatalogLoading: true);
   }

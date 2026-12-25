@@ -1,4 +1,3 @@
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'dart:async';
 import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:flutter/foundation.dart';
@@ -96,9 +95,11 @@ abstract class PatientListController<T>
   PatientListState<T> build() {
     _requestVersion += 1;
     _patientId = watchPatientId();
-    ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
-      if (state.error?.isConnectionIssue ?? false) unawaited(refresh());
-    });
+    reloadWhenRestored(
+      ref,
+      error: () => state.error,
+      reload: () => unawaited(refresh()),
+    );
     if (_patientId != null) Future<void>.microtask(load);
     return PatientListState<T>(isInitialLoading: _patientId != null);
   }

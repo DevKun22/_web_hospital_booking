@@ -1,11 +1,13 @@
 import 'package:dio/dio.dart';
 import 'package:flutter/foundation.dart';
+import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/config/app_config.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 import 'package:hospital_booking_mobile/core/network/access_token_store.dart';
 import 'package:hospital_booking_mobile/core/network/session_refresh_coordinator.dart';
 
-/// Nhận biết đường truyền qua từng yêu cầu: có phản hồi (kể cả lỗi nghiệp vụ) là tới được máy chủ.
+/// Nhận biết đường truyền qua từng yêu cầu: máy chủ trả lời (kể cả lỗi nghiệp vụ) là đã kết nối;
+/// trang lỗi của tầng trung gian khi máy chủ chưa sẵn sàng thì chưa (xem [isServerReply]).
 class ConnectionObserver {
   const ConnectionObserver({
     required this.onReachable,
@@ -37,8 +39,11 @@ Dio createBaseDio(AppConfig config, {ConnectionObserver? connection}) {
           handler.next(response);
         },
         onError: (error, handler) {
-          if (error.response != null) {
+          final response = error.response;
+          if (response != null && isServerReply(response)) {
             connection.onReachable();
+          } else if (response != null) {
+            connection.onUnreachable();
           } else if (const {
             DioExceptionType.connectionError,
             DioExceptionType.connectionTimeout,

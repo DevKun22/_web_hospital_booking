@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'dart:async';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -189,6 +190,14 @@ class ChatbotController extends Notifier<ChatbotState> {
       (previous, next) {
         if (previous != null && previous != next) resetConversation();
       },
+    );
+    // Chỉ kiểm tra lại Kun có sẵn sàng không; câu gửi hỏng vẫn để người dùng tự gửi lại.
+    reloadWhenRestored(
+      ref,
+      error: () => state.availability == ChatbotAvailability.unavailable
+          ? state.error
+          : null,
+      reload: () => unawaited(loadSettings()),
     );
     Future<void>.microtask(loadSettings);
     return const ChatbotState();
