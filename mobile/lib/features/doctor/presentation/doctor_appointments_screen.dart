@@ -10,8 +10,10 @@ import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_appointments_controller.dart';
+import 'package:hospital_booking_mobile/features/doctor/application/doctor_records_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_workspace_provider.dart';
 import 'package:hospital_booking_mobile/features/doctor/data/doctor_appointments_repository.dart';
+import 'package:hospital_booking_mobile/features/doctor/data/doctor_records_repository.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_appointment_card.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_bell_action.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_next_visit.dart';
@@ -92,7 +94,7 @@ class _DoctorAppointmentsScreenState
       ),
       (DoctorAppointmentView.done, 'Đã khám'),
     ];
-    final drafts = workspace?.draftRecordCount ?? 0;
+    final unfinished = workspace?.unfinishedCount ?? 0;
     return Scaffold(
       appBar: AppBar(
         title: const Text('Lịch khám'),
@@ -189,14 +191,21 @@ class _DoctorAppointmentsScreenState
               const SizedBox(height: AppSpacing.md),
               DoctorNextVisit(item: next),
             ],
-            if (isToday && drafts > 0) ...[
+            if (isToday && unfinished > 0) ...[
               const SizedBox(height: AppSpacing.sm),
               AppSurfaceCard(
                 key: const Key('doctor-drafts'),
-                onTap: () => context.go('/doctor/records'),
+                onTap: () {
+                  unawaited(
+                    ref
+                        .read(doctorRecordsControllerProvider.notifier)
+                        .load(filter: DoctorRecordView.unfinished),
+                  );
+                  context.go('/doctor/records');
+                },
                 child: Row(
                   children: [
-                    Expanded(child: Text('$drafts hồ sơ chưa công bố')),
+                    Expanded(child: Text('$unfinished hồ sơ còn dở')),
                     const Icon(Icons.chevron_right_outlined),
                   ],
                 ),

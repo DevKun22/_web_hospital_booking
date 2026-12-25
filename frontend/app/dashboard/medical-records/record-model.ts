@@ -118,9 +118,12 @@ export const buildLabPayload = (form: LabForm) => ({
   fileUrl: form.fileUrl.trim() || null,
 });
 
+// Ca đã khám xong mà bác sĩ còn việc phải làm; máy chủ xét, cùng quy tắc với màn Việc của tôi và app.
+export const UNFINISHED_TAB = "UNFINISHED";
 export const statusTabs = [
   { id: "", label: "Tất cả" },
-  { id: "DRAFT", label: "Bản nháp" },
+  { id: UNFINISHED_TAB, label: "Còn dở" },
+  { id: "DRAFT", label: "Chưa công bố" },
   { id: "PUBLISHED", label: "Đã công bố" },
   { id: "ARCHIVED", label: "Đã lưu trữ" },
 ];

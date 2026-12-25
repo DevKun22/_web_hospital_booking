@@ -96,6 +96,8 @@ export function DsDataTable<T>({
                     onKeyDown={
                       clickable
                         ? (event) => {
+                            // Phím bấm trên nút nằm trong dòng là của nút đó, không phải của dòng.
+                            if (event.target !== event.currentTarget) return;
                             if (event.key === "Enter" || event.key === " ") {
                               event.preventDefault();
                               onRowClick?.(row);

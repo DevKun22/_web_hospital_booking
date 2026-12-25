@@ -214,6 +214,8 @@ export type DoctorSchedule = {
 export type TimeSlotStatus = "AVAILABLE" | "BOOKED" | "LOCKED" | "CANCELLED";
 
 export type DoctorTimeSlot = {
+  /** Khung giờ đã qua (máy chủ tính). */
+  isPast?: boolean;
   id: string;
   date: string;
   startTime: string;
@@ -301,6 +303,8 @@ export type Appointment = {
   healthInsuranceCode: string | null;
   registeredHospital: string | null;
   allergies: string | null;
+  /** Nhóm theo thời gian do máy chủ tính: còn chờ khám, đã quá giờ, đã đóng. */
+  timeGroup?: "UPCOMING" | "OVERDUE" | "UNCLOSED" | "DONE" | "NO_SHOW" | "MOVED" | "CANCELLED";
   /** Chỉ có giá trị khi khai dị ứng thật (không phải "Không"), dùng để cảnh báo. */
   allergyAlert?: string | null;
   medicalHistory: string | null;

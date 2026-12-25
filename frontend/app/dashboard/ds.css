@@ -426,6 +426,9 @@
 
 .ds .ds-todo { display: flex; align-items: center; gap: 12px; padding: 11px 16px; border-bottom: 1px solid var(--ds-line); }
 .ds .ds-todo:last-child { border-bottom: 0; }
+.ds .ds-next { display: flex; flex-wrap: wrap; align-items: center; gap: 12px; padding: 14px 16px; border: 1px solid var(--ds-accent); border-radius: var(--ds-radius); background: var(--ds-surface); }
+.ds .ds-next strong { font-size: 16px; }
+.ds .ds-next__alert { color: var(--ds-bad); font-weight: 600; }
 .ds .ds-todo__dot { width: 8px; height: 8px; border-radius: 50%; flex: none; background: var(--ds-accent); }
 .ds .ds-todo__dot.is-warn { background: var(--ds-warn); }
 .ds .ds-todo__text { flex: 1; min-width: 0; }

@@ -8,6 +8,8 @@ import type { DoctorProfile, ListResult, MedicalRecord } from "@/lib/types";
 
 export type DashboardMedicalRecordFilters = {
   status?: string;
+  /** "UNFINISHED": ca đã khám xong còn thiếu kết luận hoặc còn đơn nháp. */
+  view?: string;
   doctorId?: string;
   date?: string;
   recordCode?: string;

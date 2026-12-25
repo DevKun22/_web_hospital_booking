@@ -13,7 +13,6 @@ import type {
   DashboardStatisticsOverview,
   DoctorTimeSlot,
   MedicalRecord,
-  Prescription,
 } from "@/lib/types";
 
 export type DashboardStatisticsFilters = {
@@ -31,13 +30,11 @@ export type DashboardStatisticsData = {
 
 export type DoctorDashboardData = {
   todayAppointments: Appointment[];
-  checkedInAppointments: Appointment[];
-  inProgressAppointments: Appointment[];
-  draftRecords: MedicalRecord[];
-  draftPrescriptions: Prescription[];
+  /** Vài ca đầu đã khám xong mà bác sĩ còn việc phải làm. */
+  unfinishedRecords: MedicalRecord[];
   todaySlots: DoctorTimeSlot[];
-  // Các danh sách trên chỉ có vài mục đầu; số đếm đọc ở đây.
-  counts: { checkedIn: number; inProgress: number; overdue: number; draftRecords: number; draftPrescriptions: number };
+  // Danh sách trên chỉ có vài mục đầu; số đếm đọc ở đây. `draftRecords` là mọi hồ sơ chưa công bố.
+  counts: { checkedIn: number; inProgress: number; overdue: number; draftRecords: number; unfinished: number };
 };
 
 export const fetchDashboardStatistics = async (

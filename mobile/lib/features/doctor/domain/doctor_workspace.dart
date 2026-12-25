@@ -8,6 +8,7 @@ class DoctorWorkspace {
     required this.today,
     required this.overdueCount,
     required this.draftRecordCount,
+    this.unfinishedCount = 0,
   });
 
   factory DoctorWorkspace.fromJson(Map<String, dynamic> json) {
@@ -19,12 +20,18 @@ class DoctorWorkspace {
       ),
       overdueCount: jsonInt(counts['overdue']),
       draftRecordCount: jsonInt(counts['draftRecords']),
+      unfinishedCount: jsonInt(counts['unfinished']),
     );
   }
 
   final List<DoctorAppointment> today;
   final int overdueCount;
+
+  /// Mọi hồ sơ chưa công bố, kể cả hồ sơ đã ghi đủ đang chờ thu tiền.
   final int draftRecordCount;
+
+  /// Ca đã khám xong mà bác sĩ còn việc phải làm: thiếu kết luận hoặc còn đơn nháp. Máy chủ xét, web dùng cùng số này.
+  final int unfinishedCount;
 
   /// Số lịch còn phải khám hôm nay (chưa hoàn tất, chưa hủy, chưa quá giờ).
   int get remainingToday => today

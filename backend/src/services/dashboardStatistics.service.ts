@@ -9,7 +9,6 @@ import { prisma } from "../config/prisma.js";
 import AppointmentService from "./appointment.service.js";
 import DoctorTimeSlotService from "./doctorTimeSlot.service.js";
 import MedicalRecordService from "./medicalRecord.service.js";
-import PrescriptionService from "./prescription.service.js";
 import { getVietnamToday, toDateOnly } from "../utils/time.js";
 
 type DateRangeInput = {
@@ -101,31 +100,28 @@ class DashboardStatisticsService {
       checkedInAppointments,
       inProgressAppointments,
       draftRecords,
-      draftPrescriptions,
+      unfinished,
       todaySlots,
       overdue,
     ] = await Promise.all([
       AppointmentService.dashboardList({ date, limit: 100 }, actor),
       AppointmentService.dashboardList(
-        { status: "CHECKED_IN", limit: 20 },
+        { status: "CHECKED_IN", limit: 1 },
         actor,
       ),
       AppointmentService.dashboardList(
-        { status: "IN_PROGRESS", limit: 20 },
+        { status: "IN_PROGRESS", limit: 1 },
         actor,
       ),
-      MedicalRecordService.list({ status: "DRAFT", limit: 20 }, actor),
-      PrescriptionService.list({ status: "DRAFT", limit: 20 }, actor),
+      MedicalRecordService.list({ status: "DRAFT", limit: 1 }, actor),
+      MedicalRecordService.list({ unfinished: true, limit: 5 }, actor),
       DoctorTimeSlotService.list({ date, limit: 200 }, actor),
       AppointmentService.dashboardList({ view: "OVERDUE", limit: 1 }, actor),
     ]);
 
     return {
       todayAppointments: todayAppointments.items,
-      checkedInAppointments: checkedInAppointments.items,
-      inProgressAppointments: inProgressAppointments.items,
-      draftRecords: draftRecords.items,
-      draftPrescriptions: draftPrescriptions.items,
+      unfinishedRecords: unfinished.items,
       todaySlots: todaySlots.items,
       // Các danh sách trên chỉ lấy vài mục đầu; số đếm phải đọc ở đây.
       counts: {
@@ -133,7 +129,7 @@ class DashboardStatisticsService {
         inProgress: inProgressAppointments.pagination.total,
         overdue: overdue.pagination.total,
         draftRecords: draftRecords.pagination.total,
-        draftPrescriptions: draftPrescriptions.pagination.total,
+        unfinished: unfinished.pagination.total,
       },
     };
   }
