@@ -13,6 +13,14 @@ enum ApiErrorKind {
   unknown,
 }
 
+/// Phản hồi lỗi có đúng do máy chủ của hệ thống gửi không. Máy chủ luôn trả JSON; trang lỗi dạng khác và mã 502-504
+/// là của tầng trung gian khi máy chủ đang ngủ, đang khởi động hoặc bị chặn, nên coi như chưa kết nối được.
+bool isServerReply(Response<dynamic> response) {
+  final type = response.headers.value(Headers.contentTypeHeader);
+  if (response.data is Map || (type?.contains('json') ?? false)) return true;
+  return type == null && !const {502, 503, 504}.contains(response.statusCode);
+}
+
 class FieldError {
   const FieldError({required this.field, required this.message});
 
@@ -58,12 +66,15 @@ class ApiException implements Exception {
       DioExceptionType.sendTimeout,
       DioExceptionType.receiveTimeout,
     }.contains(error.type);
+    final response = error.response;
+    final notReady = response != null && !isServerReply(response);
     final isNetwork =
+        notReady ||
         {
-          DioExceptionType.connectionError,
-          DioExceptionType.unknown,
-        }.contains(error.type) &&
-        error.response == null;
+              DioExceptionType.connectionError,
+              DioExceptionType.unknown,
+            }.contains(error.type) &&
+            response == null;
 
     final kind = isTimeout
         ? ApiErrorKind.timeout
@@ -100,6 +111,8 @@ class ApiException implements Exception {
           json['message']?.toString() ??
           switch (kind) {
             ApiErrorKind.timeout => 'Kết nối quá thời gian. Vui lòng thử lại.',
+            ApiErrorKind.network when notReady =>
+              'Máy chủ chưa sẵn sàng. Vui lòng đợi trong giây lát.',
             ApiErrorKind.network =>
               'Không thể kết nối máy chủ. Vui lòng kiểm tra mạng.',
             ApiErrorKind.server => 'Hệ thống đang bận. Vui lòng thử lại sau.',

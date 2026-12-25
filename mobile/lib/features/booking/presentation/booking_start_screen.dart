@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_day_strip.dart';
@@ -262,7 +263,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
             ? null
             : IconButton(
                 tooltip: 'Quay lại',
-                onPressed: () => context.go(widget.returnTo!),
+                onPressed: () => returnFromBooking(context, widget.returnTo!),
                 icon: const Icon(Icons.arrow_back_outlined),
               ),
         title: const Text('Đặt lịch khám'),
@@ -460,7 +461,9 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
     if (returnTo == null) return content;
     return BackButtonListener(
       onBackButtonPressed: () async {
-        context.go(returnTo);
+        // Tab đặt lịch vẫn được giữ khi đang xem màn khác: chỉ nhận thao tác lùi khi chính nó đang hiện.
+        if (GoRouter.of(context).state.uri.path != '/booking') return false;
+        returnFromBooking(context, returnTo);
         return true;
       },
       child: content,

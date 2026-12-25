@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -32,6 +33,41 @@ abstract class KunVoice {
 const _locale = 'vi-VN';
 const _settingsChannel = MethodChannel('dev.ngoloi.devkuncare/settings');
 
+/// Chọn giọng có sẵn trên máy và phản hồi nhanh nhất: giọng cần mạng phải tải âm thanh về mới đọc được.
+/// Máy chỉ có giọng cần mạng thì trả null để dùng giọng mặc định.
+Map<String, String>? pickLocalVoice(Iterable<Object?> voices) {
+  const speeds = ['very low', 'low', 'normal', 'high', 'very high'];
+  int rank(Map<Object?, Object?> voice) {
+    final index = speeds.indexOf('${voice['latency']}');
+    return index < 0 ? speeds.length : index;
+  }
+
+  final local =
+      voices
+          .whereType<Map<Object?, Object?>>()
+          .where(
+            (voice) =>
+                '${voice['locale']}'.toLowerCase() == _locale.toLowerCase() &&
+                '${voice['network_required']}' != '1' &&
+                !'${voice['features']}'.contains('notInstalled'),
+          )
+          .toList()
+        ..sort((a, b) => rank(a).compareTo(rank(b)));
+  if (local.isEmpty) return null;
+  return {
+    'name': '${local.first['name']}',
+    'locale': '${local.first['locale']}',
+  };
+}
+
+/// Tách câu trả lời thành từng câu để máy đọc ngay câu đầu, không phải chuẩn bị cả đoạn.
+/// Chỉ tách sau chữ thường nên "BS. Minh" hay "TP. Hồ Chí Minh" không bị ngắt giữa chừng.
+List<String> splitForSpeech(String text) => text
+    .split(RegExp(r'\n+|(?<=[\p{Ll})][.!?…])\s+', unicode: true))
+    .map((part) => part.trim())
+    .where((part) => part.contains(RegExp(r'[\p{L}\p{N}]', unicode: true)))
+    .toList(growable: false);
+
 class _VoiceSession {
   _VoiceSession(this.onReady, this.onText, this.onDone);
 
@@ -45,15 +81,30 @@ class DeviceKunVoice implements KunVoice {
   final _speech = SpeechToText();
   final _tts = FlutterTts();
   _VoiceSession? _session;
+  Future<void>? _prepared;
+  int _speakVersion = 0;
 
   @override
   Future<bool> canSpeak() async {
     try {
-      return await _tts.isLanguageAvailable(_locale) == true;
+      if (await _tts.isLanguageAvailable(_locale) != true) return false;
+      // Chọn giọng sẵn khi mở khung chat để lúc bấm "Nghe" máy đọc được ngay.
+      await _prepare();
+      return true;
     } catch (_) {
       return false;
     }
   }
+
+  Future<void> _prepare() => _prepared ??= () async {
+    final voices = await _tts.getVoices;
+    final voice = pickLocalVoice(voices is List ? voices : const []);
+    if (voice == null || await _tts.setVoice(voice) != 1) {
+      await _tts.setLanguage(_locale);
+    }
+    // 1: các câu nối tiếp nhau thay vì câu sau cắt câu trước.
+    await _tts.setQueueMode(1);
+  }();
 
   @override
   Future<void> listen({
@@ -135,18 +186,41 @@ class DeviceKunVoice implements KunVoice {
 
   @override
   Future<void> speak(String text, {required void Function() onDone}) async {
-    try {
-      await _tts.setLanguage(_locale);
-      _tts.setCompletionHandler(onDone);
-      _tts.setErrorHandler((_) => onDone());
-      await _tts.speak(text);
-    } catch (_) {
+    final version = ++_speakVersion;
+    final parts = splitForSpeech(text);
+    var left = parts.length;
+    void finish() {
+      if (version != _speakVersion) return;
+      _speakVersion++;
       onDone();
+    }
+
+    if (parts.isEmpty) return finish();
+    try {
+      await _prepare();
+      _tts.setCompletionHandler(() {
+        if (version == _speakVersion && --left == 0) finish();
+      });
+      _tts.setErrorHandler((_) {
+        if (version != _speakVersion) return;
+        // Bộ đọc hỏng: bỏ các câu còn chờ và chọn lại giọng ở lần sau.
+        _prepared = null;
+        unawaited(_tts.stop());
+        finish();
+      });
+      for (final part in parts) {
+        if (version != _speakVersion) return;
+        await _tts.speak(part);
+      }
+    } catch (_) {
+      _prepared = null;
+      finish();
     }
   }
 
   @override
   Future<void> stopSpeaking() async {
+    _speakVersion++;
     try {
       await _tts.stop();
     } catch (_) {

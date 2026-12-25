@@ -76,7 +76,8 @@ class ConnectionStatusNotifier extends Notifier<ConnectionState> {
           );
       reportReachable();
     } on DioException catch (error) {
-      if (error.response != null) {
+      final response = error.response;
+      if (response != null && isServerReply(response)) {
         reportReachable();
       } else {
         _schedule();
@@ -91,6 +92,16 @@ final connectionStatusProvider =
     NotifierProvider<ConnectionStatusNotifier, ConnectionState>(
       ConnectionStatusNotifier.new,
     );
+
+/// Gọi trong `build` của một Notifier: lỗi đang hiện do đường truyền thì chạy [reload] khi mạng trở lại.
+void reloadWhenRestored(
+  Ref ref, {
+  required ApiException? Function() error,
+  required void Function() reload,
+}) =>
+    ref.listen(connectionStatusProvider.select((s) => s.restoredCount), (_, _) {
+      if (error()?.isConnectionIssue ?? false) reload();
+    });
 
 /// Gọi trong provider tải dữ liệu: nếu lần tải hỏng vì đường truyền thì tự tải lại khi mạng trở lại.
 Future<T> reloadOnReconnect<T>(Ref ref, Future<T> Function() load) async {

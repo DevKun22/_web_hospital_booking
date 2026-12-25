@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'dart:async';
 
@@ -334,6 +335,117 @@ void main() {
     expect(router.routeInformationProvider.value.uri.path, '/chatbot');
     expect(find.text('Trợ lý Kun'), findsOneWidget);
   });
+
+  testWidgets(
+    'trang chủ, Kun, đặt lịch: lùi từng màn về đúng chỗ, không thoát app giữa chừng',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final container = ProviderContainer(
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            AppConfig(
+              environment: AppEnvironment.development,
+              apiBaseUrl: 'https://example.test/api/v1',
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 15),
+              enableNetworkLogs: false,
+            ),
+          ),
+          authControllerProvider.overrideWith(_GuestAuthController.new),
+          onboardingControllerProvider.overrideWith(
+            _SeenOnboardingController.new,
+          ),
+          homeContentControllerProvider.overrideWith(
+            _IdleHomeContentController.new,
+          ),
+          bookingFlowControllerProvider.overrideWith(
+            _CatalogBookingFlowController.new,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const HospitalBookingApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final router = container.read(appRouterProvider);
+      String path() => router.state.uri.path;
+      unawaited(router.push<void>('/chatbot'));
+      await tester.pumpAndSettle();
+      openBookingFromCurrentRoute(
+        tester.element(find.text('Trợ lý Kun')),
+        '/booking?origin=chatbot',
+      );
+      await tester.pumpAndSettle();
+      expect(find.byKey(const ValueKey('booking-pick-doctor')), findsOneWidget);
+
+      await tester.binding.handlePopRoute();
+      await tester.pumpAndSettle();
+      expect(path(), '/chatbot');
+      expect(router.canPop(), isTrue);
+
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(path(), '/home');
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'màn không còn gì phía sau thì lùi về trang chủ; chỉ ở trang chủ mới thoát',
+    (tester) async {
+      await tester.binding.setSurfaceSize(const Size(430, 900));
+      addTearDown(() => tester.binding.setSurfaceSize(null));
+      final container = ProviderContainer(
+        overrides: [
+          appConfigProvider.overrideWithValue(
+            AppConfig(
+              environment: AppEnvironment.development,
+              apiBaseUrl: 'https://example.test/api/v1',
+              connectTimeout: const Duration(seconds: 10),
+              receiveTimeout: const Duration(seconds: 15),
+              enableNetworkLogs: false,
+            ),
+          ),
+          authControllerProvider.overrideWith(_GuestAuthController.new),
+          onboardingControllerProvider.overrideWith(
+            _SeenOnboardingController.new,
+          ),
+          homeContentControllerProvider.overrideWith(
+            _IdleHomeContentController.new,
+          ),
+          bookingFlowControllerProvider.overrideWith(
+            _CatalogBookingFlowController.new,
+          ),
+        ],
+      );
+      addTearDown(container.dispose);
+
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: const HospitalBookingApp(),
+        ),
+      );
+      await tester.pumpAndSettle();
+
+      final router = container.read(appRouterProvider);
+      router.go('/chatbot');
+      await tester.pumpAndSettle();
+      expect(router.canPop(), isFalse);
+
+      expect(await tester.binding.handlePopRoute(), isTrue);
+      await tester.pumpAndSettle();
+      expect(router.state.uri.path, '/home');
+      expect(await tester.binding.handlePopRoute(), isFalse);
+    },
+  );
 
   testWidgets('services and appointments are stable main branches', (
     tester,

@@ -25,13 +25,16 @@ final doctorAvailableDatesProvider = FutureProvider.autoDispose
       final openDays =
           ref.watch(bookingOpenDaysProvider).value ?? bookingWindowDays;
       final to = from.add(Duration(days: openDays - 1));
-      return ref
-          .watch(bookingCatalogRepositoryProvider)
-          .fetchAvailableDates(
-            doctorId: doctorId,
-            from: formatApiDate(from),
-            to: formatApiDate(to),
-          );
+      return reloadOnReconnect(
+        ref,
+        () => ref
+            .watch(bookingCatalogRepositoryProvider)
+            .fetchAvailableDates(
+              doctorId: doctorId,
+              from: formatApiDate(from),
+              to: formatApiDate(to),
+            ),
+      );
     });
 
 /// Giới hạn ngày chọn ở app khi chưa tải cấu hình. Máy chủ áp dụng giới hạn thực tế.
@@ -39,5 +42,8 @@ const bookingWindowDays = 60;
 
 /// Số ngày cơ sở đang mở đặt trực tuyến (tính cả hôm nay).
 final bookingOpenDaysProvider = FutureProvider.autoDispose<int>(
-  (ref) => ref.watch(bookingCatalogRepositoryProvider).fetchOpenDays(),
+  (ref) => reloadOnReconnect(
+    ref,
+    () => ref.watch(bookingCatalogRepositoryProvider).fetchOpenDays(),
+  ),
 );

@@ -34,7 +34,11 @@ final appointmentDetailProvider = FutureProvider.autoDispose
 final appointmentReviewProvider = FutureProvider.autoDispose
     .family<AppointmentReview?, String>((ref, appointmentId) {
       ref.watch(authControllerProvider.select((state) => state.user?.id));
-      return ref.watch(appointmentsRepositoryProvider).getReview(appointmentId);
+      return reloadOnReconnect(
+        ref,
+        () =>
+            ref.watch(appointmentsRepositoryProvider).getReview(appointmentId),
+      );
     });
 
 /// Giờ trống của một bác sĩ trong một ngày, cho bảng đổi lịch.
@@ -42,9 +46,12 @@ typedef RescheduleSlotsKey = ({String doctorId, String date});
 
 final rescheduleSlotsProvider = FutureProvider.autoDispose
     .family<List<BookingSlot>, RescheduleSlotsKey>(
-      (ref, key) => ref
-          .watch(bookingCatalogRepositoryProvider)
-          .fetchAvailableSlots(doctorId: key.doctorId, date: key.date),
+      (ref, key) => reloadOnReconnect(
+        ref,
+        () => ref
+            .watch(bookingCatalogRepositoryProvider)
+            .fetchAvailableSlots(doctorId: key.doctorId, date: key.date),
+      ),
     );
 
 typedef AppointmentsState = PatientListState<PatientAppointment>;
