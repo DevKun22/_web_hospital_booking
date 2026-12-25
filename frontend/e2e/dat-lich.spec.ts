@@ -36,6 +36,7 @@ const dialog = (page: Page) => page.getByRole("dialog");
 // Người đã đăng nhập đặt cho chính mình: mở hộp thoại kiểm tra rồi xác nhận.
 async function confirmSelfBooking(page: Page) {
   await page.getByRole("button", { name: "Xem lại và đặt lịch" }).click();
+  await expect(dialog(page).getByText("Lịch này chỉ để thử nghiệm đồ án, không có buổi khám thật.")).toBeVisible();
   await dialog(page).getByRole("button", { name: "Đặt lịch", exact: true }).click();
 }
 

@@ -1807,3 +1807,7 @@ html.public-modal-open .public-site > header { backdrop-filter: none; -webkit-ba
 @media (min-width: 1024px) {
   .hscroll { --card-w: calc((100% - 3rem) / 4); }
 }
+
+[data-project-notice="closed"] .project-notice-bar {
+  display: none;
+}

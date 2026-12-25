@@ -1,9 +1,10 @@
 import { useState } from "react";
-import { Loader2 } from "lucide-react";
+import { Info, Loader2 } from "lucide-react";
 import { TermsConsent } from "@/components/public/terms-consent";
 import { useBookingSummaryData } from "@/features/booking/components/booking-summary";
 import { DialogError } from "@/features/booking/components/dialog-error";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
+import { PROJECT_BOOKING_NOTICE } from "@/lib/brand";
 import { doctorDisplayName } from "@/lib/doctor";
 import { formatCurrency } from "@/lib/format";
 
@@ -54,6 +55,11 @@ export function ConfirmPanel({ flow }: { flow: BookingFlow }) {
 
       {termsRequired ? <TermsConsent checked={draft.termsAccepted} onChange={(termsAccepted) => dispatch({ type: "draft_changed", patch: { termsAccepted } })} invalid={termsInvalid} inputId="booking-terms" /> : null}
       <DialogError message={state.error || (termsInvalid ? "Bạn cần đồng ý điều khoản sử dụng trước khi tiếp tục." : "")} />
+
+      <p className="flex items-start gap-2 rounded-lg bg-[var(--public-warning-soft)] px-3 py-2.5 text-sm text-[var(--public-warning)]">
+        <Info className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+        {PROJECT_BOOKING_NOTICE}
+      </p>
 
       <div className="flex flex-col gap-2">
         <button type="button" onClick={confirm} disabled={submitting} aria-busy={submitting} className="public-button-primary inline-flex min-h-12 items-center justify-center gap-2 rounded-lg px-4 text-base font-semibold">

@@ -25,6 +25,7 @@ import { handleSamePageClick } from "@/lib/scroll-top";
 import { useTheme } from "@/lib/theme";
 import type { SiteSettingsValue } from "@/lib/types";
 import { BrandLogo } from "@/components/branding/brand-logo";
+import { ProjectNoticeBar } from "@/components/public/project-notice-bar";
 import { BRAND_NAME } from "@/lib/brand";
 import { usePublicPathname } from "@/lib/use-public-pathname";
 
@@ -168,6 +169,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
 
   return (
     <>
+      <ProjectNoticeBar />
       <div className="hidden bg-[var(--dk-blue)] text-white xl:block">
         <div className="ui-container flex min-h-9 items-center justify-between gap-6 text-xs">
           <div className="flex min-w-0 items-center gap-5">
