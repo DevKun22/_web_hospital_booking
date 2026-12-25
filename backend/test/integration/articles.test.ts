@@ -271,3 +271,25 @@ test("ảnh trong nội dung: bắt buộc mô tả, chỉ ảnh của kho, đư
   assert.equal((await patch({ content: text })).status, 200);
   assert.equal(await used(inside.id), false);
 });
+
+test("trang chủ: số bài viết và khối hiện hay ẩn theo cấu hình quản trị, web và app dùng chung", async () => {
+  const { admin } = await cookies();
+  await prisma.article.createMany({
+    data: Array.from({ length: 6 }, (_, index) => ({
+      slug: `bai-${index}`, title: `Bài ${index}`, summary: "Tóm tắt", content: LONG_BODY, status: "PUBLISHED" as const,
+      authorId: fixture.adminUser.id, authorName: "Quản trị", publishedAt: new Date(Date.UTC(2026, 0, index + 1)),
+    })),
+  });
+  const home = async () => (await http.request("/api/v1/articles?placement=home&limit=1")).body.data.items.map((item: { slug: string }) => item.slug);
+  const save = async (sections: object) => assert.equal((await dashboardCall("PATCH", "/api/v1/dashboard/homepage-config", admin, { sections })).status, 200);
+
+  assert.deepEqual(await home(), ["bai-5", "bai-4", "bai-3", "bai-2"]);
+  await save({ articles: { limit: 2 } });
+  assert.deepEqual(await home(), ["bai-5", "bai-4"]);
+  await save({ articles: { enabled: false }, doctors: { enabled: false } });
+  assert.deepEqual(await home(), []);
+  const featured = (await http.request("/api/v1/public/bootstrap?view=featured")).body.data;
+  assert.deepEqual([featured.doctors.length, featured.departments.length > 0], [0, true]);
+  // Danh sách bài viết đầy đủ không bị ảnh hưởng.
+  assert.equal((await http.request("/api/v1/articles")).body.data.items.length, 6);
+});

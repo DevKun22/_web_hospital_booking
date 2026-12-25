@@ -50,7 +50,7 @@ export function PublicHomeView({ data, loading, error, articles }: PublicHomeVie
   if (on(sections?.packages) && (loading || data.packages.length)) {
     blocks.push({ key: "packages", top: SURFACE, bottom: SURFACE, node: <PackagesSection packages={data.packages.slice(0, limit(sections?.packages.limit, 3))} config={sections?.packages} loading={loading} /> });
   }
-  if (articles?.items?.length) blocks.push({ key: "articles", top: CANVAS, bottom: CANVAS, node: <HomeArticles articles={articles} /> });
+  if (on(sections?.articles) && articles?.items?.length) blocks.push({ key: "articles", top: CANVAS, bottom: CANVAS, node: <HomeArticles articles={articles.items.slice(0, limit(sections?.articles?.limit, 4))} categories={articles.categories} config={sections?.articles} /> });
   if (data.faqs.length) blocks.push({ key: "faq", top: SURFACE, bottom: SURFACE, node: <SupportSection faqs={data.faqs} /> });
   if (on(sections?.partners) && data.partnerBanners.length) blocks.push({ key: "partners", top: CANVAS, bottom: CANVAS, node: <Partners banners={data.partnerBanners} config={sections?.partners} /> });
 

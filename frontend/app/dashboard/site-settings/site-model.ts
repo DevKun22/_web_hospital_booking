@@ -63,17 +63,19 @@ export const emptyHomePageForm: HomePageConfigValue = {
     departments: { enabled: true, eyebrow: "Chuyên khoa", title: "Chuyên khoa", description: "Chọn theo dấu hiệu Quý khách đang gặp.", limit: 4 },
     doctors: { enabled: true, eyebrow: "Bác sĩ", title: "Bác sĩ đang nhận lịch", description: "Chọn một giờ để đặt ngay.", limit: 3 },
     packages: { enabled: true, eyebrow: "Gói khám", title: "Gói khám", description: "Chi phí và hạng mục hiển thị trước khi đặt.", limit: 3 },
+    articles: { enabled: true, eyebrow: "Kiến thức", title: "Kiến thức sức khỏe", description: "Thông tin hữu ích để chủ động chăm sóc bản thân.", limit: 4 },
     partners: { enabled: true, eyebrow: "Mạng lưới đồng hành", title: "Kết nối hệ sinh thái chăm sóc sức khỏe", description: "Các đơn vị hợp tác đã được xác thực và công bố.", limit: 12 },
   },
 };
 
 export const configurableHomeSections: Array<{
-  key: "departments" | "doctors" | "packages" | "partners";
+  key: "departments" | "doctors" | "packages" | "articles" | "partners";
   label: string;
 }> = [
   { key: "departments", label: "Chuyên khoa" },
   { key: "doctors", label: "Bác sĩ" },
   { key: "packages", label: "Gói khám" },
+  { key: "articles", label: "Bài viết" },
   { key: "partners", label: "Đối tác" },
 ];
 

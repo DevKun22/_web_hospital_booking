@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import ArticleService from "../services/article.service.js";
 import { AppError } from "../utils/appError.js";
 import { paginationMeta, parsePagination } from "../utils/pagination.js";
+import HomePageConfigService from "../services/homePageConfig.service.js";
 import { getRequiredPathParam } from "../shared/http/requestParsers.js";
 
 
@@ -15,6 +16,12 @@ const actorOf = (req: Request) => {
 // ---- Công khai ----
 
 export const listPublicArticlesHandler = async (req: Request, res: Response) => {
+  // Khối bài viết ở trang chủ web và app: số bài và việc bật/tắt theo cấu hình trang chủ, không theo con số bên gọi gửi lên.
+  if (req.query.placement === "home") {
+    const { enabled, limit } = (await HomePageConfigService.get()).value.sections.articles;
+    const result = enabled ? await ArticleService.listPublic({ skip: 0, limit }) : { items: [], total: 0, categories: [] };
+    return res.json({ success: true, data: { items: result.items, categories: result.categories, pagination: paginationMeta(1, limit, result.total) } });
+  }
   const { page, limit, skip } = parsePagination(req.query, { defaultLimit: 12, maxLimit: 30 });
   const result = await ArticleService.listPublic({
     category: text(req.query.category),

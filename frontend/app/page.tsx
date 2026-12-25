@@ -83,8 +83,8 @@ export default async function PublicHomePage() {
   const { homeCacheSeconds } = await loadPublicPresentationPolicy();
   const snapshot = await loadPublicBootstrap("featured", homeCacheSeconds);
   const { data } = snapshot;
-  // Bài viết mới nhất cho mục kiến thức; lỗi thì bỏ mục này, không làm hỏng trang chủ.
-  const articles = await serverApiRequest<PublicArticleList>("/articles", { query: { limit: 8 }, next: { revalidate: homeCacheSeconds } }).catch(() => null);
+  // Bài viết mới nhất, số bài theo cấu hình trang chủ; lỗi thì bỏ mục này, không làm hỏng trang chủ.
+  const articles = await serverApiRequest<PublicArticleList>("/articles", { query: { placement: "home" }, next: { revalidate: homeCacheSeconds } }).catch(() => null);
   const faqJsonLd = buildFaqJsonLd(data);
 
   return (
