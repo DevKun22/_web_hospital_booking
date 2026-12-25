@@ -4,6 +4,7 @@ import Link from "next/link";
 import { useState } from "react";
 import { BookOpenText, CalendarDays, CalendarPlus, Home, LayoutGrid, Package, Stethoscope, UserRound, UserRoundCheck, type LucideIcon } from "lucide-react";
 import { MobileSheet } from "@/components/public/mobile-sheet";
+import { useKnownPatient } from "@/lib/patient-session-client";
 import { handleSamePageClick } from "@/lib/scroll-top";
 import { usePublicPathname } from "@/lib/use-public-pathname";
 
@@ -44,13 +45,17 @@ const ITEMS: NavItem[] = [
 export function PublicBottomNav() {
   const pathname = usePublicPathname();
   const [servicesOpen, setServicesOpen] = useState(false);
+  const isGuest = useKnownPatient() === null;
 
   return (
     <>
       <nav aria-label="Điều hướng chính" className="public-bottom-nav lg:hidden">
         <ul className="mx-auto grid max-w-xl grid-cols-5">
-          {ITEMS.map(({ href, label, icon: Icon, matches, highlight }) => {
+          {ITEMS.map(({ href: target, label, icon: Icon, matches, highlight }) => {
             const active = matches(pathname);
+            const isAccount = target.startsWith("/tai-khoan");
+            // Khách đi thẳng tới trang đăng nhập, không ghé qua cổng rồi mới bị chuyển.
+            const href = isAccount && isGuest ? `/tai-khoan/dang-nhap?next=${target}` : target;
             const content = (
               <>
                 {highlight ? (
@@ -64,13 +69,14 @@ export function PublicBottomNav() {
               </>
             );
             return (
-              <li key={href}>
+              <li key={target}>
                 {href === "#dich-vu" ? (
                   <button type="button" onClick={() => setServicesOpen(true)} aria-haspopup="dialog" aria-expanded={servicesOpen} data-active={active} className="public-bottom-nav__item w-full">
                     {content}
                   </button>
                 ) : (
-                  <Link prefetch={false} href={href} onClick={(event) => handleSamePageClick(event, pathname, href)} aria-current={active ? "page" : undefined} className="public-bottom-nav__item" data-active={active && !highlight}>
+                  // Trang tài khoản được tải sẵn để bấm là mở ngay; các mục còn lại chỉ tải khi bấm.
+                  <Link prefetch={isAccount ? undefined : false} href={href} onClick={(event) => handleSamePageClick(event, pathname, href)} aria-current={active ? "page" : undefined} className="public-bottom-nav__item" data-active={active && !highlight}>
                     {content}
                   </Link>
                 )}
