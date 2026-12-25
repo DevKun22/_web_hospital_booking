@@ -1,11 +1,13 @@
 import { z } from "zod";
+import { withoutSignature } from "../utils/privateFileUrl.js";
 import { isAllowedMedicalFileUrl } from "../services/secureMedicalFile.service.js";
 
 const medicalFileUrl = z
   .string()
   .trim()
   .url("File ket qua phai la URL hop le")
-  .refine(isAllowedMedicalFileUrl, "File ket qua phai duoc tai len tu he thong (nguon luu tru cho phep)");
+  .refine(isAllowedMedicalFileUrl, "File ket qua phai duoc tai len tu he thong (nguon luu tru cho phep)")
+  .transform(withoutSignature);
 
 export const updateMedicalRecordSchema = z.object({
   symptoms: z.string().trim().nullable().optional(),

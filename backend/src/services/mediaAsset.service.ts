@@ -5,6 +5,7 @@ import type { MediaOwnerType } from "../../generated/prisma/enums.js";
 import { cloudinary } from "../config/cloudinary.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
+import { privateFileIdOf, withoutSignature } from "../utils/privateFileUrl.js";
 import { sniffMedicalFile } from "../utils/fileSignature.js";
 import { mapWithConcurrency } from "../utils/concurrency.js";
 
@@ -61,6 +62,14 @@ const destroyOptions = (asset: { url: string }) =>
 
 const isUploadFolder = (folder: string): folder is UploadFolder =>
   Object.keys(folderMap).includes(folder);
+
+/** Thư viện ảnh và mọi nội dung công khai không được thấy, gắn hay xóa tệp kết quả khám. */
+const PUBLIC_ASSET = { folder: { not: MEDICAL_FOLDER } } satisfies Prisma.MediaAssetWhereInput;
+
+const medicalAssetWhere = (url: string): Prisma.MediaAssetWhereInput => {
+  const publicId = privateFileIdOf(url);
+  return { folder: MEDICAL_FOLDER, OR: [{ url: withoutSignature(url) }, ...(publicId ? [{ publicId }] : [])] };
+};
 
 const uploadBufferToCloudinary = (file: Express.Multer.File, folder: string) =>
   new Promise<UploadApiResponse>((resolve, reject) => {
@@ -120,7 +129,7 @@ class MediaAssetService {
 
     const where: Prisma.MediaAssetWhereInput = {
       isUsed: query.isUsed,
-      folder: query.folder,
+      AND: [PUBLIC_ASSET, { folder: query.folder }],
     };
 
     const [items, total] = await prisma.$transaction([
@@ -156,7 +165,8 @@ class MediaAssetService {
       throw new AppError("Chưa chọn file upload", 400);
     }
 
-    if (!isUploadFolder(folder)) {
+    // Tệp kết quả khám chỉ đi qua uploadMedicalFile (lưu riêng tư), không bao giờ tải lên như ảnh công khai.
+    if (!isUploadFolder(folder) || folderMap[folder] === MEDICAL_FOLDER) {
       throw new AppError("Folder upload không hợp lệ", 400);
     }
 
@@ -205,7 +215,7 @@ class MediaAssetService {
 
     return prisma.mediaAsset.create({
       data: {
-        url: result.secure_url,
+        url: withoutSignature(result.secure_url),
         publicId: result.public_id,
         folder: MEDICAL_FOLDER,
         mimeType: kind.mime,
@@ -225,19 +235,23 @@ class MediaAssetService {
     url?: string | null;
     previousUrl?: string | null;
   }, tx: Prisma.TransactionClient) {
-    if (input.previousUrl && input.previousUrl !== input.url) {
-      await this.detachOwnerAssetByUrl("MEDICAL_RESULT", input.ownerId, input.previousUrl, tx);
+    const [url, previousUrl] = [input.url, input.previousUrl].map((item) => (item ? withoutSignature(item) : null));
+    if (previousUrl && previousUrl !== url) {
+      await tx.mediaAsset.updateMany({
+        where: { ownerType: "MEDICAL_RESULT", ownerId: input.ownerId, ...medicalAssetWhere(previousUrl) },
+        data: { isUsed: false, ownerType: null, ownerId: null },
+      });
     }
-    if (!input.url) return null;
+    if (!url) return null;
 
     const asset = await tx.mediaAsset.findFirst({
-      where: { url: input.url, folder: MEDICAL_FOLDER },
+      where: medicalAssetWhere(url),
       select: mediaAssetSelect,
     });
     if (!asset) return null; // đường dẫn ngoài kho của hệ thống (tệp cũ hoặc nhập tay)
     if (asset.isUsed && (asset.ownerType !== "MEDICAL_RESULT" || asset.ownerId !== input.ownerId)) {
       // Tệp không đổi thì không chặn việc sửa nội dung khác của hồ sơ.
-      if (input.url === input.previousUrl) return null;
+      if (url === previousUrl) return null;
       throw new AppError("Tệp này đã gắn vào kết quả khác, hãy tải lên lại tệp. Nội dung vừa nhập chưa được lưu.", 409, "MEDICAL_FILE_IN_USE");
     }
     return this.attachAsset(asset.id, "MEDICAL_RESULT", input.ownerId, tx);
@@ -248,11 +262,12 @@ class MediaAssetService {
    * Vì vậy `tx` là bắt buộc.
    */
   async attachAsset(assetId: string, ownerType: MediaOwnerType, ownerId: string, tx: Prisma.TransactionClient) {
+    const allowed = ownerType === "MEDICAL_RESULT" ? { folder: MEDICAL_FOLDER } : PUBLIC_ASSET;
     const claimed = await tx.mediaAsset.updateMany({
-      where: { id: assetId, OR: [{ isUsed: false }, { ownerType, ownerId }] },
+      where: { id: assetId, ...allowed, OR: [{ isUsed: false }, { ownerType, ownerId }] },
       data: { isUsed: true, ownerType, ownerId },
     });
-    const asset = await tx.mediaAsset.findUnique({ where: { id: assetId }, select: mediaAssetSelect });
+    const asset = await tx.mediaAsset.findUnique({ where: { id: assetId, ...allowed }, select: mediaAssetSelect });
     if (!asset) throw new AppError("Không tìm thấy ảnh đã upload", 404);
     if (!claimed.count) throw new AppError("Ảnh này đã được sử dụng", 409);
     return asset;
@@ -262,6 +277,7 @@ class MediaAssetService {
     const asset = await prisma.mediaAsset.findUnique({
       where: {
         id: assetId,
+        ...PUBLIC_ASSET,
       },
       select: mediaAssetSelect,
     });
@@ -327,7 +343,7 @@ class MediaAssetService {
 
   async deleteUnused(id: string) {
     const asset = await prisma.mediaAsset.findUnique({
-      where: { id },
+      where: { id, ...PUBLIC_ASSET },
       select: mediaAssetSelect,
     });
 
@@ -357,7 +373,7 @@ class MediaAssetService {
       where: {
         isUsed: false,
         // Tệp kết quả khám là dữ liệu y tế: không tự động xóa hàng loạt.
-        folder: { not: MEDICAL_FOLDER },
+        ...PUBLIC_ASSET,
         createdAt: {
           lt: olderThan,
         },
