@@ -1,7 +1,6 @@
 "use client";
 
 import { useRef, useState } from "react";
-import { FileUp } from "lucide-react";
 import { DsButton, DsDataTable, DsNotice, DsDialog, type DsColumn } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 
@@ -52,13 +51,14 @@ const columns: DsColumn<ImportRow>[] = [
 
 // Nhập CSV theo hai bước: chọn tệp -> kiểm tra (không ghi gì) -> xác nhận áp dụng.
 // Máy chủ kiểm tra lại toàn bộ tệp khi áp dụng và chỉ ghi khi không có dòng nào lỗi.
-export function ImportCsvPanel({
+export function ImportCsvDialog({
   path,
   title,
   templateName,
   templateCsv,
   hint,
   onDone,
+  onClose,
 }: {
   path: string;
   title: string;
@@ -66,8 +66,8 @@ export function ImportCsvPanel({
   templateCsv: string;
   hint: string;
   onDone?: () => void;
+  onClose: () => void;
 }) {
-  const [open, setOpen] = useState(false);
   const [csv, setCsv] = useState("");
   const [fileName, setFileName] = useState("");
   const [result, setResult] = useState<ImportResult | null>(null);
@@ -122,64 +122,57 @@ export function ImportCsvPanel({
   const canApply = Boolean(result && !result.applied && result.summary.errors === 0 && result.rows.length > 0);
 
   return (
-    <>
-      <DsButton onClick={() => setOpen(true)}>
-        <FileUp aria-hidden="true" />
-        {title}
-      </DsButton>
-      <DsDialog
-        open={open}
-        size="wide"
-        dismissOnOutsideClick={false}
-        title={title}
-        onOpenChange={(next) => {
-          if (!next) reset();
-          setOpen(next);
-        }}
-      >
-        <div style={{ display: "grid", gap: 12 }}>
-          <p className="ds-hint" style={{ margin: 0 }}>
-            {hint}
-          </p>
-          <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
-            <input
-              ref={inputRef}
-              type="file"
-              accept=".csv,text/csv"
-              aria-label="Chọn tệp CSV"
-              onChange={(event) => void pick(event.target.files?.[0])}
-              style={{ fontSize: 13 }}
-            />
-            <DsButton variant="ghost" onClick={downloadTemplate}>
-              Tải tệp mẫu
+    <DsDialog
+      open
+      size="wide"
+      dismissOnOutsideClick={false}
+      title={title}
+      onOpenChange={(next) => {
+        if (!next) onClose();
+      }}
+    >
+      <div style={{ display: "grid", gap: 12 }}>
+        <p className="ds-hint" style={{ margin: 0 }}>
+          {hint}
+        </p>
+        <div style={{ display: "flex", flexWrap: "wrap", alignItems: "center", gap: 8 }}>
+          <input
+            ref={inputRef}
+            type="file"
+            accept=".csv,text/csv"
+            aria-label="Chọn tệp CSV"
+            onChange={(event) => void pick(event.target.files?.[0])}
+            style={{ fontSize: 13 }}
+          />
+          <DsButton variant="ghost" onClick={downloadTemplate}>
+            Tải tệp mẫu
+          </DsButton>
+          <DsButton disabled={!csv || busy} onClick={() => void send(false)}>
+            {busy && !canApply ? "Đang kiểm tra..." : "Kiểm tra tệp"}
+          </DsButton>
+          {canApply ? (
+            <DsButton variant="primary" disabled={busy} onClick={() => void send(true)}>
+              {busy ? "Đang nhập..." : "Áp dụng"}
             </DsButton>
-            <DsButton disabled={!csv || busy} onClick={() => void send(false)}>
-              {busy && !canApply ? "Đang kiểm tra..." : "Kiểm tra tệp"}
-            </DsButton>
-            {canApply ? (
-              <DsButton variant="primary" disabled={busy} onClick={() => void send(true)}>
-                {busy ? "Đang nhập..." : "Áp dụng"}
-              </DsButton>
-            ) : null}
-          </div>
-          {fileName ? <p className="ds-hint" style={{ margin: 0 }}>Tệp: {fileName}</p> : null}
-          {error ? <DsNotice tone="bad">{error}</DsNotice> : null}
-          {result ? (
-            <>
-              <DsNotice tone={result.summary.errors > 0 ? "bad" : result.applied ? "good" : "info"}>
-                {result.applied
-                  ? `Đã nhập ${result.summary.total} dòng.`
-                  : result.summary.errors > 0
-                    ? `Có ${result.summary.errors} dòng lỗi, chưa nhập gì. Sửa tệp rồi kiểm tra lại.`
-                    : `Tệp hợp lệ: ${result.summary.create} thêm mới, ${result.summary.update} cập nhật, ${result.summary.unchanged} không đổi, ${result.summary.receive} nhập kho. Bấm Áp dụng để ghi.`}
-              </DsNotice>
-              <div style={{ maxHeight: 256, overflow: "auto" }}>
-                <DsDataTable caption="Kết quả kiểm tra tệp" columns={columns} rows={result.rows} rowKey={(row) => String(row.line)} />
-              </div>
-            </>
           ) : null}
         </div>
-      </DsDialog>
-    </>
+        {fileName ? <p className="ds-hint" style={{ margin: 0 }}>Tệp: {fileName}</p> : null}
+        {error ? <DsNotice tone="bad">{error}</DsNotice> : null}
+        {result ? (
+          <>
+            <DsNotice tone={result.summary.errors > 0 ? "bad" : result.applied ? "good" : "info"}>
+              {result.applied
+                ? `Đã nhập ${result.summary.total} dòng.`
+                : result.summary.errors > 0
+                  ? `Có ${result.summary.errors} dòng lỗi, chưa nhập gì. Sửa tệp rồi kiểm tra lại.`
+                  : `Tệp hợp lệ: ${result.summary.create} thêm mới, ${result.summary.update} cập nhật, ${result.summary.unchanged} không đổi, ${result.summary.receive} nhập kho. Bấm Áp dụng để ghi.`}
+            </DsNotice>
+            <div style={{ maxHeight: 256, overflow: "auto" }}>
+              <DsDataTable caption="Kết quả kiểm tra tệp" columns={columns} rows={result.rows} rowKey={(row) => String(row.line)} />
+            </div>
+          </>
+        ) : null}
+      </div>
+    </DsDialog>
   );
 }

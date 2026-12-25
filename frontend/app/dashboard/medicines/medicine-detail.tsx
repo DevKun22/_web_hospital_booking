@@ -10,15 +10,15 @@ import { formatCurrency } from "@/lib/format";
 import { liveQuery } from "@/lib/live-query";
 import { can } from "@/lib/permissions";
 import { batchLabel, batchTone, isLow, isoToDate, medicineLabel, movementLabel, type Batch, type BatchList, type Medicine, type Movement } from "./medicine-model";
-import { AdjustDialog, PriceDialog, ReceiveDialog, useStockAction } from "./stock-dialogs";
+import { CountDialog, PriceDialog, ReceiveDialog, useStockAction } from "./stock-dialogs";
 
 const emptyStyle = { margin: 0, padding: 14, color: "var(--ds-muted)" };
 
-/** Lô thuốc và sổ kho của một thuốc; nhập, điều chỉnh và sửa giá mở hộp riêng. */
+/** Lô thuốc và sổ kho của một thuốc; nhập thêm, kiểm kê và sửa giá mở hộp riêng. */
 export function MedicineDetail({ id, onClose }: { id: string; onClose: () => void }) {
   const { user } = useAuth();
   const confirm = useConfirm();
-  const [dialog, setDialog] = useState<"receive" | "adjust" | "price" | null>(null);
+  const [dialog, setDialog] = useState<"receive" | "count" | "price" | null>(null);
   const path = `/dashboard/pharmacy/medicines/${id}`;
   const medicineQuery = useQuery({ queryKey: ["dashboard", "pharmacy", "medicine", id], queryFn: () => apiRequest<Medicine>(path), ...liveQuery });
   const batches = useQuery({ queryKey: ["dashboard", "pharmacy", "batches", id], queryFn: () => apiRequest<BatchList>(`${path}/batches`), ...liveQuery });
@@ -73,10 +73,10 @@ export function MedicineDetail({ id, onClose }: { id: string; onClose: () => voi
       footer={
         <>
           {can(user, "pharmacy.catalog") ? <DsButton onClick={() => setDialog("price")}>Sửa giá</DsButton> : null}
-          {canAdjust ? <DsButton onClick={() => setDialog("adjust")}>Điều chỉnh tồn</DsButton> : null}
+          {canAdjust ? <DsButton onClick={() => setDialog("count")}>Kiểm kê</DsButton> : null}
           {can(user, "pharmacy.receive") ? (
             <DsButton variant="primary" onClick={() => setDialog("receive")}>
-              Nhập kho
+              Nhập thêm
             </DsButton>
           ) : null}
         </>
@@ -152,7 +152,7 @@ export function MedicineDetail({ id, onClose }: { id: string; onClose: () => voi
         </div>
       </div>
       {dialog === "receive" ? <ReceiveDialog medicine={medicine} onClose={closeDialog} /> : null}
-      {dialog === "adjust" ? <AdjustDialog medicine={medicine} onClose={closeDialog} /> : null}
+      {dialog === "count" ? <CountDialog medicine={medicine} onClose={closeDialog} /> : null}
       {dialog === "price" ? <PriceDialog medicine={medicine} onClose={closeDialog} /> : null}
     </DsPane>
   );
