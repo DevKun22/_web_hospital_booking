@@ -120,19 +120,26 @@ class _DoctorAppointmentsScreenState
                 day != null &&
                 (previous?.date == null ||
                     formatApiDate(previous!.date!) != formatApiDate(day));
+            final startsInactive =
+                isToday && item.isInactive && !(previous?.isInactive ?? false);
+            final heading = startsDay
+                ? formatDayHeading(day)
+                : startsInactive
+                ? 'Đã đổi hoặc hủy'
+                : null;
             return Padding(
               padding: const EdgeInsets.only(bottom: AppSpacing.sm),
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  if (startsDay)
+                  if (heading != null)
                     Padding(
                       padding: const EdgeInsets.only(
                         top: AppSpacing.xs,
                         bottom: AppSpacing.xs,
                       ),
                       child: Text(
-                        formatDayHeading(day),
+                        heading,
                         style: Theme.of(context).textTheme.titleSmall?.copyWith(
                           color: context.colors.textSoft,
                         ),

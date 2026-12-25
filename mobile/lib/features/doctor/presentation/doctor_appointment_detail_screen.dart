@@ -147,8 +147,8 @@ class _Body extends ConsumerWidget {
                 DoctorInfoRow('Tiền sử', item.medicalHistory!),
               if (item.familyHistory != null)
                 DoctorInfoRow('Tiền sử gia đình', item.familyHistory!),
-              if (item.patientGender != null)
-                DoctorInfoRow('Giới tính', _gender(item.patientGender!)),
+              if (item.genderLabel != null)
+                DoctorInfoRow('Giới tính', item.genderLabel!),
               if (item.patientDateOfBirth != null)
                 DoctorInfoRow(
                   'Ngày sinh',
@@ -218,12 +218,6 @@ class _Body extends ConsumerWidget {
       ],
     ];
   }
-
-  String _gender(String value) => switch (value) {
-    'MALE' => 'Nam',
-    'FEMALE' => 'Nữ',
-    _ => 'Khác',
-  };
 }
 
 /// Thanh thao tác dưới đáy; không có thao tác nào hợp lệ thì không hiện.

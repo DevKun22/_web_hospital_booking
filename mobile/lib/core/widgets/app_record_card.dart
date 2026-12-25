@@ -4,10 +4,13 @@ import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 
 /// Một dòng thông tin ngắn (biểu tượng và chữ) trong [AppRecordCard].
 class AppRecordMeta {
-  const AppRecordMeta(this.icon, this.label);
+  const AppRecordMeta(this.icon, this.label, {this.danger = false});
 
   final IconData icon;
   final String label;
+
+  /// Điều cần chú ý (như dị ứng): tô màu cảnh báo.
+  final bool danger;
 }
 
 /// Dải nền nhạt cuối thẻ: biểu tượng, nội dung chính, phần phụ bên phải (ngày, biểu tượng tệp) và mũi tên.
@@ -24,11 +27,13 @@ class AppRecordFooter {
 }
 
 /// Thẻ một bản ghi cá nhân (kết quả khám, đơn thuốc, hóa đơn, lịch hẹn...): hàng đầu có nhãn trạng thái và mã,
-/// tiêu đề, dòng phụ, các dòng thông tin ngắn, nội dung thêm tùy ý và dải cuối.
+/// tiêu đề, dòng phụ, các dòng thông tin ngắn, nội dung thêm tùy ý và dải cuối. Thẻ luôn rộng hết chỗ được cấp;
+/// chạm được mà không có dải cuối thì có mũi tên cạnh tiêu đề.
 class AppRecordCard extends StatelessWidget {
   const AppRecordCard({
     required this.title,
     super.key,
+    this.lead,
     this.badge,
     this.code,
     this.subtitles = const [],
@@ -40,6 +45,9 @@ class AppRecordCard extends StatelessWidget {
   });
 
   final String title;
+
+  /// Chữ lớn đầu hàng (như giờ khám); có thì nhãn trạng thái sang bên phải.
+  final String? lead;
   final Widget? badge;
 
   /// Mã bản ghi hiện bên phải hàng đầu.
@@ -61,53 +69,74 @@ class AppRecordCard extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          if (badge != null || code != null)
-            Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.xs,
-              runSpacing: AppSpacing.xxs,
-              children: [
-                ?badge,
-                if (code != null)
-                  Text(
-                    code!,
-                    style: text.labelMedium?.copyWith(
-                      color: colors.muted,
-                      fontWeight: AppFontWeight.strong,
+          if (lead != null || badge != null || code != null) ...[
+            SizedBox(
+              width: double.infinity,
+              child: Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: AppSpacing.xs,
+                runSpacing: AppSpacing.xxs,
+                children: [
+                  if (lead != null) Text(lead!, style: text.titleMedium),
+                  ?badge,
+                  if (code != null)
+                    Text(
+                      code!,
+                      style: text.labelMedium?.copyWith(
+                        color: colors.muted,
+                        fontWeight: AppFontWeight.strong,
+                      ),
                     ),
-                  ),
-              ],
-            ),
-          if (badge != null || code != null)
-            const SizedBox(height: AppSpacing.sm),
-          Text(
-            title,
-            maxLines: 2,
-            overflow: TextOverflow.ellipsis,
-            style: text.titleMedium,
-          ),
-          for (final line in subtitles)
-            Padding(
-              padding: const EdgeInsets.only(top: AppSpacing.hair),
-              child: Text(
-                line,
-                style: text.bodySmall?.copyWith(color: colors.muted),
+                ],
               ),
             ),
+            const SizedBox(height: AppSpacing.sm),
+          ],
+          Row(
+            children: [
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      title,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleMedium,
+                    ),
+                    for (final line in subtitles)
+                      Padding(
+                        padding: const EdgeInsets.only(top: AppSpacing.hair),
+                        child: Text(
+                          line,
+                          style: text.bodySmall?.copyWith(color: colors.muted),
+                        ),
+                      ),
+                  ],
+                ),
+              ),
+              if (onTap != null && footer == null)
+                Icon(Icons.chevron_right_outlined, color: colors.muted),
+            ],
+          ),
           for (final item in meta)
             Padding(
               padding: const EdgeInsets.only(top: AppSpacing.xs),
               child: Row(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Icon(item.icon, size: AppIconSize.sm, color: colors.primary),
+                  Icon(
+                    item.icon,
+                    size: AppIconSize.sm,
+                    color: item.danger ? colors.danger : colors.primary,
+                  ),
                   const SizedBox(width: AppSpacing.xs),
                   Expanded(
                     child: Text(
                       item.label,
                       style: text.labelMedium?.copyWith(
-                        color: colors.textSoft,
+                        color: item.danger ? colors.danger : colors.textSoft,
                         fontWeight: AppFontWeight.strong,
                       ),
                     ),
