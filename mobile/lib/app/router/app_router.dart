@@ -180,6 +180,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           child: DoctorLabFileScreen(
             recordId: state.pathParameters['id']!,
             labId: state.pathParameters['labId']!,
+            version: state.extra as String?,
           ),
         ),
       ),

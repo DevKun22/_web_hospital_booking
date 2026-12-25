@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -15,8 +16,8 @@ import 'package:hospital_booking_mobile/features/doctor/domain/doctor_attachment
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_attachment_section.dart';
 
-/// Thêm hoặc sửa một kết quả xét nghiệm của hồ sơ. [lab] có giá trị là sửa (và có nút xóa), null là thêm mới. Tệp kết
-/// quả đính kèm bằng web; ở đây chỉ nhập số liệu và kết luận.
+/// Thêm hoặc sửa một kết quả xét nghiệm của hồ sơ. [lab] có giá trị là sửa (và có nút xóa), null là thêm mới. Tệp đính
+/// kèm được tải lên ngay khi chọn, trong lúc bác sĩ nhập nốt số liệu, nên bấm Lưu không phải đợi tải tệp.
 class DoctorLabFormScreen extends ConsumerStatefulWidget {
   const DoctorLabFormScreen({required this.recordId, this.lab, super.key});
 
@@ -37,8 +38,11 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
   late final _conclusion = TextEditingController(text: widget.lab?.conclusion);
   bool _saving = false;
   ApiException? _error;
-  // Tệp mới vừa chọn (chưa tải lên) và cờ gỡ tệp đang đính kèm; chỉ tải lên khi bấm Lưu.
+  // Tệp mới vừa chọn, địa chỉ sau khi tải xong và cờ gỡ tệp đang đính kèm.
   DoctorAttachment? _attachment;
+  String? _uploadedUrl;
+  Future<bool>? _upload;
+  CancelToken? _uploadCancel;
   String? _attachmentProblem;
   bool _removeExisting = false;
 
@@ -67,10 +71,50 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
       _attachmentProblem = problem;
       if (problem == null) _attachment = file;
     });
+    if (problem == null) unawaited(_startUpload());
+  }
+
+  /// Tải tệp đang chọn lên; trả về đã tải xong hay chưa. Lỗi thì tệp vẫn còn đó để thử lại.
+  Future<bool> _startUpload() {
+    _uploadCancel?.cancel();
+    final cancel = _uploadCancel = CancelToken();
+    final file = _attachment!;
+    Future<bool> run() async {
+      try {
+        final url = await ref
+            .read(doctorRecordActionsProvider)
+            .uploadFile(file, cancelToken: cancel);
+        if (!mounted || cancel.isCancelled) return false;
+        setState(() {
+          _uploadedUrl = url;
+          _upload = null;
+        });
+        return true;
+      } on ApiException catch (error) {
+        if (mounted && !cancel.isCancelled) {
+          setState(() {
+            _attachmentProblem = error.message;
+            _upload = null;
+          });
+        }
+        return false;
+      }
+    }
+
+    setState(() {
+      _attachmentProblem = null;
+      _uploadedUrl = null;
+    });
+    final upload = run();
+    setState(() {
+      _upload = upload;
+    });
+    return upload;
   }
 
   @override
   void dispose() {
+    _uploadCancel?.cancel();
     _name.dispose();
     _value.dispose();
     _unit.dispose();
@@ -98,6 +142,15 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
 
   Future<void> _save() async {
     if (!(_formKey.currentState?.validate() ?? false)) return;
+    if (_attachment != null && _uploadedUrl == null) {
+      setState(() => _saving = true);
+      final uploaded = await (_upload ?? _startUpload());
+      if (!mounted) return;
+      if (!uploaded) {
+        setState(() => _saving = false);
+        return;
+      }
+    }
     final input = DoctorLabInput(
       testName: _name.text,
       resultValue: _value.text,
@@ -105,18 +158,14 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
       referenceRange: _range.text,
       conclusion: _conclusion.text,
       // Gỡ tệp cũ mà không chọn tệp mới thì gửi fileUrl rỗng để máy chủ xóa liên kết.
-      changeFile: _removeExisting && _attachment == null,
+      changeFile: _removeExisting || _attachment != null,
+      fileUrl: _attachment == null ? null : _uploadedUrl,
     );
     final actions = ref.read(doctorRecordActionsProvider);
     await _run(
       () => _editing
-          ? actions.updateLab(
-              widget.recordId,
-              widget.lab!.id,
-              input,
-              attachment: _attachment,
-            )
-          : actions.addLab(widget.recordId, input, attachment: _attachment),
+          ? actions.updateLab(widget.recordId, widget.lab!.id, input)
+          : actions.addLab(widget.recordId, input),
       _editing ? 'Đã lưu kết quả xét nghiệm.' : 'Đã thêm kết quả xét nghiệm.',
     );
   }
@@ -225,8 +274,14 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
           DoctorAttachmentSection(
             recordId: widget.recordId,
             labId: widget.lab?.id,
-            hasExisting: _hasExistingFile,
+            existingUrl: _hasExistingFile ? widget.lab?.fileUrl : null,
             attachment: _attachment,
+            upload: _uploadedUrl != null
+                ? DoctorUploadState.done
+                : _upload != null
+                ? DoctorUploadState.running
+                : DoctorUploadState.failed,
+            onRetry: () => unawaited(_startUpload()),
             problem: _attachmentProblem,
             enabled: !_saving,
             onTakePhoto: () =>
@@ -239,7 +294,10 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
             onClear: () => setState(() {
               _attachmentProblem = null;
               if (_attachment != null) {
+                _uploadCancel?.cancel();
                 _attachment = null;
+                _uploadedUrl = null;
+                _upload = null;
               } else if (_editing) {
                 _removeExisting = true;
               }

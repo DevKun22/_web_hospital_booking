@@ -1,26 +1,23 @@
 "use client";
 
-import { DsButton, DsStatusPill } from "@/components/ds";
-import { apiUrl } from "@/lib/api";
-import { FileDrop } from "./file-drop";
+import { DsStatusPill } from "@/components/ds";
+import { MedicalFileField } from "./medical-file";
 
-// Thẻ tệp kết quả của hồ sơ: hiện tệp đã đính kèm (hoặc tệp mới chưa lưu) và vùng tải tệp lên.
+// Thẻ tệp kết quả của hồ sơ: tệp đã đính kèm (hoặc tệp mới chưa lưu) và vùng chọn tệp.
 export function ResultFileCard({
   recordId,
-  hasFile,
-  saved,
+  url,
+  savedUrl,
   canEdit,
-  uploading,
-  onUpload,
-  onRemove,
+  onChange,
+  onBusyChange,
 }: {
   recordId: string;
-  hasFile: boolean;
-  saved: boolean;
+  url: string;
+  savedUrl: string | null;
   canEdit: boolean;
-  uploading: boolean;
-  onUpload: (file: File | undefined) => void;
-  onRemove: () => void;
+  onChange: (url: string) => void;
+  onBusyChange: (busy: boolean) => void;
 }) {
   return (
     <div className="ds-card">
@@ -29,25 +26,18 @@ export function ResultFileCard({
         <DsStatusPill>Riêng tư</DsStatusPill>
       </div>
       <div className="ds-card__body">
-        {hasFile ? (
-          <div className="ds-file">
-            <div className="ds-file__text">
-              <strong>{saved ? "Tệp kết quả đã đính kèm" : "Tệp mới, chưa lưu"}</strong>
-              <small>{saved ? "Đã lưu trong hồ sơ" : "Bấm Lưu hồ sơ để đính kèm"}</small>
-            </div>
-            {saved ? (
-              <a href={apiUrl(`/dashboard/medical-records/${recordId}/file`)} target="_blank" rel="noopener" className="ds-link">
-                Mở
-              </a>
-            ) : null}
-            {canEdit ? (
-              <DsButton variant="ghost" onClick={onRemove}>
-                Gỡ
-              </DsButton>
-            ) : null}
-          </div>
-        ) : null}
-        {canEdit ? <FileDrop inputId="record-file" busy={uploading} onFile={onUpload} /> : null}
+        {!url && !canEdit ? <p style={{ margin: 0, color: "var(--ds-muted)" }}>Hồ sơ không có tệp kết quả.</p> : null}
+        <MedicalFileField
+          inputId="record-file"
+          url={url}
+          savedUrl={savedUrl}
+          path={`/dashboard/medical-records/${recordId}/file`}
+          title="Tệp kết quả"
+          canEdit={canEdit}
+          pendingHint="chưa lưu, bấm Lưu hồ sơ để đính kèm"
+          onChange={onChange}
+          onBusyChange={onBusyChange}
+        />
       </div>
     </div>
   );

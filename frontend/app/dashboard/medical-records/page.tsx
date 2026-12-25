@@ -22,7 +22,7 @@ import {
   DsNotice,
 } from "@/components/ds";
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
-import { apiRequest, uploadMedicalFile } from "@/lib/api";
+import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import {
   useDashboardMedicalRecord,
@@ -261,22 +261,6 @@ export default function MedicalRecordsPage() {
     }
   };
 
-  const uploadRecordResultFile = async (file: File | undefined) => {
-    if (!file) return;
-    setUploadingRecordFile(true);
-    setError("");
-    setNotice("");
-    try {
-      const asset = await uploadMedicalFile(file);
-      setRecordForm((current) => ({ ...current, resultPdfUrl: asset.url }));
-      setNotice("Đã tải tệp kết quả lên. Bấm Lưu hồ sơ để đính kèm.");
-    } catch (err) {
-      setError(err instanceof Error ? err.message : "Không tải được tệp kết quả lên");
-    } finally {
-      setUploadingRecordFile(false);
-    }
-  };
-
   const simpleRecordAction = async (record: MedicalRecord, path: "/publish" | "/archive", message: string) => {
     // Người khám thấy ngay kết quả (công bố) hoặc không còn thấy (lưu trữ), nên luôn hỏi lại; app cũng hỏi như vậy.
     const missing = record.gaps.length ? `Còn thiếu: ${recordGapsText(record.gaps)}. ` : "";
@@ -491,9 +475,6 @@ export default function MedicalRecordsPage() {
     </>
   );
 
-  const hasFile = Boolean(recordForm.resultPdfUrl);
-  const savedFile = selected && selected.resultPdfUrl && recordForm.resultPdfUrl === selected.resultPdfUrl;
-
   const exam = selected ? (
     <DsDialog
       open
@@ -566,12 +547,12 @@ export default function MedicalRecordsPage() {
 
           <ResultFileCard
             recordId={selected.id}
-            hasFile={hasFile}
-            saved={Boolean(savedFile)}
+            key={`file-${selected.id}`}
+            url={recordForm.resultPdfUrl}
+            savedUrl={selected.resultPdfUrl}
             canEdit={canEdit}
-            uploading={uploadingRecordFile}
-            onUpload={(file) => void uploadRecordResultFile(file)}
-            onRemove={() => setRecordForm((current) => ({ ...current, resultPdfUrl: "" }))}
+            onChange={(url) => setRecordForm((current) => ({ ...current, resultPdfUrl: url }))}
+            onBusyChange={setUploadingRecordFile}
           />
         </div>
 

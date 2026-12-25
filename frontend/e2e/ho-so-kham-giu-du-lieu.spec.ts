@@ -179,3 +179,65 @@ test("màn khám tự lưu bệnh án, giữ nguyên chữ đã gõ khi kê đơ
   await page.getByRole("button", { name: "Đóng", exact: true }).click();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
+
+test("tệp xét nghiệm: hiện ngay khi chọn, tải lỗi thì thử lại được, xem trong trang không phải tải lại", async ({ page }) => {
+  const state = await mockWorkspace(page);
+  const png = Buffer.from("iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==", "base64");
+  let uploads = 0;
+  let downloads = 0;
+  let release = () => {};
+  await page.route(/\/api\/v1\/uploads\/medical-files$/, async (route) => {
+    if (route.request().method() === "OPTIONS") return route.fulfill({ status: 204, headers: { ...CORS, "Access-Control-Allow-Headers": "*", "Access-Control-Allow-Methods": "*" } });
+    uploads += 1;
+    if (uploads === 1) {
+      await new Promise<void>((resolve) => { release = resolve; });
+      return route.fulfill({ status: 502, json: { success: false, message: "Kho tệp đang bận" }, headers: CORS });
+    }
+    return route.fulfill({ status: 201, json: { success: true, data: { item: { id: "f1", url: "https://files.example/phieu.png" } } }, headers: CORS });
+  });
+  await page.route(/\/lab-results\/l1\/file$/, (route) => {
+    downloads += 1;
+    return route.fulfill({ status: 200, body: png, contentType: "image/png", headers: CORS });
+  });
+  await page.goto("/dashboard/medical-records?recordCode=BK1");
+  await page.getByRole("button", { name: "Thêm kết quả" }).first().click();
+  const form = page.getByRole("form", { name: "Thêm kết quả" });
+  await form.getByLabel("Tên xét nghiệm").fill("Công thức máu");
+
+  await form.locator("#lab-file").setInputFiles({ name: "ghi-chu.txt", mimeType: "text/plain", buffer: Buffer.from("x") });
+  await expect(form.getByText("Chỉ đính kèm được tệp PDF, JPG, PNG hoặc WEBP.")).toBeVisible();
+  expect(uploads).toBe(0);
+
+  // Ảnh hiện ngay khi còn đang tải lên; tải lỗi thì ảnh vẫn còn để thử lại.
+  await form.locator("#lab-file").setInputFiles({ name: "phieu.png", mimeType: "image/png", buffer: png });
+  await expect(form.getByRole("img", { name: "phieu.png" })).toBeVisible();
+  await expect(form.getByText("Đang tải lên...")).toBeVisible();
+  await expect(form.getByRole("button", { name: "Đang tải tệp..." })).toBeDisabled();
+  release();
+  await expect(form.getByText("Kho tệp đang bận")).toBeVisible();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/tep-loi.png` });
+  await form.getByRole("button", { name: "Thử lại" }).click();
+  await expect(form.getByText(/bấm Thêm kết quả để đính kèm/)).toBeVisible();
+  await form.getByRole("button", { name: "Thêm kết quả" }).click();
+  await expect(form).toHaveCount(0);
+  expect(state.record.labResults).toHaveLength(1);
+  await expect(page.getByRole("button", { name: "Xem tệp" })).toBeVisible();
+
+  await page.getByRole("button", { name: "Xem tệp" }).click();
+  const viewer = page.getByRole("dialog", { name: "Công thức máu" });
+  await expect(viewer.getByRole("img", { name: "Công thức máu" })).toBeVisible();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/tep-xem.png` });
+  await viewer.getByRole("button", { name: "Đóng" }).first().click();
+  await expect(viewer).toHaveCount(0);
+  expect(downloads).toBe(0);
+
+  // Mở lại trang thì tệp được tải về một lần rồi giữ lại.
+  await page.reload();
+  for (let turn = 0; turn < 2; turn += 1) {
+    await page.getByRole("button", { name: "Xem tệp" }).click();
+    await expect(viewer.getByRole("img", { name: "Công thức máu" })).toBeVisible();
+    await viewer.getByRole("button", { name: "Đóng" }).first().click();
+    await expect(viewer).toHaveCount(0);
+  }
+  expect(downloads).toBe(1);
+});

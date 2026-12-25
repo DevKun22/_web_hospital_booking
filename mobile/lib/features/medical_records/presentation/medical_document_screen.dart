@@ -37,24 +37,27 @@ class MedicalDocumentViewer extends StatelessWidget {
   const MedicalDocumentViewer({
     required this.title,
     required this.document,
-    required this.onReload,
+    this.onReload,
     super.key,
   });
 
   final String title;
   final AsyncValue<MedicalDocument> document;
-  final VoidCallback onReload;
+
+  /// Null khi tệp có sẵn trong máy, không có gì để tải lại.
+  final VoidCallback? onReload;
 
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
       title: Text(title),
       actions: [
-        IconButton(
-          tooltip: 'Tải lại tệp',
-          onPressed: onReload,
-          icon: const Icon(Icons.refresh_outlined),
-        ),
+        if (onReload != null)
+          IconButton(
+            tooltip: 'Tải lại tệp',
+            onPressed: onReload,
+            icon: const Icon(Icons.refresh_outlined),
+          ),
       ],
     ),
     body: SafeArea(
@@ -63,7 +66,7 @@ class MedicalDocumentViewer extends StatelessWidget {
         error: (error, _) => AppLoadFailure(
           error: error,
           title: 'Không tải được tệp kết quả',
-          onRetry: onReload,
+          onRetry: onReload ?? () {},
         ),
         data: (data) {
           if (data.isPdf) {

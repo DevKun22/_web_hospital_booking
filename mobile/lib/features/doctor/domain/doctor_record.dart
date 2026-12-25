@@ -10,7 +10,7 @@ class DoctorLabResult {
     this.unit,
     this.referenceRange,
     this.conclusion,
-    this.hasFile = false,
+    this.fileUrl,
   });
 
   factory DoctorLabResult.fromJson(Map<String, dynamic> json) =>
@@ -21,7 +21,7 @@ class DoctorLabResult {
         unit: jsonNullableString(json['unit']),
         referenceRange: jsonNullableString(json['referenceRange']),
         conclusion: jsonNullableString(json['conclusion']),
-        hasFile: jsonNullableString(json['fileUrl']) != null,
+        fileUrl: jsonNullableString(json['fileUrl']),
       );
 
   final String id;
@@ -31,8 +31,10 @@ class DoctorLabResult {
   final String? referenceRange;
   final String? conclusion;
 
-  /// Kết quả có tệp đính kèm (thêm bằng web); app chỉ báo có tệp, không mở tệp.
-  final bool hasFile;
+  /// Địa chỉ tệp đính kèm trên kho riêng tư. Chỉ dùng để biết tệp có đổi hay không; xem tệp phải qua máy chủ.
+  final String? fileUrl;
+
+  bool get hasFile => fileUrl != null;
 
   /// Giá trị kèm đơn vị, hoặc chỉ giá trị khi không có đơn vị; null khi chưa có giá trị.
   String? get valueLabel {
