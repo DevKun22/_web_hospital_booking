@@ -13,7 +13,7 @@ import "@fontsource/be-vietnam-pro/600.css";
 import "@fontsource-variable/source-serif-4";
 import "./globals.css";
 
-import { BRAND_NAME } from "@/lib/brand";
+import { BRAND_NAME, projectNoticeStorageKey } from "@/lib/brand";
 const defaultTitle = BRAND_NAME;
 const defaultDescription =
   "Đặt lịch khám bệnh trực tuyến, tra cứu lịch hẹn, theo dõi hóa đơn và kết quả khám.";
@@ -104,6 +104,7 @@ const themeInitializationScript = `
       root.dataset.theme = theme;
       root.classList.add(theme === "dark" ? "theme-dark" : "theme-light");
       root.style.colorScheme = theme;
+      if (localStorage.getItem("${projectNoticeStorageKey}")) root.dataset.projectNotice = "closed";
     } catch {}
   })();
 `;

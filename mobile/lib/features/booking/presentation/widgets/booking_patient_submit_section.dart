@@ -112,6 +112,28 @@ class BookingPatientSubmitSection extends StatelessWidget {
           termsConsent!,
         ],
         const SizedBox(height: AppSpacing.xs),
+        // Hệ thống là đồ án: nhắc ngay trên nút để không ai tưởng đã đặt lịch khám thật.
+        Container(
+          key: const Key('booking-project-notice'),
+          padding: const EdgeInsets.all(AppSpacing.sm),
+          decoration: BoxDecoration(
+            color: colors.warningContainer,
+            borderRadius: BorderRadius.circular(AppRadius.md),
+          ),
+          child: Row(
+            children: [
+              Icon(Icons.info_outline, size: 18, color: colors.warning),
+              const SizedBox(width: AppSpacing.xs),
+              Expanded(
+                child: Text(
+                  'Lịch này chỉ để thử nghiệm đồ án, không có buổi khám thật.',
+                  style: text.bodySmall?.copyWith(color: colors.ink),
+                ),
+              ),
+            ],
+          ),
+        ),
+        const SizedBox(height: AppSpacing.xs),
         Row(
           children: [
             Column(

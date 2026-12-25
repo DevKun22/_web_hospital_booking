@@ -3,7 +3,7 @@ import Link from "next/link";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { FooterLookupLink } from "@/components/public/footer-lookup-link";
 import { FooterFacilities } from "@/components/public/footer-facilities";
-import { BRAND_NAME } from "@/lib/brand";
+import { BRAND_NAME, PROJECT_NOTICE } from "@/lib/brand";
 import type { SiteSettingsValue } from "@/lib/types";
 
 const normalizeExternalUrl = (value: string) => (/^https?:\/\//i.test(value) ? value : `https://${value}`);
@@ -130,7 +130,7 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
             ))}
           </p>
           <p>
-            Thông tin chỉ để tham khảo. Cấp cứu gọi{" "}
+            <strong className="font-semibold text-white">{PROJECT_NOTICE}</strong> Cấp cứu gọi{" "}
             <a href={`tel:${EMERGENCY_NUMBER}`} className="font-semibold text-white underline underline-offset-4">{EMERGENCY_NUMBER}</a>.
           </p>
         </div>
