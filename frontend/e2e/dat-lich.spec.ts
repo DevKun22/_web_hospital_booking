@@ -327,7 +327,8 @@ test("icon kính lúp mở khung tìm kiếm gọn: gõ ra kết quả, Enter sa
   await toggle.click();
   const box = page.getByRole("dialog", { name: "Tìm kiếm" });
   await expect(box.getByRole("searchbox")).toBeFocused();
-  await expect(box.getByText("Nhập tên bác sĩ, chuyên khoa hoặc gói khám.")).toBeVisible();
+  // Chưa gõ: gợi ý các chuyên khoa đang có, bấm là điền vào ô tìm.
+  await expect(box.getByRole("region", { name: "Chuyên khoa" }).getByRole("button", { name: "Da liễu" })).toBeVisible();
   await expect(page.locator("html")).toHaveClass(/public-modal-open/);
   await box.getByRole("searchbox").fill("da");
   await expect(box.getByRole("region", { name: "Chuyên khoa" }).getByRole("link", { name: /Da liễu/ })).toBeVisible();
