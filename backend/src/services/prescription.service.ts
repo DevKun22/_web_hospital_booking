@@ -229,6 +229,14 @@ class PrescriptionService {
     return medicineId;
   }
 
+  // Số lượng cấp được trừ kho và tính tiền theo đơn vị của danh mục, nên thuốc kho luôn lấy đơn vị đó dù client gửi gì.
+  // Đơn vị của liều dùng nằm trong chuỗi liều ("10 ml") và giữ nguyên. Thuốc ngoài danh mục thì theo chữ bác sĩ gõ.
+  private async supplyUnit(client: Prisma.TransactionClient, medicineId: string | null | undefined, typed: string | null | undefined) {
+    if (!medicineId) return normalizeOptionalString(typed);
+    const medicine = await client.medicine.findUniqueOrThrow({ where: { id: medicineId }, select: { unit: true } });
+    return medicine.unit;
+  }
+
   async createForMedicalRecord(
     recordIdOrCode: string,
     input: CreatePrescriptionInput,
@@ -252,6 +260,8 @@ class PrescriptionService {
 
     try {
       return await prisma.$transaction(async (tx) => {
+        const units: (string | null | undefined)[] = [];
+        for (const [index, item] of itemInputs.entries()) units.push(await this.supplyUnit(tx, medicineIds[index], item.unit));
         const prescription = await tx.prescription.create({
           data: {
             prescriptionCode: await this.generateUniquePrescriptionCode(tx),
@@ -268,7 +278,7 @@ class PrescriptionService {
                 frequency: normalizeOptionalString(item.frequency),
                 duration: normalizeOptionalString(item.duration),
                 quantity: item.quantity,
-                unit: normalizeOptionalString(item.unit),
+                unit: units[index],
                 instruction: normalizeOptionalString(item.instruction),
                 sortOrder: item.sortOrder ?? index,
                 ...itemFulfillment(medicineIds[index], item.buyOutside),
@@ -580,7 +590,7 @@ class PrescriptionService {
           frequency: normalizeOptionalString(input.frequency),
           duration: normalizeOptionalString(input.duration),
           quantity: input.quantity,
-          unit: normalizeOptionalString(input.unit),
+          unit: await this.supplyUnit(tx, medicineId, input.unit),
           instruction: normalizeOptionalString(input.instruction),
           sortOrder: input.sortOrder ?? (await tx.prescriptionItem.count({ where: { prescriptionId } })),
           ...itemFulfillment(medicineId, input.buyOutside),
@@ -610,12 +620,13 @@ class PrescriptionService {
         where: { id: itemId },
         data: {
           ...itemFulfillment(medicineIdAfter, buyOutside),
+          medicineId: medicineIdAfter,
           medicineName: input.medicineName,
           dosage: normalizeOptionalString(input.dosage),
           frequency: normalizeOptionalString(input.frequency),
           duration: normalizeOptionalString(input.duration),
           quantity: input.quantity,
-          unit: normalizeOptionalString(input.unit),
+          unit: await this.supplyUnit(tx, medicineIdAfter, input.unit),
           instruction: normalizeOptionalString(input.instruction),
           sortOrder: input.sortOrder,
         },

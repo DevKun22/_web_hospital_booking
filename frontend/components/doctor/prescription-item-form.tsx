@@ -59,7 +59,7 @@ export const buildItemPayload = (form: ItemForm, sortOrder: number) => ({
   frequency: buildFrequencyPayload(form.dosing),
   duration: buildDurationPayload(form.dosing),
   quantity: form.quantity ? Number(form.quantity) : null,
-  unit: form.dosing.unit.trim() || null,
+  unit: form.dosing.stockUnit || form.dosing.unit.trim() || null,
   instruction: form.instruction.trim() || null,
   // Dòng không gắn thuốc kho luôn là mua ngoài (máy chủ tự xác định).
   buyOutside: Boolean(form.medicineId) && form.buyOutside,
@@ -160,7 +160,7 @@ export function PrescriptionItemRow({
         <span>Mỗi lần</span>
         <span className="ds-rx__pair">
           <DsInput autoFocus={!saved} aria-label={`Mỗi lần dùng, ${name}`} inputMode="decimal" value={form.dosing.dose} placeholder={form.dosing.doseRaw} onChange={(event) => setDosing({ dose: event.target.value.replace(/[^\d.,]/g, "") })} />
-          <DsInput aria-label={`Đơn vị, ${name}`} value={form.dosing.unit} placeholder="viên" onChange={(event) => setDosing({ unit: event.target.value })} />
+          <DsInput aria-label={`Đơn vị liều, ${name}`} value={form.dosing.unit} placeholder="viên" onChange={(event) => setDosing({ unit: event.target.value })} />
         </span>
       </label>
       <label className="ds-rx__cell">
@@ -180,7 +180,7 @@ export function PrescriptionItemRow({
         <DsInput aria-label={`Số ngày, ${name}`} inputMode="numeric" value={form.dosing.days} placeholder={form.dosing.daysRaw} onChange={(event) => setDosing({ days: event.target.value.replace(/\D/g, "") })} />
       </label>
       <label className="ds-rx__cell">
-        <span>SL cấp</span>
+        <span>SL cấp{form.dosing.stockUnit ? ` (${form.dosing.stockUnit})` : ""}</span>
         <DsInput aria-label={`Số lượng cấp, ${name}`} inputMode="numeric" value={form.quantity} onChange={(event) => change((current) => ({ ...current, quantity: event.target.value.replace(/\D/g, ""), quantityManual: true }))} />
       </label>
       <DsButton variant="ghost" icon className="ds-rx__remove" aria-label={`Xóa ${name}`} onClick={onRemove}>

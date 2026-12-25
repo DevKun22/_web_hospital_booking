@@ -23,6 +23,17 @@ describe("kê đơn: cách dùng thuốc", () => {
     assert.equal(buildDurationPayload(legacy), "một tuần");
   });
 
+  it("liều khác đơn vị kho: giữ nguyên liều, không tự nhân ra số lượng", () => {
+    const syrup = parseDosing({ dosage: "10 ml", frequency: "2 lần/ngày", duration: "7 ngày", unit: "chai", medicineId: "m1" });
+    assert.deepEqual([syrup.dose, syrup.unit, syrup.stockUnit], ["10", "ml", "chai"]);
+    assert.equal(buildDosagePayload(syrup), "10 ml");
+    assert.equal(autoQuantity(syrup), null);
+    assert.match(validateDosing(syrup, { quantity: "1", buyOutside: false }).quantityWarning ?? "", /theo chai/);
+    const sachet = parseDosing({ dosage: "1 gói", frequency: "2 lần/ngày", duration: "2 ngày", unit: "gói", medicineId: "m2" });
+    assert.equal(autoQuantity(sachet), 4);
+    assert.equal(validateDosing(sachet, { quantity: "4", buyOutside: false }).quantityWarning, undefined);
+  });
+
   it("dữ liệu gửi đi và câu xem trước", () => {
     const f = form({ dose: "1", freqId: "2", days: "7" });
     assert.equal(buildDosagePayload(f), "1 viên");
