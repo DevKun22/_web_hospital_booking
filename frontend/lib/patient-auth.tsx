@@ -78,8 +78,12 @@ export async function endPatientSession(queryClient: QueryClient) {
 
 export function PatientAuthProvider({ children }: { children: React.ReactNode }) {
   const queryClient = useQueryClient();
-  const [session, setSession] = useState<SessionSnapshot>(initialSessionSnapshot);
-  const [loading, setLoading] = useState(true);
+  // Đầu trang công khai đã biết người đang đăng nhập thì vào cổng hiện khung ngay; vẫn hỏi lại phiên ở nền, hết phiên thì về đăng nhập.
+  const [session, setSession] = useState<SessionSnapshot>(() => {
+    const known = queryClient.getQueryData<PatientUser | null>(patientSessionQueryKey);
+    return known ? { user: known, unavailable: false } : initialSessionSnapshot;
+  });
+  const [loading, setLoading] = useState(session.user === null);
   const [idleWarning, setIdleWarning] = useState(false);
   const [idleResetVersion, setIdleResetVersion] = useState(0);
   const lastServerActivityRef = useRef(0);

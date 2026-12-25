@@ -26,9 +26,13 @@ export function patientLookupLink(user: PatientUser | null | undefined) {
     : { href: PATIENT_APPOINTMENTS_PATH, label: user ? "Lịch hẹn của tôi" : "Tra cứu lịch hẹn" };
 }
 
+/** Người đang đăng nhập: `undefined` là chưa biết, `null` là khách. Mọi nơi dùng chung một lần hỏi phiên. */
+export function useKnownPatient() {
+  return useQuery({ queryKey: patientSessionQueryKey, queryFn: loadOptionalPatientSession, retry: false, staleTime: 30_000, refetchOnWindowFocus: true }).data;
+}
+
 export function usePatientLookupLink() {
-  const query = useQuery({ queryKey: patientSessionQueryKey, queryFn: loadOptionalPatientSession, retry: false, staleTime: 30_000, refetchOnWindowFocus: true });
-  return patientLookupLink(query.data);
+  return patientLookupLink(useKnownPatient());
 }
 
 export async function loadOptionalPatientSession({ signal }: { signal?: AbortSignal } = {}): Promise<PatientUser | null> {

@@ -46,7 +46,7 @@ function MenuLink({ item, label, unread, onClick }: { item: PortalNavItem; label
   const Icon = item.icon;
   return (
     <li>
-      <Link prefetch={false} href={item.href} onClick={onClick} className={ROW}>
+      <Link href={item.href} onClick={onClick} className={ROW}>
         <Icon className="h-4 w-4 shrink-0" aria-hidden="true" />
         <span className="min-w-0 flex-1 truncate">{label ?? item.label}</span>
         {item.showUnread && unread > 0 ? (
