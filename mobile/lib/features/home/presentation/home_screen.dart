@@ -371,7 +371,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               title: 'Chuyên khoa nổi bật',
                               onAction: () => context.push('/departments'),
                               child: HomeDepartmentGrid(
-                                items: content.departments.take(6).toList(),
+                                items: content.departments,
                               ),
                             ),
                           if (content.doctors.isNotEmpty)
@@ -379,18 +379,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                               order: order++,
                               title: 'Bác sĩ nổi bật',
                               onAction: () => context.push('/doctors'),
-                              child: HomeDoctorStrip(
-                                items: content.doctors.take(6).toList(),
-                              ),
+                              child: HomeDoctorStrip(items: content.doctors),
                             ),
                           if (content.packages.isNotEmpty)
                             _Section(
                               order: order++,
                               title: 'Gói khám',
                               onAction: () => context.push('/packages'),
-                              child: HomePackageStrip(
-                                items: content.packages.take(6).toList(),
-                              ),
+                              child: HomePackageStrip(items: content.packages),
                             ),
                           if (articles.isNotEmpty)
                             _Section(

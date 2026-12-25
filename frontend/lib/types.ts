@@ -1129,6 +1129,7 @@ export type HomePageConfigValue = {
     departments: HomePageSectionConfig;
     doctors: HomePageSectionConfig;
     packages: HomePageSectionConfig;
+    articles: HomePageSectionConfig;
     partners: HomePageSectionConfig;
   };
 };

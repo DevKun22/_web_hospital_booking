@@ -1,7 +1,7 @@
 import Link from "next/link";
 import { ArrowRight, BookOpen, ShieldCheck } from "lucide-react";
 import { SmartImage } from "@/components/ui/smart-image";
-import type { ArticleSummary, PublicArticleList } from "@/lib/types";
+import type { ArticleSummary, HomePageSectionConfig, PublicArticleList } from "@/lib/types";
 import { HomeSectionHeading } from "./home-parts";
 import styles from "./home-sections.module.css";
 
@@ -32,16 +32,15 @@ function ArticleTile({ article, lead = false }: { article: ArticleSummary; lead?
   </article>;
 }
 
-export function HomeArticles({ articles }: { articles: PublicArticleList | null | undefined }) {
-  const [lead, ...rest] = articles?.items ?? [];
+export function HomeArticles({ articles, categories, config }: { articles: ArticleSummary[]; categories: PublicArticleList["categories"]; config?: HomePageSectionConfig }) {
+  const [lead, ...side] = articles;
   if (!lead) return null;
-  const side = rest.slice(0, 3);
   return <section id="kien-thuc" aria-labelledby="articles-title" className={`${styles.section} ${styles.canvas}`}>
     <div className={`ui-container ${styles.sectionInner}`}>
-      <HomeSectionHeading id="articles-title" title="Kiến thức sức khỏe"
-        description="Thông tin hữu ích để chủ động chăm sóc bản thân." href="/kien-thuc" linkLabel="Tất cả bài viết" />
-      {articles?.categories.length ? <nav aria-label="Danh mục bài viết" className={styles.articleCategories}>
-        {articles.categories.slice(0, 5).map(item => <Link prefetch={false} key={item.name} href={`/kien-thuc?category=${encodeURIComponent(item.name)}`}>{item.name}</Link>)}
+      <HomeSectionHeading id="articles-title" title={config?.title || "Kiến thức sức khỏe"}
+        description={config?.description || "Thông tin hữu ích để chủ động chăm sóc bản thân."} href="/kien-thuc" linkLabel="Tất cả bài viết" />
+      {categories.length ? <nav aria-label="Danh mục bài viết" className={styles.articleCategories}>
+        {categories.slice(0, 5).map(item => <Link prefetch={false} key={item.name} href={`/kien-thuc?category=${encodeURIComponent(item.name)}`}>{item.name}</Link>)}
       </nav> : null}
       <div className={side.length ? styles.editorial : styles.singleArticle}>
         <ArticleTile article={lead} lead />

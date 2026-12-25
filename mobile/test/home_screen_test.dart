@@ -18,6 +18,7 @@ import 'package:hospital_booking_mobile/features/home/data/home_search_history_s
 import 'package:hospital_booking_mobile/features/home/domain/home_content.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_search_history_entry.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/home_screen.dart';
+import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_department_grid.dart';
 import 'package:hospital_booking_mobile/features/notifications/application/notifications_controller.dart';
 
 class _OtpErrorAuthController extends AuthController {
@@ -164,7 +165,51 @@ class _LoadedHomeContentController extends HomeContentController {
   );
 }
 
+class _ManyDepartmentsController extends _LoadedHomeContentController {
+  @override
+  HomeContentState build() {
+    final base = super.build().content!;
+    return HomeContentState(
+      content: HomeContent(
+        banners: base.banners,
+        departments: [
+          for (var i = 0; i < 8; i++)
+            CatalogDepartment(id: 'department-$i', name: 'Khoa $i'),
+        ],
+        doctors: base.doctors,
+        packages: base.packages,
+        faqs: base.faqs,
+        siteSettings: base.siteSettings,
+        fetchedAt: base.fetchedAt,
+      ),
+    );
+  }
+}
+
 void main() {
+  testWidgets('trang chủ hiện đủ số khoa máy chủ trả theo cấu hình', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(800, 2400);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          authControllerProvider.overrideWith(_OtpErrorAuthController.new),
+          homeContentControllerProvider.overrideWith(
+            _ManyDepartmentsController.new,
+          ),
+        ],
+        child: const MaterialApp(home: HomeScreen()),
+      ),
+    );
+    final grid = tester.widget<HomeDepartmentGrid>(
+      find.byType(HomeDepartmentGrid),
+    );
+    expect(grid.items, hasLength(8));
+  });
+
   testWidgets('home never renders an OTP request error', (tester) async {
     await tester.pumpWidget(
       ProviderScope(

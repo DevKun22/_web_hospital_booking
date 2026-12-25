@@ -13,7 +13,7 @@ class _Flaky extends ArticlesRepository {
   int calls = 0;
 
   @override
-  Future<List<ArticleSummary>> fetchLatest({int limit = 3}) async {
+  Future<List<ArticleSummary>> fetchLatest() async {
     calls += 1;
     if (calls == 1) {
       throw const ApiException(kind: ApiErrorKind.network, message: 'Mất mạng');

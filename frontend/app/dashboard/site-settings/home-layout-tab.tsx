@@ -41,7 +41,8 @@ export function HomeLayoutTab({
     const timeoutId = window.setTimeout(() => {
       if (!query.data) return;
       setReady(true);
-      setForm(query.data.value);
+      // Khối mới thêm có thể chưa có trong bản đã lưu: lấy giá trị mặc định.
+      setForm({ ...query.data.value, sections: { ...emptyHomePageForm.sections, ...query.data.value.sections } });
     }, 0);
     return () => window.clearTimeout(timeoutId);
   }, [query.data, ready]);
@@ -123,7 +124,7 @@ export function HomeLayoutTab({
                 <DsField label="Mô tả" htmlFor={`sec-${key}-desc`}>
                   <DsTextarea id={`sec-${key}-desc`} rows={2} disabled={!canWrite} value={section.description} onChange={(event) => updateSection(key, { description: event.target.value })} />
                 </DsField>
-                <DsField label="Số mục hiển thị">
+                <DsField label="Số mục hiển thị" hint="Áp dụng cho trang chủ web và app">
                   <NumberStepper label={`Số mục hiển thị của khối ${label}`} value={section.limit} min={1} max={12} disabled={!canWrite || saving} onChange={(limit) => updateSection(key, { limit })} />
                 </DsField>
               </div>

@@ -55,6 +55,7 @@ export const updateHomePageConfigSchema = z.object({
       departments: homeSectionSchema.optional(),
       doctors: homeSectionSchema.optional(),
       packages: homeSectionSchema.optional(),
+      articles: homeSectionSchema.optional(),
       partners: homeSectionSchema.optional(),
     })
     .optional(),

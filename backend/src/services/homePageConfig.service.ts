@@ -26,6 +26,7 @@ type HomePageConfigValue = {
     departments: HomePageSectionConfig;
     doctors: HomePageSectionConfig;
     packages: HomePageSectionConfig;
+    articles: HomePageSectionConfig;
     partners: HomePageSectionConfig;
   };
 };
@@ -64,6 +65,13 @@ const defaultHomePageConfig: HomePageConfigValue = {
       description: "Chi phí và hạng mục hiển thị trước khi đặt.",
       limit: 3,
     },
+    articles: {
+      enabled: true,
+      eyebrow: "Kiến thức",
+      title: "Kiến thức sức khỏe",
+      description: "Thông tin hữu ích để chủ động chăm sóc bản thân.",
+      limit: 4,
+    },
     partners: {
       enabled: true,
       eyebrow: "Mạng lưới đồng hành",
@@ -81,6 +89,7 @@ type HomePageConfigInput = {
     departments?: Partial<HomePageSectionConfig>;
     doctors?: Partial<HomePageSectionConfig>;
     packages?: Partial<HomePageSectionConfig>;
+    articles?: Partial<HomePageSectionConfig>;
     partners?: Partial<HomePageSectionConfig>;
   };
 };
@@ -121,6 +130,10 @@ const normalize = (
       packages: {
         ...defaultHomePageConfig.sections.packages,
         ...asRecord(sections.packages as Prisma.JsonValue),
+      } as HomePageSectionConfig,
+      articles: {
+        ...defaultHomePageConfig.sections.articles,
+        ...asRecord(sections.articles as Prisma.JsonValue),
       } as HomePageSectionConfig,
       partners: {
         ...defaultHomePageConfig.sections.partners,
@@ -169,6 +182,10 @@ class HomePageConfigService {
         packages: {
           ...current.value.sections.packages,
           ...input.sections?.packages,
+        },
+        articles: {
+          ...current.value.sections.articles,
+          ...input.sections?.articles,
         },
         partners: {
           ...current.value.sections.partners,
