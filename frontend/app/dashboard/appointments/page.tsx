@@ -215,7 +215,7 @@ export default function AppointmentsPage() {
     if (canStaffActions && appointment.status === "PENDING_CONFIRM") return { label: "Xác nhận", path: "/confirm", message: "Đã xác nhận lịch" };
     if (canStaffActions && appointment.status === "CONFIRMED") return { label: "Tiếp nhận", path: "/check-in", message: "Đã tiếp nhận người khám" };
     if (appointment.status === "CHECKED_IN") return { label: "Bắt đầu khám", path: "/start", message: "Đã bắt đầu khám" };
-    if (appointment.status === "IN_PROGRESS") return { label: "Hoàn thành", path: "/complete", message: "Đã hoàn thành" };
+    if (appointment.status === "IN_PROGRESS") return { label: "Hoàn tất khám", path: "/complete", message: "Đã hoàn tất khám" };
     return null;
   };
 
@@ -452,7 +452,7 @@ export default function AppointmentsPage() {
             </Link>
           ) : null}
           {["IN_PROGRESS", "COMPLETED"].includes(selected.status) ? (
-            <Link href={`/dashboard/medical-records?recordCode=${encodeURIComponent(selected.bookingCode)}`} className="ds-btn">
+            <Link href={examRecordHref(selected.bookingCode)} className="ds-btn">
               Hồ sơ khám
             </Link>
           ) : null}
@@ -533,6 +533,7 @@ export default function AppointmentsPage() {
           ) : null}
         </div>
 
+        {canStaffActions || can(user, "invoice.view") ? (
         <div className="ds-editor__col">
           <div className="ds-card">
             <div className="ds-card__head">
@@ -551,6 +552,7 @@ export default function AppointmentsPage() {
             </div>
           </div>
         </div>
+        ) : null}
       </div>
     </DsPane>
   ) : null;
@@ -561,7 +563,7 @@ export default function AppointmentsPage() {
         title="Lịch hẹn"
         description={
           isDoctor
-            ? "Theo dõi hàng đợi, tiếp nhận người khám và chuyển nhanh sang hồ sơ khám"
+            ? "Lịch khám của bạn; ca đang khám hoặc đã khám mở được hồ sơ ngay"
             : "Tìm kiếm, tiếp nhận và điều phối lịch hẹn theo một quy trình thống nhất"
         }
       />
@@ -578,8 +580,13 @@ export default function AppointmentsPage() {
           setPage(1);
         }}
         tiles={[
-          { id: "PENDING_CONFIRM", label: "Chờ xác nhận", count: work.pendingConfirm, tone: "warn" },
-          { id: "CONFIRMED", label: "Chờ tiếp nhận", count: work.confirmed, tone: "info" },
+          // Xác nhận và tiếp nhận là việc của quầy; bác sĩ chỉ cần biết ai đã đến và ai đang khám.
+          ...(canStaffActions
+            ? [
+                { id: "PENDING_CONFIRM", label: "Chờ xác nhận", count: work.pendingConfirm, tone: "warn" as const },
+                { id: "CONFIRMED", label: "Chờ tiếp nhận", count: work.confirmed, tone: "info" as const },
+              ]
+            : [{ id: "CHECKED_IN", label: "Đã đến, chờ khám", count: work.checkedIn, tone: "warn" as const }]),
           { id: "IN_PROGRESS", label: "Đang khám", count: work.inProgress, tone: "info" },
           ...(can(user, "invoice.view") ? [{ id: PENDING_INVOICE_TAB, label: "Chờ lập hóa đơn", count: work.pendingInvoice, tone: "warn" as const }] : []),
         ]}

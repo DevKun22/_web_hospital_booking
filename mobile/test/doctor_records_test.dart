@@ -370,6 +370,7 @@ Widget _app(
           today: [],
           overdueCount: 0,
           draftRecordCount: 27,
+          unfinishedCount: 2,
         ),
       ),
       doctorAuthControllerProvider.overrideWith(_Auth.new),
@@ -546,6 +547,7 @@ void main() {
     expect(find.text('Chưa ghi chẩn đoán'), findsOneWidget);
 
     expect(find.text('Chưa công bố 27'), findsOneWidget);
+    expect(find.text('Còn dở 2'), findsOneWidget);
     expect(find.textContaining('Còn thiếu: chẩn đoán'), findsOneWidget);
     expect(find.byKey(const Key('doctor-publish-r1')), findsNothing);
 

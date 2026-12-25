@@ -29,7 +29,34 @@ test("bác sĩ thấy đúng nhóm lịch sắp tới, quá giờ và số đế
 
   const workspace = await dashboardCall("GET", `/api/v1/dashboard/statistics/doctor-workspace?date=${toDateOnly(getVietnamToday())}`, cookie);
   assert.equal(workspace.status, 200);
-  assert.deepEqual(workspace.body.data.counts, { checkedIn: 0, inProgress: 1, overdue: 2, draftRecords: 0, draftPrescriptions: 0 });
+  assert.deepEqual(workspace.body.data.counts, { checkedIn: 0, inProgress: 1, overdue: 2, draftRecords: 0, unfinished: 0 });
+});
+
+test("ca còn dở: chỉ tính ca đã khám xong còn thiếu kết luận hoặc còn đơn nháp", async () => {
+  const cookie = await authCookie(fixture.doctorOneUser.id, "DOCTOR");
+  const visit = async (code: string, phone: string, status: AppointmentStatus, record: { diagnosis?: string; status?: "PUBLISHED" | "ARCHIVED" }, draftRx = false) => {
+    const appointment = await storeOn(-1, status, phone, code);
+    const keys = { appointmentId: appointment.id, doctorId: appointment.doctorId, patientId: appointment.patientId };
+    const created = await prisma.medicalRecord.create({ data: { recordCode: `R-${code}`, ...keys, ...record } });
+    if (draftRx) await prisma.prescription.create({ data: { prescriptionCode: `P-${code}`, medicalRecordId: created.id, ...keys } });
+  };
+  await visit("DW-U1", "0911200011", "COMPLETED", {});
+  await visit("DW-U2", "0911200012", "COMPLETED", { diagnosis: "" });
+  await visit("DW-U3", "0911200013", "COMPLETED", { diagnosis: "Viêm họng", status: "PUBLISHED" }, true);
+  // Đủ nội dung, đang khám và đã lưu trữ đều không phải việc còn dở.
+  await visit("DW-U4", "0911200014", "COMPLETED", { diagnosis: "Viêm họng" });
+  await visit("DW-U5", "0911200015", "IN_PROGRESS", {});
+  await visit("DW-U6", "0911200016", "COMPLETED", { status: "ARCHIVED" });
+
+  const workspace = await dashboardCall("GET", `/api/v1/dashboard/statistics/doctor-workspace?date=${toDateOnly(getVietnamToday())}`, cookie);
+  const { counts, unfinishedRecords } = workspace.body.data;
+  assert.deepEqual([counts.unfinished, counts.draftRecords], [3, 4]);
+  const codes = (items: { appointment: { bookingCode: string } }[]) => items.map((item) => item.appointment.bookingCode).sort();
+  assert.deepEqual(codes(unfinishedRecords), ["DW-U1", "DW-U2", "DW-U3"]);
+  assert.ok(unfinishedRecords.every((item: { gaps: string[] }) => item.gaps.length > 0));
+
+  const list = await dashboardCall("GET", "/api/v1/dashboard/medical-records?view=UNFINISHED", cookie);
+  assert.deepEqual(codes(list.body.data.items), ["DW-U1", "DW-U2", "DW-U3"]);
 });
 
 test("khung giờ đã qua không khóa được, khung có lịch hiện tên người khám", async () => {

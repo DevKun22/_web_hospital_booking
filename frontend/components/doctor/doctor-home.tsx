@@ -15,137 +15,101 @@ import {
   DsPanel,
   DsSplit,
   DsStatusPill,
-  DsStepList,
   DsTabs,
   type DsColumn,
-  useConfirm,
   useActionToast,
 } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
-import { examRecordHref } from "@/lib/exam-navigation";
-import { completeExam, recordGapsText } from "@/lib/exam-completion-guard";
+import { appointmentStatusLabel as statusLabel, appointmentStatusTone as statusTone } from "@/lib/appointment-status";
 import { useAuth } from "@/lib/auth";
 import { useDoctorDashboardOverview } from "@/lib/dashboard-overview-query";
 import { formatVietnamDate, getVietnamDateInput } from "@/lib/date";
+import { nextVisitOf, visitTabOf, type VisitTab } from "@/lib/doctor-day";
+import { recordGapsText } from "@/lib/exam-completion-guard";
+import { examRecordHref, recordListHref } from "@/lib/exam-navigation";
 import { can } from "@/lib/permissions";
-import { appointmentStatusLabel as statusLabel, appointmentStatusTone as statusTone } from "@/lib/appointment-status";
-import type { Appointment, AppointmentStatus } from "@/lib/types";
+import type { Appointment, MedicalRecord } from "@/lib/types";
 
-// Trang chủ của bác sĩ: việc cần làm trước, lịch hôm nay sau; bấm một ca để xem chi tiết ngay cạnh danh sách.
+// Trang chủ của bác sĩ: ca tiếp theo, lịch hôm nay, rồi mới tới việc còn dở của các ngày trước.
+// Ca đã có hồ sơ (đang khám, đã khám) luôn mở thẳng màn khám; ca chưa bắt đầu thì mở thông tin người khám.
 
-const waitingStatuses: AppointmentStatus[] = ["CONFIRMED", "CHECKED_IN"];
+const hasRecord = (item: Appointment) => item.status === "IN_PROGRESS" || item.status === "COMPLETED";
 
-type TabId = "all" | "waiting" | "progress" | "done";
-
-const slotLabel: Record<string, string> = {
-  AVAILABLE: "Trống",
-  BOOKED: "Đã đặt",
-  LOCKED: "Khóa",
-  CANCELLED: "Hủy",
-};
+const unfinishedTitle = (record: MedicalRecord) =>
+  record.gaps.includes("CONCLUSION") ? `Hồ sơ của ${record.appointment.patientName} chưa ghi xong` : `Đơn thuốc của ${record.appointment.patientName} chưa phát hành`;
 
 export function DoctorHome() {
   const { user } = useAuth();
   const router = useRouter();
-  const confirm = useConfirm();
   const queryClient = useQueryClient();
   const today = useMemo(() => getVietnamDateInput(), []);
   const result = useDoctorDashboardOverview(today, true);
   const data = result.data ?? null;
 
-  const [tab, setTab] = useState<TabId>("all");
+  const [tab, setTab] = useState<VisitTab | "all">("all");
   const [selectedId, setSelectedId] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   const [notice, setNotice] = useState("");
   useActionToast({ notice, error, clear: () => { setNotice(""); setError(""); } });
 
-  const appointments = useMemo(() => data?.todayAppointments ?? [], [data]);
-  const waiting = appointments.filter((item) => waitingStatuses.includes(item.status));
-  const inProgress = appointments.filter((item) => item.status === "IN_PROGRESS");
-  const done = appointments.filter((item) => item.status === "COMPLETED");
+  const visits = useMemo(() => [...(data?.todayAppointments ?? [])].sort((a, b) => a.startTime.localeCompare(b.startTime)), [data]);
+  const next = nextVisitOf(visits);
+  const selected = visits.find((item) => item.id === selectedId) ?? null;
+  const countOf = (id: VisitTab) => visits.filter((item) => visitTabOf(item.status) === id).length;
 
-  const visible = useMemo(() => {
-    if (tab === "waiting") return waiting;
-    if (tab === "progress") return inProgress;
-    if (tab === "done") return done;
-    return appointments;
-  }, [tab, appointments, waiting, inProgress, done]);
+  const unfinishedRecords = data?.unfinishedRecords ?? [];
+  const unfinished = data?.counts.unfinished ?? 0;
+  const overdue = data?.counts.overdue ?? 0;
+  const draftRecords = data?.counts.draftRecords ?? 0;
+  const freeSlots = (data?.todaySlots ?? []).filter((slot) => slot.status === "AVAILABLE" && !slot.isPast).length;
 
-  const selected = appointments.find((item) => item.id === selectedId) ?? null;
-  const draftRecords = data?.draftRecords ?? [];
-  const draftPrescriptions = data?.draftPrescriptions ?? [];
-
-  const slotSummary = (data?.todaySlots ?? []).reduce<Record<string, number>>((summary, slot) => {
-    summary[slot.status] = (summary[slot.status] || 0) + 1;
-    return summary;
-  }, {});
-  const slotText = ["AVAILABLE", "BOOKED", "LOCKED"]
-    .filter((key) => (slotSummary[key] || 0) > 0)
-    .map((key) => `${slotSummary[key]} ${slotLabel[key].toLowerCase()}`)
-    .join(" · ");
-
-  const todos = [
-    ...inProgress.slice(0, 3).map((item) => ({
-      id: `progress-${item.id}`,
-      title: `${item.patientName} đang khám`,
-      caption: `${item.bookingCode} · ${item.startTime} – ${item.endTime}`,
-      warn: false,
-      appointmentId: item.id,
-      href: "",
-      action: "Xem ca",
-    })),
-    ...waiting
-      .filter((item) => item.status === "CHECKED_IN")
-      .slice(0, 3)
-      .map((item) => ({
-        id: `checked-${item.id}`,
-        title: `${item.patientName} đã check-in`,
-        caption: `${item.bookingCode} · ${item.startTime} – ${item.endTime}`,
-        warn: true,
-        appointmentId: item.id,
-        href: "",
-        action: "Xem ca",
-      })),
-    ...draftRecords.slice(0, 3).map((item) => ({
-      id: `record-${item.id}`,
-      title: `Hồ sơ của ${item.appointment.patientName} chưa công bố`,
-      caption: `${formatVietnamDate(item.appointment.appointmentDate)} · ${item.gaps.length ? `còn thiếu: ${recordGapsText(item.gaps)}` : "đủ nội dung"}`,
-      warn: true,
-      appointmentId: "",
-      href: examRecordHref(item.appointment.bookingCode),
-      action: item.gaps.length ? "Ghi tiếp" : "Xem và công bố",
-    })),
-    ...draftPrescriptions.slice(0, 2).map((item) => ({
-      id: `prescription-${item.id}`,
-      title: `Đơn thuốc ${item.prescriptionCode} còn nháp`,
-      caption: `${item.patient.fullName} · ${item.items.length} thuốc`,
-      warn: true,
-      appointmentId: "",
-      href: "/dashboard/prescriptions",
-      action: "Mở đơn",
-    })),
-  ].slice(0, 6);
-
-  const runExamAction = async (appointment: Appointment, path: "/start" | "/complete", message: string) => {
+  const canStart = can(user, "appointment.exam_start");
+  const startExam = async (appointment: Appointment) => {
     setBusy(true);
     setError("");
     setNotice("");
     try {
-      if (path === "/complete") {
-        if (!(await completeExam(appointment, confirm))) return;
-      } else {
-        await apiRequest<Appointment>(`/dashboard/appointments/${appointment.id}${path}`, { method: "PATCH" });
-      }
-      setNotice(message);
-      await queryClient.invalidateQueries({ queryKey: ["dashboard"] });
-      // Bắt đầu khám thì vào thẳng hồ sơ khám của ca đó.
-      if (path === "/start") router.push(examRecordHref(appointment.bookingCode));
+      await apiRequest<Appointment>(`/dashboard/appointments/${appointment.id}/start`, { method: "PATCH" });
+      setNotice("Đã bắt đầu khám");
+      void queryClient.invalidateQueries({ queryKey: ["dashboard"] });
+      router.push(examRecordHref(appointment.bookingCode));
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không thực hiện được thao tác");
+      setError(err instanceof Error ? err.message : "Không bắt đầu khám được");
     } finally {
       setBusy(false);
     }
+  };
+
+  const openVisit = (appointment: Appointment) => {
+    if (hasRecord(appointment)) router.push(examRecordHref(appointment.bookingCode));
+    else setSelectedId(appointment.id);
+  };
+
+  // Một ca chỉ có một bước tiếp theo, giống nhau ở mọi chỗ trên trang này.
+  const step = (appointment: Appointment, primary = false) => {
+    if (hasRecord(appointment)) {
+      return (
+        <Link href={examRecordHref(appointment.bookingCode)} className={`ds-btn${primary ? " ds-btn--primary" : ""}`} onClick={(event) => event.stopPropagation()}>
+          {appointment.status === "IN_PROGRESS" ? "Khám tiếp" : "Mở hồ sơ"}
+        </Link>
+      );
+    }
+    if (appointment.status === "CHECKED_IN" && canStart) {
+      return (
+        <DsButton
+          variant={primary ? "primary" : "default"}
+          disabled={busy}
+          onClick={(event) => {
+            event.stopPropagation();
+            void startExam(appointment);
+          }}
+        >
+          Bắt đầu khám
+        </DsButton>
+      );
+    }
+    return null;
   };
 
   const columns: DsColumn<Appointment>[] = [
@@ -161,49 +125,24 @@ export function DoctorHome() {
       ),
     },
     { key: "reason", header: "Lý do khám", cell: (row) => row.reason || "Khám bác sĩ" },
-    {
-      key: "status",
-      header: "Trạng thái",
-      cell: (row) => <DsStatusPill tone={statusTone(row.status)}>{statusLabel[row.status]}</DsStatusPill>,
-    },
+    { key: "status", header: "Trạng thái", cell: (row) => <DsStatusPill tone={statusTone(row.status)}>{statusLabel[row.status]}</DsStatusPill> },
+    { key: "step", header: "Bước tiếp", align: "num", cell: (row) => step(row) },
   ];
 
   const tabs = [
-    { id: "all", label: "Tất cả", count: appointments.length },
-    { id: "waiting", label: "Chờ khám", count: waiting.length },
-    { id: "progress", label: "Đang khám", count: inProgress.length },
-    { id: "done", label: "Hoàn tất", count: done.length },
+    { id: "all", label: "Tất cả", count: visits.length },
+    { id: "waiting", label: "Chờ khám", count: countOf("waiting") },
+    { id: "progress", label: "Đang khám", count: countOf("progress") },
+    { id: "done", label: "Hoàn tất", count: countOf("done") },
+    { id: "missed", label: "Không diễn ra", count: countOf("missed") },
   ];
-
-  const counts = data?.counts;
-  const remaining = counts ? counts.inProgress + counts.checkedIn + counts.draftRecords + counts.draftPrescriptions : 0;
-
-  const recordFor = (appointment: Appointment) => draftRecords.find((item) => item.appointment.bookingCode === appointment.bookingCode);
-  const prescriptionFor = (appointment: Appointment) =>
-    draftPrescriptions.find((item) => item.appointment.bookingCode === appointment.bookingCode);
 
   const pane = selected ? (
     <DsPane
       title={`${selected.patientName} · ${selected.startTime} – ${selected.endTime}`}
       badge={<DsStatusPill tone={statusTone(selected.status)}>{statusLabel[selected.status]}</DsStatusPill>}
       onClose={() => setSelectedId(null)}
-      footer={
-        <>
-          {selected.status === "CHECKED_IN" && can(user, "appointment.exam_start") ? (
-            <DsButton disabled={busy} loading={busy} onClick={() => void runExamAction(selected, "/start", "Đã bắt đầu khám")}>
-              Bắt đầu khám
-            </DsButton>
-          ) : null}
-          {selected.status === "IN_PROGRESS" && can(user, "appointment.exam_finish") ? (
-            <DsButton disabled={busy} loading={busy} onClick={() => void runExamAction(selected, "/complete", "Đã kết thúc khám")}>
-              Kết thúc khám
-            </DsButton>
-          ) : null}
-          <Link href={examRecordHref(selected.bookingCode)} className="ds-btn ds-btn--primary">
-            Mở hồ sơ khám
-          </Link>
-        </>
-      }
+      footer={step(selected, true) ?? undefined}
     >
       {selected.allergyAlert ? <DsNotice tone="bad">Dị ứng đã khai báo: {selected.allergyAlert}</DsNotice> : null}
       <DsKeyValue
@@ -212,40 +151,7 @@ export function DoctorHome() {
           { label: "Điện thoại", value: selected.patientPhone },
           { label: "Lý do khám", value: selected.reason || "Khám bác sĩ" },
           { label: "Dị ứng", value: selected.allergies || "Không khai báo" },
-        ]}
-      />
-      <DsStepList
-        steps={[
-          {
-            id: "record",
-            title: "Hồ sơ khám",
-            detail: recordFor(selected) ? `Bản nháp ${recordFor(selected)?.recordCode}` : "Mở để xem hoặc hoàn thiện",
-            action: (
-              <Link href={examRecordHref(selected.bookingCode)} className="ds-link">
-                Mở
-              </Link>
-            ),
-          },
-          {
-            id: "results",
-            title: "Kết quả cận lâm sàng",
-            detail: "Thêm trong hồ sơ khám",
-            action: (
-              <Link href={examRecordHref(selected.bookingCode)} className="ds-link">
-                Thêm
-              </Link>
-            ),
-          },
-          {
-            id: "prescription",
-            title: "Đơn thuốc",
-            detail: prescriptionFor(selected) ? `Bản nháp ${prescriptionFor(selected)?.prescriptionCode}` : "Kê từ hồ sơ khám",
-            action: (
-              <Link href="/dashboard/prescriptions" className="ds-link">
-                Mở
-              </Link>
-            ),
-          },
+          { label: "Tiền sử", value: selected.medicalHistory || "Không khai báo" },
         ]}
       />
     </DsPane>
@@ -255,7 +161,7 @@ export function DoctorHome() {
     <>
       <DsPageHeader
         title="Việc của tôi"
-        description={`${formatVietnamDate(today)}${slotText ? ` · slot hôm nay: ${slotText}` : ""}`}
+        description={data ? `${formatVietnamDate(today)} · ${visits.length} lịch hôm nay · còn ${freeSlots} giờ trống` : formatVietnamDate(today)}
         actions={
           <>
             <DsButton onClick={() => void result.refetch()} disabled={result.isFetching} aria-label="Làm mới dữ liệu">
@@ -269,56 +175,83 @@ export function DoctorHome() {
         }
       />
 
-      <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
-        {result.error ? (
-          <DsNotice tone="bad">
-            {result.error instanceof Error ? result.error.message : "Không tải được dữ liệu hôm nay"}
-          </DsNotice>
-        ) : null}
-      </div>
+      {result.error ? <DsNotice tone="bad">{result.error instanceof Error ? result.error.message : "Không tải được dữ liệu hôm nay"}</DsNotice> : null}
 
       <DsSplit
         list={
           <>
-            <DsPanel title={remaining ? `Cần xử lý ngay (${remaining})` : "Cần xử lý ngay"} flush>
-              {todos.length ? (
-                todos.map((todo) => (
-                  <div key={todo.id} className="ds-todo">
-                    <span className={`ds-todo__dot${todo.warn ? " is-warn" : ""}`} aria-hidden="true" />
-                    <div className="ds-todo__text">
-                      <strong>{todo.title}</strong>
-                      <small>{todo.caption}</small>
-                    </div>
-                    {todo.appointmentId ? (
-                      <DsButton onClick={() => setSelectedId(todo.appointmentId)}>{todo.action}</DsButton>
-                    ) : (
-                      <Link href={todo.href} className="ds-btn">
-                        {todo.action}
-                      </Link>
-                    )}
-                  </div>
-                ))
-              ) : (
-                <p style={{ margin: 0, padding: "20px 16px", color: "var(--ds-muted)" }}>
-                  {result.isLoading ? "Đang tải việc cần làm..." : "Không có việc nào cần xử lý ngay."}
-                </p>
-              )}
-            </DsPanel>
+            {next ? (
+              <section className="ds-next" aria-label="Ca tiếp theo">
+                <div className="ds-todo__text">
+                  <small>{next.status === "IN_PROGRESS" ? "Đang khám" : "Ca tiếp theo"}</small>
+                  <strong>
+                    {next.startTime} · {next.patientName}
+                  </strong>
+                  <small>
+                    {next.reason || "Khám bác sĩ"}
+                    {next.allergyAlert ? <span className="ds-next__alert"> · Dị ứng: {next.allergyAlert}</span> : null}
+                  </small>
+                </div>
+                <DsStatusPill tone={statusTone(next.status)}>{statusLabel[next.status]}</DsStatusPill>
+                {step(next, true) ?? <DsButton onClick={() => setSelectedId(next.id)}>Xem thông tin</DsButton>}
+              </section>
+            ) : null}
 
-            <DsPanel flush>
-              <DsTabs label="Lọc ca khám theo trạng thái" items={tabs} value={tab} onChange={(id) => setTab(id as TabId)} />
+            <DsPanel title="Lịch hôm nay" flush>
+              <DsTabs label="Lọc ca khám theo trạng thái" items={tabs} value={tab} onChange={(id) => setTab(id as VisitTab | "all")} />
               <DsDataTable
                 caption="Lịch khám hôm nay"
                 columns={columns}
-                rows={visible}
+                rows={tab === "all" ? visits : visits.filter((item) => visitTabOf(item.status) === tab)}
                 rowKey={(row) => row.id}
                 loading={result.isLoading}
                 emptyTitle="Chưa có ca khám nào"
                 emptyDescription="Ca khám sẽ hiện ở đây khi có lịch hẹn mới trong ngày."
                 selectedKey={selectedId}
-                onRowClick={(row) => setSelectedId(row.id === selectedId ? null : row.id)}
+                onRowClick={openVisit}
               />
             </DsPanel>
+
+            {unfinished + overdue > 0 ? (
+              <DsPanel title={`Còn dở (${unfinished + overdue})`} flush>
+                {overdue ? (
+                  <div className="ds-todo">
+                    <span className="ds-todo__dot is-warn" aria-hidden="true" />
+                    <div className="ds-todo__text">
+                      <strong>{overdue} lịch đã quá giờ chưa được ghi nhận</strong>
+                      <small>Ca đang khám dở hoặc người khám chưa được tiếp nhận</small>
+                    </div>
+                    <Link href="/dashboard/appointments" className="ds-btn">Xem lịch</Link>
+                  </div>
+                ) : null}
+                {unfinishedRecords.map((record) => (
+                  <div key={record.id} className="ds-todo">
+                    <span className="ds-todo__dot is-warn" aria-hidden="true" />
+                    <div className="ds-todo__text">
+                      <strong>{unfinishedTitle(record)}</strong>
+                      <small>
+                        Khám ngày {formatVietnamDate(record.appointment.appointmentDate)} · còn thiếu: {recordGapsText(record.gaps)}
+                      </small>
+                    </div>
+                    <Link href={examRecordHref(record.appointment.bookingCode, record.gaps.includes("CONCLUSION") ? undefined : "rx")} className="ds-btn">
+                      {record.gaps.includes("CONCLUSION") ? "Ghi tiếp" : "Mở đơn"}
+                    </Link>
+                  </div>
+                ))}
+                {unfinished > unfinishedRecords.length ? (
+                  <div className="ds-todo">
+                    <Link href={recordListHref("UNFINISHED")} className="ds-link">Xem cả {unfinished} hồ sơ còn dở</Link>
+                  </div>
+                ) : null}
+              </DsPanel>
+            ) : null}
+
+            {draftRecords ? (
+              <p style={{ margin: 0, color: "var(--ds-muted)", fontSize: 13 }}>
+                {draftRecords} hồ sơ chưa công bố; hồ sơ đã ghi đủ sẽ tự công bố khi thu tiền xong.{" "}
+                <Link href={recordListHref("DRAFT")} className="ds-link">Xem danh sách</Link>
+              </p>
+            ) : null}
           </>
         }
         pane={pane}

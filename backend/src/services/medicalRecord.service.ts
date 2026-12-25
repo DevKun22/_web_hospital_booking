@@ -1,5 +1,5 @@
 import { logClinicalAction } from "./clinicalLog.service.js";
-import { loadViewerPermissions, redactMedicalRecord } from "./dataVisibility.js";
+import { loadViewerPermissions, redactMedicalRecord, unfinishedRecordWhere } from "./dataVisibility.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import type {
   MedicalResultStatus,
@@ -178,6 +178,8 @@ class MedicalRecordService {
       date?: string;
       /** Mã một hồ sơ: chỉ trả các lần khám trước đó của đúng người khám trong hồ sơ ấy. */
       previousOf?: string;
+      /** Chỉ các ca đã khám xong mà bác sĩ còn việc phải làm (thiếu kết luận hoặc còn đơn nháp). */
+      unfinished?: boolean;
       page?: number;
       limit?: number;
     },
@@ -198,6 +200,7 @@ class MedicalRecordService {
         ],
       });
     }
+    if (query.unfinished) conditions.push(unfinishedRecordWhere);
     if (query.previousOf) conditions.push(await this.previousVisitsOf(query.previousOf, actor));
 
     const where: Prisma.MedicalRecordWhereInput = {

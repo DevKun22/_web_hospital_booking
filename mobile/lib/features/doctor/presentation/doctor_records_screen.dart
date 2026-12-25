@@ -60,9 +60,14 @@ class _DoctorRecordsScreenState extends ConsumerState<DoctorRecordsScreen> {
   Widget build(BuildContext context) {
     final state = ref.watch(doctorRecordsControllerProvider);
     final controller = ref.read(doctorRecordsControllerProvider.notifier);
-    final drafts =
-        ref.watch(doctorWorkspaceProvider).value?.draftRecordCount ?? 0;
+    final workspace = ref.watch(doctorWorkspaceProvider).value;
+    final drafts = workspace?.draftRecordCount ?? 0;
+    final unfinished = workspace?.unfinishedCount ?? 0;
     final views = <(DoctorRecordView, String)>[
+      (
+        DoctorRecordView.unfinished,
+        unfinished == 0 ? 'Còn dở' : 'Còn dở $unfinished',
+      ),
       (
         DoctorRecordView.draft,
         drafts == 0 ? 'Chưa công bố' : 'Chưa công bố $drafts',

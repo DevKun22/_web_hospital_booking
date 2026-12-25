@@ -1,3 +1,4 @@
+import type { Prisma } from "../../generated/prisma/client.js";
 import type { PermissionCode } from "../config/permissions.js";
 import { getRolePermissions } from "./rbac.service.js";
 
@@ -27,6 +28,15 @@ export const recordGapsOf = (record: WithPrescriptions): RecordGap[] => [
   ...(record.diagnosis?.trim() || record.treatment?.trim() ? [] : ["CONCLUSION" as const]),
   ...(record.prescriptions.some((item) => item.status === "DRAFT") ? ["DRAFT_PRESCRIPTION" as const] : []),
 ];
+
+const noText = (field: "diagnosis" | "treatment"): Prisma.MedicalRecordWhereInput => ({ OR: [{ [field]: null }, { [field]: "" }] });
+
+/** Ca đã khám xong mà bác sĩ còn việc phải làm: cùng nghĩa với recordGapsOf, viết thành điều kiện truy vấn. */
+export const unfinishedRecordWhere: Prisma.MedicalRecordWhereInput = {
+  status: { not: "ARCHIVED" },
+  appointment: { status: "COMPLETED" },
+  OR: [{ AND: [noText("diagnosis"), noText("treatment")] }, { prescriptions: { some: { status: "DRAFT" } } }],
+};
 
 export const redactMedicalRecord = <T extends WithPrescriptions>(record: T, viewer: ViewerPermissions) =>
   viewer.has("prescription.view")

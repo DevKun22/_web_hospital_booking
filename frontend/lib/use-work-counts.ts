@@ -14,6 +14,8 @@ type Counted = { pagination: { total: number } };
 export function useWorkCounts(user: DashboardUser | null | undefined) {
   const seeAppointments = Boolean(user) && can(user, "appointment.view");
   const seeInvoices = Boolean(user) && can(user, "invoice.view");
+  // Chờ xác nhận, chờ tiếp nhận là việc của quầy; bác sĩ đếm người đã đến.
+  const frontDesk = seeAppointments && can(user, "appointment.front_desk");
   const options = liveQuery;
   const useAppointmentCount = (key: string, query: Record<string, string>, enabled: boolean) =>
     useQuery({
@@ -39,8 +41,9 @@ export function useWorkCounts(user: DashboardUser | null | undefined) {
 
   return {
     refundPending,
-    pendingConfirm: useAppointmentCount("pending", { status: "PENDING_CONFIRM" }, seeAppointments),
-    confirmed: useAppointmentCount("confirmed", { status: "CONFIRMED" }, seeAppointments),
+    pendingConfirm: useAppointmentCount("pending", { status: "PENDING_CONFIRM" }, frontDesk),
+    confirmed: useAppointmentCount("confirmed", { status: "CONFIRMED" }, frontDesk),
+    checkedIn: useAppointmentCount("checked-in", { status: "CHECKED_IN" }, seeAppointments && !frontDesk),
     inProgress: useAppointmentCount("in-progress", { status: "IN_PROGRESS" }, seeAppointments),
     pendingInvoice: useAppointmentCount("pending-invoice", { status: "COMPLETED", billingState: "PENDING_INVOICE" }, seeAppointments && seeInvoices),
     unpaid: useInvoiceCount("UNPAID"),

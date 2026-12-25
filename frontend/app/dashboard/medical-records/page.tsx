@@ -53,6 +53,7 @@ import {
   keepEditStart,
   buildRecordPayload,
   statusTabs,
+  UNFINISHED_TAB,
   textFields,
 } from "./record-model";
 import { saveRecordChanges } from "./save-record";
@@ -66,10 +67,13 @@ export default function MedicalRecordsPage() {
   const confirm = useConfirm();
   const searchParams = useSearchParams();
   const queryClient = useQueryClient();
-  const [status, setStatus] = useState("");
+  // Trang mở từ liên kết: đúng một hồ sơ (?recordCode=) hoặc một nhóm (?status=); khi đó không giới hạn theo ngày hôm nay.
+  const linkedRecordCode = searchParams.get("recordCode")?.trim().toUpperCase() ?? "";
+  const linkedStatus = statusTabs.find((tab) => tab.id && tab.id === searchParams.get("status"))?.id ?? "";
+  const [status, setStatus] = useState(linkedStatus);
   const [doctorId, setDoctorId] = useState("");
-  const [date, setDate] = useState(getVietnamDateInput());
-  const [recordCode, setRecordCode] = useState("");
+  const [date, setDate] = useState(linkedRecordCode || linkedStatus ? "" : getVietnamDateInput());
+  const [recordCode, setRecordCode] = useState(linkedRecordCode);
   // Gõ đến đâu lọc đến đó (chờ ngừng gõ một chút rồi mới gọi máy chủ).
   const appliedRecordCode = useDebouncedValue(recordCode.trim());
   const [page, setPage] = useState(1);
@@ -88,7 +92,8 @@ export default function MedicalRecordsPage() {
 
   const query = useMemo(
     () => ({
-      status: status || undefined,
+      status: status && status !== UNFINISHED_TAB ? status : undefined,
+      view: status === UNFINISHED_TAB ? UNFINISHED_TAB : undefined,
       doctorId: isDoctor ? undefined : doctorId || undefined,
       date: date || undefined,
       q: appliedRecordCode || undefined,
@@ -122,7 +127,6 @@ export default function MedicalRecordsPage() {
   useActionToast({ notice, error, clear: () => { setNotice(""); setError(""); } });
 
   // Mở từ liên kết (?recordCode=MÃ HỒ SƠ hoặc MÃ LỊCH): lọc đúng hồ sơ đó và mở sẵn khung làm việc.
-  const linkedRecordCode = searchParams.get("recordCode")?.trim().toUpperCase() ?? "";
   const [openedLink, setOpenedLink] = useState("");
   useEffect(() => {
     if (!linkedRecordCode) return;
@@ -181,7 +185,7 @@ export default function MedicalRecordsPage() {
 
   const [rxPending, setRxPending] = useState(false);
   const onRxPending = useCallback((value: boolean) => setRxPending(value), []);
-  const [examTab, setExamTab] = useState("record");
+  const [examTab, setExamTab] = useState(searchParams.get("part") === "rx" ? "rx" : "record");
   const [autoFailed, setAutoFailed] = useState("");
 
   useEffect(() => {
@@ -323,11 +327,11 @@ export default function MedicalRecordsPage() {
     }
   };
 
-  // "Kết thúc khám": lưu hồ sơ nếu có thay đổi rồi hoàn tất; máy chủ phát hành đơn nháp và lập hóa đơn.
+  // "Hoàn tất khám": lưu hồ sơ nếu có thay đổi rồi hoàn tất; máy chủ phát hành đơn nháp và lập hóa đơn.
   const finishExam = async () => {
     if (!selected) return;
     if (rxPending) {
-      setError("Đơn thuốc còn dòng chưa lưu: điền đủ cách dùng hoặc xóa dòng đó trước khi kết thúc khám.");
+      setError("Đơn thuốc còn dòng chưa lưu: điền đủ cách dùng hoặc xóa dòng đó trước khi hoàn tất khám.");
       return;
     }
     setBusy(true);
@@ -341,10 +345,10 @@ export default function MedicalRecordsPage() {
         setRecordForm(toRecordForm(record));
       }
       if (!(await completeExam(record.appointment, confirm, record.gaps))) return;
-      setNotice("Đã kết thúc khám. Hóa đơn được tạo tự động, người khám sẽ thấy kết quả sau khi thanh toán.");
+      setNotice("Đã hoàn tất khám. Hóa đơn được tạo tự động, người khám sẽ thấy kết quả sau khi thanh toán.");
       await Promise.all([refreshSelectedRecord(record.id), invalidateMedicalRecords()]);
     } catch (err) {
-      setError(err instanceof Error ? err.message : "Không kết thúc được ca khám");
+      setError(err instanceof Error ? err.message : "Không hoàn tất được ca khám");
       await invalidateMedicalRecords();
     } finally {
       setBusy(false);
@@ -467,6 +471,8 @@ export default function MedicalRecordsPage() {
           value={status}
           onChange={(id) => {
             setStatus(id);
+            // Việc còn dở có thể từ ngày trước, nên không giữ bộ lọc ngày.
+            if (id === UNFINISHED_TAB) setDate("");
             setPage(1);
           }}
         />
@@ -513,7 +519,7 @@ export default function MedicalRecordsPage() {
               title="Hồ sơ tự công bố khi hóa đơn đã thanh toán; bấm đây để công bố sớm hơn"
               onClick={() => void simpleRecordAction(selected, "/publish", "Đã công bố kết quả cho người khám")}
             >
-              Công bố sớm
+              Công bố kết quả
             </DsButton>
           ) : null}
           <DsButton type="submit" form="record-form" disabled={!dirty || busy || saving || uploadingRecordFile || !canEdit}>
@@ -521,7 +527,7 @@ export default function MedicalRecordsPage() {
           </DsButton>
           {selected.appointment.status === "IN_PROGRESS" && canEdit && isDoctor ? (
             <DsButton variant="primary" loading={busy} disabled={uploadingRecordFile || saving} onClick={() => void finishExam()}>
-              Kết thúc khám
+              Hoàn tất khám
             </DsButton>
           ) : null}
         </>
@@ -595,7 +601,7 @@ export default function MedicalRecordsPage() {
         title="Hồ sơ khám"
         description={
           isDoctor
-            ? `${draftCount} hồ sơ nháp trong danh sách · ${needPrescription} hồ sơ chưa có đơn thuốc`
+            ? `${draftCount} hồ sơ chưa công bố trong danh sách · ${needPrescription} hồ sơ chưa có đơn thuốc`
             : "Theo dõi chẩn đoán, điều trị và kết quả khám của người khám"
         }
       />

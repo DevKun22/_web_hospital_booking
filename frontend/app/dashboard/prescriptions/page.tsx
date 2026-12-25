@@ -23,6 +23,7 @@ import { useAuth } from "@/lib/auth";
 import { useDashboardPrescription, useDashboardPrescriptionDoctors, useDashboardPrescriptions } from "@/lib/dashboard-prescriptions-query";
 import { formatVietnamDateTime } from "@/lib/date";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
+import { examRecordHref } from "@/lib/exam-navigation";
 import { useOpenFromLink } from "@/lib/use-open-from-link";
 import { can } from "@/lib/permissions";
 import type { DoctorProfile, Prescription, PrescriptionStatus } from "@/lib/types";
@@ -216,7 +217,7 @@ export default function PrescriptionsPage() {
         canEdit={canEdit}
         onChange={setSelected}
         extraActions={
-          <Link href={`/dashboard/medical-records?recordCode=${encodeURIComponent(selected.medicalRecord.recordCode)}`} className="ds-btn">
+          <Link href={examRecordHref(selected.medicalRecord.recordCode, "rx")} className="ds-btn">
             Mở hồ sơ khám
           </Link>
         }

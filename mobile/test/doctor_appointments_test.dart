@@ -127,6 +127,7 @@ Widget _app(
         today: [_appointment(repository.status)],
         overdueCount: 2,
         draftRecordCount: 27,
+        unfinishedCount: 2,
       ),
     ),
     doctorAuthControllerProvider.overrideWith(() => _FakeAuth(permissions)),
@@ -197,7 +198,7 @@ void main() {
 
     // Người tiếp theo đứng riêng ở đầu, không lặp lại trong danh sách.
     expect(find.byKey(const Key('doctor-next-visit')), findsOneWidget);
-    expect(find.text('27 hồ sơ chưa công bố'), findsOneWidget);
+    expect(find.text('2 hồ sơ còn dở'), findsOneWidget);
 
     await tester.tap(find.text('Quá giờ 2'));
     await tester.pumpAndSettle();
@@ -244,9 +245,12 @@ void main() {
     final data = DoctorWorkspace.fromJson({
       'todayAppointments': <Object>[],
       'draftRecords': List.filled(20, <String, Object>{}),
-      'counts': {'overdue': 3, 'draftRecords': 27},
+      'counts': {'overdue': 3, 'draftRecords': 27, 'unfinished': 2},
     });
-    expect((data.overdueCount, data.draftRecordCount), (3, 27));
+    expect(
+      (data.overdueCount, data.draftRecordCount, data.unfinishedCount),
+      (3, 27, 2),
+    );
   });
 
   testWidgets('chi tiết: bắt đầu khám rồi hoàn tất, nút đổi theo trạng thái', (
