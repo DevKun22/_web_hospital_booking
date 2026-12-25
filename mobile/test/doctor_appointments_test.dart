@@ -16,6 +16,7 @@ import 'package:hospital_booking_mobile/features/doctor/domain/doctor_session.da
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_workspace.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointment_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_appointments_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_appointment_card.dart';
 
 DoctorAppointment _appointment(String status, {String id = 'a1'}) =>
     DoctorAppointment(
@@ -149,6 +150,79 @@ Widget _app(
 );
 
 void main() {
+  testWidgets('thẻ lịch khám rộng hết màn, đủ thông tin người khám', (
+    tester,
+  ) async {
+    Future<void> show(List<DoctorAppointment> items) => tester.pumpWidget(
+      MaterialApp(
+        theme: AppTheme.light,
+        home: Scaffold(
+          body: ListView(
+            children: [
+              for (final item in items)
+                Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [DoctorAppointmentCard(item: item)],
+                ),
+            ],
+          ),
+        ),
+      ),
+    );
+    DoctorAppointment visit(String status) => DoctorAppointment.fromJson({
+      'id': status,
+      'status': status,
+      'startTime': '10:00',
+      'endTime': '10:30',
+      'patientName': 'An',
+      'patientGender': 'FEMALE',
+      'patientDateOfBirth': '1990-01-01T00:00:00.000Z',
+      'package': {'name': 'Gói tim mạch'},
+      'reason': 'Đau ngực',
+      'allergyAlert': 'Penicillin',
+    });
+
+    await show([visit('CONFIRMED')]);
+    final screen = tester.getSize(find.byType(ListView)).width;
+    expect(tester.getSize(find.byType(DoctorAppointmentCard)).width, screen);
+    expect(
+      find.textContaining(RegExp(r'^Nữ · \d+ tuổi · Chưa đến$')),
+      findsOne,
+    );
+    expect(find.text('Gói tim mạch'), findsOne);
+    expect(find.text('Đau ngực'), findsOne);
+    expect(find.text('Dị ứng: Penicillin'), findsOne);
+    expect(find.byIcon(Icons.chevron_right_outlined), findsOne);
+
+    await show([visit('COMPLETED')]);
+    expect(tester.getSize(find.byType(DoctorAppointmentCard)).width, screen);
+    expect(find.textContaining(RegExp(r'tuổi · Gói tim mạch$')), findsOne);
+    expect(find.text('Đau ngực'), findsNothing);
+    expect(find.text('Dị ứng: Penicillin'), findsNothing);
+  });
+
+  test('tuổi tính tròn năm, thiếu ngày sinh thì không ghi', () {
+    DoctorAppointment born(String? date) =>
+        DoctorAppointment.fromJson({'id': 'a', 'patientDateOfBirth': date});
+    final day = DateTime(2026, 12, 25);
+    expect(born('2000-12-25T00:00:00.000Z').ageLabelOn(day), '26 tuổi');
+    expect(born('2000-12-26T00:00:00.000Z').ageLabelOn(day), '25 tuổi');
+    expect(born('2026-06-01T00:00:00.000Z').ageLabelOn(day), 'Dưới 1 tuổi');
+    expect(born(null).ageLabelOn(day), isNull);
+  });
+
+  testWidgets('lịch đã đổi hoặc hủy nằm dưới tiêu đề riêng', (tester) async {
+    final repository = _FakeRepository()..status = 'RESCHEDULED';
+    await tester.pumpWidget(_app(repository, const DoctorAppointmentsScreen()));
+    await tester.pumpAndSettle();
+    await tester.scrollUntilVisible(
+      find.text('Đã đổi hoặc hủy'),
+      200,
+      scrollable: find.byType(Scrollable).first,
+    );
+    expect(find.text('Đã đổi hoặc hủy'), findsOne);
+  });
+
   test('chỉ thao tác hợp lệ ở từng trạng thái', () {
     expect(_appointment('CONFIRMED').awaitsCheckIn, isTrue);
     expect(_appointment('CONFIRMED').canStart, isFalse);

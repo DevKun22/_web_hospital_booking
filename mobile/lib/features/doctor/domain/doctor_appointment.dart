@@ -12,12 +12,14 @@ class DoctorAppointment {
     this.timeGroup = 'UPCOMING',
     this.date,
     this.reason,
+    this.packageName,
     this.facilityName,
     this.patientPhone,
     this.patientGender,
     this.patientDateOfBirth,
     this.hasBhyt = false,
     this.allergies,
+    this.allergyAlert,
     this.medicalHistory,
     this.familyHistory,
   });
@@ -33,12 +35,14 @@ class DoctorAppointment {
         timeGroup: jsonString(json['timeGroup']),
         date: jsonDateTime(json['appointmentDate']),
         reason: jsonNullableString(json['reason']),
+        packageName: jsonNullableString(jsonMap(json['package'])['name']),
         facilityName: jsonNullableString(jsonMap(json['facility'])['name']),
         patientPhone: jsonNullableString(json['patientPhone']),
         patientGender: jsonNullableString(json['patientGender']),
         patientDateOfBirth: jsonDateTime(json['patientDateOfBirth']),
         hasBhyt: json['hasBHYT'] == true,
         allergies: jsonNullableString(json['allergies']),
+        allergyAlert: jsonNullableString(json['allergyAlert']),
         medicalHistory: jsonNullableString(json['medicalHistory']),
         familyHistory: jsonNullableString(json['familyHistory']),
       );
@@ -56,6 +60,7 @@ class DoctorAppointment {
   /// Ngày khám (chỉ phần ngày có nghĩa), theo giờ Việt Nam.
   final DateTime? date;
   final String? reason;
+  final String? packageName;
   final String? facilityName;
   final String? patientPhone;
   final String? patientGender;
@@ -64,6 +69,9 @@ class DoctorAppointment {
 
   /// Dị ứng, tiền sử: máy chủ ẩn hết khi vai không có quyền xem bệnh án, nên null là "không được xem" hoặc "không có".
   final String? allergies;
+
+  /// Máy chủ chỉ gửi khi người khám khai dị ứng thật (không phải "không có") và vai được xem bệnh án.
+  final String? allergyAlert;
   final String? medicalHistory;
   final String? familyHistory;
 
@@ -72,6 +80,33 @@ class DoctorAppointment {
 
   bool get hasClinicalInfo =>
       allergies != null || medicalHistory != null || familyHistory != null;
+
+  String? get genderLabel => switch (patientGender) {
+    null => null,
+    'MALE' => 'Nam',
+    'FEMALE' => 'Nữ',
+    _ => 'Khác',
+  };
+
+  /// Tuổi tròn năm tính tới [day].
+  String? ageLabelOn(DateTime day) {
+    final born = patientDateOfBirth;
+    if (born == null) return null;
+    final hadBirthday =
+        day.month > born.month ||
+        (day.month == born.month && day.day >= born.day);
+    final years = day.year - born.year - (hadBirthday ? 0 : 1);
+    if (years < 0) return null;
+    return years == 0 ? 'Dưới 1 tuổi' : '$years tuổi';
+  }
+
+  /// Lịch đã hủy hoặc đã đổi; máy chủ xếp nhóm này xuống cuối ngày.
+  bool get isInactive =>
+      status == 'RESCHEDULED' || status.startsWith('CANCELLED');
+
+  /// Lịch không còn việc khám.
+  bool get isClosed =>
+      isInactive || status == 'COMPLETED' || status == 'NO_SHOW';
 
   /// Các thao tác bác sĩ làm được ở trạng thái hiện tại (còn tùy quyền của vai).
   bool get canStart => status == 'CHECKED_IN';
