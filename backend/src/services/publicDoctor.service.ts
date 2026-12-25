@@ -1,5 +1,8 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import { databaseSchema, prisma } from "../config/prisma.js";
+import { TtlCache } from "../utils/ttlCache.js";
+import { createFoldedMatcher } from "../utils/textSearch.js";
+import { getPublicContentVersion } from "./publicContentVersion.js";
 import { AppError } from "../utils/appError.js";
 import { buildFeaturedSlotWhere, getFeaturedAvailabilityWindow } from "./publicCatalogEligibility.js";
 import BookingWindowService from "./bookingWindow.service.js";
@@ -49,6 +52,14 @@ type HighlightedDoctor<T> = T & {
   }>;
 };
 
+// Các trường dùng để tìm bác sĩ theo tên; đệm ngắn, quản trị sửa nội dung thì bỏ ngay (cùng cách với khoa và gói khám).
+const loadSearchableDoctors = () =>
+  prisma.doctorProfile.findMany({
+    where: { isAvailable: true, user: { isActive: true } },
+    select: { id: true, title: true, specialization: true, user: { select: { fullName: true } }, department: { select: { name: true } } },
+  });
+const searchableCache = new TtlCache<Awaited<ReturnType<typeof loadSearchableDoctors>>>(1, 30_000);
+
 class PublicDoctorService {
   async list(query: {
     search?: string;
@@ -57,7 +68,7 @@ class PublicDoctorService {
     includeHighlights?: boolean;
     limit?: number;
   }) {
-    const where = this.buildWhere(query);
+    const where = await this.buildWhere(query);
 
     if (query.includeHighlights) {
       return this.listFeatured(where, query.limit);
@@ -203,7 +214,7 @@ class PublicDoctorService {
   }) {
     const page = Math.max(Math.trunc(query.page || 1), 1);
     const limit = Math.min(Math.max(Math.trunc(query.limit || 10), 1), 50);
-    const baseWhere = this.buildWhere({
+    const baseWhere = await this.buildWhere({
       search: query.search,
       departmentId: query.departmentId,
       minExperience: query.minExperience,
@@ -261,7 +272,7 @@ class PublicDoctorService {
     };
   }
 
-  private buildWhere(query: {
+  private async buildWhere(query: {
     search?: string;
     departmentSlug?: string;
     departmentId?: string;
@@ -283,15 +294,13 @@ class PublicDoctorService {
           : undefined,
     };
 
-    if (query.search) {
-      where.OR = [
-        { title: { contains: query.search, mode: "insensitive" } },
-        { specialization: { contains: query.search, mode: "insensitive" } },
-        { user: { fullName: { contains: query.search, mode: "insensitive" } } },
-        {
-          department: { name: { contains: query.search, mode: "insensitive" } },
-        },
-      ];
+    // Không phân biệt dấu: "tim mach" ra cùng kết quả với "tim mạch".
+    const matches = createFoldedMatcher(query.search);
+    if (matches) {
+      const doctors = await searchableCache.getOrLoad("all", loadSearchableDoctors, getPublicContentVersion());
+      where.id = {
+        in: doctors.filter((item) => matches([item.title, item.user.fullName, item.specialization, item.department.name])).map((item) => item.id),
+      };
     }
 
     return where;

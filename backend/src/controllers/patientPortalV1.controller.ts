@@ -3,6 +3,9 @@ import { isFirebaseAdminConfigured } from "../config/firebaseAdmin.js";
 import type { AppointmentStatus, InvoiceStatus } from "../../generated/prisma/enums.js";
 import PrescriptionService from "../services/prescription.service.js";
 import PatientPortalService from "../services/patientPortal.service.js";
+import { patientOverviewOf } from "../services/patientOverview.service.js";
+import NotificationService from "../services/notification.service.js";
+import { logger } from "../observability/logger.js";
 import SecureMedicalFileService, { sendMedicalFile } from "../services/secureMedicalFile.service.js";
 import { AppError } from "../utils/appError.js";
 import { parsePagination } from "../utils/pagination.js";
@@ -53,6 +56,10 @@ export const updatePatientProfileHandler = async (req: Request, res: Response) =
   return res.json({ success: true, data: await PatientPortalService.updateProfile(requirePatientId(req), req.body) });
 };
 
+export const getPatientOverviewHandler = async (req: Request, res: Response) => {
+  return res.json({ success: true, data: await patientOverviewOf(requirePatientId(req)) });
+};
+
 export const listPatientAppointmentsHandler = async (req: Request, res: Response) => {
   const pagination = parsePagination(req.query);
   const result = await PatientPortalService.listAppointments(requirePatientId(req), {
@@ -80,7 +87,11 @@ export const listPatientMedicalRecordsHandler = async (req: Request, res: Respon
 };
 
 export const getPatientMedicalRecordHandler = async (req: Request, res: Response) => {
-  return res.json({ success: true, data: await PatientPortalService.getMedicalRecord(requirePatientId(req), param(req, "id")) });
+  const patientId = requirePatientId(req);
+  const record = await PatientPortalService.getMedicalRecord(patientId, param(req, "id"));
+  // Đã mở kết quả thì không nhắc "có kết quả mới" nữa; không ghi được thì vẫn trả hồ sơ.
+  await NotificationService.markEntityRead(patientId, "MEDICAL_RECORD", record.id).catch((error) => logger.error("[PATIENT_RECORD] mark notification read failed:", error));
+  return res.json({ success: true, data: record });
 };
 
 export const downloadPatientMedicalFileHandler = async (req: Request, res: Response) => {

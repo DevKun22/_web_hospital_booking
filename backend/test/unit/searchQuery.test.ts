@@ -24,3 +24,12 @@ test("the number of terms is capped and empty input yields no terms", () => {
   assert.deepEqual(parseSearchText("   ... !!! ").tokens, []);
   assert.equal(parseSearchText("").tsQuery, "");
 });
+
+test("chữ xưng hô trước tên chỉ cho biết đang tìm bác sĩ, không phải từ khóa", () => {
+  for (const text of ["bs tâm", "Bác sĩ Tâm", "ThS.BS Tâm", "BS.CKII Tâm"]) {
+    const parsed = parseSearchText(text);
+    assert.deepEqual([parsed.forDoctor, parsed.tokens], [true, ["tam"]], text);
+  }
+  assert.deepEqual([parseSearchText("bác sĩ").forDoctor, parseSearchText("bác sĩ").tokens], [false, ["bac", "si"]]);
+  assert.equal(parseSearchText("tim mạch").forDoctor, false);
+});

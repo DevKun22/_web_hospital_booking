@@ -107,3 +107,25 @@ test("content changes show up after a refresh and inactive items are excluded", 
   await PublicSearchService.refresh();
   assert.equal((await search("da lieu", "department")).length, 0);
 });
+
+test("bs + tên ra đúng bác sĩ; mọi danh sách tìm không phân biệt dấu; trả tổng số theo loại", async () => {
+  const { heart, doctor, pack } = await seedCatalog();
+  // Bác sĩ khác chỉ nhắc tới chữ "hùng" trong phần giới thiệu phải đứng sau người tên Hùng.
+  const other = await prisma.user.create({ data: { fullName: "Lê An", email: "an.search@example.test", phone: "0901000222", role: "DOCTOR", isEmailVerified: true } });
+  await prisma.doctorProfile.create({ data: { slug: "le-an", userId: other.id, departmentId: heart.id, title: "BS.", bio: "Học trò của thầy Hùng", consultationFee: 100000 } });
+  await PublicSearchService.refresh();
+
+  const response = await http.request("/api/v1/search?limit=1&q=" + encodeURIComponent("bs hùng"));
+  assert.equal(response.body.data.items[0].id, doctor.id);
+  assert.equal(response.body.data.totals.doctor, 2);
+
+  const ids = async (path: string) => {
+    const { data } = (await http.request(path)).body;
+    return (data.items ?? data).map((item: { id: string }) => item.id).sort();
+  };
+  for (const path of ["/api/v1/doctors/catalog?search=", "/api/v1/doctors?search=", "/api/v1/packages?search=", "/api/v1/packages/catalog?search="]) {
+    const [accented, plain] = [path.includes("doctors") ? "minh hùng" : "tổng quát", path.includes("doctors") ? "minh hung" : "tong quat"];
+    assert.deepEqual(await ids(path + encodeURIComponent(accented)), [path.includes("doctors") ? doctor.id : pack.id], path);
+    assert.deepEqual(await ids(path + encodeURIComponent(plain)), [path.includes("doctors") ? doctor.id : pack.id], path);
+  }
+});

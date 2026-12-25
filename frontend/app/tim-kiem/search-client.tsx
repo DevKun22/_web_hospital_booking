@@ -62,8 +62,8 @@ export default function SearchClient() {
   const shouldSearch = trimmedKeyword.length >= 2;
   // Số kết quả mỗi loại cho các chip: lấy từ lượt tìm "Tất cả" (cùng khóa với lượt chính khi đang ở Tất cả nên không gọi thêm).
   const allQuery = usePublicSearch({ q: trimmedKeyword, type: "all", limit: 30 });
-  const counts = (allQuery.data?.items || []).reduce<Record<string, number>>((result, item) => ({ ...result, [item.type]: (result[item.type] || 0) + 1 }), {});
-  const countOf = (value: PublicSearchType) => (!shouldSearch || !allQuery.data ? null : value === "all" ? allQuery.data.items.length : counts[value] || 0);
+  const totals = allQuery.data?.totals ?? {};
+  const countOf = (value: PublicSearchType) => (!shouldSearch || !allQuery.data ? null : value === "all" ? Object.values(totals).reduce((sum, total) => sum + total, 0) : totals[value] || 0);
   const departmentsQuery = usePublicDepartments();
   // Chưa nhập từ khóa: gợi ý bằng các chuyên khoa thật đang có, không bịa từ khóa.
   const suggestions = (departmentsQuery.data || []).filter((item) => item.slug).slice(0, 8);

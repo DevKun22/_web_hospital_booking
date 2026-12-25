@@ -5,11 +5,12 @@ import { useEffect, useRef, useState } from "react";
 import { createPortal } from "react-dom";
 import { SearchField } from "@/features/search/search-field";
 import { SearchResults } from "@/features/search/search-results";
+import { SearchStart } from "@/features/search/search-start";
 import { moveSearchFocus } from "@/features/search/use-option-keys";
 import { useModalFreeze } from "@/lib/modal-freeze";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 
-// Khung tìm kiếm: chỉ một ô nhập và kết quả. Chưa gõ thì chỉ có một dòng gợi ý, không tải thêm gì.
+// Khung tìm kiếm: một ô nhập và kết quả. Chưa gõ thì gợi ý từ khóa vừa tìm và các chuyên khoa đang có.
 function SearchDialog({ top, onClose }: { top: number; onClose: () => void }) {
   const [keyword, setKeyword] = useState("");
   const panelRef = useRef<HTMLDivElement | null>(null);
@@ -50,7 +51,7 @@ function SearchDialog({ top, onClose }: { top: number; onClose: () => void }) {
           {keyword.trim().length >= 2 ? (
             <SearchResults keyword={keyword} onDone={onClose} />
           ) : (
-            <p className="px-4 py-6 text-sm text-[var(--public-muted)]">Nhập tên bác sĩ, chuyên khoa hoặc gói khám.</p>
+            <SearchStart onPick={(value) => { setKeyword(value); inputRef.current?.focus(); }} />
           )}
         </div>
       </div>
