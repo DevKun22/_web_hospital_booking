@@ -4,6 +4,7 @@ import {
   allocateFefo,
   allocateLines,
   availabilityLevel,
+  isLowStock,
   batchStatus,
   daysUntil,
   isExpired,
@@ -69,6 +70,10 @@ test("availability exposes only three levels: out, low (at or below the minimum)
   assert.equal(availabilityLevel(6, 5), "IN_STOCK");
   // Không đặt mức tối thiểu thì còn hàng là còn hàng, không bao giờ "sắp hết".
   assert.equal(availabilityLevel(1, 0), "IN_STOCK");
+});
+
+test("sắp hết: bằng đúng mức nhắc vẫn nhắc, đã hết thì luôn nhắc", () => {
+  assert.deepEqual([[99, 100], [100, 100], [101, 100], [0, 0], [1, 0]].map(([left, min]) => isLowStock(left!, min!)), [true, true, false, true, false]);
 });
 
 test("a prescribed quantity is short only when it exceeds what can be dispensed", () => {

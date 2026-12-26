@@ -12,6 +12,9 @@ type VietnamDateInputProps = {
   required?: boolean;
   disabled?: boolean;
   ariaLabel?: string;
+  id?: string;
+  describedBy?: string;
+  placeholder?: string;
 };
 
 // Giá trị ra vào luôn là chuỗi ISO yyyy-mm-dd; người dùng thấy và gõ theo dạng ngày/tháng/năm (dd/mm/yyyy).
@@ -39,7 +42,7 @@ const displayToIso = (display: string) => {
   return `${String(year).padStart(4, "0")}-${String(month).padStart(2, "0")}-${String(day).padStart(2, "0")}`;
 };
 
-export function VietnamDateInput({ value, onChange, className = "", min, max, required, disabled, ariaLabel }: VietnamDateInputProps) {
+export function VietnamDateInput({ value, onChange, className = "", min, max, required, disabled, ariaLabel, id, describedBy, placeholder = "dd/mm/yyyy" }: VietnamDateInputProps) {
   // Khi đang gõ, giữ đúng chữ người dùng đã gõ; ngoài lúc gõ thì luôn hiển thị theo giá trị hiện có.
   const [draft, setDraft] = useState<string | null>(null);
   const pickerRef = useRef<HTMLInputElement>(null);
@@ -80,7 +83,9 @@ export function VietnamDateInput({ value, onChange, className = "", min, max, re
         type="text"
         inputMode="numeric"
         autoComplete="off"
-        placeholder="dd/mm/yyyy"
+        id={id}
+        aria-describedby={describedBy}
+        placeholder={placeholder}
         maxLength={10}
         value={shown}
         required={required}

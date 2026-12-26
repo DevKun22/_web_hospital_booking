@@ -81,6 +81,9 @@ export const availabilityLevel = (sellable: number, minStock: number): Availabil
   return minStock > 0 && sellable <= minStock ? "LOW" : "IN_STOCK";
 };
 
+/** "Sắp hết" của kho: gồm cả thuốc đã hết. Danh sách, số đếm, thông báo và tệp xuất cùng dùng quy tắc này. */
+export const isLowStock = (sellable: number, minStock: number) => availabilityLevel(sellable, minStock) !== "IN_STOCK";
+
 // `short` = số lượng kê lớn hơn tồn cấp được (chỉ có nghĩa khi đã biết số lượng).
 export const isShortFor = (sellable: number, needed: number | null | undefined) =>
   typeof needed === "number" && needed > 0 && needed > Math.max(sellable, 0);

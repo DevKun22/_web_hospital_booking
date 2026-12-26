@@ -126,7 +126,7 @@ export const dashboardNavItems: readonly DashboardNavItem[] = [
     key: "medicines",
     href: "/dashboard/medicines",
     label: "Kho thuốc",
-    description: "Danh mục, tồn kho và sổ kho",
+    description: "Danh mục, tồn kho và lịch sử nhập xuất",
     icon: Warehouse,
     permissions: ["pharmacy.view"],
     group: "pharmacy",

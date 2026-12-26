@@ -168,7 +168,7 @@ export function PharmacistHome() {
                 </Link>
               }
             >
-              {lowItems.length === 0 && !low.isLoading ? <DsEmptyState title="Chưa có thuốc sắp hết" description="Tồn kho đang trên mức tối thiểu." /> : null}
+              {lowItems.length === 0 && !low.isLoading ? <DsEmptyState title="Chưa có thuốc sắp hết" description="Mọi thuốc đều còn trên mức nhắc." /> : null}
               {lowItems.map((item) => (
                 <Link key={item.id} href={`/dashboard/medicines?open=${item.id}`} className="ds-todo" style={{ color: "inherit", textDecoration: "none" }}>
                   <span className="ds-todo__dot is-warn" aria-hidden="true" />
@@ -177,7 +177,7 @@ export function PharmacistHome() {
                       {item.name} {item.strength || ""}
                     </strong>
                     <small>
-                      {item.code} · tối thiểu {item.minStock}
+                      {item.code} · báo sắp hết khi còn {item.minStock}
                     </small>
                   </div>
                   <DsStatusPill tone="bad">
