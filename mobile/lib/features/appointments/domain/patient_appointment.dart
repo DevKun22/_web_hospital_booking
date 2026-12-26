@@ -271,6 +271,12 @@ class PatientAppointment {
 
   bool get isHistory => isHistoryAt(DateTime.now());
 
+  /// Còn chờ tới quầy tiếp nhận thì mới có mã khám; đã tiếp nhận, quá giờ, xong hoặc hủy thì không. Web dùng cùng quy tắc.
+  bool get needsVisitCode =>
+      !isOverdue &&
+      (status == PatientAppointmentStatus.pendingConfirm ||
+          status == PatientAppointmentStatus.confirmed);
+
   String get statusLabel => status.labelAt(activeUntil, DateTime.now());
 
   String get statusGuidance => related?.recordId != null

@@ -116,61 +116,63 @@ class AppointmentNextCard extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: text.bodySmall?.copyWith(color: colors.onPrimary),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        key: const Key('appointment-next-qr'),
-                        onPressed: () => showVisitCode(
-                          context,
-                          counter: VisitCounter.reception,
-                          bookingCode: appointment.bookingCode,
-                          patientName: appointment.patientName,
-                          appointmentDate: appointment.appointmentDate,
-                          startTime: appointment.startTime,
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.surface,
-                          foregroundColor: colors.primaryDark,
-                        ),
-                        icon: const Icon(Icons.qr_code_2_outlined, size: 20),
-                        label: const Text('Mã QR'),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        key: const Key('appointment-next-calendar'),
-                        onPressed: () async {
-                          var opened = false;
-                          try {
-                            opened = await actions.addToCalendar(appointment);
-                          } catch (_) {
-                            opened = false;
-                          }
-                          if (!context.mounted || opened) return;
-                          showAppToast(
+                if (appointment.needsVisitCode) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          key: const Key('appointment-next-qr'),
+                          onPressed: () => showVisitCode(
                             context,
-                            'Không thể mở ứng dụng lịch trên thiết bị này.',
-                            tone: AppStatusTone.danger,
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colors.onPrimary,
-                          side: BorderSide(
-                            color: colors.onPrimary.withValues(alpha: 0.6),
+                            counter: VisitCounter.reception,
+                            bookingCode: appointment.bookingCode,
+                            patientName: appointment.patientName,
+                            appointmentDate: appointment.appointmentDate,
+                            startTime: appointment.startTime,
                           ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colors.surface,
+                            foregroundColor: colors.primaryDark,
+                          ),
+                          icon: const Icon(Icons.qr_code_2_outlined, size: 20),
+                          label: const Text('Mã QR'),
                         ),
-                        icon: const Icon(
-                          Icons.edit_calendar_outlined,
-                          size: 20,
-                        ),
-                        label: const Text('Thêm vào lịch'),
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('appointment-next-calendar'),
+                          onPressed: () async {
+                            var opened = false;
+                            try {
+                              opened = await actions.addToCalendar(appointment);
+                            } catch (_) {
+                              opened = false;
+                            }
+                            if (!context.mounted || opened) return;
+                            showAppToast(
+                              context,
+                              'Không thể mở ứng dụng lịch trên thiết bị này.',
+                              tone: AppStatusTone.danger,
+                            );
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: colors.onPrimary,
+                            side: BorderSide(
+                              color: colors.onPrimary.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.edit_calendar_outlined,
+                            size: 20,
+                          ),
+                          label: const Text('Thêm vào lịch'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

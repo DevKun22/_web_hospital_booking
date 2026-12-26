@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
+import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/domain/patient_prescription.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/presentation/widgets/prescription_row.dart';
 import 'package:qr_flutter/qr_flutter.dart';
@@ -36,7 +37,39 @@ Widget _host(Widget child, {double scale = 1}) => MaterialApp(
   ),
 );
 
+PatientAppointment _visit(PatientAppointmentStatus status, DateTime until) =>
+    PatientAppointment(
+      id: 'a1',
+      bookingCode: 'BK20261228111111',
+      appointmentDate: '2026-12-28',
+      startTime: '08:30',
+      endTime: '09:00',
+      status: status,
+      patientName: 'Người Khám Thử',
+      doctorName: 'Bác Sĩ Thử',
+      departmentName: 'Khoa tổng quát',
+      finalAmount: 0,
+      activeUntil: until,
+    );
+
 void main() {
+  test('lịch chỉ có mã khi còn chờ tới tiếp nhận', () {
+    final later = DateTime.now().add(const Duration(days: 1));
+    final passed = DateTime.now().subtract(const Duration(days: 1));
+    for (final status in PatientAppointmentStatus.values) {
+      expect(
+        _visit(status, later).needsVisitCode,
+        status == PatientAppointmentStatus.pendingConfirm ||
+            status == PatientAppointmentStatus.confirmed,
+        reason: status.name,
+      );
+    }
+    expect(
+      _visit(PatientAppointmentStatus.confirmed, passed).needsVisitCode,
+      isFalse,
+    );
+  });
+
   testWidgets('đơn chờ nhận có mã nhận thuốc, mở đúng mã lịch', (tester) async {
     await tester.pumpWidget(
       _host(PrescriptionRow(prescription: _prescription('WAITING'))),
