@@ -22,6 +22,7 @@ class DoctorLabFileScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final key = (recordId: recordId, labId: labId, version: version);
     return MedicalDocumentViewer(
+      fallbackLocation: '/doctor/records',
       title: labId == null ? 'Tệp kết quả' : 'Tệp xét nghiệm',
       document: ref.watch(doctorLabFileProvider(key)),
       onReload: () => ref.invalidate(doctorLabFileProvider(key)),

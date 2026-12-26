@@ -164,6 +164,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
     await showBookingPackagePicker(
       context,
       packages: state.packages,
+      pageSize: controller.listPageSize,
       selectedId: state.selection.packageId,
       onSelected: (id) {
         unawaited(
@@ -183,6 +184,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
       context,
       doctors: state.doctors,
       departments: state.departments,
+      pageSize: controller.listPageSize,
       selectedId: state.selection.doctorId,
       initialDepartmentId: state.selection.departmentId,
       lockedDepartmentId: state.selectedPackage?.departmentId,

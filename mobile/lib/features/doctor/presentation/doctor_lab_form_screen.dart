@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
@@ -190,6 +191,7 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      leading: const AppRouteBackButton(fallbackLocation: '/doctor/records'),
       title: Text(_editing ? 'Sửa xét nghiệm' : 'Thêm xét nghiệm'),
       actions: [
         if (_editing)

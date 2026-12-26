@@ -84,6 +84,7 @@ void main() {
             builder: (context) => TextButton(
               onPressed: () => showBookingPackagePicker(
                 context,
+                pageSize: 8,
                 packages: [_longPackage],
                 onSelected: (_) {},
               ),
@@ -111,6 +112,7 @@ void main() {
               onPressed: () => showBookingDoctorPicker(
                 context,
                 doctors: const [_longDoctor],
+                pageSize: 8,
                 departments: const [
                   CatalogDepartment(
                     id: 'd1',

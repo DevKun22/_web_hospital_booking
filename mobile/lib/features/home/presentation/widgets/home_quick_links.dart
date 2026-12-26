@@ -1,20 +1,19 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
-import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hospital_booking_mobile/features/services/application/services_pane_request.dart';
+import 'package:hospital_booking_mobile/features/services/presentation/utilities_sheet.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_zone.dart';
 
 /// Bốn lối vào dịch vụ: Bác sĩ, Chuyên khoa, Gói khám, Tiện ích. Đặt lịch đã có nút ở thanh dưới.
-class HomeServiceCard extends ConsumerWidget {
+class HomeServiceCard extends StatelessWidget {
   const HomeServiceCard({super.key});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  Widget build(BuildContext context) {
     final colors = context.colors;
     return IntrinsicHeight(
       child: Row(
@@ -49,10 +48,7 @@ class HomeServiceCard extends ConsumerWidget {
             glyph: const Icon(Icons.apps_outlined),
             label: 'Tiện ích',
             tint: colors.zone(AppZone.violet),
-            onTap: () {
-              ref.read(servicesUtilitiesRequestProvider.notifier).open();
-              context.go('/services');
-            },
+            onTap: () => unawaited(showUtilitiesSheet(context)),
           ),
         ],
       ),

@@ -2,6 +2,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_show_more.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
@@ -76,7 +77,6 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
       embedded: widget.embedded,
       title: 'Chuyên khoa',
       onRefresh: () => controller.load(),
-      onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('department-catalog-list'),
       children: [
         if (!widget.embedded) ...[
@@ -169,11 +169,13 @@ class _DepartmentListScreenState extends ConsumerState<DepartmentListScreen> {
                 DepartmentTile(department: department, index: index),
             ],
           ),
-        if (state.isLoadingMore)
-          const Padding(
-            padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-            child: Center(child: CircularProgressIndicator()),
-          ),
+        AppShowMoreButton(
+          remaining: state.remaining,
+          pageSize: state.pageSize,
+          noun: 'chuyên khoa',
+          loading: state.isLoadingMore,
+          onPressed: controller.loadMore,
+        ),
       ],
     );
   }

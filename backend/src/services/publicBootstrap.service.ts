@@ -12,6 +12,7 @@ export type PublicBootstrapView = "full" | "featured" | "catalog";
 
 type PublicBootstrapData = {
   view: PublicBootstrapView;
+  listPageSize: number;
   siteSettings:
     | Awaited<ReturnType<typeof SiteSettingsService.get>>["value"]
     | null;
@@ -85,9 +86,10 @@ class PublicBootstrapService {
     const isCatalog = view === "catalog";
     const isFeatured = view === "featured";
 
-    const [settings, homePageSetting] = await Promise.all([
+    const [settings, homePageSetting, listPageSize] = await Promise.all([
       isCatalog ? Promise.resolve(null) : SiteSettingsService.get(),
       isCatalog ? Promise.resolve(null) : HomePageConfigService.get(),
+      HomePageConfigService.listPageSize(),
     ]);
     const homeConfig = homePageSetting?.value ?? null;
     // Trang chủ (web và app): khối quản trị đã tắt thì không trả mục nào, số mục theo đúng cấu hình.
@@ -138,6 +140,7 @@ class PublicBootstrapService {
 
     return {
       view,
+      listPageSize,
       siteSettings: settings?.value ?? null,
       homeConfig,
       banners,

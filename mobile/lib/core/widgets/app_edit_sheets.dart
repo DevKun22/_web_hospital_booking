@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:flutter/services.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
@@ -30,11 +31,10 @@ Future<TextEditResult?> showTextEditSheet(
   String? hint,
   String? Function(String value)? validator,
   String? consentText,
-}) => showModalBottomSheet<TextEditResult>(
+}) => showAppSheet<TextEditResult>(
   context: context,
   isScrollControlled: true,
   useRootNavigator: true,
-  showDragHandle: true,
   builder: (_) => _TextEditSheet(
     title: title,
     label: label,
@@ -256,10 +256,9 @@ Future<OptionPick<T>?> showOptionSheet<T>(
   required String Function(T) labelOf,
   T? selected,
   bool allowClear = false,
-}) => showModalBottomSheet<OptionPick<T>>(
+}) => showAppSheet<OptionPick<T>>(
   context: context,
   useRootNavigator: true,
-  showDragHandle: true,
   builder: (sheetContext) => SafeArea(
     child: ConstrainedBox(
       constraints: BoxConstraints(

@@ -14,13 +14,14 @@ class CatalogRepository {
 
   final Dio _dio;
 
+  /// Không gửi số mục mỗi trang: máy chủ áp số quản trị đã cài, nên web và app giống nhau.
   /// Danh mục chuyên khoa theo trang; máy chủ trả sẵn số bác sĩ, số gói và giờ trống của từng khoa.
   Future<CatalogPage<CatalogDepartment>> fetchDepartmentCatalog({
     String? search,
     bool availableOnly = false,
     bool alphabetical = false,
     int page = 1,
-    int limit = 20,
+    int? limit,
     CancelToken? cancelToken,
   }) async {
     return guardApi(() async {
@@ -31,7 +32,7 @@ class CatalogRepository {
           if (availableOnly) 'available': true,
           if (alphabetical) 'sort': 'NAME_ASC',
           'page': page,
-          'limit': limit,
+          'limit': ?limit,
         },
         cancelToken: cancelToken,
       );
@@ -43,7 +44,6 @@ class CatalogRepository {
     String? search,
     String? departmentId,
     int page = 1,
-    int limit = 10,
     CancelToken? cancelToken,
   }) async {
     return guardApi(() async {
@@ -53,7 +53,6 @@ class CatalogRepository {
           'search': ?_nonEmpty(search),
           'departmentId': ?_nonEmpty(departmentId),
           'page': page,
-          'limit': limit,
         },
         cancelToken: cancelToken,
       );
@@ -67,7 +66,6 @@ class CatalogRepository {
     bool? isPopular,
     bool? isBhytSupport,
     int page = 1,
-    int limit = 10,
     CancelToken? cancelToken,
   }) async {
     return guardApi(() async {
@@ -79,7 +77,6 @@ class CatalogRepository {
           'isPopular': ?isPopular,
           'isBHYTSupport': ?isBhytSupport,
           'page': page,
-          'limit': limit,
         },
         cancelToken: cancelToken,
       );

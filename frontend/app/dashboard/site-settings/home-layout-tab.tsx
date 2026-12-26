@@ -133,6 +133,12 @@ export function HomeLayoutTab({
         })}
       </div>
 
+      <DsPanel title="Danh sách trên web và app">
+        <DsField label="Số mục mỗi lần hiện" hint="Áp dụng cho bác sĩ, gói khám và chuyên khoa, ở trang danh sách và khi đặt lịch. Từ 4 đến 20.">
+          <NumberStepper label="Số mục mỗi lần hiện" value={form.listPageSize} min={4} max={20} disabled={!canWrite || saving} onChange={(listPageSize) => update((current) => ({ ...current, listPageSize }))} />
+        </DsField>
+      </DsPanel>
+
       <DsPanel title="Vùng chức năng cố định">
         <Check id="sec-serviceHub" checked={form.sections.serviceHub.enabled} disabled={!canWrite} onChange={(enabled) => updateSection("serviceHub", { enabled })} label="Dịch vụ nhanh" hint="Các lối tắt đặt lịch, tra cứu và hỗ trợ ngay dưới ảnh lớn" />
         <SaveBar canWrite={canWrite} dirty={dirty} busy={false} saving={saving} label="Lưu bố cục trang chủ" onSave={() => void save()} />

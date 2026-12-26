@@ -1,3 +1,4 @@
+import HomePageConfigService from "./homePageConfig.service.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
@@ -229,7 +230,7 @@ class PublicDepartmentService {
     limit?: number;
   }) {
     const page = Math.max(Math.trunc(query.page || 1), 1);
-    const limit = Math.min(Math.max(Math.trunc(query.limit || 8), 1), 24);
+    const limit = Math.min(Math.max(Math.trunc(query.limit || (await HomePageConfigService.listPageSize())), 1), 24);
     const { items: allItems, summary } = await catalogCache.getOrLoad(
       "all",
       loadDepartmentCatalog,

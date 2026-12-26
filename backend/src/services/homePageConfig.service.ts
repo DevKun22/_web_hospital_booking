@@ -11,7 +11,11 @@ type HomePageSectionConfig = {
   limit: number;
 };
 
+/** Số mục mỗi lần hiện của danh sách bác sĩ, gói khám, chuyên khoa trên web và app. */
+export const LIST_PAGE_SIZE = { min: 4, max: 20, default: 8 };
+
 type HomePageConfigValue = {
+  listPageSize: number;
   announcement: {
     enabled: boolean;
     label: string;
@@ -32,6 +36,7 @@ type HomePageConfigValue = {
 };
 
 const defaultHomePageConfig: HomePageConfigValue = {
+  listPageSize: LIST_PAGE_SIZE.default,
   announcement: {
     enabled: true,
     label: "Chương trình sức khỏe",
@@ -83,6 +88,7 @@ const defaultHomePageConfig: HomePageConfigValue = {
 };
 
 type HomePageConfigInput = {
+  listPageSize?: number;
   announcement?: Partial<HomePageConfigValue["announcement"]>;
   sections?: {
     serviceHub?: Partial<HomePageConfigValue["sections"]["serviceHub"]>;
@@ -110,6 +116,7 @@ const normalize = (
   const sections = asRecord(record.sections as Prisma.JsonValue);
 
   return {
+    listPageSize: typeof record.listPageSize === "number" ? record.listPageSize : LIST_PAGE_SIZE.default,
     announcement: {
       ...defaultHomePageConfig.announcement,
       ...announcement,
@@ -144,6 +151,15 @@ const normalize = (
 };
 
 class HomePageConfigService {
+  /** Danh sách công khai không nói rõ số mục thì dùng con số này, nên web và app luôn giống nhau. */
+  async listPageSize() {
+    const setting = await prisma.appSetting.findUnique({
+      where: { scope_key: { scope: "SITE", key: HOME_PAGE_CONFIG_KEY } },
+      select: { value: true },
+    });
+    return normalize(setting?.value).listPageSize;
+  }
+
   async get() {
     const setting = await prisma.appSetting.upsert({
       where: { scope_key: { scope: "SITE", key: HOME_PAGE_CONFIG_KEY } },
@@ -162,6 +178,7 @@ class HomePageConfigService {
   async update(input: HomePageConfigInput) {
     const current = await this.get();
     const nextValue = normalize({
+      listPageSize: input.listPageSize ?? current.value.listPageSize,
       announcement: {
         ...current.value.announcement,
         ...input.announcement,

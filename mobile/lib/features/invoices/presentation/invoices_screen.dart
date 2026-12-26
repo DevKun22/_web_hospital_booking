@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -185,13 +186,7 @@ class _InvoicesScreenState extends ConsumerState<InvoicesScreen> {
 
     return Scaffold(
       appBar: AppBar(
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                tooltip: 'Trang chủ',
-                onPressed: () => context.go('/home'),
-                icon: const Icon(Icons.home_outlined),
-              ),
+        leading: const AppRouteBackButton(fallbackLocation: '/profile'),
         title: const Text('Hóa đơn'),
         actions: [
           IconButton(

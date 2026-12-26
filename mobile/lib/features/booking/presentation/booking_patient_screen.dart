@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/features/booking/presentation/booking_patient_form_model.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/core/widgets/birth_date_picker.dart';
 import 'package:hospital_booking_mobile/features/legal/legal.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -104,7 +105,10 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
         selectedDoctor == null ||
         selectedSlot == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Thông tin người khám')),
+        appBar: AppBar(
+          leading: const AppRouteBackButton(fallbackLocation: '/booking'),
+          title: const Text('Thông tin người khám'),
+        ),
         body: AppEmptyState(
           icon: Icons.event_busy_outlined,
           title: 'Chưa chọn đủ lịch khám',
@@ -119,14 +123,20 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
 
     if (submission.status == BookingSubmissionStatus.restoring) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Thông tin người khám')),
+        appBar: AppBar(
+          leading: const AppRouteBackButton(fallbackLocation: '/booking'),
+          title: const Text('Thông tin người khám'),
+        ),
         body: const Center(child: CircularProgressIndicator()),
       );
     }
 
     if (submission.pending != null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Thông tin người khám')),
+        appBar: AppBar(
+          leading: const AppRouteBackButton(fallbackLocation: '/booking'),
+          title: const Text('Thông tin người khám'),
+        ),
         body: AppEmptyState(
           icon: Icons.mark_email_unread_outlined,
           title: 'Đã có lịch chờ xác thực',
@@ -144,7 +154,10 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
         submission.status == BookingSubmissionStatus.submitting;
     final isBusy = isSubmitting;
     return Scaffold(
-      appBar: AppBar(title: const Text('Thông tin người khám')),
+      appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/booking'),
+        title: const Text('Thông tin người khám'),
+      ),
       body: SafeArea(
         child: Form(
           key: _formKey,

@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/features/medical_records/presentation/widgets/medical_record_sections.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/features/medical_records/application/medical_records_controller.dart';
 
@@ -14,6 +15,7 @@ class MedicalRecordDetailScreen extends ConsumerWidget {
     final detail = ref.watch(medicalRecordDetailProvider(recordId));
     return Scaffold(
       appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/medical-records'),
         title: const Text('Chi tiết kết quả khám'),
         actions: [
           IconButton(

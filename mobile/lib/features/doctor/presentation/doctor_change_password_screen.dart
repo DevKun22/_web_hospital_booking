@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -86,7 +87,10 @@ class _DoctorChangePasswordScreenState
     final text = Theme.of(context).textTheme;
     return Scaffold(
       appBar: AppBar(
-        automaticallyImplyLeading: !widget.forced,
+        automaticallyImplyLeading: false,
+        leading: widget.forced
+            ? null
+            : const AppRouteBackButton(fallbackLocation: '/doctor/account'),
         title: Text(widget.forced ? 'Đặt mật khẩu mới' : 'Đổi mật khẩu'),
         actions: [
           if (widget.forced)

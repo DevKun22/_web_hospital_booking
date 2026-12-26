@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_info_list.dart';
@@ -17,7 +18,10 @@ class ProfileHealthScreen extends ConsumerWidget {
     final state = ref.watch(patientProfileControllerProvider);
     final profile = state.profile;
     return Scaffold(
-      appBar: AppBar(title: const Text('Bảo hiểm và sức khỏe')),
+      appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/profile'),
+        title: const Text('Bảo hiểm và sức khỏe'),
+      ),
       body: SafeArea(
         child: profile == null
             ? (state.isInitialLoading

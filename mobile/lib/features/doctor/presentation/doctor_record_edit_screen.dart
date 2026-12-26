@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
@@ -23,7 +24,10 @@ class DoctorRecordEditScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final detail = ref.watch(doctorRecordDetailProvider(recordId));
     return Scaffold(
-      appBar: AppBar(title: const Text('Nội dung khám')),
+      appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/doctor/records'),
+        title: const Text('Nội dung khám'),
+      ),
       // Tải lại lỗi thì giữ biểu mẫu đang gõ, không thay bằng màn báo lỗi.
       body: detail.when(
         skipError: true,

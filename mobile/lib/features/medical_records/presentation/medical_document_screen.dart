@@ -2,6 +2,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'dart:typed_data';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/medical_records/application/medical_records_controller.dart';
@@ -37,12 +38,14 @@ class MedicalDocumentViewer extends StatelessWidget {
   const MedicalDocumentViewer({
     required this.title,
     required this.document,
+    this.fallbackLocation = '/medical-records',
     this.onReload,
     super.key,
   });
 
   final String title;
   final AsyncValue<MedicalDocument> document;
+  final String fallbackLocation;
 
   /// Null khi tệp có sẵn trong máy, không có gì để tải lại.
   final VoidCallback? onReload;
@@ -50,6 +53,7 @@ class MedicalDocumentViewer extends StatelessWidget {
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
+      leading: AppRouteBackButton(fallbackLocation: fallbackLocation),
       title: Text(title),
       actions: [
         if (onReload != null)

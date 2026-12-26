@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
@@ -51,10 +52,9 @@ class _InvoicePayBarState extends ConsumerState<InvoicePayBar>
     );
     var provider = providers.first;
     if (providers.length > 1) {
-      final chosen = await showModalBottomSheet<PatientPaymentProvider>(
+      final chosen = await showAppSheet<PatientPaymentProvider>(
         context: context,
         useRootNavigator: true,
-        showDragHandle: true,
         builder: (sheetContext) => SafeArea(
           child: Column(
             mainAxisSize: MainAxisSize.min,

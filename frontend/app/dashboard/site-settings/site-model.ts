@@ -38,6 +38,7 @@ export const tabs: { id: TabKey; label: string }[] = [
 ];
 
 export const emptyHomePageForm: HomePageConfigValue = {
+  listPageSize: 8,
   announcement: {
     enabled: true,
     label: "Chương trình sức khỏe",

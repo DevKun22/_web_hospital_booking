@@ -97,6 +97,9 @@ class BookingFlowController extends Notifier<BookingFlowState> {
     return const BookingFlowState(isCatalogLoading: true);
   }
 
+  /// Số mục mỗi lần hiện ở bảng chọn; chỉ đọc lúc mở bảng nên không cần nằm trong trạng thái.
+  int listPageSize = 8;
+
   Future<void> load() async {
     final requestVersion = ++_catalogRequestVersion;
     _slotRequestVersion += 1;
@@ -123,6 +126,7 @@ class BookingFlowController extends Notifier<BookingFlowState> {
           .fetchCatalog();
       if (requestVersion != _catalogRequestVersion) return;
 
+      listPageSize = catalog.listPageSize;
       final selection = _validatedSelection(stored, catalog);
       state = BookingFlowState(
         departments: catalog.departments,

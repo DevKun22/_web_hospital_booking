@@ -14,6 +14,7 @@ Future<void> showBookingDoctorPicker(
   BuildContext context, {
   required List<CatalogDoctor> doctors,
   required List<CatalogDepartment> departments,
+  required int pageSize,
   required ValueChanged<String> onSelected,
   String? selectedId,
   String? initialDepartmentId,
@@ -23,6 +24,7 @@ Future<void> showBookingDoctorPicker(
   (sheetContext, scrollController) => _DoctorPicker(
     doctors: doctors,
     departments: departments,
+    pageSize: pageSize,
     selectedId: selectedId,
     initialDepartmentId: initialDepartmentId,
     lockedDepartmentId: lockedDepartmentId,
@@ -38,6 +40,7 @@ class _DoctorPicker extends StatefulWidget {
   const _DoctorPicker({
     required this.doctors,
     required this.departments,
+    required this.pageSize,
     required this.scrollController,
     required this.onSelected,
     this.selectedId,
@@ -47,6 +50,7 @@ class _DoctorPicker extends StatefulWidget {
 
   final List<CatalogDoctor> doctors;
   final List<CatalogDepartment> departments;
+  final int pageSize;
   final ScrollController scrollController;
   final ValueChanged<String> onSelected;
   final String? selectedId;
@@ -160,29 +164,16 @@ class _DoctorPickerState extends State<_DoctorPicker> {
               ],
             ),
           ),
-        Padding(
-          padding: const EdgeInsets.fromLTRB(
-            AppSpacing.page,
-            AppSpacing.xxs,
-            AppSpacing.page,
-            AppSpacing.xxs,
-          ),
-          child: Align(
-            alignment: Alignment.centerLeft,
-            child: Text(
-              locked
-                  ? '${filtered.length} bác sĩ thuộc chuyên khoa của gói'
-                  : '${filtered.length} bác sĩ',
-              style: text.labelMedium?.copyWith(color: context.colors.muted),
-            ),
-          ),
-        ),
         Expanded(
           child: GestureDetector(
             behavior: HitTestBehavior.translucent,
             onHorizontalDragEnd: locked ? null : _onSwipe,
             child: BookingPagedList<CatalogDoctor>(
               items: filtered,
+              pageSize: widget.pageSize,
+              noun: locked ? 'bác sĩ thuộc chuyên khoa của gói' : 'bác sĩ',
+              filterKey: (_query, _departmentId),
+              isSelected: (doctor) => doctor.id == widget.selectedId,
               scrollController: widget.scrollController,
               emptyMessage: 'Không tìm thấy bác sĩ phù hợp. Thử từ khóa khác.',
               itemBuilder: (context, doctor) => _DoctorTile(

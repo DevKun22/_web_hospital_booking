@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
@@ -69,7 +70,7 @@ class _HomeSetupPromptsState extends ConsumerState<HomeSetupPrompts>
     unawaited(
       ref.read(setupPromptsControllerProvider.notifier).markAsked(step),
     );
-    await showModalBottomSheet<void>(
+    await showAppSheet<void>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,

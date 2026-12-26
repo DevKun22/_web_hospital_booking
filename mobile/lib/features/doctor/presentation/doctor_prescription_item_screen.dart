@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
@@ -203,7 +204,10 @@ class _DoctorPrescriptionItemScreenState
     final quantity = int.tryParse(_quantity.text.trim());
     final preview = dosing.preview(_instruction.text);
     return Scaffold(
-      appBar: AppBar(title: Text(_editing ? 'Sửa dòng thuốc' : 'Thêm thuốc')),
+      appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/doctor/records'),
+        title: Text(_editing ? 'Sửa dòng thuốc' : 'Thêm thuốc'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.page),

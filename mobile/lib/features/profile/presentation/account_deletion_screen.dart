@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -42,7 +43,10 @@ class _AccountDeletionScreenState extends ConsumerState<AccountDeletionScreen> {
         : null;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Xóa tài khoản')),
+      appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/profile'),
+        title: const Text('Xóa tài khoản'),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.all(AppSpacing.md),

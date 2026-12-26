@@ -3,6 +3,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_show_more.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
@@ -67,19 +68,22 @@ class _PackageListScreenState extends ConsumerState<PackageListScreen> {
       embedded: widget.embedded,
       title: 'Gói khám sức khỏe',
       onRefresh: () => controller.load(),
-      onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('package-catalog-list'),
       itemCount: state.items.length,
       itemBuilder: (context, index) => Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         child: PackageCatalogCard(item: state.items[index]),
       ),
-      footer: state.isLoadingMore
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          : null,
+      footer: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+        child: AppShowMoreButton(
+          remaining: state.remaining,
+          pageSize: state.pageSize,
+          noun: 'gói khám',
+          loading: state.isLoadingMore,
+          onPressed: controller.loadMore,
+        ),
+      ),
       children: [
         if (!widget.embedded) ...[
           AppPageIntro(

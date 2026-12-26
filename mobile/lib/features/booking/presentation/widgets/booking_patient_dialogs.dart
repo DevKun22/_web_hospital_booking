@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/features/dependents/domain/dependent_profile.dart';
 
@@ -20,9 +21,8 @@ Future<DependentProfile?> showDependentPicker(
   BuildContext context, {
   required List<DependentProfile> items,
   required String? selectedId,
-}) => showModalBottomSheet<DependentProfile>(
+}) => showAppSheet<DependentProfile>(
   context: context,
-  showDragHandle: true,
   useSafeArea: true,
   builder: (sheetContext) => ListView(
     shrinkWrap: true,
@@ -68,9 +68,8 @@ Future<DependentProfile?> showDependentPicker(
 
 Future<void> showRelativeLoginNotice(
   BuildContext context,
-) => showModalBottomSheet<void>(
+) => showAppSheet<void>(
   context: context,
-  showDragHandle: true,
   useSafeArea: true,
   builder: (sheetContext) => Padding(
     padding: const EdgeInsets.fromLTRB(
