@@ -96,6 +96,9 @@ class _LongReplyRepository extends _ScreenChatbotRepository {
 class _FakeVoice implements KunVoice {
   final spoken = <String>[];
 
+  @override
+  final ValueNotifier<String?> speaking = ValueNotifier(null);
+
   /// Giữ lại ở bước xin quyền; test tự gọi `ready` hoặc `done`.
   bool holdPermission = false;
   void Function()? ready;
@@ -128,11 +131,13 @@ class _FakeVoice implements KunVoice {
   Future<void> stopListening() async {}
 
   @override
-  Future<void> speak(String text, {required void Function() onDone}) async =>
-      spoken.add(text);
+  Future<void> speak(String id, String text) async {
+    speaking.value = id;
+    spoken.add(text);
+  }
 
   @override
-  Future<void> stopSpeaking() async {}
+  Future<void> stopSpeaking() async => speaking.value = null;
 }
 
 void main() {
@@ -183,8 +188,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.sent.length, before + 1);
     expect(voice.spoken, isEmpty);
-    await tester.tap(find.text('Nghe'));
-    await tester.pump();
+    await tester.tap(find.text('Nghe').last);
+    await tester.pumpAndSettle();
     expect(voice.spoken, hasLength(1));
     expect(find.text('Dừng'), findsOneWidget);
   });

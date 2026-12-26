@@ -1435,7 +1435,7 @@ button:disabled {
   }
 
   /* Đang làm một việc: ẩn nút trợ lý nổi trên điện thoại để không che danh sách lựa chọn.
-     Chỉ ẩn nút, không ẩn khung chat đang mở (mở từ "Tóm tắt bài này với Kun" hay từ liên kết khác). */
+     Chỉ ẩn nút, không ẩn khung chat đang mở (mở từ "Tóm tắt với Kun" hay từ liên kết khác). */
   .public-has-bottom-nav:has(.booking-action-bar) .public-floating-utility:not(:has(.kun-panel)) {
     display: none;
   }

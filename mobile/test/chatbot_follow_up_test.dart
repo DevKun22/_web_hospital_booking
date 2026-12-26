@@ -271,11 +271,11 @@ void main() {
         ),
       );
 
-      await tester.pumpWidget(host(latest: false));
+      await tester.pumpWidget(ProviderScope(child: host(latest: false)));
       expect(find.text('Đặt lịch ngay'), findsNothing);
       expect(find.text('Hồ sơ BS An'), findsOneWidget);
 
-      await tester.pumpWidget(host(latest: true));
+      await tester.pumpWidget(ProviderScope(child: host(latest: true)));
       expect(find.text('Bị lọc'), findsNothing);
       await tester.tap(find.text('Đặt lịch ngay'));
       expect(picked?.type, 'START_BOOKING');

@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -13,16 +15,61 @@ import 'package:hospital_booking_mobile/features/articles/application/article_pr
 import 'package:hospital_booking_mobile/features/articles/domain/article_detail.dart';
 import 'package:hospital_booking_mobile/features/articles/presentation/widgets/article_content.dart';
 import 'package:hospital_booking_mobile/features/articles/presentation/widgets/article_row.dart';
+import 'package:hospital_booking_mobile/features/articles/domain/article_markdown.dart';
+import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_voice.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/kun_listen_button.dart';
 
 /// Bài viết kiến thức sức khỏe: ảnh bìa, danh mục, ngày, số phút đọc, dòng "bác sĩ duyệt", nội dung và lưu ý tham khảo.
 /// Bài gắn với một chuyên khoa thì có nút đặt lịch khám khoa đó.
-class ArticleDetailScreen extends ConsumerWidget {
+class ArticleDetailScreen extends ConsumerStatefulWidget {
   const ArticleDetailScreen({required this.slug, super.key});
 
   final String slug;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<ArticleDetailScreen> createState() =>
+      _ArticleDetailScreenState();
+}
+
+class _ArticleDetailScreenState extends ConsumerState<ArticleDetailScreen> {
+  late final KunVoice _voice;
+  late final AppLifecycleListener _lifecycle;
+
+  @override
+  void initState() {
+    super.initState();
+    _voice = ref.read(chatbotVoiceProvider);
+    _lifecycle = AppLifecycleListener(onPause: _stopReading);
+    unawaited(_voice.canSpeak());
+  }
+
+  @override
+  void dispose() {
+    _lifecycle.dispose();
+    _stopReading();
+    super.dispose();
+  }
+
+  void _stopReading() => unawaited(_voice.stopSpeaking());
+
+  /// Mở màn khác đè lên bài thì ngừng đọc.
+  void _openKun([String? articleSlug]) {
+    _stopReading();
+    unawaited(
+      context.push(
+        Uri(
+          path: '/chatbot',
+          queryParameters: articleSlug == null
+              ? null
+              : {'article': articleSlug},
+        ).toString(),
+      ),
+    );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final slug = widget.slug;
     final detail = ref.watch(articleDetailProvider(slug));
     final departmentId = detail.value?.summary.departmentId;
     return AppRouteBackScope(
@@ -39,11 +86,12 @@ class ArticleDetailScreen extends ConsumerWidget {
             title: 'Không tải được bài viết',
             onRetry: () => ref.invalidate(articleDetailProvider(slug)),
           ),
-          data: (article) => _ArticleBody(article: article),
+          data: (article) => _ArticleBody(
+            article: article,
+            onSummarize: () => _openKun(article.summary.slug),
+          ),
         ),
-        floatingActionButton: KunFloatingButton(
-          onTap: () => context.push('/chatbot'),
-        ),
+        floatingActionButton: KunFloatingButton(onTap: _openKun),
         bottomNavigationBar: departmentId == null
             ? null
             : AppDetailBar(
@@ -51,13 +99,16 @@ class ArticleDetailScreen extends ConsumerWidget {
                     'Đặt lịch khám ${detail.value?.summary.departmentName ?? ''}'
                         .trim(),
                 primaryIcon: Icons.calendar_today_outlined,
-                onPrimary: () => openBookingFromCurrentRoute(
-                  context,
-                  Uri(
-                    path: '/booking',
-                    queryParameters: {'departmentId': departmentId},
-                  ).toString(),
-                ),
+                onPrimary: () {
+                  _stopReading();
+                  openBookingFromCurrentRoute(
+                    context,
+                    Uri(
+                      path: '/booking',
+                      queryParameters: {'departmentId': departmentId},
+                    ).toString(),
+                  );
+                },
               ),
       ),
     );
@@ -83,9 +134,10 @@ class _ArticleLoading extends StatelessWidget {
 }
 
 class _ArticleBody extends StatelessWidget {
-  const _ArticleBody({required this.article});
+  const _ArticleBody({required this.article, required this.onSummarize});
 
   final ArticleDetail article;
+  final VoidCallback onSummarize;
 
   @override
   Widget build(BuildContext context) {
@@ -175,19 +227,21 @@ class _ArticleBody extends StatelessWidget {
           ),
         ],
         const SizedBox(height: AppSpacing.md),
-        Align(
-          alignment: Alignment.centerLeft,
-          child: OutlinedButton.icon(
-            key: const ValueKey('article-summarize'),
-            onPressed: () => context.push(
-              Uri(
-                path: '/chatbot',
-                queryParameters: {'article': item.slug},
-              ).toString(),
+        Wrap(
+          spacing: AppSpacing.xs,
+          children: [
+            KunListenButton(
+              id: 'article:${item.slug}',
+              text: articleSpeechText(item.title, article.blocks),
+              article: true,
             ),
-            icon: const Icon(Icons.auto_awesome_outlined),
-            label: const Text('Tóm tắt bài này với Kun'),
-          ),
+            OutlinedButton.icon(
+              key: const ValueKey('article-summarize'),
+              onPressed: onSummarize,
+              icon: const Icon(Icons.auto_awesome_outlined),
+              label: const Text('Tóm tắt với Kun'),
+            ),
+          ],
         ),
         const SizedBox(height: AppSpacing.lg),
         ArticleContent(blocks: article.blocks),

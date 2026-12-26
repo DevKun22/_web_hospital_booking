@@ -389,39 +389,41 @@ void main() {
       addTearDown(tester.view.reset);
       final response = ChatbotResponse.fromJson(_appointmentResponse);
       await tester.pumpWidget(
-        MaterialApp(
-          builder: (context, child) => MediaQuery(
-            data: MediaQuery.of(
-              context,
-            ).copyWith(textScaler: const TextScaler.linear(2)),
-            child: child!,
-          ),
-          home: Scaffold(
-            body: SingleChildScrollView(
-              child: ChatbotMessageBubble(
-                isLatest: true,
-                disabled: false,
-                onAction: (_) {},
-                message: ChatMessage(
-                  id: 'assistant-1',
-                  role: ChatMessageRole.assistant,
-                  content: response.reply,
-                  results: response.results,
-                  actions: const [
-                    ChatbotAction(
-                      type: 'CONFIRM_CANCEL_APPOINTMENT',
-                      label: 'Xác nhận hủy lịch',
-                    ),
-                  ],
-                  sources: const [
-                    ChatbotSourceRef(
-                      id: 's',
-                      title:
-                          'Chính sách đặt lịch, hủy lịch và nhắc lịch của cơ sở khám',
-                      url: '/huong-dan/dat-lich',
-                    ),
-                  ],
-                  pendingExpiresAt: response.pendingExpiresAt,
+        ProviderScope(
+          child: MaterialApp(
+            builder: (context, child) => MediaQuery(
+              data: MediaQuery.of(
+                context,
+              ).copyWith(textScaler: const TextScaler.linear(2)),
+              child: child!,
+            ),
+            home: Scaffold(
+              body: SingleChildScrollView(
+                child: ChatbotMessageBubble(
+                  isLatest: true,
+                  disabled: false,
+                  onAction: (_) {},
+                  message: ChatMessage(
+                    id: 'assistant-1',
+                    role: ChatMessageRole.assistant,
+                    content: response.reply,
+                    results: response.results,
+                    actions: const [
+                      ChatbotAction(
+                        type: 'CONFIRM_CANCEL_APPOINTMENT',
+                        label: 'Xác nhận hủy lịch',
+                      ),
+                    ],
+                    sources: const [
+                      ChatbotSourceRef(
+                        id: 's',
+                        title:
+                            'Chính sách đặt lịch, hủy lịch và nhắc lịch của cơ sở khám',
+                        url: '/huong-dan/dat-lich',
+                      ),
+                    ],
+                    pendingExpiresAt: response.pendingExpiresAt,
+                  ),
                 ),
               ),
             ),

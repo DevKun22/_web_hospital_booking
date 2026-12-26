@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_tts/flutter_tts.dart';
@@ -7,10 +8,13 @@ import 'package:speech_to_text/speech_to_text.dart';
 /// Vì sao lượt nghe kết thúc mà không có chữ nào.
 enum KunVoiceIssue { denied, unsupported, nothingHeard, failed }
 
-/// Giọng nói trong khung chat: nghe để điền ô nhập và đọc lại câu trả lời. Dùng bộ nhận giọng và bộ đọc cài sẵn
+/// Giọng nói: nghe để điền ô nhập của Kun, đọc câu trả lời và bài viết. Dùng bộ nhận giọng và bộ đọc cài sẵn
 /// trên máy; chỉ chạy khi người dùng bấm, app không lưu âm thanh, máy chủ chỉ nhận chữ người dùng tự gửi.
 abstract class KunVoice {
-  /// Máy có giọng đọc tiếng Việt không; không có thì ẩn nút "Nghe".
+  /// Nội dung đang được đọc, null khi im lặng. Mỗi lúc chỉ đọc một thứ, mọi nút "Nghe" cùng theo giá trị này.
+  ValueListenable<String?> get speaking;
+
+  /// Máy có giọng đọc tiếng Việt không. Gọi sớm khi mở màn để lúc bấm "Nghe" máy đọc được ngay.
   Future<bool> canSpeak();
 
   /// `onReady` chạy khi micro đã mở thật (sau khi được cấp quyền). `onDone` kèm lý do nếu không nghe được gì.
@@ -25,7 +29,7 @@ abstract class KunVoice {
 
   Future<void> stopListening();
 
-  Future<void> speak(String text, {required void Function() onDone});
+  Future<void> speak(String id, String text);
 
   Future<void> stopSpeaking();
 }
@@ -82,7 +86,11 @@ class DeviceKunVoice implements KunVoice {
   final _tts = FlutterTts();
   _VoiceSession? _session;
   Future<void>? _prepared;
+  final _speaking = ValueNotifier<String?>(null);
   int _speakVersion = 0;
+
+  @override
+  ValueListenable<String?> get speaking => _speaking;
 
   @override
   Future<bool> canSpeak() async {
@@ -185,14 +193,15 @@ class DeviceKunVoice implements KunVoice {
   }
 
   @override
-  Future<void> speak(String text, {required void Function() onDone}) async {
+  Future<void> speak(String id, String text) async {
     final version = ++_speakVersion;
+    _speaking.value = id;
     final parts = splitForSpeech(text);
     var left = parts.length;
     void finish() {
       if (version != _speakVersion) return;
       _speakVersion++;
-      onDone();
+      _speaking.value = null;
     }
 
     if (parts.isEmpty) return finish();
@@ -220,12 +229,14 @@ class DeviceKunVoice implements KunVoice {
 
   @override
   Future<void> stopSpeaking() async {
-    _speakVersion++;
+    final version = ++_speakVersion;
     try {
       await _tts.stop();
     } catch (_) {
       // Máy không có bộ đọc: không có gì để dừng.
     }
+    // Đổi trạng thái sau lệnh dừng: hàm này được gọi cả lúc màn hình đang đóng. Đã đọc nội dung khác thì giữ nguyên.
+    if (version == _speakVersion) _speaking.value = null;
   }
 }
 

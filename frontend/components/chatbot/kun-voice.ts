@@ -1,6 +1,6 @@
 import { useCallback, useEffect, useRef, useState, useSyncExternalStore } from "react";
 
-// Giọng nói trong khung chat: nghe để điền ô nhập và đọc lại câu trả lời. Dùng bộ nhận giọng và giọng đọc có sẵn của trình duyệt;
+// Giọng nói: nghe để điền ô nhập của Kun, đọc câu trả lời và bài viết. Dùng bộ nhận giọng và giọng đọc có sẵn của trình duyệt;
 // chỉ chạy khi người dùng bấm, website không ghi hay lưu âm thanh, máy chủ chỉ nhận chữ người dùng tự gửi.
 const LANG = "vi-VN";
 
@@ -216,12 +216,14 @@ export const splitForReading = (text: string) =>
     .map((part) => part.trim())
     .filter(Boolean);
 
+/** Trả về false khi trình duyệt không có giọng tiếng Việt. */
 function read(id: string, text: string) {
+  const voice = vietnameseVoice();
+  if (!voice) return false;
   stopReading();
   cancelListening();
-  const voice = vietnameseVoice();
   const parts = splitForReading(text);
-  if (!voice || !parts.length) return;
+  if (!parts.length) return true;
   const queue = parts.map((part) => {
     const utterance = new SpeechSynthesisUtterance(part);
     utterance.lang = LANG;
@@ -234,11 +236,14 @@ function read(id: string, text: string) {
   queue.forEach((utterance) => { utterance.onerror = finish; });
   setReading(current);
   queue.forEach((utterance) => window.speechSynthesis.speak(utterance));
+  return true;
 }
 
-/** Đọc hoặc dừng đọc một câu trả lời; mỗi lúc chỉ đọc một câu. `available` sai khi trình duyệt không có giọng tiếng Việt. */
+/** Đọc hoặc dừng đọc một nội dung; mỗi lúc chỉ đọc một thứ. `missingVoice`: đã bấm mà trình duyệt chưa có giọng tiếng Việt. */
 export function useReadAloud(id: string, text: string) {
+  // Theo dõi danh sách giọng ngay từ đầu: trình duyệt chỉ nạp giọng sau khi có nơi hỏi tới.
   const available = useSyncExternalStore(subscribeVoices, () => Boolean(vietnameseVoice()), () => false);
+  const [refused, setRefused] = useState(false);
   const active = useSyncExternalStore(subscribeReading, () => reading?.id === id, () => false);
   // Đóng khung chat, rời thẻ trình duyệt hoặc tải lại trang thì ngừng đọc.
   useEffect(() => {
@@ -250,5 +255,5 @@ export function useReadAloud(id: string, text: string) {
       stop();
     };
   }, [id]);
-  return { available, active, toggle: () => (active ? stopReading() : read(id, text)) };
+  return { missingVoice: refused && !available, active, toggle: () => (active ? stopReading() : setRefused(!read(id, text))) };
 }

@@ -41,12 +41,10 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
   bool _summaryRequested = false;
   late final KunVoice _voice;
   late final AppLifecycleListener _lifecycle;
-  bool _canSpeak = false;
   _MicStatus _mic = _MicStatus.idle;
 
   /// Chữ đã gõ trước khi bấm micro: lời nói nối vào sau, "Hủy" trả lại đúng phần này.
   String _typedText = '';
-  String? _speakingId;
 
   @override
   void initState() {
@@ -54,11 +52,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     _voice = ref.read(chatbotVoiceProvider);
     // Ra khỏi app thì tắt micro và ngừng đọc.
     _lifecycle = AppLifecycleListener(onPause: _stopVoice);
-    unawaited(
-      _voice.canSpeak().then((value) {
-        if (mounted && value) setState(() => _canSpeak = true);
-      }),
-    );
+    unawaited(_voice.canSpeak());
     final prompt = widget.initialPrompt?.trim();
     _inputController = TextEditingController(
       text: prompt?.isNotEmpty == true ? prompt : null,
@@ -237,13 +231,6 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
                                   !state.isSending,
                               onAction: _sendAction,
                               onRate: _rate,
-                              speaking: _speakingId == message.id,
-                              onSpeak:
-                                  _canSpeak &&
-                                      message.id != 'welcome' &&
-                                      message.role != ChatMessageRole.user
-                                  ? () => _toggleSpeak(message)
-                                  : null,
                             ),
                           );
                         },
@@ -311,10 +298,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     unawaited(_voice.stopListening());
     unawaited(_voice.stopSpeaking());
     if (mounted) {
-      setState(() {
-        _mic = _MicStatus.idle;
-        _speakingId = null;
-      });
+      setState(() => _mic = _MicStatus.idle);
     }
   }
 
@@ -369,22 +353,6 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
       tone: AppStatusTone.warning,
       actionLabel: denied ? 'Mở Cài đặt' : null,
       onAction: denied ? () => unawaited(_voice.openSettings()) : null,
-    );
-  }
-
-  Future<void> _toggleSpeak(ChatMessage message) async {
-    final stop = _speakingId == message.id;
-    _stopVoice();
-    if (stop) return;
-    setState(() => _speakingId = message.id);
-    // Chỉ đọc phần chữ trả lời, không đọc các thẻ có mã, số tiền từng khoản hay tên bác sĩ.
-    await _voice.speak(
-      message.content.replaceAll('•', ''),
-      onDone: () {
-        if (mounted && _speakingId == message.id) {
-          setState(() => _speakingId = null);
-        }
-      },
     );
   }
 
