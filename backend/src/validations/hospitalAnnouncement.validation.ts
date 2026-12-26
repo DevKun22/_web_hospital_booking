@@ -15,6 +15,7 @@ const hospitalAnnouncementAudienceValues = [
 ] as const;
 
 export const createHospitalAnnouncementSchema = z.object({
+  campaignId: z.string().uuid().optional(),
   title: z
     .string("Tiêu đề là bắt buộc")
     .trim()

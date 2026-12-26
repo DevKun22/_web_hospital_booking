@@ -15,6 +15,7 @@ export const createHospitalAnnouncementHandler = async (
   res: Response,
 ) => {
   const data = await HospitalAnnouncementService.create({
+    campaignId: req.body.campaignId,
     createdById: requireDashboardUserId(req),
     title: req.body.title,
     body: req.body.body,
