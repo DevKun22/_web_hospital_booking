@@ -3,7 +3,7 @@
 import { useQuery } from "@tanstack/react-query";
 import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
-import { ExternalLink } from "lucide-react";
+import { ExternalLink, Monitor, Smartphone } from "lucide-react";
 import { DsButton, DsDialog, DsField, DsInput, DsLoading, DsNotice, DsSelect, DsStatusPill, DsTextarea, useConfirm, useToast } from "@/components/ds";
 import { apiRequest, uploadImages } from "@/lib/api";
 import { ARTICLE_STAGE_LABEL, ARTICLE_STAGE_TONE, getArticleStage, shouldAutoSlug } from "@/lib/article-ui";
@@ -11,6 +11,7 @@ import { useAuth } from "@/lib/auth";
 import { formatVietnamDateTime } from "@/lib/date";
 import { slugifyHeading } from "@/lib/markdown";
 import { can } from "@/lib/permissions";
+import type { PreviewDevice } from "@/components/dashboard/article-preview";
 import type { Article, Department } from "@/lib/types";
 import { SmartImage } from "@/components/ui/smart-image";
 
@@ -22,6 +23,8 @@ const ArticleEditor = dynamic(() => import("@/components/dashboard/article-edito
   ssr: false,
   loading: () => <div className="ds-editor-shell ds-editor-shell--loading" aria-busy="true" />,
 });
+
+const ArticlePreview = dynamic(() => import("@/components/dashboard/article-preview").then((module) => module.ArticlePreview), { ssr: false, loading: () => <DsLoading label="Đang dựng bản xem trước..." /> });
 
 /** coverImage: đường dẫn ảnh đang hiện; coverAssetId: mã ảnh vừa tải lên, chỉ gửi lên khi lưu (rỗng nghĩa là không đổi ảnh). */
 type Meta = { title: string; slug: string; summary: string; category: string; departmentId: string; coverImage: string; coverAssetId: string };
@@ -79,6 +82,8 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
   const [editingSlug, setEditingSlug] = useState(false);
   const [busy, setBusy] = useState<"" | "save" | "review" | "publish" | "unpublish" | "delete">("");
   const [error, setError] = useState("");
+  const [preview, setPreview] = useState(false);
+  const [device, setDevice] = useState<PreviewDevice>("desktop");
 
   const canPublish = can(user, "article.publish");
   const canReview = can(user, "article.review");
@@ -208,11 +213,21 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
       open
       onOpenChange={(open) => !open && void requestClose()}
       title={article ? "Sửa bài viết" : "Viết bài mới"}
+      badge={
+        <span className="ds-article-modes">
+          <Segment label="Chế độ" value={preview ? "preview" : "edit"} options={[{ id: "edit", text: "Soạn" }, { id: "preview", text: "Xem trước" }]} onChange={(id) => setPreview(id === "preview")} />
+          {preview ? (
+            <span className="ds-article-device">
+              <Segment label="Cỡ màn hình" value={device} options={[{ id: "desktop", text: "Máy tính", icon: <Monitor aria-hidden="true" /> }, { id: "phone", text: "Điện thoại", icon: <Smartphone aria-hidden="true" /> }]} onChange={(id) => setDevice(id as PreviewDevice)} />
+            </span>
+          ) : null}
+        </span>
+      }
       size="xl"
       dismissOnOutsideClick={false}
       footer={
         <>
-          <span className="ds-article-foot-note">{busy === "save" ? "Đang lưu…" : dirty ? "Có thay đổi chưa lưu" : article ? "Đã lưu" : ""}</span>
+          <span className="ds-article-foot-note">{preview ? `Bản xem trước${dirty || !article ? ", có phần chưa lưu" : ""}` : busy === "save" ? "Đang lưu…" : dirty ? "Có thay đổi chưa lưu" : article ? "Đã lưu" : ""}</span>
           {article && canPublish ? (
             <DsButton variant="ghost" disabled={Boolean(busy)} onClick={() => void remove()}>
               Xóa bài
@@ -240,8 +255,28 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
         </>
       }
     >
+      {preview ? (
+        <ArticlePreview
+          device={device}
+          article={{
+            title: meta.title.trim() || "Chưa có tiêu đề",
+            summary: meta.summary.trim() || null,
+            category: meta.category.trim() || null,
+            content: content.trim() || "Bài chưa có nội dung.",
+            coverImage: meta.coverImage || null,
+            authorName: article ? article.authorName : (user?.fullName ?? null),
+            // Sửa nội dung thì mất dấu duyệt, nên bản xem trước chỉ hiện dấu khi chưa sửa gì.
+            reviewerName: dirty ? null : (article?.reviewerName ?? null),
+            reviewedAt: dirty ? null : (article?.reviewedAt ?? null),
+            updatedAt: article?.updatedAt ?? new Date().toISOString(),
+            department: departments.find((item) => item.id === meta.departmentId) ?? null,
+          }}
+        />
+      ) : null}
+      {/* Vẫn giữ trình soạn khi xem trước để không mất vị trí con trỏ và các bước hoàn tác. */}
       <div
         className="ds-article-grid"
+        style={preview ? { display: "none" } : undefined}
         onKeyDown={(event) => {
           if ((event.ctrlKey || event.metaKey) && event.key.toLowerCase() === "s") {
             event.preventDefault();
@@ -382,5 +417,18 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
         </aside>
       </div>
     </DsDialog>
+  );
+}
+
+function Segment({ label, value, options, onChange }: { label: string; value: string; options: { id: string; text: string; icon?: React.ReactNode }[]; onChange: (id: string) => void }) {
+  return (
+    <span role="group" aria-label={label} className="ds-seg">
+      {options.map((option) => (
+        <button key={option.id} type="button" aria-pressed={option.id === value} onClick={() => onChange(option.id)}>
+          {option.icon}
+          {option.text}
+        </button>
+      ))}
+    </span>
   );
 }

@@ -1,27 +1,18 @@
 import type { Metadata } from "next";
-import Link from "next/link";
 import { notFound } from "next/navigation";
 import { cache, Suspense } from "react";
-import { ArrowRight, ShieldCheck } from "lucide-react";
-import { ArticleContent } from "@/components/public/article-content";
-import { ArticleOutline } from "@/components/public/article-outline";
+import { ArticleView } from "@/components/public/article-view";
 import { AskKunButton } from "@/components/public/ask-kun-button";
 import { ArticleEntityCard } from "@/components/public/entity-cards";
-import { CatalogHeader } from "@/components/public/catalog-parts";
 import { ReadingProgress } from "@/components/public/reading-progress";
 import { SummarizeWithKun } from "@/components/public/summarize-with-kun";
-import { estimateReadingMinutes, getOutline, parseMarkdown } from "@/lib/markdown";
 import { ServerApiError, serverApiRequest } from "@/lib/server-api";
 import { absoluteUrl, buildBreadcrumbJsonLd, buildNoIndexMetadata, buildOpenGraph, cleanText, jsonLdString, truncateText } from "@/lib/seo";
 import type { Article, PublicArticleList } from "@/lib/types";
-import { SmartImage } from "@/components/ui/smart-image";
-import { MEDIA_RATIO } from "@/lib/media-ratio";
 
 type PageProps = { params: Promise<{ slug: string }> };
 
 const getArticle = cache(async (slug: string) => serverApiRequest<Article>(`/articles/${slug}`, { next: { revalidate: 300 } }));
-
-const formatDate = (value: string | null) => (value ? new Date(value).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "");
 
 // Bài cùng chuyên mục (không tính bài đang xem); lỗi hoặc không có thì không hiện khối này.
 async function getRelatedArticles(article: Article) {
@@ -73,10 +64,7 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
     throw error;
   }
 
-  const blocks = parseMarkdown(article.content);
-  const outline = getOutline(blocks);
   const description = cleanText(article.summary, `Bài viết kiến thức sức khỏe: ${article.title}`);
-  const bookingHref = article.department ? `/dat-lich?departmentId=${article.department.id}` : "/dat-lich";
   const jsonLd = {
     "@context": "https://schema.org",
     "@type": "MedicalWebPage",
@@ -103,83 +91,23 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
     <main className="min-h-screen bg-[var(--public-canvas)] text-[var(--public-ink)]">
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(jsonLd) }} />
       <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: jsonLdString(breadcrumbJsonLd) }} />
-      <CatalogHeader
-        brand
-        current={article.title}
-        title={article.title}
-        description={article.summary || undefined}
-        trail={[{ label: "Kiến thức sức khỏe", href: "/kien-thuc" }]}
-      >
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 text-sm text-white/90">
-          {article.category ? <span className="rounded-full border border-white/50 px-3 py-0.5 font-medium text-white">{article.category}</span> : null}
-          {article.authorName ? <span>Biên soạn: {article.authorName}</span> : null}
-          <span>Cập nhật {formatDate(article.updatedAt)}</span>
-          <span>{estimateReadingMinutes(article.content)} phút đọc</span>
-        </div>
-      </CatalogHeader>
-      <ReadingProgress targetId="noi-dung-bai-viet" />
-
-      <div className="ui-container grid min-w-0 grid-cols-[minmax(0,1fr)] gap-8 py-5 sm:py-8 lg:grid-cols-[minmax(0,1fr)_18rem] lg:items-start">
-        <article id="bai-viet" className="min-w-0 max-w-3xl">
-          {article.coverImage ? (
-            <SmartImage src={article.coverImage} alt="" width={1200} height={675} widths={[480, 800, 1200, 1600]} sizes="(min-width: 800px) 768px, calc(100vw - 2rem)" fetchPriority="high" decoding="async" className={`${MEDIA_RATIO.wide} w-full rounded-xl object-cover`} />
-          ) : null}
-
-          <div className="mt-4"><SummarizeWithKun slug={article.slug} /></div>
-
-          {article.reviewerName ? (
-            <p className="mt-4 flex items-start gap-2 rounded-lg bg-[var(--public-success-soft)] px-3 py-2 text-sm text-[var(--public-success)]">
-              <ShieldCheck className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
-              <span>
-                Nội dung đã được {article.reviewerName} duyệt{article.reviewedAt ? ` ngày ${formatDate(article.reviewedAt)}` : ""}.
-              </span>
-            </p>
-          ) : null}
-
-          <div id="noi-dung-bai-viet" className="mt-6">
-            <ArticleContent blocks={blocks} />
-          </div>
-
-          <p className="mt-8 rounded-lg border border-[var(--public-border)] bg-[var(--public-surface-muted)] p-4 text-sm leading-6 text-[var(--public-text-soft)]">
-            Đây là thông tin tham khảo, không thay thế tư vấn, chẩn đoán hay điều trị của bác sĩ. Nếu có dấu hiệu nặng hoặc kéo dài, hãy đến cơ sở y tế gần nhất.
-          </p>
-
+      <ArticleView
+        article={article}
+        progress={<ReadingProgress targetId="noi-dung-bai-viet" />}
+        tools={<SummarizeWithKun slug={article.slug} />}
+        related={
           <Suspense fallback={null}>
             <RelatedArticles article={article} />
           </Suspense>
-        </article>
-
-        <aside className={`space-y-4 lg:sticky lg:top-28 ${outline.length <= 1 ? "hidden lg:block" : ""}`}>
-          {outline.length > 1 ? <ArticleOutline items={outline} /> : null}
-          <section aria-label="Đặt lịch khám" className="hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] p-4 lg:block">
-            <p className="text-base font-semibold">{article.department ? `Đặt lịch khám ${article.department.name}` : "Đặt lịch khám"}</p>
-            <p className="mt-1 text-sm leading-6 text-[var(--public-text-soft)]">Chọn bác sĩ và giờ còn trống.</p>
-            <div className="mt-3 space-y-2">
-              <Link href={bookingHref} className="public-button-primary inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold">
-                Đặt lịch
-                <ArrowRight className="h-4 w-4" aria-hidden="true" />
-              </Link>
-              <AskKunButton label="Hỏi Kun về bài này" start={{
-                type: "ASK_QUESTION",
-                label: "Hỏi Kun về bài này",
-                payload: { question: `Giải thích thêm nội dung trong bài viết “${article.title}”.` },
-              }} />
-            </div>
-          </section>
-        </aside>
-      </div>
-
-      {/* Điện thoại: thanh nút đặt lịch cố định dưới màn hình, dùng chung kiểu với trang đặt lịch. */}
-      <div className="lg:hidden">
-        <div className="booking-action-bar">
-          <div className="booking-action-bar__inner">
-            <Link href={bookingHref} className="public-button-primary inline-flex min-h-12 flex-1 items-center justify-center gap-2 rounded-lg px-5 text-base font-semibold">
-              {article.department ? `Đặt lịch khám ${article.department.name}` : "Đặt lịch khám"}
-              <ArrowRight className="h-4 w-4" aria-hidden="true" />
-            </Link>
-          </div>
-        </div>
-      </div>
+        }
+        askKun={
+          <AskKunButton label="Hỏi Kun về bài này" start={{
+            type: "ASK_QUESTION",
+            label: "Hỏi Kun về bài này",
+            payload: { question: `Giải thích thêm nội dung trong bài viết “${article.title}”.` },
+          }} />
+        }
+      />
     </main>
   );
 }
