@@ -1,15 +1,14 @@
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:qr_flutter/qr_flutter.dart';
 import 'package:hospital_booking_mobile/features/notifications/presentation/notification_type_visuals.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_status_visuals.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointment_device_actions.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
-import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_qr_ticket.dart';
 import 'package:hospital_booking_mobile/features/notifications/domain/patient_notification.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 
@@ -143,34 +142,29 @@ class AppointmentVisitActions extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final payload = ref
-        .read(appointmentDeviceActionsProvider)
-        .qrPayload(appointment);
     return AppSurfaceCard(
       child: Column(
         children: [
-          Text('Vé khám QR', style: text.titleSmall),
+          Text('Mã khám', style: text.titleSmall),
           const SizedBox(height: AppSpacing.sm),
           Semantics(
             button: true,
-            label: 'Phóng to vé khám QR mã ${appointment.bookingCode}',
+            label: 'Phóng to mã khám ${appointment.bookingCode}',
             child: ExcludeSemantics(
               child: InkWell(
                 key: const Key('appointment-show-qr'),
                 borderRadius: BorderRadius.circular(AppRadius.md),
-                onTap: () => showAppointmentQrTicket(
+                onTap: () => showVisitCode(
                   context,
-                  appointment: appointment,
-                  payload: payload,
+                  counter: VisitCounter.reception,
+                  bookingCode: appointment.bookingCode,
+                  patientName: appointment.patientName,
+                  appointmentDate: appointment.appointmentDate,
+                  startTime: appointment.startTime,
                 ),
-                child: Container(
-                  padding: const EdgeInsets.all(AppSpacing.xs),
-                  decoration: BoxDecoration(
-                    color: AppPalette.onHero,
-                    borderRadius: BorderRadius.circular(AppRadius.md),
-                    border: Border.all(color: colors.border),
-                  ),
-                  child: QrImageView(data: payload, size: 150),
+                child: VisitCodeImage(
+                  bookingCode: appointment.bookingCode,
+                  size: 150,
                 ),
               ),
             ),
@@ -184,7 +178,7 @@ class AppointmentVisitActions extends ConsumerWidget {
             ),
           ),
           Text(
-            'Chạm để phóng to. Đưa mã cho nhân viên tiếp nhận.',
+            'Chạm để phóng to. Dùng mã này ở quầy tiếp nhận, thu ngân và quầy thuốc.',
             textAlign: TextAlign.center,
             style: text.bodySmall?.copyWith(color: colors.muted),
           ),

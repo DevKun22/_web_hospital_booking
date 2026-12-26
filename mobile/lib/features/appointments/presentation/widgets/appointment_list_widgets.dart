@@ -2,6 +2,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_labels.dart';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_status_visuals.dart';
@@ -11,7 +12,6 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointment_device_actions.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
-import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_qr_ticket.dart';
 
 /// Các khối dựng danh sách Lịch hẹn: bộ lọc, thẻ lịch gần nhất, hàng lịch, trạng thái trống và đang tải.
 enum AppointmentListFilter {
@@ -122,17 +122,20 @@ class AppointmentNextCard extends ConsumerWidget {
                     Expanded(
                       child: FilledButton.icon(
                         key: const Key('appointment-next-qr'),
-                        onPressed: () => showAppointmentQrTicket(
+                        onPressed: () => showVisitCode(
                           context,
-                          appointment: appointment,
-                          payload: actions.qrPayload(appointment),
+                          counter: VisitCounter.reception,
+                          bookingCode: appointment.bookingCode,
+                          patientName: appointment.patientName,
+                          appointmentDate: appointment.appointmentDate,
+                          startTime: appointment.startTime,
                         ),
                         style: FilledButton.styleFrom(
                           backgroundColor: colors.surface,
                           foregroundColor: colors.primaryDark,
                         ),
                         icon: const Icon(Icons.qr_code_2_outlined, size: 20),
-                        label: const Text('Mở vé QR'),
+                        label: const Text('Mã QR'),
                       ),
                     ),
                     const SizedBox(width: AppSpacing.xs),

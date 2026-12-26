@@ -274,11 +274,11 @@ void main() {
       await tester.tap(find.byKey(const Key('appointment-show-qr')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Vé khám QR'), findsWidgets);
+      expect(find.text('Mã khám'), findsWidgets);
       expect(find.text('HB-1001'), findsNWidgets(2));
-      expect(find.textContaining('Không chia sẻ công khai'), findsOneWidget);
+      expect(find.textContaining('Không gửi ảnh mã này'), findsOneWidget);
 
-      await tester.tap(find.text('Đóng'));
+      await tester.tap(find.byTooltip('Đóng'));
       await tester.pumpAndSettle();
       await tester.scrollUntilVisible(
         find.text('Hành trình lịch khám'),

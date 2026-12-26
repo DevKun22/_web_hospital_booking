@@ -12,6 +12,9 @@ import { formatMoney, formatShortDate } from "@/lib/format";
 import { usePatientAuth } from "@/lib/patient-auth";
 import type { OverviewTodo } from "@/lib/patient-portal-types";
 import { useRouter } from "next/navigation";
+import { VisitCodeButton } from "@/components/patient/visit-code";
+import { appointmentNeedsCode } from "@/lib/visit-code";
+import { isOverdueAppointment } from "@/lib/appointment-time";
 
 const HEADING = "mb-2 text-sm font-semibold text-[var(--public-muted)]";
 const LIST = "divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]";
@@ -89,9 +92,12 @@ export default function PatientPortalPage() {
                 <p className="text-sm text-[var(--public-muted)]">{upcoming.department.name}{upcoming.package ? ` · ${upcoming.package.name}` : ""} · Mã {upcoming.bookingCode}</p>
               </div>
             </div>
-            <Link href={`/tai-khoan/lich-hen/${upcoming.id}`} className="public-button-secondary mt-4 inline-flex min-h-11 w-full items-center justify-center rounded-lg px-4 text-sm font-semibold sm:w-auto">
-              Xem chi tiết
-            </Link>
+            <div className="mt-4 grid grid-cols-2 gap-2 sm:flex">
+              {appointmentNeedsCode(upcoming.status, isOverdueAppointment(upcoming)) ? <VisitCodeButton visit={upcoming} counter="reception" /> : null}
+              <Link href={`/tai-khoan/lich-hen/${upcoming.id}`} className="public-button-secondary inline-flex min-h-11 items-center justify-center rounded-lg px-4 text-sm font-semibold">
+                Xem chi tiết
+              </Link>
+            </div>
           </div>
         ) : (
           <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] px-4 py-3">

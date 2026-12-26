@@ -8,6 +8,8 @@ import { DeclineSupplement } from "@/components/patient/decline-supplement";
 import { InvoicePayPanel } from "@/components/patient/invoice-pay-panel";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { usePatientInvoice } from "@/features/portal/hooks";
+import { VisitCodeButton } from "@/components/patient/visit-code";
+import { invoiceNeedsCode } from "@/lib/visit-code";
 import { formatMoney, formatShortDate, formatShortDateTime } from "@/lib/format";
 import { invoiceStatusDisplay } from "@/lib/patient-status";
 
@@ -96,6 +98,7 @@ export default function InvoiceDetailPage() {
           {invoice.paymentReference ? <p className="mt-1 break-all text-sm text-[var(--public-muted)]">Mã tham chiếu {invoice.paymentReference}</p> : null}
           <h1 className="mt-2 text-sm font-semibold">Mã hóa đơn {invoice.invoiceCode}</h1>
           <p className="mt-1 text-sm text-[var(--public-muted)]">{meta}</p>
+          {invoiceNeedsCode(invoice) ? <VisitCodeButton visit={appointment} counter="cashier" className="mt-3" /> : null}
         </div>
         {invoice.status === "UNPAID" ? <div className="mt-4 lg:mt-0"><InvoicePayPanel invoice={invoice} /></div> : null}
       </header>

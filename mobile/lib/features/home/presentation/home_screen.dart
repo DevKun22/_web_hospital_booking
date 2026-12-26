@@ -4,6 +4,7 @@ import 'package:hospital_booking_mobile/features/invoices/domain/patient_invoice
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -11,9 +12,7 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
-import 'package:hospital_booking_mobile/features/appointments/application/appointment_device_actions.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointments_controller.dart';
-import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_qr_ticket.dart';
 import 'package:hospital_booking_mobile/features/articles/application/latest_articles_provider.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_state.dart';
@@ -256,12 +255,14 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
                             onOpen: () => context.push(
                               '/appointments/${Uri.encodeComponent(upcomingAppointment.id)}',
                             ),
-                            onShowQr: () => showAppointmentQrTicket(
+                            onShowQr: () => showVisitCode(
                               context,
-                              appointment: upcomingAppointment,
-                              payload: ref
-                                  .read(appointmentDeviceActionsProvider)
-                                  .qrPayload(upcomingAppointment),
+                              counter: VisitCounter.reception,
+                              bookingCode: upcomingAppointment.bookingCode,
+                              patientName: upcomingAppointment.patientName,
+                              appointmentDate:
+                                  upcomingAppointment.appointmentDate,
+                              startTime: upcomingAppointment.startTime,
                             ),
                           ),
                         ),

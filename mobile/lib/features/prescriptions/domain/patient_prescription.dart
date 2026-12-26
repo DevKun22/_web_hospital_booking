@@ -140,6 +140,7 @@ class PatientPrescription {
     this.stateNote,
     this.refundPending = 0,
     this.awaitingPayment = false,
+    this.awaitingPickup = false,
     this.cancelledAt,
     this.patientName,
     this.dependentProfileId,
@@ -179,6 +180,7 @@ class PatientPrescription {
       stateNote: jsonNullableString(json['stateNote']),
       refundPending: jsonInt(jsonMap(json['billing'])['refundPending']),
       awaitingPayment: json['state'] == 'UNPAID',
+      awaitingPickup: json['state'] == 'WAITING',
       cancelledAt: jsonDateTime(json['cancelledAt']),
       items: rawItems is List
           ? rawItems
@@ -219,6 +221,9 @@ class PatientPrescription {
   final String? stateNote;
   final int refundPending;
   final bool awaitingPayment;
+
+  /// Đã trả tiền, chờ tới quầy thuốc nhận.
+  final bool awaitingPickup;
   final DateTime? cancelledAt;
   final List<PrescriptionMedicine> items;
 

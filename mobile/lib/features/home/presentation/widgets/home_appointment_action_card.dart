@@ -160,7 +160,7 @@ class HomeAppointmentActionCard extends StatelessWidget {
                           ),
                           onPressed: onShowQr,
                           icon: const Icon(Icons.qr_code_2_outlined),
-                          label: const Text('Mở vé QR'),
+                          label: const Text('Mã QR'),
                         ),
                       ),
                       const SizedBox(width: AppSpacing.xs),

@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -207,6 +208,16 @@ class _StateCard extends StatelessWidget {
               key: const Key('prescription-open-invoice'),
               onPressed: () => context.push('/invoices/${related!.invoiceId}'),
               child: const Text('Mở hóa đơn'),
+            ),
+          ],
+          if (prescription.awaitingPickup) ...[
+            const SizedBox(height: AppSpacing.sm),
+            VisitCodeButton(
+              counter: VisitCounter.pharmacy,
+              bookingCode: prescription.bookingCode,
+              patientName: prescription.patientName,
+              appointmentDate: prescription.appointmentDate,
+              startTime: prescription.startTime,
             ),
           ],
         ],

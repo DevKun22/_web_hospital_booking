@@ -13,6 +13,8 @@ import { formatWeekdayDate } from "@/lib/format";
 import type { PatientAppointment } from "@/lib/patient-portal-types";
 import { CANCELLED_APPOINTMENT_STATUSES } from "@/lib/patient-status";
 import { useTabParam } from "@/lib/use-tab-param";
+import { VisitCodeButton } from "@/components/patient/visit-code";
+import { appointmentNeedsCode } from "@/lib/visit-code";
 
 type Filter = "upcoming" | "history" | "cancelled";
 
@@ -119,6 +121,7 @@ export default function PatientAppointmentsPage() {
                   </div>
                   <ChevronRight className="h-4 w-4 shrink-0 self-center text-[var(--public-muted)]" aria-hidden="true" />
                 </Link>
+                {appointmentNeedsCode(item.status, isOverdueAppointment(item)) ? <div className="px-4 pb-4 pt-2"><VisitCodeButton visit={item} counter="reception" /></div> : null}
               </li>
             );
           })}

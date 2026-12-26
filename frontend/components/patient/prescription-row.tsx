@@ -1,6 +1,8 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import type { PatientPrescription } from "@/lib/patient-portal-types";
+import { VisitCodeButton } from "@/components/patient/visit-code";
+import { prescriptionNeedsCode } from "@/lib/visit-code";
 
 export const PRESCRIPTION_TONES: Record<PatientPrescription["stateTone"], { text: string; border: string }> = {
   TODO: { text: "text-[var(--public-warning)]", border: "border-[var(--public-warning)]" },
@@ -16,6 +18,7 @@ const usageOf = (item: PatientPrescription["items"][number]) => [`Mỗi lần ${
 export function PrescriptionRow({ prescription }: { prescription: PatientPrescription }) {
   const cancelled = prescription.state === "CANCELLED";
   return (
+    <>
     <Link href={`/tai-khoan/ho-so-suc-khoe/don-thuoc/${prescription.id}`} className="flex items-start gap-3 px-4 py-3.5 hover:bg-[var(--public-surface-muted)]">
       <span className="min-w-0 flex-1">
         <span className={`block text-sm font-semibold ${PRESCRIPTION_TONES[prescription.stateTone].text}`}>{prescription.stateLabel}</span>
@@ -29,5 +32,7 @@ export function PrescriptionRow({ prescription }: { prescription: PatientPrescri
       </span>
       <ChevronRight className="mt-0.5 h-4 w-4 shrink-0 text-[var(--public-muted)]" aria-hidden="true" />
     </Link>
+    {prescriptionNeedsCode(prescription.state) ? <div className="px-4 pb-3.5 pt-2"><VisitCodeButton visit={prescription.appointment} counter="pharmacy" /></div> : null}
+    </>
   );
 }
