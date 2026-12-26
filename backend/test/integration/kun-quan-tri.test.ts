@@ -135,6 +135,19 @@ test("câu cần xử lý: nêu nguyên nhân, tìm theo số điện thoại, x
   assert.equal(detail.logs.length, 5);
 });
 
+test("người dùng bỏ lời chê thì câu không còn nằm trong nhóm bị chê", async () => {
+  const cookie = await admin();
+  const session = await prisma.chatbotSession.create({ data: { expiresAt: new Date(Date.now() + 60_000) } });
+  const { id } = await prisma.chatbotLog.create({ data: { sessionId: session.id, message: "đổi lịch", response: "Kun trả lời" } });
+  const rate = (value: string | null, reason?: string) => http.request("/api/v1/chatbot/feedback", { method: "POST", body: { sessionId: session.id, messageId: id, value, reason } });
+  assert.equal((await rate("NOT_HELPFUL", "WRONG_INFO")).status, 200);
+  assert.equal((await call("GET", "/chatbot/logs?view=disliked", cookie)).body.data.items.length, 1);
+  assert.equal((await rate(null)).status, 200);
+  assert.equal((await call("GET", "/chatbot/logs?view=todo", cookie)).body.data.items.length, 0);
+  const saved = await prisma.chatbotLog.findUniqueOrThrow({ where: { id } });
+  assert.deepEqual([saved.feedback, saved.feedbackReason, saved.feedbackAt], [null, null, null]);
+});
+
 test("khôi phục cấu hình Kun về giá trị trước lần sửa gần nhất", async () => {
   const cookie = await admin();
   const before = (await call("GET", "/chatbot/settings", cookie)).body.data.value;

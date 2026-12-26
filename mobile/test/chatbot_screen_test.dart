@@ -188,10 +188,10 @@ void main() {
     await tester.pumpAndSettle();
     expect(repository.sent.length, before + 1);
     expect(voice.spoken, isEmpty);
-    await tester.tap(find.text('Nghe').last);
+    await tester.tap(find.byTooltip('Nghe câu trả lời').last);
     await tester.pumpAndSettle();
     expect(voice.spoken, hasLength(1));
-    expect(find.text('Dừng'), findsOneWidget);
+    expect(find.byTooltip('Dừng đọc câu trả lời'), findsOneWidget);
   });
 
   testWidgets('chờ cấp quyền thì chưa báo đang nghe; bị chặn thì mở Cài đặt', (

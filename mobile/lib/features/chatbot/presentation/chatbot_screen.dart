@@ -373,7 +373,7 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     await ref.read(chatbotControllerProvider.notifier).sendMessage(value);
   }
 
-  Future<void> _rate(String messageId, ChatbotFeedback value) async {
+  Future<void> _rate(String messageId, ChatbotFeedback? value) async {
     final sent = await ref
         .read(chatbotControllerProvider.notifier)
         .rateMessage(messageId, value);

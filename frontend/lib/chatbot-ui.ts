@@ -1,3 +1,4 @@
+import { getVietnamDateInput } from "@/lib/date";
 import type { FeedbackReason } from "@/lib/kun-review";
 import type {
   ChatBookingDraft,
@@ -18,6 +19,8 @@ export type ChatWidgetMessage = {
   id: string;
   role: ChatMessageRole;
   content: string;
+  /** Lúc tin hiện ra (ISO); lời chào có sẵn thì không có. */
+  sentAt?: string;
   results?: ChatbotResultGroup[];
   sources?: ChatbotSource[];
   /** Gợi ý bước tiếp theo đi kèm câu trả lời này; chỉ tin mới nhất hiện cho bấm. */
@@ -32,6 +35,14 @@ export type ChatWidgetMessage = {
   isOverview?: boolean;
   /** Tin lỗi gửi: hiện nút "Thử lại". */
   retryable?: boolean;
+};
+
+/** "00:21" cho tin hôm nay, "00:21 26/12" cho tin ngày khác; theo giờ Việt Nam. */
+export const formatMessageTime = (sentAt: string, now = new Date()) => {
+  const at = new Date(sentAt);
+  const part = (options: Intl.DateTimeFormatOptions) => new Intl.DateTimeFormat("vi-VN", { timeZone: "Asia/Ho_Chi_Minh", ...options }).format(at);
+  const time = part({ hour: "2-digit", minute: "2-digit", hourCycle: "h23" });
+  return getVietnamDateInput(at) === getVietnamDateInput(now) ? time : `${time} ${part({ day: "2-digit" })}/${part({ month: "2-digit" })}`;
 };
 
 // ---- Màn mở: khi chưa trò chuyện ----

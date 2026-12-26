@@ -44,6 +44,8 @@ enum ChatbotFeedback {
   final String? reason;
   final String label;
 
+  bool get isDislike => this != helpful;
+
   static final reasons = values.where((value) => value.reason != null);
 }
 
@@ -52,6 +54,7 @@ class ChatMessage {
     required this.id,
     required this.role,
     required this.content,
+    this.sentAt,
     this.source,
     this.results = const [],
     this.actions = const [],
@@ -66,6 +69,9 @@ class ChatMessage {
   final String id;
   final ChatMessageRole role;
   final String content;
+
+  /// Lúc tin hiện ra; lời chào có sẵn thì không có.
+  final DateTime? sentAt;
   final ChatbotSource? source;
   final List<ChatbotResultGroup> results;
 
@@ -90,6 +96,7 @@ class ChatMessage {
     id: id,
     role: role,
     content: content,
+    sentAt: sentAt,
     source: source,
     results: results,
     actions: actions,
@@ -194,6 +201,7 @@ class ChatbotPendingRequest {
 class ChatbotController extends Notifier<ChatbotState> {
   int _requestVersion = 0;
   int _messageSequence = 0;
+  final _ratingInFlight = <String>{};
 
   @override
   ChatbotState build() {
@@ -292,6 +300,7 @@ class ChatbotController extends Notifier<ChatbotState> {
               id: _nextMessageId('user'),
               role: ChatMessageRole.user,
               content: request.echoText ?? request.message,
+              sentAt: DateTime.now(),
             ),
           ]
         : state.messages;
@@ -322,6 +331,7 @@ class ChatbotController extends Notifier<ChatbotState> {
                 ? ChatMessageRole.alert
                 : ChatMessageRole.assistant,
             content: response.reply,
+            sentAt: DateTime.now(),
             source: response.source,
             results: response.results,
             actions: response.suggestedActions,
@@ -364,16 +374,14 @@ class ChatbotController extends Notifier<ChatbotState> {
     }
   }
 
-  /// Gửi đánh giá cho một câu trả lời. Hiện kết quả ngay, gửi lỗi thì trả lại trạng thái trước đó để người dùng bấm lại.
-  Future<bool> rateMessage(String messageId, ChatbotFeedback value) async {
+  /// Gửi, đổi hoặc bỏ (null) đánh giá một câu trả lời. Hiện kết quả ngay, gửi lỗi thì trả lại trạng thái trước đó để người dùng bấm lại.
+  Future<bool> rateMessage(String messageId, ChatbotFeedback? value) async {
     final sessionId = state.sessionId;
     final current = state.messages.where((m) => m.messageId == messageId);
     if (sessionId == null || current.isEmpty) return false;
+    // Gửi xong lần này mới nhận lần bấm tiếp, để máy chủ giữ đúng lựa chọn cuối.
+    if (!_ratingInFlight.add(messageId)) return true;
     final previous = current.first.feedback;
-    // Mỗi câu đánh giá một lần; riêng lời chê được bổ sung lý do.
-    final addsReason =
-        previous == ChatbotFeedback.notHelpful && value.reason != null;
-    if (previous != null && !addsReason) return false;
     final requestVersion = _requestVersion;
     _setFeedback(messageId, value);
     try {
@@ -382,13 +390,15 @@ class ChatbotController extends Notifier<ChatbotState> {
           .sendFeedback(
             sessionId: sessionId,
             messageId: messageId,
-            helpful: value == ChatbotFeedback.helpful,
-            reason: value.reason,
+            helpful: value == null ? null : value == ChatbotFeedback.helpful,
+            reason: value?.reason,
           );
       return true;
     } on ApiException {
       if (requestVersion == _requestVersion) _setFeedback(messageId, previous);
       return false;
+    } finally {
+      _ratingInFlight.remove(messageId);
     }
   }
 

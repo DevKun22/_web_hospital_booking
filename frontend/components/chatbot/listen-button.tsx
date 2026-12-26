@@ -5,10 +5,10 @@ import { useReadAloud } from "@/components/chatbot/kun-voice";
 
 const LOOKS = {
   answer: {
-    className: "inline-flex min-h-10 items-center gap-1.5 rounded-full px-2 text-xs font-medium text-[var(--public-primary)] hover:bg-[var(--public-primary-soft)]",
-    icon: "h-3.5 w-3.5",
-    start: { text: "Nghe", label: "Nghe câu trả lời" },
-    stop: { text: "Dừng", label: "Dừng đọc câu trả lời" },
+    className: "flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--public-surface-muted)] hover:text-[var(--public-primary)]",
+    icon: "h-4 w-4",
+    start: { text: "", label: "Nghe câu trả lời" },
+    stop: { text: "", label: "Dừng đọc câu trả lời" },
   },
   article: {
     className: "inline-flex min-h-11 items-center gap-2 rounded-xl border border-[var(--public-primary)] bg-[var(--public-surface)] px-4 text-sm font-semibold text-[var(--public-primary)] transition hover:bg-[var(--public-surface-muted)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)]",
@@ -26,7 +26,7 @@ export function ListenButton({ id, text, look = "answer" }: { id: string; text: 
   const words = active ? stop : start;
   return (
     <>
-      <button type="button" onClick={toggle} aria-label={words.label} className={className}>
+      <button type="button" onClick={toggle} aria-label={words.label} title={words.label} className={className}>
         <Icon className={icon} aria-hidden="true" />
         {words.text}
       </button>
