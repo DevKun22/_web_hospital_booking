@@ -5,6 +5,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
+import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_voice.dart';
 import 'package:hospital_booking_mobile/features/articles/application/article_providers.dart';
 import 'package:hospital_booking_mobile/features/articles/application/latest_articles_provider.dart';
 import 'package:hospital_booking_mobile/features/articles/data/articles_repository.dart';
@@ -241,6 +242,8 @@ void main() {
     expect(find.textContaining('BS. Bình duyệt'), findsOneWidget);
     expect(find.text('Vận động đều đặn'), findsOneWidget);
     expect(find.text('Đặt lịch khám Khoa tim mạch'), findsOneWidget);
+    await tester.drag(find.byType(ListView), const Offset(0, -600));
+    await tester.pumpAndSettle();
     expect(find.textContaining('thông tin tham khảo'), findsOneWidget);
   });
 
@@ -271,4 +274,109 @@ void main() {
       expect(find.text('5 thói quen bảo vệ tim mạch'), findsOneWidget);
     },
   );
+
+  test('đọc bài viết: bỏ ảnh, bảng, ký hiệu và địa chỉ web', () {
+    final blocks = parseArticleMarkdown(
+      [
+        '## Ngủ bao nhiêu',
+        'Cần **7 đến 9 tiếng** mỗi đêm.',
+        '![Phòng ngủ](https://res.cloudinary.com/demo/a.jpg)',
+        '- Ngủ đúng giờ\n- Tránh [cà phê](https://vi-du.test/ca-phe)',
+        '| Tuổi | Giờ |\n| --- | --- |\n| 18 | 8 |',
+        '---',
+        'Nguồn: https://vi-du.test/bai-goc',
+      ].join('\n\n'),
+    );
+    expect(
+      articleSpeechText('Giấc ngủ', blocks),
+      'Giấc ngủ\nNgủ bao nhiêu\nCần 7 đến 9 tiếng mỗi đêm.\nNgủ đúng giờ\nTránh cà phê\nNguồn:',
+    );
+  });
+
+  for (final hasVoice in [true, false]) {
+    testWidgets(
+      hasVoice
+          ? 'bấm Nghe bài này thì đọc, bấm lại thì dừng, rời trang cũng dừng'
+          : 'máy thiếu giọng tiếng Việt thì bấm Nghe bài này báo rõ',
+      (tester) async {
+        tester.view.physicalSize = const Size(1080, 2400);
+        tester.view.devicePixelRatio = 3;
+        addTearDown(tester.view.reset);
+        final voice = _FakeVoice(hasVoice);
+        await tester.pumpWidget(
+          ProviderScope(
+            overrides: [
+              chatbotVoiceProvider.overrideWithValue(voice),
+              articleDetailProvider('bao-ve-tim-mach').overrideWith(
+                (ref) async => ArticleDetail.fromJson(_articleJson),
+              ),
+            ],
+            child: MaterialApp.router(
+              theme: AppTheme.light,
+              routerConfig: GoRouter(
+                routes: [
+                  GoRoute(
+                    path: '/',
+                    builder: (_, _) =>
+                        const ArticleDetailScreen(slug: 'bao-ve-tim-mach'),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        );
+        await tester.pumpAndSettle();
+        expect(voice.spoken, isEmpty);
+        await tester.tap(find.text('Nghe bài này'));
+        await tester.pumpAndSettle();
+        if (!hasVoice) {
+          expect(voice.spoken, isEmpty);
+          expect(
+            find.textContaining('chưa có giọng đọc tiếng Việt'),
+            findsOneWidget,
+          );
+          return;
+        }
+        expect(voice.spoken.single, startsWith('5 thói quen bảo vệ tim mạch'));
+        await tester.tap(find.text('Dừng đọc'));
+        await tester.pumpAndSettle();
+        expect(voice.speaking.value, isNull);
+
+        await tester.tap(find.text('Nghe bài này'));
+        await tester.pumpAndSettle();
+        expect(voice.speaking.value, isNotNull);
+        await tester.pumpWidget(const SizedBox());
+        expect(voice.speaking.value, isNull);
+      },
+    );
+  }
+}
+
+class _FakeVoice extends Fake implements KunVoice {
+  _FakeVoice(this.hasVoice);
+
+  final bool hasVoice;
+  final spoken = <String>[];
+
+  @override
+  final ValueNotifier<String?> speaking = ValueNotifier(null);
+
+  @override
+  Future<bool> canSpeak() async => hasVoice;
+
+  @override
+  Future<void> stopListening() async {}
+
+  @override
+  Future<void> speak(String id, String text) async {
+    speaking.value = id;
+    spoken.add(text);
+  }
+
+  // Bộ đọc thật cũng chỉ đổi trạng thái sau khi lệnh dừng chạy xong.
+  @override
+  Future<void> stopSpeaking() async {
+    await Future<void>.value();
+    speaking.value = null;
+  }
 }

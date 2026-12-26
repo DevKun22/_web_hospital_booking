@@ -63,18 +63,23 @@ void main() {
 
     final voice = DeviceKunVoice();
     expect(await voice.canSpeak(), isTrue);
-    var done = 0;
-    await voice.speak('Câu một. Câu hai.', onDone: () => done++);
+    await voice.speak('bai-1', 'Câu một. Câu hai.');
     expect(calls.where((c) => c.method == 'speak'), hasLength(2));
     expect(calls.where((c) => c.method == 'setVoice'), hasLength(1));
     await complete();
-    expect(done, 0);
+    expect(voice.speaking.value, 'bai-1');
     await complete();
-    expect(done, 1);
+    expect(voice.speaking.value, isNull);
 
-    await voice.speak('Câu một.', onDone: () => done++);
+    await voice.speak('bai-1', 'Câu một.');
     await voice.stopSpeaking();
-    await complete();
-    expect(done, 1);
+    expect(voice.speaking.value, isNull);
+
+    // Chuyển sang đọc nội dung khác: lệnh dừng của nội dung cũ về muộn không tắt nội dung mới.
+    await voice.speak('bai-1', 'Câu một.');
+    final stopping = voice.stopSpeaking();
+    await voice.speak('bai-2', 'Câu hai.');
+    await stopping;
+    expect(voice.speaking.value, 'bai-2');
   });
 }

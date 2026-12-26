@@ -28,7 +28,7 @@ const fakeSpeech = (voice: boolean) => {
 };
 
 for (const voice of [true, false]) {
-  test(voice ? "nói chỉ điền ô nhập, bấm Nghe mới đọc, đóng khung thì dừng" : "trình duyệt không hỗ trợ thì không hiện micro và nút Nghe", async ({ page }, testInfo) => {
+  test(voice ? "nói chỉ điền ô nhập, bấm Nghe mới đọc, đóng khung thì dừng" : "trình duyệt không hỗ trợ thì ẩn micro, bấm Nghe thì báo cách khắc phục", async ({ page }, testInfo) => {
     const sent: string[] = [];
     await page.addInitScript(fakeSpeech, voice);
     await page.route("**/api/nguoi-kham/phien", (route) => route.fulfill({ json: envelope(null) }));
@@ -53,7 +53,10 @@ for (const voice of [true, false]) {
       await input.fill("mấy giờ mở cửa");
       await send.click();
       await expect(dialog.getByText(/Cơ sở mở cửa/)).toBeVisible();
-      await expect(dialog.getByRole("button", { name: "Nghe câu trả lời" })).toHaveCount(0);
+      await expect(dialog.getByText(/chưa có giọng đọc tiếng Việt/)).toHaveCount(0);
+      await dialog.getByRole("button", { name: "Nghe câu trả lời" }).last().click();
+      await expect(dialog.getByText(/chưa có giọng đọc tiếng Việt/)).toBeVisible();
+      await page.screenshot({ path: testInfo.outputPath("thieu-giong.png") });
       return;
     }
 
@@ -154,3 +157,27 @@ test("điện thoại: chờ cấp quyền thì chưa báo đang nghe, gửi xon
   await expect(dialog.getByText(/Hết câu\./).last()).toBeInViewport();
   await context.close();
 });
+
+for (const voice of [true, false]) {
+  test(`bài viết: bấm Nghe bài này ${voice ? "thì đọc từ tiêu đề, bấm lại thì dừng" : "khi thiếu giọng tiếng Việt thì báo rõ"}`, async ({ page }, testInfo) => {
+    await page.addInitScript(fakeSpeech, voice);
+    await page.goto("/kien-thuc/chuan-bi-truoc-kham");
+    const listen = page.getByRole("button", { name: "Nghe bài này" });
+    const spoken = () => page.evaluate(() => (window as never as { __speech: { spoken: string[] } }).__speech.spoken);
+    await expect(listen).toBeVisible();
+    expect(await spoken()).toEqual([]);
+    // Trang vừa mở có thể chưa gắn xong thao tác bấm.
+    const result = voice ? page.getByRole("button", { name: "Dừng đọc" }) : page.getByText(/chưa có giọng đọc tiếng Việt/);
+    await expect(async () => {
+      if (await listen.isVisible()) await listen.click();
+      await expect(result).toBeVisible({ timeout: 1_000 });
+    }).toPass();
+    await page.screenshot({ path: testInfo.outputPath("bai-viet.png") });
+    if (!voice) return;
+    const parts = await spoken();
+    expect(parts[0]).toBe("Chuẩn bị trước buổi khám đầu tiên");
+    expect(parts).toContain("Nội dung kiểm thử bài viết.");
+    await result.click();
+    await expect(listen).toBeVisible();
+  });
+}

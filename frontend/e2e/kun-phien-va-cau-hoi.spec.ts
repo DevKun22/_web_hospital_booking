@@ -24,7 +24,7 @@ test("giữ yêu cầu tóm tắt tới khi cấu hình và phiên đều sẵn 
     await route.fulfill({ json: reply("Đây là phần tóm tắt.") });
   });
   await page.goto("/kien-thuc/chuan-bi-truoc-kham");
-  await page.getByRole("button", { name: "Tóm tắt bài này với Kun" }).click();
+  await page.getByRole("button", { name: "Tóm tắt với Kun" }).click();
   const dialog = page.getByRole("dialog", { name: "Kun" });
   await expect(dialog.getByText("Kun sẽ gửi câu hỏi khi sẵn sàng.")).toBeVisible();
   configGate.resolve();

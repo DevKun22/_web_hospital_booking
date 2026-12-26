@@ -265,3 +265,36 @@ int estimateReadingMinutes(String source) {
   final words = source.split(RegExp(r'\s+')).where(letter.hasMatch).length;
   return (words / 200).round().clamp(1, 9999);
 }
+
+String _plainText(List<ArticleInline> nodes) => nodes
+    .map(
+      (node) => switch (node) {
+        ArticleText(:final text) => text,
+        ArticleBreak() => ' ',
+        ArticleBold(:final children) ||
+        ArticleItalic(:final children) ||
+        ArticleLink(:final children) ||
+        ArticleStyled(:final children) => _plainText(children),
+      },
+    )
+    .join();
+
+/// Phần chữ để đọc một bài viết, cùng quy tắc với website (`frontend/lib/article-speech.ts`): tiêu đề, các mục, đoạn văn,
+/// danh sách, trích dẫn. Bỏ ảnh, bảng và địa chỉ web vì đọc lên khó hiểu.
+String articleSpeechText(String title, List<ArticleBlock> blocks) =>
+    [
+          title,
+          for (final block in blocks)
+            ...switch (block) {
+              ArticleHeading(:final children) ||
+              ArticleParagraph(:final children) ||
+              ArticleQuote(:final children) => [_plainText(children)],
+              ArticleList(:final items) => items.map(_plainText),
+              ArticleTable() ||
+              ArticleImage() ||
+              ArticleDivider() => const <String>[],
+            },
+        ]
+        .map((part) => part.replaceAll(RegExp(r'https?://\S+'), '').trim())
+        .where((part) => part.isNotEmpty)
+        .join('\n');

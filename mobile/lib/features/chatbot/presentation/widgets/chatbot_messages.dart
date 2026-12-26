@@ -5,6 +5,7 @@ import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/ch
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
 import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_follow_ups.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/kun_listen_button.dart';
 
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 
@@ -16,8 +17,6 @@ class ChatbotMessageBubble extends StatelessWidget {
     required this.onAction,
     this.onRate,
     this.isLatest = false,
-    this.onSpeak,
-    this.speaking = false,
   });
 
   final ChatMessage message;
@@ -30,14 +29,11 @@ class ChatbotMessageBubble extends StatelessWidget {
   /// Tin mới nhất: chỉ tin này hiện gợi ý bước tiếp theo, tin cũ để lại như lịch sử.
   final bool isLatest;
 
-  /// Đọc hoặc dừng đọc câu trả lời; null thì máy không có giọng đọc.
-  final VoidCallback? onSpeak;
-  final bool speaking;
-
   @override
   Widget build(BuildContext context) {
     final isUser = message.role == ChatMessageRole.user;
     final isAlert = message.role == ChatMessageRole.alert;
+    final canListen = !isUser && message.id != 'welcome';
     final canRate = !isAlert && message.messageId != null && onRate != null;
     return Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
@@ -106,26 +102,15 @@ class ChatbotMessageBubble extends StatelessWidget {
                 if (!isUser && isLatest && message.pendingExpiresAt != null)
                   ChatbotConfirmDeadline(expiresAt: message.pendingExpiresAt!),
                 if (!isUser) ChatbotSourceChips(sources: message.sources),
-                if (!isUser && (onSpeak != null || canRate))
+                if (canListen || (!isUser && canRate))
                   Wrap(
                     crossAxisAlignment: WrapCrossAlignment.center,
                     children: [
-                      if (onSpeak != null)
-                        TextButton.icon(
-                          key: Key('chatbot-speak-${message.id}'),
-                          onPressed: onSpeak,
-                          // Thẳng lề trái với chữ của câu trả lời.
-                          style: TextButton.styleFrom(
-                            padding: const EdgeInsets.only(
-                              right: AppSpacing.sm,
-                            ),
-                          ),
-                          icon: Icon(
-                            speaking
-                                ? Icons.stop_circle_outlined
-                                : Icons.volume_up_outlined,
-                          ),
-                          label: Text(speaking ? 'Dừng' : 'Nghe'),
+                      // Chỉ đọc phần chữ trả lời, không đọc các thẻ có mã, số tiền từng khoản hay tên bác sĩ.
+                      if (canListen)
+                        KunListenButton(
+                          id: 'chat:${message.id}',
+                          text: message.content.replaceAll('•', ''),
                         ),
                       if (canRate)
                         ChatbotFeedbackRow(

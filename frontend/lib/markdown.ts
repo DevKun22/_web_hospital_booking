@@ -67,7 +67,7 @@ export const parseInline = (text: string): InlineNode[] => {
   return nodes;
 };
 
-const plainText = (nodes: InlineNode[]): string =>
+export const plainText = (nodes: InlineNode[]): string =>
   nodes.map((node) => (node.type === "text" ? node.text : node.type === "break" ? " " : plainText(node.children))).join("");
 
 // Xuống dòng trong đoạn được lưu là hai dấu cách ở cuối dòng: đổi về `<br>` để cả đoạn nằm trên một dòng.

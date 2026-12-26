@@ -5,6 +5,8 @@ import { ArticleView } from "@/components/public/article-view";
 import { AskKunButton } from "@/components/public/ask-kun-button";
 import { ArticleEntityCard } from "@/components/public/entity-cards";
 import { ReadingProgress } from "@/components/public/reading-progress";
+import { articleSpeechText } from "@/lib/article-speech";
+import { ListenButton } from "@/components/chatbot/listen-button";
 import { SummarizeWithKun } from "@/components/public/summarize-with-kun";
 import { ServerApiError, serverApiRequest } from "@/lib/server-api";
 import { absoluteUrl, buildBreadcrumbJsonLd, buildNoIndexMetadata, buildOpenGraph, cleanText, jsonLdString, truncateText } from "@/lib/seo";
@@ -94,7 +96,12 @@ export default async function KnowledgeArticlePage({ params }: PageProps) {
       <ArticleView
         article={article}
         progress={<ReadingProgress targetId="noi-dung-bai-viet" />}
-        tools={<SummarizeWithKun slug={article.slug} />}
+        tools={
+          <div className="flex flex-wrap items-center gap-2">
+            <ListenButton look="article" id={`article:${article.slug}`} text={articleSpeechText(article.title, article.content)} />
+            <SummarizeWithKun slug={article.slug} />
+          </div>
+        }
         related={
           <Suspense fallback={null}>
             <RelatedArticles article={article} />
