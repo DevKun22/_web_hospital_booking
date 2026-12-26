@@ -438,7 +438,7 @@ class ChatbotService {
     if (asksMissingScreen) {
       return finish({ output: this.withResume(screenNotFoundOutput(draft, rule?.operation === "OPEN_SCREEN" ? rule.subjects : [], Boolean(actor)), draft), source: "FALLBACK" });
     }
-    const booking = await this.runBooking({ input, draft, nlu: { ...nlu, operation: bookingOperation }, operationSource, aiUnavailable, model: settings.model, trace });
+    const booking = await this.runBooking({ input, draft, nlu: { ...nlu, operation: bookingOperation }, operationSource, asksTime, aiUnavailable, model: settings.model, trace });
     mark("booking");
 
     if (booking && infoOutcome) {
@@ -461,6 +461,8 @@ class ChatbotService {
     draft: ChatBookingDraft;
     nlu: NLUResult;
     operationSource: OperationSource | null;
+    /** Câu này có nói ngày, giờ hoặc buổi. */
+    asksTime: boolean;
     aiUnavailable: boolean;
     model?: string;
     trace: ChatbotTrace;
@@ -479,7 +481,10 @@ class ChatbotService {
       draft = ChatbotDraftReducer.reduce(draft, { departmentId: triage.departmentId, departmentSlug: triage.departmentSlug || undefined }, { clearFields: [] });
     }
 
-    const intent = triage ? "SYMPTOM_TRIAGE" : operationToIntent(input.nlu.operation, draft, input.nlu);
+    // Xin khám mà đã biết khoa hoặc bác sĩ và ngày giờ: tra giờ trống luôn, để biết ngay ngày đó còn chỗ hay không.
+    const knowsPlace = Boolean(draft.departmentId || draft.doctorId) && !draft.packageId;
+    const asksDay = !fromAction && knowsPlace && (input.nlu.operation === "START_BOOKING" ? input.asksTime || Boolean(draft.date) : input.nlu.operation === "SEARCH_DEPARTMENT" && input.asksTime);
+    const intent = triage ? "SYMPTOM_TRIAGE" : asksDay ? "AVAILABLE_SLOT_LOOKUP" : operationToIntent(input.nlu.operation, draft, input.nlu);
     const context = await ChatbotContextService.load(intent, draft);
     const output = BookingFlow.resolve({
       message: input.input.message,
@@ -495,6 +500,21 @@ class ChatbotService {
 
     const suggested = triage && output.intent === "SYMPTOM_TRIAGE" && output.state === "SUGGESTING_DEPARTMENT" ? triage : null;
     if (suggested) output.sources = [await TriageFlow.sourceOf(suggested)];
+    if (suggested && input.asksTime) {
+      // Kể triệu chứng kèm ngày: gợi ý khoa trước, rồi giờ trống của khoa đó.
+      const day = BookingFlow.resolve({
+        message: input.input.message,
+        detectedIntent: "AVAILABLE_SLOT_LOOKUP",
+        context: await ChatbotContextService.load("AVAILABLE_SLOT_LOOKUP", output.draft),
+        draft: output.draft,
+        nlu: input.nlu,
+      });
+      if (day?.state === "CHOOSING_SLOT") {
+        output.reply = `${output.reply}\n\n${day.reply}`;
+        output.results = day.results;
+        output.suggestedActions = day.suggestedActions;
+      }
+    }
     return { output, source: "SYSTEM" };
   }
 

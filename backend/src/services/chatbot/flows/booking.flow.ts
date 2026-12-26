@@ -10,6 +10,7 @@ import {
   buildPackageResults,
   buildSlotResults,
   createOutput,
+  dayAvailabilityReply,
   findDepartment,
   formatDateLabel,
   getDepartmentActions,
@@ -512,7 +513,7 @@ class BookingFlow {
       const results = buildSlotResults(input.context, draft);
 
       return createOutput({
-        reply: preferredTimeReply(input.context, draft) ?? (draft.date && !exactDateSlot && nearestDate
+        reply: preferredTimeReply(input.context, draft) ?? dayAvailabilityReply(input.context, draft) ?? (draft.date && !exactDateSlot && nearestDate
           ? chatbotReplies.slotLookupAfterDateMiss(formatDateLabel(draft.date), formatDateLabel(nearestDate))
           : draft.doctorId
             ? chatbotReplies.doctorSlotsFound
