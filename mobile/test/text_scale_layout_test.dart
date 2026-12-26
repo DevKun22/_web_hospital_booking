@@ -245,7 +245,7 @@ void main() {
           ListView(
             padding: const EdgeInsets.all(16),
             children: [
-              ProfileHeader(profile: profile, onComplete: () {}),
+              ProfileHeader(profile: profile, onTap: () {}),
               ProfileMenuGroups(
                 profile: profile,
                 pushState: const PushNotificationsState(

@@ -214,15 +214,6 @@ class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
       clipBehavior: Clip.antiAlias,
       child: Column(
         children: [
-          const SizedBox(height: AppSpacing.sm),
-          Container(
-            width: 42,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.outlineVariant,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-            ),
-          ),
           Padding(
             padding: const EdgeInsets.fromLTRB(
               AppSpacing.md,

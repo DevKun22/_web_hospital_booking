@@ -5,6 +5,7 @@ import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/notifications/application/push_notifications_controller.dart';
 import 'package:hospital_booking_mobile/features/profile/domain/patient_profile.dart';
 import 'package:hospital_booking_mobile/features/profile/presentation/widgets/profile_menu_widgets.dart';
+import 'package:hospital_booking_mobile/features/profile/presentation/widgets/profile_summary_widgets.dart';
 import 'package:hospital_booking_mobile/features/security/application/app_lock_controller.dart';
 
 class _FakeLock extends AppLockController {
@@ -64,5 +65,68 @@ void main() {
       tester.widget<Switch>(find.byKey(const Key('app-lock-switch'))).value,
       isTrue,
     );
+  });
+
+  testWidgets('mũi tên thẳng một cột; chỉ nhắc khi còn thiếu', (tester) async {
+    tester.view.physicalSize = const Size(393, 900);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    Future<void> pump(PatientProfile profile) => tester.pumpWidget(
+      ProviderScope(
+        overrides: [appLockControllerProvider.overrideWith(_FakeLock.new)],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: Scaffold(
+            body: ListView(
+              children: [
+                ProfileHeader(profile: profile, onTap: () {}),
+                ProfileMenuGroups(
+                  profile: profile,
+                  pushState: const PushNotificationsState(
+                    isCheckingPermission: false,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+
+    await pump(
+      const PatientProfile(
+        id: 'p1',
+        fullName: 'An',
+        isEmailVerified: true,
+        hasBhyt: true,
+      ),
+    );
+    expect(find.text('Đã có 0/6 mục, bổ sung thêm'), findsOneWidget);
+    expect(find.text('Thiếu mã thẻ, chỉ số sức khỏe'), findsOneWidget);
+    final arrows = find.byIcon(Icons.chevron_right_outlined);
+    final rights = {
+      for (var i = 0; i < arrows.evaluate().length; i += 1)
+        tester.getRect(arrows.at(i)).right.round(),
+    };
+    expect(arrows, findsNWidgets(5));
+    expect(rights, hasLength(1));
+
+    await pump(
+      PatientProfile(
+        id: 'p1',
+        fullName: 'An',
+        isEmailVerified: true,
+        hasBhyt: false,
+        dateOfBirth: '1990-01-01',
+        gender: PatientGender.male,
+        phone: '0900000000',
+        cccd: '001',
+        address: 'Số 1',
+        bloodType: 'O',
+      ),
+    );
+    expect(find.text('Thông tin cá nhân'), findsOneWidget);
+    expect(find.textContaining('bổ sung thêm'), findsNothing);
+    expect(find.textContaining('Thiếu'), findsNothing);
   });
 }

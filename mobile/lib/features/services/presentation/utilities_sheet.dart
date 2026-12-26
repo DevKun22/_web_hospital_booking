@@ -3,12 +3,10 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hospital_booking_mobile/core/config/app_brand.dart';
+import 'package:hospital_booking_mobile/features/support/presentation/support_actions.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
-import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
-import 'package:url_launcher/url_launcher.dart';
 
 typedef _Utility = ({
   String label,
@@ -16,34 +14,33 @@ typedef _Utility = ({
   void Function(BuildContext) open,
 });
 
-/// Mở trong app.
+/// Chỉ những việc trang chủ và thanh dưới chưa có lối vào.
 final List<_Utility> _utilities = <_Utility>[
   (
-    label: 'Đặt lịch ngay',
-    icon: const Icon(Icons.event_available_outlined),
-    open: (c) => c.go('/booking'),
+    label: 'Chỉ đường',
+    icon: const Icon(Icons.place_outlined),
+    open: (c) => unawaited(openHospitalMap(c)),
   ),
   (
-    label: 'Kiến thức',
-    icon: const Icon(Icons.menu_book_outlined),
-    open: (c) => unawaited(c.push<void>('/articles')),
+    label: 'Gọi tổng đài',
+    icon: const Icon(Icons.phone_in_talk_outlined),
+    open: (c) => unawaited(callHospitalHotline(c)),
   ),
   (
-    label: 'Hỏi Kun',
-    icon: const KunMark(),
-    open: (c) => unawaited(c.push<void>('/chatbot')),
+    label: 'Câu hỏi thường gặp',
+    icon: const Icon(Icons.help_outline_outlined),
+    open: (c) => unawaited(c.push<void>('/faq')),
   ),
   (
-    label: 'Hỗ trợ',
-    icon: const Icon(Icons.support_agent_outlined),
-    open: (c) => unawaited(c.push<void>('/support')),
+    label: 'Bảo hiểm và sức khỏe',
+    icon: const Icon(Icons.health_and_safety_outlined),
+    open: (c) => unawaited(c.push<void>('/profile/health')),
   ),
 ];
 
-/// Mở trang web ngoài app.
-const _webLinks = [
-  ('Điều khoản sử dụng', Icons.description_outlined, '/dieu-khoan'),
-  ('Chính sách bảo mật', Icons.privacy_tip_outlined, '/chinh-sach-bao-mat'),
+const _documents = [
+  ('Điều khoản sử dụng', Icons.description_outlined, '/terms'),
+  ('Chính sách bảo mật', Icons.privacy_tip_outlined, '/privacy'),
 ];
 
 /// Bảng Tiện ích trượt lên ngay trên trang chủ. Mục cá nhân (lịch hẹn, kết quả, đơn thuốc, hóa đơn) nằm ở tab Tài khoản.
@@ -84,26 +81,15 @@ Future<void> showUtilitiesSheet(BuildContext context) {
             ],
           ),
           const SizedBox(height: AppSpacing.sm),
-          for (final (label, icon, path) in _webLinks) ...[
+          for (final (label, icon, path) in _documents) ...[
             const Divider(height: 1),
             ListTile(
               contentPadding: EdgeInsets.zero,
               leading: Icon(icon),
               title: Text(label),
-              trailing: const Icon(
-                Icons.open_in_new_outlined,
-                size: 18,
-                semanticLabel: 'Mở trên web',
-              ),
-              onTap: () => openFrom(
-                sheet,
-                () => unawaited(
-                  launchUrl(
-                    Uri.parse('${AppBrand.webUrl}$path'),
-                    mode: LaunchMode.externalApplication,
-                  ),
-                ),
-              ),
+              trailing: const Icon(Icons.chevron_right_outlined),
+              onTap: () =>
+                  openFrom(sheet, () => unawaited(context.push<void>(path))),
             ),
           ],
         ],

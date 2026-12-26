@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/app/router/support_routes.dart';
 import 'package:hospital_booking_mobile/app/navigation/main_navigation_shell.dart';
 import 'package:hospital_booking_mobile/app/router/route_guard.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
@@ -64,7 +65,6 @@ import 'package:hospital_booking_mobile/features/profile/presentation/profile_pe
 import 'package:hospital_booking_mobile/features/prescriptions/presentation/prescription_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/prescriptions/presentation/prescriptions_screen.dart';
 import 'package:hospital_booking_mobile/features/services/presentation/services_hub_screen.dart';
-import 'package:hospital_booking_mobile/features/support/presentation/support_center_screen.dart';
 
 final appRouterProvider = Provider<GoRouter>((ref) {
   final refresh = ValueNotifier<int>(0);
@@ -360,13 +360,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
           child: AuthGate(title: 'thông báo', child: NotificationsScreen()),
         ),
       ),
-      GoRoute(
-        path: '/support',
-        builder: (_, _) => const AppRouteBackScope(
-          fallbackLocation: '/home',
-          child: SupportCenterScreen(),
-        ),
-      ),
+      ...supportRoutes,
       GoRoute(
         path: '/departments',
         builder: (_, _) => const DepartmentListScreen(),

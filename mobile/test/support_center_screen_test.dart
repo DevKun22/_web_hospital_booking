@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/home/application/home_content_controller.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_content.dart';
+import 'package:hospital_booking_mobile/features/support/application/main_facility.dart';
 import 'package:hospital_booking_mobile/features/support/application/support_action_launcher.dart';
 import 'package:hospital_booking_mobile/features/support/presentation/support_center_screen.dart';
 
@@ -116,6 +117,7 @@ Future<void> _pumpScreen(
           _LoadedHomeContentController.new,
         ),
         supportActionLauncherProvider.overrideWithValue(launcher),
+        mainFacilityProvider.overrideWith((ref) async => null),
       ],
       child: MaterialApp(
         theme: AppTheme.light,

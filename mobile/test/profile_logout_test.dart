@@ -131,7 +131,7 @@ GoRouter _router() => GoRouter(
 Future<void> _scrollToLogout(WidgetTester tester) async {
   await tester.drag(find.byType(ListView), const Offset(0, -2000));
   await tester.pumpAndSettle();
-  expect(find.text('Đăng xuất thiết bị này'), findsOneWidget);
+  expect(find.byKey(const Key('profile-logout')), findsOneWidget);
 }
 
 void main() {
@@ -174,19 +174,24 @@ void main() {
     expect(find.text('Trung tâm hỗ trợ'), findsOneWidget);
 
     await _scrollToLogout(tester);
-    await tester.tap(find.text('Đăng xuất thiết bị này'));
+    await tester.tap(find.byKey(const Key('profile-logout')));
     await tester.pumpAndSettle();
     expect(find.text('Đăng xuất khỏi thiết bị?'), findsOneWidget);
 
     await tester.tap(find.text('Ở lại'));
     await tester.pumpAndSettle();
     expect(auth.logoutCalls, 0);
-    expect(find.text('Đăng xuất thiết bị này'), findsOneWidget);
+    expect(find.byKey(const Key('profile-logout')), findsOneWidget);
 
     await _scrollToLogout(tester);
-    await tester.tap(find.text('Đăng xuất thiết bị này'));
+    await tester.tap(find.byKey(const Key('profile-logout')));
     await tester.pumpAndSettle();
-    await tester.tap(find.text('Đăng xuất'));
+    await tester.tap(
+      find.descendant(
+        of: find.byType(AlertDialog),
+        matching: find.text('Đăng xuất'),
+      ),
+    );
     await tester.pumpAndSettle();
 
     expect(auth.logoutCalls, 1);
@@ -223,7 +228,7 @@ void main() {
     await tester.pumpAndSettle();
 
     await _scrollToLogout(tester);
-    await tester.tap(find.text('Đăng xuất thiết bị này'));
+    await tester.tap(find.byKey(const Key('profile-logout')));
     await tester.pumpAndSettle();
 
     expect(find.text('Bạn còn lịch chờ xác thực'), findsOneWidget);

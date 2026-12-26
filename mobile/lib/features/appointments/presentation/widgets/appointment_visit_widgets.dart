@@ -315,7 +315,7 @@ class _CancellationSheetState extends State<AppointmentCancellationSheet> {
   Widget build(BuildContext context) => Padding(
     padding: EdgeInsets.fromLTRB(
       20,
-      16,
+      0,
       20,
       20 + MediaQuery.viewInsetsOf(context).bottom,
     ),
@@ -323,17 +323,6 @@ class _CancellationSheetState extends State<AppointmentCancellationSheet> {
       mainAxisSize: MainAxisSize.min,
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Center(
-          child: Container(
-            width: 42,
-            height: 4,
-            decoration: BoxDecoration(
-              color: Theme.of(context).colorScheme.outline,
-              borderRadius: BorderRadius.circular(AppRadius.pill),
-            ),
-          ),
-        ),
-        const SizedBox(height: AppSpacing.lg),
         Text(
           'Xác nhận hủy lịch',
           style: Theme.of(

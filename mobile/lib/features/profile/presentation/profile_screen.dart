@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_info_list.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:go_router/go_router.dart';
@@ -76,7 +77,7 @@ class ProfileScreen extends ConsumerWidget {
                         const SizedBox(height: AppSpacing.sm),
                       ProfileHeader(
                         profile: state.profile!,
-                        onComplete: () => context.push('/profile/personal'),
+                        onTap: () => context.push('/profile/personal'),
                       ),
                       const SizedBox(height: AppSpacing.sm),
                       ProfileMenuGroups(
@@ -84,26 +85,22 @@ class ProfileScreen extends ConsumerWidget {
                         pushState: pushState,
                       ),
                     ],
-                    const SizedBox(height: AppSpacing.xs),
-                    TextButton.icon(
-                      style: TextButton.styleFrom(
-                        foregroundColor: Theme.of(context).colorScheme.error,
-                      ),
-                      onPressed: isLoggingOut
-                          ? null
-                          : () => _requestLogout(context, ref),
-                      icon: isLoggingOut
-                          ? const SizedBox.square(
-                              dimension: 20,
-                              child: CircularProgressIndicator(strokeWidth: 2),
-                            )
-                          : const Icon(Icons.logout_outlined),
-                      label: Text(
-                        isLoggingOut
-                            ? 'Đang đăng xuất…'
-                            : 'Đăng xuất thiết bị này',
-                      ),
+                    const SizedBox(height: AppSpacing.md),
+                    AppInfoCard(
+                      children: [
+                        ProfileMenuRow(
+                          key: const Key('profile-logout'),
+                          icon: Icons.logout_outlined,
+                          title: isLoggingOut ? 'Đang đăng xuất…' : 'Đăng xuất',
+                          danger: true,
+                          busy: isLoggingOut,
+                          onTap: isLoggingOut
+                              ? null
+                              : () => _requestLogout(context, ref),
+                        ),
+                      ],
                     ),
+                    const SizedBox(height: AppSpacing.xs),
                     TextButton(
                       key: const Key('profile-delete-account'),
                       style: TextButton.styleFrom(

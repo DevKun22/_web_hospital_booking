@@ -57,9 +57,23 @@ void main() {
     expect(raw, isEmpty, reason: raw.join('\n'));
   });
 
+  test('bảng trượt không vẽ gạch kéo, chỉ dùng nút đóng', () {
+    final bars = [
+      for (final file in sources)
+        if (RegExp(
+          r'showDragHandle: true|width: (?:3|4)\d,\s+height: [45],',
+        ).hasMatch(file.readAsStringSync()))
+          file.path,
+    ];
+    expect(bars, isEmpty, reason: bars.join('\n'));
+  });
+
   testWidgets('nút đóng của bảng trượt đóng bảng và không vỡ khi bảng dài', (
     tester,
   ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
     await tester.pumpWidget(
       MaterialApp(
         theme: AppTheme.light,
@@ -81,6 +95,11 @@ void main() {
     await tester.pumpAndSettle();
     expect(tester.takeException(), isNull);
     expect(find.text('Dòng 0'), findsOneWidget);
+    // Bảng hẹp hơn màn hình vẫn phải thấy trọn nút ở góc phải.
+    final close = tester.getRect(find.byKey(const Key('app-sheet-close')));
+    final sheet = tester.getRect(find.byType(BottomSheet));
+    expect(close.width, greaterThanOrEqualTo(48));
+    expect(sheet.right - close.right, inInclusiveRange(0, 16));
     await tester.tap(find.byKey(const Key('app-sheet-close')));
     await tester.pumpAndSettle();
     expect(find.text('Dòng 0'), findsNothing);

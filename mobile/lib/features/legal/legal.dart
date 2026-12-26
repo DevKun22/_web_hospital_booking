@@ -2,6 +2,8 @@ import 'package:hospital_booking_mobile/core/network/connection_status.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
+import 'package:hospital_booking_mobile/features/articles/domain/article_markdown.dart';
+import 'package:hospital_booking_mobile/features/articles/presentation/widgets/article_content.dart';
 import 'package:dio/dio.dart';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
@@ -167,7 +169,9 @@ class _TermsConsentTileState extends ConsumerState<TermsConsentTile> {
       context: context,
       builder: (context) => AlertDialog(
         title: Text(document.title),
-        content: SingleChildScrollView(child: Text(document.body)),
+        content: SingleChildScrollView(
+          child: ArticleContent(blocks: parseArticleMarkdown(document.body)),
+        ),
         actions: [
           TextButton(
             onPressed: () => Navigator.of(context).pop(),
