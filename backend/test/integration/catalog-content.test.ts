@@ -307,7 +307,15 @@ test("đổi cơ sở khám hoặc lịch làm việc thì lên lịch nạp l�
   const original = KnowledgeService.scheduleSync;
   let calls = 0;
   KnowledgeService.scheduleSync = () => { calls += 1; };
-  t.after(() => { KnowledgeService.scheduleSync = original; });
+  // Bảng cơ sở khám không được dọn giữa các tệp: trả lại như trước để không thành địa chỉ trong kho tri thức của ca sau.
+  const facilityIds = (await prisma.facility.findMany({ select: { id: true } })).map((item) => item.id);
+  t.after(async () => {
+    KnowledgeService.scheduleSync = original;
+    const added = { facility: { id: { notIn: facilityIds } } };
+    await prisma.doctorTimeSlot.deleteMany({ where: added });
+    await prisma.doctorSchedule.deleteMany({ where: added });
+    await prisma.facility.deleteMany({ where: added.facility });
+  });
   const headers = await admin();
   const post = (path: string, body: Record<string, unknown>) => http.request(`/api/v1/dashboard/${path}`, { method: "POST", headers, body });
 
