@@ -715,54 +715,38 @@ export type ChatbotParticipant = {
   role: DashboardRole;
 } | null;
 
+export type ChatbotReviewView = "todo" | "disliked" | "no_information" | "ai_error" | "rule" | "resolved" | "all";
+
 export type ChatbotLog = {
   id: string;
   sessionId: string | null;
   message: string;
   response: string;
   intent: string | null;
+  feedback: "HELPFUL" | "NOT_HELPFUL" | null;
+  feedbackReason: string | null;
+  noInformation: boolean;
+  /** Bước nghi sai, máy chủ suy từ nhật ký; null khi không có dấu hiệu lỗi. */
+  cause: "MISSING_INFO" | "WRONG_INFO" | "MISUNDERSTOOD" | "AI_ERROR" | "OFF_ANSWER" | null;
+  resolution: "ANSWERED" | "RULE" | "NO_ACTION" | null;
+  resolvedAt: string | null;
   createdAt: string;
   user: ChatbotParticipant;
+  /** Chỉ có khi đọc cả phiên. */
+  sources?: { id: string; sourceType: string; title: string }[];
 };
 
-export type ChatbotSession = {
+export type ChatbotLogList = ListResult<ChatbotLog> & {
+  counts: Record<ChatbotReviewView, number>;
+  rating: { helpful: number; notHelpful: number };
+};
+
+export type ChatbotSessionDetail = {
   id: string;
-  userId: string | null;
-  draft: unknown;
-  currentIntent: string | null;
-  currentState: string | null;
-  lastActions: unknown;
-  lastMessage: string | null;
-  lastResponse: string | null;
   isActive: boolean;
-  expiresAt: string;
   createdAt: string;
-  updatedAt: string;
   user: ChatbotParticipant;
-  _count: {
-    logs: number;
-  };
-};
-
-export type ChatbotSessionDetail = ChatbotSession & {
   logs: ChatbotLog[];
-};
-
-export type ChatbotOverview = {
-  metrics: {
-    totalSessions: number;
-    activeSessions: number;
-    totalLogs: number;
-    helpfulCount: number;
-    notHelpfulCount: number;
-    /** 0..1; null khi chưa có phản hồi nào. */
-    helpfulRate: number | null;
-    noInformationCount: number;
-    noInformationRate: number | null;
-  };
-  intents: { intent: string | null; count: number }[];
-  states: { state: string | null; count: number }[];
-  latestSessions: ChatbotSession[];
 };
 
 export type ChatBookingDraft = {
@@ -1173,10 +1157,21 @@ export type PublicFAQ = {
 };
 
 // Bản ghi FAQ trên dashboard: một nguồn cho trang Hỏi đáp và trợ lý ảo.
-export type DashboardFAQ = PublicFAQ & {
-  keywords: string[];
+/** Phần của câu hỏi đáp phải qua duyệt. */
+export type FAQContent = { question: string; answer: string; category: string | null; keywords: string[]; isMedical: boolean };
+
+export type DashboardFAQ = PublicFAQ & FAQContent & {
   showOnWeb: boolean;
   useInChatbot: boolean;
+  /** null: câu mới, chưa từng được dùng. */
+  approvedAt: string | null;
+  pending: (FAQContent & { submittedAt: string; submittedById: string; submittedByName: string; returned?: { reason: string; byName: string } }) | null;
+};
+
+export type FAQVersions = {
+  /** Số lần câu trả lời dùng bản hiện tại bị chê. */
+  disliked: number;
+  items: { id: string; approvedByName: string | null; approvedAt: string; restored: boolean; current: boolean; first?: boolean; selfApproved?: boolean; content: FAQContent }[];
 };
 
 // ---- Bài viết kiến thức sức khỏe ----

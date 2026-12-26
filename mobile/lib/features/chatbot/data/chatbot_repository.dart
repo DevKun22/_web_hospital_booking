@@ -33,6 +33,7 @@ class ChatbotRepository {
     required String sessionId,
     required String messageId,
     required bool helpful,
+    String? reason,
   }) async {
     await guardApi(() async {
       await _publicDio.post<dynamic>(
@@ -41,6 +42,7 @@ class ChatbotRepository {
           'sessionId': sessionId,
           'messageId': messageId,
           'value': helpful ? 'HELPFUL' : 'NOT_HELPFUL',
+          'reason': ?reason,
         },
       );
     });

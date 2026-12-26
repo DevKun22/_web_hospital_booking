@@ -224,8 +224,8 @@ export const dashboardNavItems: readonly DashboardNavItem[] = [
   {
     key: "chatbot",
     href: "/dashboard/chatbot",
-    label: "Trợ lý tư vấn",
-    description: "Cấu hình trợ lý và nội dung tư vấn",
+    label: "Trợ lý Kun",
+    description: "Hội thoại, kho tri thức và cài đặt",
     icon: Bot,
     permissions: ["chatbot.view"],
     group: "engagement",

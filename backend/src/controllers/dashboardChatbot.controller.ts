@@ -2,12 +2,9 @@ import type { Request, Response } from "express";
 import DashboardChatbotService from "../services/dashboardChatbot.service.js";
 import ChatbotSettingsService from "../services/chatbot/chatbot.settings.js";
 import KnowledgeService from "../services/chatbot/rag/knowledge.service.js";
+import { REVIEW_VIEWS } from "../services/chatbotReview.js";
 import { auditContext } from "../utils/configurationAudit.js";
-import { getRequiredPathParam, parseBooleanQuery, parseDateQuery, parseNumberQuery, parseStringQuery } from "../shared/http/requestParsers.js";
-
-
-
-
+import { getRequiredPathParam, parseNumberQuery, parseStringQuery } from "../shared/http/requestParsers.js";
 
 export const getDashboardChatbotKnowledgeHandler = async (_req: Request, res: Response) => {
   return res.json({ success: true, data: await KnowledgeService.stats() });
@@ -16,21 +13,6 @@ export const getDashboardChatbotKnowledgeHandler = async (_req: Request, res: Re
 export const syncDashboardChatbotKnowledgeHandler = async (_req: Request, res: Response) => {
   const result = await KnowledgeService.sync();
   return res.json({ success: true, data: { ...result, stats: await KnowledgeService.stats() } });
-};
-
-export const getDashboardChatbotOverviewHandler = async (
-  req: Request,
-  res: Response,
-) => {
-  const overview = await DashboardChatbotService.getOverview({
-    from: parseDateQuery(req.query.dateFrom),
-    to: parseDateQuery(req.query.dateTo, true),
-  });
-
-  return res.json({
-    success: true,
-    data: overview,
-  });
 };
 
 export const getDashboardChatbotSettingsHandler = async (
@@ -58,50 +40,24 @@ export const updateDashboardChatbotSettingsHandler = async (
   });
 };
 
-export const listDashboardChatbotLogsHandler = async (
-  req: Request,
-  res: Response,
-) => {
+export const listDashboardChatbotLogsHandler = async (req: Request, res: Response) => {
+  const view = parseStringQuery(req.query.view);
   const result = await DashboardChatbotService.listLogs({
-    search:
-      parseStringQuery(req.query.search),
-    sessionId:
-      parseStringQuery(req.query.sessionId),
-    intent:
-      parseStringQuery(req.query.intent),
-    dateFrom: parseDateQuery(req.query.dateFrom),
-    dateTo: parseDateQuery(req.query.dateTo, true),
+    view: REVIEW_VIEWS.find((item) => item === view),
+    search: parseStringQuery(req.query.search),
     page: parseNumberQuery(req.query.page),
     limit: parseNumberQuery(req.query.limit),
   });
-
-  return res.json({
-    success: true,
-    data: result,
-  });
+  return res.json({ success: true, data: result });
 };
 
-export const listDashboardChatbotSessionsHandler = async (
-  req: Request,
-  res: Response,
-) => {
-  const result = await DashboardChatbotService.listSessions({
-    search:
-      parseStringQuery(req.query.search),
-    intent:
-      parseStringQuery(req.query.intent),
-    state: parseStringQuery(req.query.state),
-    isActive: parseBooleanQuery(req.query.isActive),
-    dateFrom: parseDateQuery(req.query.dateFrom),
-    dateTo: parseDateQuery(req.query.dateTo, true),
-    page: parseNumberQuery(req.query.page),
-    limit: parseNumberQuery(req.query.limit),
-  });
+export const resolveDashboardChatbotLogHandler = async (req: Request, res: Response) => {
+  const result = await DashboardChatbotService.resolveLog(getRequiredPathParam(req.params.id), req.body.resolution);
+  return res.json({ success: true, data: result });
+};
 
-  return res.json({
-    success: true,
-    data: result,
-  });
+export const undoDashboardChatbotSettingsHandler = async (req: Request, res: Response) => {
+  return res.json({ success: true, message: "Đã khôi phục cấu hình trước", data: await ChatbotSettingsService.undoLastChange(auditContext(req)) });
 };
 
 export const getDashboardChatbotSessionHandler = async (

@@ -4,56 +4,21 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
 import type {
-  ChatbotLog,
-  ChatbotOverview,
-  ChatbotSession,
+  ChatbotLogList,
+  ChatbotReviewView,
   ChatbotSessionDetail,
   ChatbotSettings,
-  ListResult,
 } from "@/lib/types";
 
-export type DashboardChatbotOverviewFilters = {
-  dateFrom?: string;
-  dateTo?: string;
-};
-
-export type DashboardChatbotSessionFilters = {
-  search?: string;
-  intent?: string;
-  state?: string;
-  isActive?: string;
-  dateFrom?: string;
-  dateTo?: string;
-  page?: number;
-  limit?: number;
-};
-
 export type DashboardChatbotLogFilters = {
+  view?: ChatbotReviewView;
   search?: string;
-  sessionId?: string;
-  intent?: string;
-  dateFrom?: string;
-  dateTo?: string;
   page?: number;
   limit?: number;
 };
-
-export const fetchDashboardChatbotOverview = (
-  filters: DashboardChatbotOverviewFilters = {},
-) =>
-  apiRequest<ChatbotOverview>("/dashboard/chatbot/overview", {
-    query: filters,
-  });
 
 export const fetchDashboardChatbotSettings = () =>
   apiRequest<ChatbotSettings>("/dashboard/chatbot/settings");
-
-export const fetchDashboardChatbotSessions = (
-  filters: DashboardChatbotSessionFilters,
-) =>
-  apiRequest<ListResult<ChatbotSession>>("/dashboard/chatbot/sessions", {
-    query: filters,
-  });
 
 export const fetchDashboardChatbotSession = (id: string) =>
   apiRequest<ChatbotSessionDetail>(`/dashboard/chatbot/sessions/${id}`);
@@ -61,23 +26,9 @@ export const fetchDashboardChatbotSession = (id: string) =>
 export const fetchDashboardChatbotLogs = (
   filters: DashboardChatbotLogFilters,
 ) =>
-  apiRequest<ListResult<ChatbotLog>>("/dashboard/chatbot/logs", {
+  apiRequest<ChatbotLogList>("/dashboard/chatbot/logs", {
     query: filters,
   });
-
-export function useDashboardChatbotOverview(
-  filters: DashboardChatbotOverviewFilters = {},
-  enabled = true,
-) {
-  return useQuery({
-    queryKey: queryKeys.dashboardChatbotOverview(filters),
-    queryFn: () => fetchDashboardChatbotOverview(filters),
-    enabled,
-    staleTime: 30_000,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
-}
 
 export function useDashboardChatbotSettings(enabled = true) {
   return useQuery({
@@ -85,21 +36,6 @@ export function useDashboardChatbotSettings(enabled = true) {
     queryFn: fetchDashboardChatbotSettings,
     enabled,
     staleTime: 60_000,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
-}
-
-export function useDashboardChatbotSessions(
-  filters: DashboardChatbotSessionFilters,
-  enabled = true,
-) {
-  return useQuery({
-    queryKey: queryKeys.dashboardChatbotSessions(filters),
-    queryFn: () => fetchDashboardChatbotSessions(filters),
-    enabled,
-    placeholderData: keepPreviousData,
-    staleTime: 15_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });

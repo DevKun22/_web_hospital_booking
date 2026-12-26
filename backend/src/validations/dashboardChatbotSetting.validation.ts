@@ -19,3 +19,6 @@ export const updateDashboardChatbotSettingsSchema = z.object({
     .max(30, "Toi da 30 ngay")
     .optional(),
 });
+
+/** Quản trị xử lý một câu Kun trả lời chưa ổn; null là mở lại. */
+export const resolveChatbotLogSchema = z.object({ resolution: z.enum(["ANSWERED", "RULE", "NO_ACTION"]).nullable() });

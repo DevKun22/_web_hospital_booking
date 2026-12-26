@@ -1,11 +1,9 @@
-import { Prisma } from "../../generated/prisma/client.js";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
+import { causeOf, REVIEW_VIEWS, reviewWhere, type ReviewView } from "./chatbotReview.js";
 
-type DateRange = {
-  from?: Date;
-  to?: Date;
-};
+const participantSelect = { select: { id: true, fullName: true, phone: true, role: true } } satisfies Prisma.UserDefaultArgs;
 
 const logSelect = {
   id: true,
@@ -15,75 +13,19 @@ const logSelect = {
   intent: true,
   sourceIds: true,
   feedback: true,
+  feedbackReason: true,
   noInformation: true,
+  resolution: true,
+  resolvedAt: true,
+  trace: true,
   createdAt: true,
-  user: {
-    select: {
-      id: true,
-      fullName: true,
-      phone: true,
-      role: true,
-    },
-  },
+  user: participantSelect,
 } satisfies Prisma.ChatbotLogSelect;
 
-const sessionListSelect = {
-  id: true,
-  userId: true,
-  draft: true,
-  currentIntent: true,
-  currentState: true,
-  lastActions: true,
-  lastMessage: true,
-  lastResponse: true,
-  isActive: true,
-  expiresAt: true,
-  createdAt: true,
-  updatedAt: true,
-  user: {
-    select: {
-      id: true,
-      fullName: true,
-      phone: true,
-      role: true,
-    },
-  },
-  _count: {
-    select: {
-      logs: true,
-    },
-  },
-} satisfies Prisma.ChatbotSessionSelect;
+type LogRow = Prisma.ChatbotLogGetPayload<{ select: typeof logSelect }>;
 
-const sessionDetailSelect = {
-  ...sessionListSelect,
-  logs: {
-    select: logSelect,
-    orderBy: {
-      createdAt: "asc",
-    },
-  },
-} satisfies Prisma.ChatbotSessionSelect;
-
-const getPagination = (page?: number, limit?: number) => {
-  const safePage = Math.max(page || 1, 1);
-  const safeLimit = Math.min(Math.max(limit || 20, 1), 100);
-
-  return {
-    page: safePage,
-    limit: safeLimit,
-    skip: (safePage - 1) * safeLimit,
-  };
-};
-
-const buildCreatedAtRange = (range: DateRange) => {
-  if (!range.from && !range.to) return undefined;
-
-  return {
-    gte: range.from,
-    lte: range.to,
-  };
-};
+/** Vết xử lý chỉ để suy ra nguyên nhân; không gửi nguyên vết ra màn hình. */
+const withCause = ({ trace, ...log }: LogRow) => ({ ...log, cause: causeOf({ ...log, trace }) });
 
 class DashboardChatbotService {
   /**
@@ -99,188 +41,64 @@ class DashboardChatbotService {
     return log;
   }
 
-  async listLogs(query: {
-    search?: string;
-    sessionId?: string;
-    intent?: string;
-    dateFrom?: Date;
-    dateTo?: Date;
-    page?: number;
-    limit?: number;
-  }) {
-    const { page, limit, skip } = getPagination(query.page, query.limit);
+  /** Danh sách câu trả lời theo nhóm cần xem, kèm số câu của từng nhóm. Tìm theo tin nhắn, câu trả lời, tên hoặc số điện thoại. */
+  async listLogs(query: { view?: ReviewView; search?: string; page?: number; limit?: number }) {
+    const page = Math.max(query.page || 1, 1);
+    const limit = Math.min(Math.max(query.limit || 20, 1), 100);
+    const text = query.search ? { contains: query.search, mode: "insensitive" as const } : null;
+    const search: Prisma.ChatbotLogWhereInput = text ? { OR: [{ message: text }, { response: text }, { user: { is: { OR: [{ phone: text }, { fullName: text }] } } }] } : {};
+    const where = { AND: [reviewWhere(query.view ?? "all"), search] };
 
-    const where: Prisma.ChatbotLogWhereInput = {
-      sessionId: query.sessionId,
-      intent: query.intent,
-      createdAt: buildCreatedAtRange({
-        from: query.dateFrom,
-        to: query.dateTo,
-      }),
-    };
-
-    if (query.search) {
-      where.OR = [
-        { message: { contains: query.search, mode: "insensitive" } },
-        { response: { contains: query.search, mode: "insensitive" } },
-      ];
-    }
-
-    const [items, total] = await prisma.$transaction([
-      prisma.chatbotLog.findMany({
-        where,
-        select: logSelect,
-        orderBy: {
-          createdAt: "desc",
-        },
-        skip,
-        take: limit,
-      }),
+    const [items, total, ...counts] = await prisma.$transaction([
+      prisma.chatbotLog.findMany({ where, select: logSelect, orderBy: { createdAt: "desc" }, skip: (page - 1) * limit, take: limit }),
       prisma.chatbotLog.count({ where }),
+      ...REVIEW_VIEWS.map((view) => prisma.chatbotLog.count({ where: reviewWhere(view) })),
+      prisma.chatbotLog.count({ where: { feedback: "HELPFUL" } }),
+      prisma.chatbotLog.count({ where: { feedback: "NOT_HELPFUL" } }),
     ]);
+    const [helpful, notHelpful] = counts.slice(REVIEW_VIEWS.length);
 
     return {
-      items,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
+      items: items.map(withCause),
+      pagination: { page, limit, total, totalPages: Math.ceil(total / limit) },
+      counts: Object.fromEntries(REVIEW_VIEWS.map((view, index) => [view, counts[index]])) as Record<ReviewView, number>,
+      rating: { helpful, notHelpful },
     };
   }
 
-  async listSessions(query: {
-    search?: string;
-    intent?: string;
-    state?: string;
-    isActive?: boolean;
-    dateFrom?: Date;
-    dateTo?: Date;
-    page?: number;
-    limit?: number;
-  }) {
-    const { page, limit, skip } = getPagination(query.page, query.limit);
-
-    const where: Prisma.ChatbotSessionWhereInput = {
-      currentIntent: query.intent,
-      currentState: query.state,
-      isActive: query.isActive,
-      createdAt: buildCreatedAtRange({
-        from: query.dateFrom,
-        to: query.dateTo,
-      }),
-    };
-
-    if (query.search) {
-      where.OR = [
-        { lastMessage: { contains: query.search, mode: "insensitive" } },
-        { lastResponse: { contains: query.search, mode: "insensitive" } },
-      ];
+  /** Đánh dấu đã xử lý; các câu hỏi giống hệt còn chờ được đánh dấu cùng lúc. `null` là mở lại đúng câu này. */
+  async resolveLog(id: string, resolution: "ANSWERED" | "RULE" | "NO_ACTION" | null) {
+    const log = await prisma.chatbotLog.findUnique({ where: { id }, select: { message: true } });
+    if (!log) throw new AppError("Không tìm thấy câu trò chuyện", 404);
+    if (!resolution) {
+      await prisma.chatbotLog.update({ where: { id }, data: { resolution: null, resolvedAt: null } });
+      return { count: 1 };
     }
-
-    const [items, total] = await prisma.$transaction([
-      prisma.chatbotSession.findMany({
-        where,
-        select: sessionListSelect,
-        orderBy: {
-          updatedAt: "desc",
-        },
-        skip,
-        take: limit,
-      }),
-      prisma.chatbotSession.count({ where }),
+    const data = { resolution, resolvedAt: new Date() };
+    const [, same] = await prisma.$transaction([
+      prisma.chatbotLog.update({ where: { id }, data }),
+      prisma.chatbotLog.updateMany({ where: { AND: [reviewWhere("todo"), { id: { not: id }, message: { equals: log.message, mode: "insensitive" } }] }, data }),
     ]);
-
-    return {
-      items,
-      pagination: {
-        page,
-        limit,
-        total,
-        totalPages: Math.ceil(total / limit),
-      },
-    };
+    return { count: same.count + 1 };
   }
 
   async getSessionById(id: string) {
     const session = await prisma.chatbotSession.findUnique({
       where: { id },
-      select: sessionDetailSelect,
+      select: { id: true, isActive: true, expiresAt: true, createdAt: true, updatedAt: true, user: participantSelect, logs: { select: logSelect, orderBy: { createdAt: "asc" } } },
     });
+    if (!session) throw new AppError("Không tìm thấy phiên trò chuyện", 404);
 
-    if (!session) {
-      throw new AppError("Không tìm thấy phiên chatbot", 404);
-    }
-
-    return session;
-  }
-
-  async getOverview(range: DateRange) {
-    const createdAt = buildCreatedAtRange(range);
-
-    const [
-      totalSessions,
-      activeSessions,
-      totalLogs,
-      intentGroups,
-      stateGroups,
-      latestSessions,
-      helpfulCount,
-      notHelpfulCount,
-      noInformationCount,
-    ] = await prisma.$transaction([
-      prisma.chatbotSession.count({ where: { createdAt } }),
-      prisma.chatbotSession.count({ where: { createdAt, isActive: true } }),
-      prisma.chatbotLog.count({ where: { createdAt } }),
-      prisma.chatbotLog.groupBy({
-        by: ["intent"],
-        where: { createdAt, intent: { not: null } },
-        _count: { intent: true },
-        orderBy: { _count: { intent: "desc" } },
-        take: 8,
-      }),
-      prisma.chatbotSession.groupBy({
-        by: ["currentState"],
-        where: { createdAt, currentState: { not: null } },
-        _count: { currentState: true },
-        orderBy: { _count: { currentState: "desc" } },
-        take: 8,
-      }),
-      prisma.chatbotSession.findMany({
-        where: { createdAt },
-        select: sessionListSelect,
-        orderBy: { updatedAt: "desc" },
-        take: 5,
-      }),
-      prisma.chatbotLog.count({ where: { createdAt, feedback: "HELPFUL" } }),
-      prisma.chatbotLog.count({ where: { createdAt, feedback: "NOT_HELPFUL" } }),
-      prisma.chatbotLog.count({ where: { createdAt, noInformation: true } }),
-    ]);
-
-    const rated = helpfulCount + notHelpfulCount;
-
+    const sources = await prisma.chatKnowledgeChunk.findMany({
+      where: { id: { in: [...new Set(session.logs.flatMap((log) => log.sourceIds))] } },
+      select: { id: true, sourceType: true, title: true },
+    });
+    const sourceById = new Map(sources.map((source) => [source.id, source]));
     return {
-      metrics: {
-        totalSessions,
-        activeSessions,
-        totalLogs,
-        helpfulCount,
-        notHelpfulCount,
-        // Tỉ lệ 0..1; null khi chưa có đủ dữ liệu để tính.
-        helpfulRate: rated ? helpfulCount / rated : null,
-        noInformationCount,
-        noInformationRate: totalLogs ? noInformationCount / totalLogs : null,
-      },
-      intents: intentGroups.map((group) => ({
-        intent: group.intent,
-        count: group._count.intent,
-      })),
-      states: stateGroups.map((group) => ({
-        state: group.currentState,
-        count: group._count.currentState,
-      })),
-      latestSessions,
+      ...session,
+      // Phiên quá hạn không dùng tiếp được nữa, dù chưa có lượt nào đóng nó.
+      isActive: session.isActive && (!session.expiresAt || session.expiresAt > new Date()),
+      logs: session.logs.map((log) => ({ ...withCause(log), sources: log.sourceIds.flatMap((sourceId) => sourceById.get(sourceId) ?? []) })),
     };
   }
 }

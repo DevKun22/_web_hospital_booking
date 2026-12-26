@@ -1,4 +1,4 @@
-import type { Banner, DashboardFAQ, HomePageConfigValue, SiteSettingsValue } from "@/lib/types";
+import type { Banner, HomePageConfigValue, SiteSettingsValue } from "@/lib/types";
 import { toVietnamDateTimeInput } from "@/lib/date";
 
 // Cài đặt trang: kiểu biểu mẫu, giá trị mặc định và chuyển đổi dữ liệu tách khỏi trang.
@@ -28,17 +28,6 @@ export type BannerForm = {
   isActive: boolean;
   startAt: string;
   endAt: string;
-};
-
-export type FAQForm = {
-  question: string;
-  answer: string;
-  category: string;
-  order: string;
-  keywords: string;
-  showOnWeb: boolean;
-  useInChatbot: boolean;
-  isActive: boolean;
 };
 
 export const tabs: { id: TabKey; label: string }[] = [
@@ -114,29 +103,10 @@ export const emptyBannerForm: BannerForm = {
   endAt: "",
 };
 
-export const emptyFAQForm: FAQForm = {
-  question: "",
-  answer: "",
-  category: "booking",
-  order: "0",
-  keywords: "",
-  showOnWeb: true,
-  useInChatbot: true,
-  isActive: true,
-};
-
 export const positionLabels: Record<string, string> = {
   HOME_HERO: "Ảnh lớn đầu trang chủ",
   HOME_PARTNER: "Dải đối tác",
 };
-export const faqCategoryLabels: Record<string, string> = {
-  booking: "Đặt lịch",
-  payment: "Thanh toán",
-  doctor: "Bác sĩ",
-  insurance: "Bảo hiểm",
-  general: "Chung",
-};
-
 export const toNullable = (value: string) => value.trim() || null;
 
 export const toSiteForm = (settings?: SiteSettingsValue): SiteForm => {
@@ -178,17 +148,3 @@ export const toBannerForm = (banner: Banner): BannerForm => ({
   startAt: toVietnamDateTimeInput(banner.startAt),
   endAt: toVietnamDateTimeInput(banner.endAt),
 });
-
-export const toFAQForm = (faq: DashboardFAQ): FAQForm => ({
-  question: faq.question,
-  answer: faq.answer,
-  category: faq.category || "",
-  order: String(faq.order),
-  keywords: faq.keywords.join(", "),
-  showOnWeb: faq.showOnWeb,
-  useInChatbot: faq.useInChatbot,
-  isActive: faq.isActive,
-});
-
-export const parseKeywords = (value: string) =>
-  Array.from(new Set(value.split(",").map((item) => item.trim()).filter(Boolean)));

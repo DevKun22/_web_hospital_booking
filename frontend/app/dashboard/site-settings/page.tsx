@@ -4,6 +4,7 @@ import { useState } from "react";
 import { DsNotice, DsPageHeader, DsTabs, useActionToast } from "@/components/ds";
 import { useAuth } from "@/lib/auth";
 import { can } from "@/lib/permissions";
+import { useTabParam } from "@/lib/use-tab-param";
 import { BannersTab } from "./banners-tab";
 import { FaqsTab } from "./faqs-tab";
 import { HomeLayoutTab } from "./home-layout-tab";
@@ -17,7 +18,7 @@ export default function SiteSettingsPage() {
   const { user } = useAuth();
   const canWrite = can(user, "settings.edit");
   const canManage = can(user, "settings.view");
-  const [activeTab, setActiveTab] = useState<TabKey>("settings");
+  const [activeTab, setActiveTab] = useTabParam(tabs.map((item) => item.id), "settings");
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
 
@@ -44,7 +45,7 @@ export default function SiteSettingsPage() {
       <SiteInfoTab active={activeTab === "settings"} {...shared} />
       <HomeLayoutTab active={activeTab === "home"} {...shared} />
       {activeTab === "banners" ? <BannersTab {...shared} /> : null}
-      {activeTab === "faqs" ? <FaqsTab {...shared} /> : null}
+      {activeTab === "faqs" ? <FaqsTab canManage={canManage} /> : null}
     </>
   );
 }

@@ -2,7 +2,7 @@
 
 import { useState } from "react";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { DsButton, DsField, DsInput, DsLoading, DsNotice, DsPanel, DsSelect, describedBy, useActionToast } from "@/components/ds";
+import { DsButton, DsField, DsInput, DsLoading, DsNotice, DsPanel, DsSelect, describedBy, useActionToast, useConfirm } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
 import { useDashboardChatbotSettings } from "@/lib/dashboard-chatbot-query";
 import { queryKeys } from "@/lib/query-keys";
@@ -11,10 +11,10 @@ import type { ChatbotRuntimeValue, ChatbotSettings } from "@/lib/types";
 type ChatbotValues = ChatbotRuntimeValue & { isActive: boolean };
 
 const switches = [
-  { key: "isActive", label: "Bật trợ lý Kun", hint: "Cho phép hiển thị và sử dụng Kun trên trang công khai." },
-  { key: "aiEnabled", label: "Bật trả lời bằng AI", hint: "Cho phép Kun gọi mô hình để trả lời khi phù hợp." },
-  { key: "faqEnabled", label: "Bật kho tri thức", hint: "Sử dụng nội dung hỏi đáp, danh mục và bài viết của DevKunCare." },
-  { key: "fallbackEnabled", label: "Bật câu trả lời dự phòng", hint: "Dùng câu trả lời có sẵn khi không thể xử lý bằng AI." },
+  { key: "isActive", label: "Bật trợ lý Kun", hint: "Tắt thì nút Kun biến mất trên web và app." },
+  { key: "aiEnabled", label: "Bật trả lời bằng AI", hint: "Tắt thì Kun chỉ hiểu các câu quen thuộc và nút bấm, không diễn đạt lại nội dung." },
+  { key: "faqEnabled", label: "Bật kho tri thức", hint: "Tắt thì Kun không trả lời câu hỏi thông tin, chỉ còn giúp đặt và tra lịch." },
+  { key: "fallbackEnabled", label: "Bật câu trả lời dự phòng", hint: "Tắt thì khi AI lỗi, người dùng thấy báo lỗi thay vì câu trả lời có sẵn." },
 ] as const;
 
 const numberFields = [
@@ -29,33 +29,46 @@ const models = [
 
 export function ChatbotConfigurationPanel({ canEdit }: { canEdit: boolean }) {
   const queryClient = useQueryClient();
+  const confirm = useConfirm();
   const query = useDashboardChatbotSettings(true);
   const [edits, setEdits] = useState<Partial<ChatbotValues>>({});
   const data = query.data;
   const current: ChatbotValues | undefined = data ? { ...data.value, isActive: data.isActive, ...edits } : undefined;
 
+  const applied = (next: ChatbotSettings) => {
+    setEdits({});
+    queryClient.setQueryData(queryKeys.dashboardChatbotSettings, next);
+    void queryClient.invalidateQueries({ queryKey: queryKeys.publicChatbotSettings });
+  };
   const save = useMutation({
     mutationFn: () => apiRequest<ChatbotSettings>("/dashboard/chatbot/settings", { method: "PATCH", body: edits }),
-    onSuccess: (next) => {
-      setEdits({});
-      queryClient.setQueryData(queryKeys.dashboardChatbotSettings, next);
-      void queryClient.invalidateQueries({ queryKey: queryKeys.publicChatbotSettings });
-    },
+    onSuccess: applied,
   });
+  const undo = useMutation({ mutationFn: () => apiRequest<ChatbotSettings>("/dashboard/chatbot/settings/undo", { method: "POST" }), onSuccess: applied });
+  const failure = save.error ?? undo.error;
   useActionToast({
-    notice: save.isSuccess ? "Đã lưu cấu hình Kun" : undefined,
-    error: save.error instanceof Error ? save.error.message : undefined,
+    notice: save.isSuccess ? "Đã lưu cấu hình Kun" : undo.isSuccess ? "Đã khôi phục giá trị trước lần sửa gần nhất" : undefined,
+    error: failure instanceof Error ? failure.message : undefined,
   });
+  const askUndo = async () => {
+    if (await confirm({ title: "Khôi phục giá trị trước?", message: "Các mục trong lần sửa gần nhất trở về giá trị cũ và áp dụng ngay.", confirmLabel: "Khôi phục" })) {
+      save.reset();
+      undo.mutate();
+    }
+  };
 
-  const disabled = !canEdit || save.isPending;
+  const disabled = !canEdit || save.isPending || undo.isPending;
   const invalid = current ? numberFields.some(({ key, min, max }) =>
     !Number.isInteger(current[key]) || current[key] < min || current[key] > max,
   ) : false;
 
   return (
-    <section id="cau-hinh-kun" className="scroll-mt-24" aria-label="Cấu hình trợ lý Kun">
-      <DsPanel title="Trợ lý tư vấn Kun" actions={canEdit && current ? (
-        <DsButton variant="primary" loading={save.isPending} disabled={invalid || !Object.keys(edits).length} onClick={() => save.mutate()}>Lưu cấu hình Kun</DsButton>
+    <section aria-label="Cài đặt trợ lý Kun">
+      <DsPanel title="Cách Kun hoạt động" actions={canEdit && current ? (
+        <>
+          <DsButton loading={undo.isPending} disabled={disabled} onClick={() => void askUndo()}>Khôi phục trước đó</DsButton>
+          <DsButton variant="primary" loading={save.isPending} disabled={disabled || invalid || !Object.keys(edits).length} onClick={() => { undo.reset(); save.mutate(); }}>Lưu cài đặt</DsButton>
+        </>
       ) : null}>
         {query.isLoading ? <DsLoading label="Đang tải cấu hình Kun…" /> : null}
         {query.error ? <DsNotice tone="bad">{query.error.message}</DsNotice> : null}

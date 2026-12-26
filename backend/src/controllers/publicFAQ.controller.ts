@@ -1,3 +1,4 @@
+import { auditContext } from "../utils/configurationAudit.js";
 import type { Request, Response } from "express";
 import PublicFAQService from "../services/faq.service.js";
 import PublicBootstrapService from "../services/publicBootstrap.service.js";
@@ -39,47 +40,33 @@ export const getDashboardFAQHandler = async (
   return res.json({ success: true, data: faq });
 };
 
-export const createDashboardFAQHandler = async (
-  req: Request,
-  res: Response,
-) => {
-  const faq = await PublicFAQService.create(req.body);
+const send = (res: Response, message: string, data: unknown, status = 200) => {
   PublicBootstrapService.invalidate();
-
-  return res.status(201).json({
-    success: true,
-    message: "Tạo FAQ thành công",
-    data: faq,
-  });
+  return res.status(status).json({ success: true, message, data });
 };
 
-export const updateDashboardFAQHandler = async (
-  req: Request,
-  res: Response,
-) => {
-  const faq = await PublicFAQService.update(
-    getRequiredPathParam(req.params.id),
-    req.body,
-  );
-  PublicBootstrapService.invalidate();
+export const createDashboardFAQHandler = async (req: Request, res: Response) =>
+  send(res, "Đã gửi câu hỏi đáp chờ duyệt", await PublicFAQService.create(req.body, auditContext(req)), 201);
 
-  return res.json({
-    success: true,
-    message: "Cập nhật FAQ thành công",
-    data: faq,
-  });
+export const updateDashboardFAQHandler = async (req: Request, res: Response) =>
+  send(res, "Đã lưu câu hỏi đáp", await PublicFAQService.update(getRequiredPathParam(req.params.id), req.body, auditContext(req)));
+
+export const deleteDashboardFAQHandler = async (req: Request, res: Response) => {
+  await PublicFAQService.deleteDraft(getRequiredPathParam(req.params.id));
+  return send(res, "Đã bỏ bản nháp", null);
 };
 
-export const deleteDashboardFAQHandler = async (
-  req: Request,
-  res: Response,
-) => {
-  const faq = await PublicFAQService.delete(getRequiredPathParam(req.params.id));
-  PublicBootstrapService.invalidate();
+export const listFAQsForDoctorHandler = async (_req: Request, res: Response) =>
+  res.json({ success: true, data: { items: await PublicFAQService.listForDoctor() } });
 
-  return res.json({
-    success: true,
-    message: "Xóa FAQ thành công",
-    data: faq,
-  });
-};
+export const approveDashboardFAQHandler = async (req: Request, res: Response) =>
+  send(res, "Đã duyệt, web và Kun dùng bản mới", await PublicFAQService.approve(getRequiredPathParam(req.params.id), req.body.submittedAt, auditContext(req)));
+
+export const returnDashboardFAQHandler = async (req: Request, res: Response) =>
+  send(res, "Đã trả lại người soạn", await PublicFAQService.returnForEdit(getRequiredPathParam(req.params.id), req.body.submittedAt, req.body.reason, auditContext(req)));
+
+export const listDashboardFAQVersionsHandler = async (req: Request, res: Response) =>
+  res.json({ success: true, data: await PublicFAQService.versions(getRequiredPathParam(req.params.id)) });
+
+export const restoreDashboardFAQHandler = async (req: Request, res: Response) =>
+  send(res, "Đã dùng lại bản cũ", await PublicFAQService.restore(getRequiredPathParam(req.params.id), req.body.versionId, auditContext(req)));

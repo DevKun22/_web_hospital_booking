@@ -4,6 +4,7 @@ import { useMemo, useState } from "react";
 import { keepPreviousData, useQuery, useQueryClient } from "@tanstack/react-query";
 import { Plus } from "lucide-react";
 import { DsButton, DsDataTable, DsInput, DsNotice, DsPageHeader, DsPanel, DsStatusPill, DsTabs, DsToolbar, type DsColumn } from "@/components/ds";
+import { FaqDoctorQueue } from "@/components/dashboard/faq-doctor-queue";
 import { ArticleEditorDialog } from "@/components/dashboard/article-editor-dialog";
 import { apiRequest } from "@/lib/api";
 import { ARTICLE_STAGE_LABEL, ARTICLE_STAGE_TONE, getArticleStage } from "@/lib/article-ui";
@@ -83,7 +84,9 @@ export default function ArticlesPage() {
   return (
     <>
       <DsPageHeader title="Kiến thức sức khỏe" description="Bài viết cho trang Kiến thức; bài đã xuất bản cũng là nguồn tri thức của chatbot Kun" />
-      <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>{errorMessage ? <DsNotice tone="bad">{errorMessage}</DsNotice> : null}</div>
+      <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>{errorMessage ? <DsNotice tone="bad">{errorMessage}</DsNotice> : null}
+        {can(user, "article.review") ? <FaqDoctorQueue /> : null}
+      </div>
       <DsPanel flush>
         <form onSubmit={(event) => event.preventDefault()} aria-label="Lọc bài viết">
           <DsToolbar>
