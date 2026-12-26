@@ -300,73 +300,144 @@ void main() {
     expect(opened.last.payload, {'kind': 'invoice'});
   });
 
-  testWidgets('gộp giờ cùng bác sĩ và ngày, giữ bộ lọc khi xem lịch', (
-    tester,
-  ) async {
-    final first = ChatbotResultItem.fromJson({
-      'type': 'slot',
-      'id': 'slot-1',
-      'doctorId': 'doctor-1',
-      'doctorName': 'BS Nguyễn An',
-      'departmentId': 'tim-mach',
-      'date': '2026-12-18',
-      'startTime': '13:00',
-      'endTime': '13:30',
-    });
-    final second = ChatbotResultItem.fromJson({
-      'type': 'slot',
-      'id': 'slot-2',
-      'doctorId': 'doctor-1',
-      'doctorName': 'BS Nguyễn An',
-      'departmentId': 'tim-mach',
-      'date': '2026-12-18',
-      'startTime': '14:00',
-      'endTime': '14:30',
-    });
-    ChatbotAction? selected;
-    await tester.pumpWidget(
-      MaterialApp(
-        home: Scaffold(
-          body: ChatbotResultGroups(
-            groups: [
-              ChatbotResultGroup(
-                type: 'slots',
-                title: 'Lịch trống phù hợp',
-                items: [first, second],
-                total: 20,
-                limit: 6,
+  testWidgets(
+    'thẻ giờ khám: đủ thông tin, xem thêm tại chỗ, giữ bộ lọc khi xem lịch',
+    (tester) async {
+      // Máy hẹp và chữ lớn: thẻ phải tự xuống dòng, không tràn.
+      tester.view.physicalSize = const Size(320, 900);
+      tester.view.devicePixelRatio = 1;
+      tester.platformDispatcher.textScaleFactorTestValue = 1.6;
+      addTearDown(tester.view.reset);
+      addTearDown(tester.platformDispatcher.clearTextScaleFactorTestValue);
+      Map<String, dynamic> slot(String time, {String doctor = 'doctor-1'}) => {
+        'type': 'slot',
+        'id': '$doctor-$time',
+        'doctorId': doctor,
+        'doctorName': doctor == 'doctor-1' ? 'BS Nguyễn An' : 'BS Trần Bình',
+        'departmentId': 'tim-mach',
+        'departmentName': 'Khoa Tim mạch',
+        'date': '2026-12-18',
+        'startTime': time,
+        'endTime': '${time.substring(0, 2)}:30',
+        if (doctor == 'doctor-1') ...{
+          'experience': 12,
+          'consultationFee': 200000,
+        },
+      };
+      final selected = <ChatbotAction>[];
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ChatbotResultGroups(
+                groups: [
+                  ChatbotResultGroup.fromJson({
+                    'type': 'slots',
+                    'title': 'Giờ khám gợi ý',
+                    'scopeLabel': 'Khoa Tim mạch · 18/12/2026',
+                    'slotMinutes': 30,
+                    'total': 6,
+                    'limit': 6,
+                    // Ba giờ đầu là giờ gần với giờ người khám hỏi, phần sau mới tới giờ sớm hơn.
+                    'items': [
+                      for (final time in ['14:00', '15:00', '16:00', '13:00'])
+                        slot(time),
+                      slot('13:00', doctor: 'doctor-2'),
+                    ],
+                  }),
+                ],
+                actions: const [
+                  ChatbotAction(
+                    type: 'START_BOOKING',
+                    label: 'Xem thêm giờ khám',
+                    payload: {
+                      'browseSlots': true,
+                      'prefill': {
+                        'packageId': 'goi-1',
+                        'timePeriod': 'AFTERNOON',
+                      },
+                    },
+                  ),
+                ],
+                disabled: false,
+                onAction: selected.add,
               ),
-            ],
-            actions: const [
-              ChatbotAction(
-                type: 'START_BOOKING',
-                label: 'Xem thêm giờ khám',
-                payload: {
-                  'browseSlots': true,
-                  'prefill': {'packageId': 'goi-1', 'timePeriod': 'AFTERNOON'},
-                },
-              ),
-            ],
-            disabled: false,
-            onAction: (value) => selected = value,
+            ),
           ),
         ),
-      ),
-    );
-    expect(find.text('Đang gợi ý 2 khung giờ'), findsOneWidget);
-    expect(find.textContaining('2/20 kết quả'), findsNothing);
-    expect(find.text('13:00–13:30'), findsOneWidget);
-    expect(find.text('14:00–14:30'), findsOneWidget);
-    expect(find.text('Xem lịch bác sĩ'), findsOneWidget);
-    await tester.tap(find.text('Xem lịch bác sĩ'));
-    expect(selected?.payload['prefill'], {
-      'packageId': 'goi-1',
-      'timePeriod': 'AFTERNOON',
-      'departmentId': 'tim-mach',
-      'doctorId': 'doctor-1',
-      'date': '2026-12-18',
-    });
-  });
+      );
+      // Khoa và ngày chỉ ghi một lần ở đầu nhóm.
+      expect(
+        find.text('Khoa Tim mạch · 18/12/2026 · Mỗi lượt khám 30 phút'),
+        findsOneWidget,
+      );
+      expect(find.textContaining('Khoa Tim mạch'), findsOneWidget);
+      expect(find.text('12 năm kinh nghiệm'), findsOneWidget);
+      expect(find.textContaining('Phí khám'), findsOneWidget);
+      // Chỉ bác sĩ còn giờ ẩn mới có nút; bấm thì mở ngay trong thẻ, theo thứ tự giờ.
+      expect(find.text('13:00'), findsOneWidget);
+      await tester.tap(find.text('Xem thêm\n(+1)'));
+      await tester.pump();
+      expect(find.textContaining('Xem thêm'), findsNothing);
+      expect(find.text('13:00'), findsNWidgets(2));
+      expect(selected, isEmpty);
+      await tester.tap(find.text('13:00').first);
+      expect(selected.last.payload['timeSlotId'], 'doctor-1-13:00');
+      await tester.tap(find.byKey(const Key('chatbot-slot-doctor-doctor-1')));
+      expect(selected.last.payload['prefill'], {
+        'packageId': 'goi-1',
+        'timePeriod': 'AFTERNOON',
+        'departmentId': 'tim-mach',
+        'doctorId': 'doctor-1',
+        'date': '2026-12-18',
+      });
+      expect(tester.takeException(), isNull);
+    },
+  );
+
+  testWidgets(
+    'nút xem tất cả mở đúng khoa, không ghi số mà màn đích không có',
+    (tester) async {
+      final opened = <ChatbotAction>[];
+      ChatbotResultGroup group(String type, String item, String label) =>
+          ChatbotResultGroup.fromJson({
+            'type': type,
+            'title': type,
+            'total': 9,
+            'limit': 1,
+            'viewAll': {'label': label, 'departmentId': 'khoa-nhi'},
+            'items': [
+              {'type': item, 'id': '$item-1', 'departmentId': 'khoa-nhi'},
+            ],
+          });
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: SingleChildScrollView(
+              child: ChatbotResultGroups(
+                groups: [
+                  group('doctors', 'doctor', 'Xem tất cả 9 bác sĩ Khoa nhi'),
+                  group(
+                    'packages',
+                    'package',
+                    'Xem tất cả 9 gói khám Khoa nhi',
+                  ),
+                ],
+                disabled: false,
+                onAction: opened.add,
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.tap(find.byKey(const Key('chatbot-view-all-doctors')));
+      expect(opened.last.payload, {
+        'kind': 'doctor',
+        'departmentId': 'khoa-nhi',
+      });
+      expect(find.text('Xem tất cả gói khám'), findsOneWidget);
+    },
+  );
 
   testWidgets('prefills context without sending it automatically', (
     tester,

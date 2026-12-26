@@ -95,6 +95,7 @@ const appointmentCards = (items: PortalAppointment[], now: Date, title: string):
           })),
           total: items.length,
           limit: MAX_CARDS,
+          viewAll: { label: "Xem tất cả lịch hẹn" },
         },
       ]
     : [];

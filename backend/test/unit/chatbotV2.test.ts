@@ -1,3 +1,5 @@
+import { slotCardsOf } from "../../src/services/chatbot/flows/slot-cards.js";
+import { buildDoctorResults, buildPackageResults, buildSlotResults } from "../../src/services/chatbot/flows/booking.builders.js";
 import assert from "node:assert/strict";
 import test from "node:test";
 
@@ -256,4 +258,39 @@ test("đọc điều kiện lọc bác sĩ: kinh nghiệm, giá khám, số sao 
     ["bác sĩ nào trẻ nhất", null],
   ];
   for (const [message, expected] of cases) assert.deepEqual(read(message), expected, message);
+});
+
+test("thẻ giờ khám: mỗi bác sĩ một thẻ, giờ gần yêu cầu đứng trước, không ghi phí khám khi đang chọn gói", () => {
+  const slot = (doctorId: string, date: string, startTime: string, endTime = `${startTime.slice(0, 2)}:30`) => ({ id: `${doctorId}-${date}-${startTime}`, doctorId, date, startTime, endTime });
+  const day = "2030-01-10";
+  const hours = ["08:00", "09:00", "10:00", "13:00", "14:00"];
+  const slots = [
+    ...hours.map((time) => slot("d1", day, time)),
+    slot("d2", day, "08:00"), slot("d3", day, "08:00"), slot("d4", day, "08:00"), slot("d1", "2030-01-11", "08:00"), slot("d1", "2030-01-12", "08:00"),
+  ];
+  // Tối đa ba bác sĩ, mỗi người chỉ ngày sớm nhất; một khung lặp lại không bị đếm hai lần.
+  assert.deepEqual(slotCardsOf([...slots, slots[0]], {}).map((card) => [card[0].doctorId, card[0].date, card.length]), [["d1", day, 5], ["d2", day, 1], ["d3", day, 1]]);
+  // Đã chọn bác sĩ thì xem được hai ngày.
+  assert.deepEqual(slotCardsOf(slots.filter((item) => item.doctorId === "d1"), { doctorId: "d1" }).map((card) => card[0].date), [day, "2030-01-11"]);
+  assert.deepEqual(slotCardsOf(slots, { preferredTime: "13:00" })[0].map((item) => item.startTime), ["10:00", "13:00", "14:00", "08:00", "09:00"]);
+
+  const doctor = { id: "d1", fullName: "An", title: "BS", specialization: null, departmentId: "k1", departmentName: "Khoa Nhi", experience: 10, consultationFee: 220000 };
+  const context: ChatbotContext = { departments: [], packages: [], doctors: [doctor], availableSlots: slots };
+  const [group] = buildSlotResults(context, {});
+  assert.equal(group.slotMinutes, 30);
+  assert.equal(group.total, 7);
+  assert.deepEqual(group.items[0].type === "slot" && [group.items[0].experience, group.items[0].consultationFee], [10, 220000]);
+  const [withPackage] = buildSlotResults(context, { packageId: "g1" });
+  assert.ok(withPackage.items.every((item) => item.type === "slot" && item.consultationFee === undefined));
+  // Khung dài ngắn khác nhau thì không được ghi một độ dài chung.
+  assert.equal(buildSlotResults({ ...context, availableSlots: [slot("d1", day, "08:00"), slot("d1", day, "09:00", "09:20")] }, {})[0].slotMinutes, undefined);
+});
+
+test("nút xem tất cả ghi tên khoa và mở đúng khoa khi cả danh sách cùng một khoa", () => {
+  const doctor = (id: string, departmentId: string) => ({ id, fullName: id, title: null, specialization: null, departmentId, departmentName: `Khoa ${departmentId}`, consultationFee: 1 });
+  const context: ChatbotContext = { departments: [], doctors: [doctor("a", "k1"), doctor("b", "k1"), doctor("c", "k2")], packages: [], availableSlots: [] };
+  // Phần đang hiện cùng một khoa nhưng cả danh sách nhiều khoa: không được dẫn vào riêng khoa đó.
+  assert.deepEqual(buildDoctorResults(context, undefined, 2)[0].viewAll, { label: "Xem tất cả 3 bác sĩ" });
+  assert.deepEqual(buildDoctorResults(context, "k1", 1)[0].viewAll, { label: "Xem tất cả 2 bác sĩ Khoa k1", departmentId: "k1" });
+  assert.deepEqual(buildPackageResults(context), []);
 });

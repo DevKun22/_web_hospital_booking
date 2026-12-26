@@ -883,6 +883,10 @@ export type ChatbotResultItem =
       date: string;
       startTime: string;
       endTime: string;
+      avatar?: string | null;
+      experience?: number | null;
+      rating?: ChatbotRating | null;
+      consultationFee?: number;
     };
 
 export type ChatbotResultGroup = {
@@ -890,11 +894,13 @@ export type ChatbotResultGroup = {
   title: string;
   description?: string;
   scopeLabel?: string;
+  /** Độ dài chung của các khung giờ (phút); có thì nút chỉ ghi giờ bắt đầu. */
+  slotMinutes?: number;
   items: ChatbotResultItem[];
   total: number;
   limit: number;
   /** Nhãn và phần cần mở sẵn của trang danh sách, do máy chủ khai báo. */
-  viewAll?: { label: string; tab?: string };
+  viewAll?: { label: string; tab?: string; departmentId?: string };
 };
 export type ChatbotResponseSource = "SYSTEM" | "FAQ" | "AI" | "FALLBACK" | "EMERGENCY";
 
