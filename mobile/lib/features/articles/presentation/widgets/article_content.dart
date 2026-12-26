@@ -7,6 +7,7 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/features/articles/domain/article_markdown.dart';
 import 'package:hospital_booking_mobile/features/articles/presentation/widgets/article_figure.dart';
+import 'package:hospital_booking_mobile/features/articles/presentation/widgets/article_table_view.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 /// Nội dung bài viết từ các khối Markdown: tiêu đề mục, đoạn, danh sách, trích dẫn; liên kết mở bằng trình duyệt.
@@ -36,10 +37,16 @@ class _ArticleContentState extends State<ArticleContent> {
   }
 
   TextSpan _span(List<ArticleInline> nodes, TextStyle base) => TextSpan(
+    style: base,
     children: [
       for (final node in nodes)
         switch (node) {
           ArticleText(:final text) => TextSpan(text: text),
+          ArticleBreak() => const TextSpan(text: '\n'),
+          ArticleStyled(:final tag, :final children) => _span(
+            children,
+            articleMarkStyle(tag, base, Theme.of(context).brightness),
+          ),
           ArticleBold(:final children) => _span(
             children,
             base.copyWith(fontWeight: AppFontWeight.strong),
@@ -74,7 +81,15 @@ class _ArticleContentState extends State<ArticleContent> {
         color: context.colors.primary,
         decoration: TextDecoration.underline,
       ),
-      children: [_span(children, base)],
+      children: [
+        _span(
+          children,
+          base.copyWith(
+            color: context.colors.primary,
+            decoration: TextDecoration.underline,
+          ),
+        ),
+      ],
     );
   }
 
@@ -131,6 +146,11 @@ class _ArticleContentState extends State<ArticleContent> {
                       ),
                     ),
                 ],
+              ),
+              ArticleDivider() => Divider(color: colors.border),
+              ArticleTable(:final rows) => ArticleTableView(
+                rows: rows,
+                spanOf: _span,
               ),
               ArticleImage(:final url, :final alt) => ArticleFigure(
                 url: url,

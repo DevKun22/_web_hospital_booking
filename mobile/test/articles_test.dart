@@ -13,6 +13,7 @@ import 'package:hospital_booking_mobile/features/articles/domain/article_markdow
 import 'package:hospital_booking_mobile/features/articles/domain/article_summary.dart';
 import 'package:hospital_booking_mobile/features/articles/presentation/article_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/articles/presentation/articles_screen.dart';
+import 'package:hospital_booking_mobile/features/articles/presentation/widgets/article_content.dart';
 import 'package:hospital_booking_mobile/core/paging/catalog_page.dart';
 
 const _articleJson = <String, dynamic>{
@@ -90,6 +91,70 @@ void main() {
         .join();
     expect(text, 'chữ giữa dòng tiếp');
   });
+
+  const styled =
+      '<u>Lưu ý</u> <c-do>dễ chấn thương</c-do>, Q&amp;A \\[1\\]  \ndòng hai\n\n---\n\n'
+      '| Tiêu chí | Buổi sáng | Buổi tối | Ghi chú |\n| --- | --- | --- | --- |\n'
+      '| Nhiệt độ | <n-vang>Lạnh</n-vang><br>dễ co cơ | Ấm hơn | A\\|B |\n|  |  |  |  |';
+
+  test('đọc bảng, màu chữ, xuống dòng và ký hiệu bảo vệ như website', () {
+    final blocks = parseArticleMarkdown(styled);
+    expect(blocks.map((block) => block.runtimeType), [
+      ArticleParagraph,
+      ArticleDivider,
+      ArticleTable,
+    ]);
+    final line = (blocks[0] as ArticleParagraph).children;
+    expect(line.whereType<ArticleStyled>().map((node) => node.tag), [
+      'u',
+      'c-do',
+    ]);
+    expect(line.whereType<ArticleBreak>(), hasLength(1));
+    expect(
+      line.whereType<ArticleText>().map((node) => node.text).join(),
+      ' , Q&A [1]dòng hai',
+    );
+    final rows = (blocks[2] as ArticleTable).rows;
+    expect(rows, hasLength(2));
+    expect(rows[1], hasLength(4));
+    expect(
+      rows[1][3].whereType<ArticleText>().map((node) => node.text).join(),
+      'A|B',
+    );
+  });
+
+  for (final theme in [AppTheme.light, AppTheme.dark]) {
+    testWidgets(
+      'bảng rộng vuốt ngang, chữ lớn không vỡ (${theme.brightness})',
+      (tester) async {
+        tester.view.physicalSize = const Size(360, 800);
+        tester.view.devicePixelRatio = 1;
+        addTearDown(tester.view.reset);
+        await tester.pumpWidget(
+          MaterialApp(
+            theme: theme,
+            home: MediaQuery(
+              data: const MediaQueryData(textScaler: TextScaler.linear(1.6)),
+              child: Scaffold(
+                body: SingleChildScrollView(
+                  child: ArticleContent(blocks: parseArticleMarkdown(styled)),
+                ),
+              ),
+            ),
+          ),
+        );
+        expect(tester.takeException(), isNull);
+        final last = find.textContaining('A|B', findRichText: true);
+        expect(tester.getTopLeft(last).dx, greaterThan(360));
+        await tester.dragFrom(
+          Offset(180, tester.getCenter(find.byType(Table)).dy),
+          const Offset(-700, 0),
+        );
+        await tester.pumpAndSettle();
+        expect(tester.getTopRight(last).dx, lessThanOrEqualTo(360));
+      },
+    );
+  }
 
   test('đọc Markdown: mục, đoạn, danh sách, trích dẫn và liên kết an toàn', () {
     final blocks = parseArticleMarkdown(

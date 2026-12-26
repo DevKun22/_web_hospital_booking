@@ -1,7 +1,7 @@
 import { z } from "zod";
 import { foldVietnamese } from "../rules/text-normalizer.js";
 import geminiAdapter from "../ai/gemini.adapter.js";
-import { stripArticleImages } from "../../../utils/articleImages.js";
+import { articleTextForKun } from "../../../utils/articleText.js";
 import { spokenCoverage } from "./retriever.js";
 import { excerptOf, tidyNames } from "./excerpt.js";
 import type { GenerateReplyInput } from "../ai/ai.adapter.js";
@@ -218,7 +218,7 @@ export const summarizeArticleText = async (input: {
   const generate = input.generate ?? ((request) => geminiAdapter.generateReply(request));
   const text = await generate({
     systemPrompt: summarySystemPrompt,
-    userPrompt: `ARTICLE_TITLE: ${JSON.stringify(input.title)}\nARTICLE:\n${stripArticleImages(input.content).slice(0, MAX_ARTICLE_CHARS)}`,
+    userPrompt: `ARTICLE_TITLE: ${JSON.stringify(input.title)}\nARTICLE:\n${articleTextForKun(input.content).slice(0, MAX_ARTICLE_CHARS)}`,
     model: input.model,
   });
   try {

@@ -540,6 +540,13 @@
 .ds .ds-prose ol { list-style: decimal; }
 .ds .ds-prose li > p { margin: 0; }
 .ds .ds-prose blockquote { margin-left: 0; padding: 6px 14px; border-left: 3px solid var(--ds-accent); background: var(--ds-sunken); }
+.ds .ds-prose .tableWrapper p { margin: 0; min-height: 1.5em; }
+.ds .ds-prose .tableWrapper .selectedCell { box-shadow: inset 0 0 0 2px var(--ds-accent); }
+.ds .ds-prose hr { border: 0; border-top: 1px solid var(--ds-line-strong); }
+.ds .ds-prose hr.ProseMirror-selectednode { border-top-color: var(--ds-accent); }
+.ds .ds-swatch { display: inline-flex; align-items: center; min-height: 36px; padding: 0 12px; border: 1px solid var(--ds-line-strong); border-radius: var(--ds-radius-sm); background: var(--ds-surface); color: var(--ds-ink); font: inherit; font-size: 13px; cursor: pointer; }
+.ds .ds-swatch[aria-pressed="true"] { border-color: var(--ds-accent); box-shadow: inset 0 0 0 1px var(--ds-accent); }
+.ds .ds-swatch:focus-visible { outline: 2px solid var(--ds-accent); outline-offset: 1px; }
 .ds .ds-prose a { color: var(--ds-accent); text-decoration: underline; text-underline-offset: 2px; cursor: text; }
 
 /* ---- Hộp soạn bài: lưới hai cột (soạn bên trái, thông tin bài bên phải), một cột trên màn hẹp ---- */

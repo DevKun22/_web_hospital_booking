@@ -1811,3 +1811,24 @@ html.public-modal-open .public-site > header { backdrop-filter: none; -webkit-ba
 [data-project-notice="closed"] .project-notice-bar {
   display: none;
 }
+
+/* ---- Bảng, màu chữ và tô nền trong bài viết: dùng chung cho trang công khai, bản xem trước và trình soạn ---- */
+:root {
+  --bai-c-xanh: #1d4ed8; --bai-c-la: #166534; --bai-c-cam: #9a3412; --bai-c-do: #b91c1c;
+  --bai-n-vang: #fef3c7; --bai-n-xanh: #dbeafe; --bai-n-la: #dcfce7; --bai-n-do: #fee2e2;
+  --bai-table-head: #0c4a6e; --bai-table-line: #cbd8e2;
+}
+:root[data-theme="dark"], :root.theme-dark {
+  --bai-c-xanh: #93c5fd; --bai-c-la: #86efac; --bai-c-cam: #fdba74; --bai-c-do: #fca5a5;
+  --bai-n-vang: #4a3a0c; --bai-n-xanh: #1c3a63; --bai-n-la: #12402a; --bai-n-do: #571d1d;
+  --bai-table-head: #11304f; --bai-table-line: #2b4560;
+}
+.bai-c-xanh { color: var(--bai-c-xanh); } .bai-c-la { color: var(--bai-c-la); } .bai-c-cam { color: var(--bai-c-cam); } .bai-c-do { color: var(--bai-c-do); }
+mark[class^="bai-n-"] { padding: 0.1em 0; color: inherit; }
+.bai-n-vang { background: var(--bai-n-vang); } .bai-n-xanh { background: var(--bai-n-xanh); } .bai-n-la { background: var(--bai-n-la); } .bai-n-do { background: var(--bai-n-do); }
+.tableWrapper { overflow-x: auto; }
+.tableWrapper:focus-visible { outline: 2px solid var(--public-primary, #0369a1); outline-offset: 2px; }
+.tableWrapper table { width: 100%; border-collapse: collapse; font-size: 0.9375rem; line-height: 1.55; }
+.tableWrapper :is(th, td) { min-width: 8.5rem; padding: 0.7rem 0.9rem; border-bottom: 1px solid var(--bai-table-line); text-align: left; vertical-align: top; overflow-wrap: break-word; }
+.tableWrapper th, .ds-prose .tableWrapper tr:first-child > td { background: var(--bai-table-head); color: #fff; font-weight: 600; }
+.tableWrapper td:first-child { font-weight: 600; }
