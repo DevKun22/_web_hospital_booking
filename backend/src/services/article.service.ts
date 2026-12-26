@@ -177,15 +177,15 @@ class ArticleService {
       // Ảnh bìa: đổi hoặc gỡ ảnh không phải đổi nội dung nên không xóa dấu duyệt.
       const cover = input.imageAssetId ? await MediaAssetService.attachAsset(input.imageAssetId, "ARTICLE", id, tx) : input.imageAssetId === null ? null : undefined;
       const updated = await this.writeVersion(tx, id, current.updatedAt, {
-          slug,
-          title: input.title,
-          summary: input.summary === undefined ? undefined : blankToNull(input.summary),
-          content: input.content,
-          category: input.category === undefined ? undefined : blankToNull(input.category),
-          departmentId: input.departmentId === undefined ? undefined : input.departmentId || null,
-          coverImage: cover === undefined ? undefined : cover?.url ?? null,
-          // Nội dung đổi: dấu duyệt không còn đúng, bài đang xuất bản trở về bản nháp chờ duyệt lại.
-          ...(contentChanged ? { reviewedById: null, reviewerName: null, reviewedAt: null, status: "DRAFT" as const } : {}),
+        slug,
+        title: input.title,
+        summary: input.summary === undefined ? undefined : blankToNull(input.summary),
+        content: input.content,
+        category: input.category === undefined ? undefined : blankToNull(input.category),
+        departmentId: input.departmentId === undefined ? undefined : input.departmentId || null,
+        coverImage: cover === undefined ? undefined : cover?.url ?? null,
+        // Nội dung đổi: dấu duyệt không còn đúng, bài đang xuất bản trở về bản nháp chờ duyệt lại.
+        ...(contentChanged ? { reviewedById: null, reviewerName: null, reviewedAt: null, status: "DRAFT" as const } : {}),
       });
       if (cover !== undefined || input.content !== undefined) await this.syncImages(id, updated.content, updated.coverImage, tx);
       return updated;
