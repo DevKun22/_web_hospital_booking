@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { countCheck, countOptions, receiptCheck } from "../stock-entry";
+import { countCheck, countOptions, isLow, priceCheck, receiptCheck, stockNote } from "../stock-entry";
 
 const receipt = (over: object) => receiptCheck({ quantity: "50", batch: "", expiry: "", stock: 480, today: "2026-12-25", ...over });
 
@@ -31,4 +31,19 @@ test("kiểm kê: chỉ hiện phần chưa gắn lô khi còn hàng hoặc chư
   assert.deepEqual(countOptions({ items: [lot], summary: { unbatchedQuantity: 0 } }).map((item) => item.label), ["Lô A1, hạn 20/01/2027"]);
   assert.deepEqual(countOptions({ items: [lot], summary: { unbatchedQuantity: 5 } }).map((item) => item.quantity), [20, 5]);
   assert.deepEqual(countOptions({ items: [], summary: { unbatchedQuantity: 0 } }).map((item) => item.id), [""]);
+});
+
+test("sắp hết: bằng mức nhắc vẫn nhắc và nói rõ vì sao, còn đủ thì không nói gì", () => {
+  const at = (sellableQuantity: number, minStock = 100) => ({ sellableQuantity, minStock, unit: "viên" });
+  assert.deepEqual([99, 100, 101].map((left) => isLow(at(left))), [true, true, false]);
+  assert.equal(stockNote(at(99)), "Sắp hết: còn 99 viên, mức nhắc là 100 viên.");
+  assert.match(stockNote(at(0, 0)), /Đã hết/);
+  assert.equal(stockNote(at(101)), "");
+});
+
+test("giá bán và mức nhắc: để trống được, số âm hay số lẻ thì không", () => {
+  assert.equal(priceCheck("", ""), "");
+  assert.equal(priceCheck("1500", "100"), "");
+  assert.match(priceCheck("-1", "100"), /số nguyên/);
+  assert.match(priceCheck("1500", "2.5"), /số nguyên/);
 });

@@ -394,6 +394,17 @@
 .ds .ds-kv dt { color: var(--ds-muted); }
 .ds .ds-kv dd { margin: 0; text-align: right; font-weight: 500; min-width: 0; overflow-wrap: anywhere; }
 
+/* Thông tin ngắn xếp thành lưới, nhãn nằm trên giá trị. */
+.ds .ds-facts { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 12px; margin: 0; }
+.ds .ds-facts dt { font-size: 13px; color: var(--ds-muted); }
+.ds .ds-facts dd { margin: 0; font-weight: 500; overflow-wrap: anywhere; }
+
+/* Thanh cho biết đang ở bước nào của một việc nhiều bước. */
+.ds-wizard { display: flex; gap: 6px; list-style: none; margin: 0; padding: 0; font-size: 13px; color: var(--ds-muted); }
+.ds-wizard li { flex: 1; min-width: 0; border-top: 3px solid var(--ds-line-strong); padding-top: 6px; }
+.ds-wizard li.is-done { border-color: var(--ds-good); }
+.ds-wizard li[aria-current] { border-color: var(--ds-accent); color: var(--ds-accent); font-weight: 600; }
+
 /* ---- Ngăn bên ---- */
 .ds-drawer-overlay { position: fixed; inset: 0; background: rgb(8 12 14 / 0.5); z-index: 60; }
 .ds-drawer {

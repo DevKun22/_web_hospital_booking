@@ -1,9 +1,16 @@
-// Quy tắc của hai việc tay ở kho: nhập thuốc và kiểm kê.
+// Quy tắc của hai việc tay ở kho: nhập thuốc và đếm lại kho.
 
 /** Trùng mốc cảnh báo của máy chủ (EXPIRY_WARNING_DAYS). */
 const EXPIRY_WARNING_DAYS = 60;
 
 export const isWhole = (value: string) => value.trim() !== "" && Number.isInteger(Number(value));
+
+/** Trùng quy tắc sắp hết của máy chủ (isLowStock): bằng đúng mức nhắc vẫn là sắp hết. */
+export const isLow = (medicine: { sellableQuantity: number; minStock: number }) => medicine.sellableQuantity <= medicine.minStock;
+
+/** Lời giải thích vì sao thuốc bị đánh dấu; trống nghĩa là còn đủ. */
+export const stockNote = (medicine: { sellableQuantity: number; minStock: number; unit: string }) =>
+  medicine.sellableQuantity <= 0 ? "Đã hết, không còn để cấp." : isLow(medicine) ? `Sắp hết: còn ${medicine.sellableQuantity} ${medicine.unit}, mức nhắc là ${medicine.minStock} ${medicine.unit}.` : "";
 
 const daysBetween = (from: string, to: string) => Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 
@@ -21,6 +28,10 @@ export function receiptCheck({ quantity, batch, expiry, stock, today }: { quanti
   const warning = days !== null && days >= 0 && days <= EXPIRY_WARNING_DAYS ? `Lô này còn ${days} ngày là hết hạn. Kiểm tra lại ngày trên vỏ hộp trước khi nhập.` : "";
   return { block, warning, after: valid ? stock + Number(quantity) : null };
 }
+
+/** Giá bán và mức nhắc: để trống được tính là 0. */
+export const priceCheck = (price: string, minStock: string) =>
+  [price, minStock].every((value) => !value.trim() || (isWhole(value) && Number(value) >= 0)) ? "" : "Giá bán và mức nhắc phải là số nguyên từ 0 trở lên";
 
 type CountBatches = { items: { id: string; batchNumber: string; expiryDate: string; quantity: number }[]; summary: { unbatchedQuantity: number } };
 

@@ -7,6 +7,7 @@ import {
   buildCsv,
   type CsvCell,
 } from "../utils/csvExport.js";
+import { isLowStock } from "../utils/stockBatch.js";
 import { getVietnamNowParts, toDateOnly } from "../utils/time.js";
 import DashboardStatisticsService from "./dashboardStatistics.service.js";
 
@@ -176,7 +177,7 @@ class DataExportService {
         "Đơn vị",
         "Tồn kho",
         "Mức tối thiểu",
-        "Dưới mức tối thiểu",
+        "Sắp hết",
         "Đang dùng",
         "Hạn dùng gần nhất",
         "Tồn đã hết hạn",
@@ -190,7 +191,7 @@ class DataExportService {
         item.unit,
         item.stockQuantity,
         item.minStock,
-        item.stockQuantity < item.minStock,
+        isLowStock(item.stockQuantity - expiredOf(item), item.minStock),
         item.isActive,
         expiryOf(item),
         expiredOf(item),

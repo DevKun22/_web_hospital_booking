@@ -7,6 +7,7 @@ import {
   batchStatus,
   daysUntil,
   isExpired,
+  isLowStock,
   sellableQuantity,
   unbatchedQuantity,
 } from "../utils/stockBatch.js";
@@ -120,7 +121,7 @@ class PharmacyService {
       return {
         ...medicine,
         sellable,
-        low: sellable <= medicine.minStock,
+        low: isLowStock(sellable, medicine.minStock),
         expiring: batches.some((batch) => batchStatus(batch.expiryDate, today) !== "OK"),
       };
     });
@@ -487,7 +488,7 @@ class PharmacyService {
         await StaffNotificationService.notifyRoles(["PHARMACIST"], {
           type: "SYSTEM_ANNOUNCEMENT",
           title: "Thuốc sắp hết",
-          body: `${medicine.name} còn ${medicine.sellable} ${medicine.unit} (mức tối thiểu ${medicine.minStock}).`,
+          body: `${medicine.name} còn ${medicine.sellable} ${medicine.unit} (mức nhắc ${medicine.minStock}).`,
           entityType: "MEDICINE",
           entityId: medicine.id,
           eventKey: `pharmacy:${medicine.id}:low-stock:${today}`,

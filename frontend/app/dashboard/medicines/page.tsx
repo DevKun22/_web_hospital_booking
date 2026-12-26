@@ -10,12 +10,13 @@ import { apiRequest } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { liveQuery } from "@/lib/live-query";
 import { can } from "@/lib/permissions";
+import { isLow } from "@/lib/stock-entry";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useOpenFromLink } from "@/lib/use-open-from-link";
 import { useTabParam } from "@/lib/use-tab-param";
 import { MedicineDetail } from "./medicine-detail";
-import { isLow, isoToDate, medicineLabel, type Medicine } from "./medicine-model";
-import { CreateMedicineDialog, ReceiveDialog } from "./stock-dialogs";
+import { isoToDate, medicineLabel, type Medicine } from "./medicine-model";
+import { CreateMedicineDialog, ReceiveDialog } from "./receive-dialog";
 
 type MedicinePage = { items: Medicine[]; summary: { low: number; expiring: number }; pagination: { total: number; totalPages: number } };
 
@@ -28,7 +29,7 @@ const CATALOG_TEMPLATE =
   "Mã thuốc,Tên thuốc,Đơn vị,Hoạt chất,Hàm lượng,Dạng bào chế,Mức tối thiểu,Đơn giá,Ghi chú\r\nPARA500,Paracetamol 500mg,viên,Paracetamol,500mg,Viên nén,100,1500,\r\n";
 const RECEIPT_TEMPLATE = "Mã thuốc,Số lượng,Số lô,Hạn dùng,Lý do\r\nPARA500,200,PA2611A,31/12/2027,Phiếu nhập 01\r\n";
 
-// Kho thuốc: một nút Nhập thuốc cho mọi lần nhập; chọn một thuốc để xem lô, sổ kho và kiểm kê.
+// Kho thuốc: một nút Nhập thuốc cho mọi lần nhập; chọn một thuốc để xem lô, lịch sử và đếm lại kho.
 export default function MedicinesPage() {
   const { user } = useAuth();
   const queryClient = useQueryClient();
@@ -39,9 +40,7 @@ export default function MedicinesPage() {
   const q = useDebouncedValue(search.trim());
   const [page, setPage] = useState(1);
   const [selectedId, setSelectedId] = useState<string | null>(null);
-  // Mỗi lần nhập là một hộp mới (đổi `turn`), nên sang thuốc khác thì các ô trống lại.
-  const [receipt, setReceipt] = useState<{ medicine?: Medicine; turn: number } | null>(null);
-  const openReceipt = (medicine?: Medicine) => setReceipt((current) => ({ medicine, turn: (current?.turn ?? 0) + 1 }));
+  const [receipt, setReceipt] = useState<{ medicine?: Medicine } | null>(null);
   const [csv, setCsv] = useState<"export" | "receipts" | "catalog" | null>(null);
   const [creating, setCreating] = useState(false);
   const [linkError, setLinkError] = useState("");
@@ -81,7 +80,7 @@ export default function MedicinesPage() {
           <strong>
             {item.sellableQuantity} {item.unit}
           </strong>
-          <div style={{ fontSize: 12, color: "var(--ds-muted)" }}>tối thiểu {item.minStock}</div>
+          <div style={{ fontSize: 12, color: "var(--ds-muted)" }}>báo sắp hết khi còn {item.minStock}</div>
         </div>
       ),
     },
@@ -90,7 +89,7 @@ export default function MedicinesPage() {
       header: "Cần chú ý",
       cell: (item) => (
         <span style={{ display: "flex", gap: 6, flexWrap: "wrap", alignItems: "center" }}>
-          {item.isActive && isLow(item) ? <DsStatusPill tone="warn">Sắp hết</DsStatusPill> : null}
+          {item.isActive && isLow(item) ? <DsStatusPill tone={item.sellableQuantity > 0 ? "warn" : "bad"}>{item.sellableQuantity > 0 ? "Sắp hết" : "Đã hết"}</DsStatusPill> : null}
           {item.expiredQuantity > 0 ? (
             <DsStatusPill tone="bad">
               {item.expiredQuantity} {item.unit} hết hạn
@@ -108,7 +107,7 @@ export default function MedicinesPage() {
             cell: (item: Medicine) => (
               // Nút nằm trong dòng bấm được: chặn để bấm nút không mở luôn chi tiết.
               <span onClick={(event) => event.stopPropagation()} onKeyDown={(event) => event.stopPropagation()}>
-                <DsButton onClick={() => openReceipt(item)}>Nhập thêm</DsButton>
+                <DsButton onClick={() => setReceipt({ medicine: item })}>Nhập thêm</DsButton>
               </span>
             ),
           },
@@ -120,7 +119,7 @@ export default function MedicinesPage() {
     <>
       <DsPageHeader
         title="Kho thuốc"
-        description="Tồn chỉ thay đổi qua phiếu nhập, cấp thuốc theo đơn hoặc kiểm kê có lý do."
+        description="Bấm Nhập thuốc khi có hàng về. Bấm vào một thuốc để xem các lô, lịch sử nhập xuất hoặc đếm lại kho."
         actions={
           <>
             <DsMenu
@@ -131,7 +130,7 @@ export default function MedicinesPage() {
                 </DsButton>
               }
             >
-              <DsMenuItem onSelect={() => setCsv("export")}>Xuất tồn kho, sổ kho</DsMenuItem>
+              <DsMenuItem onSelect={() => setCsv("export")}>Xuất tồn kho, lịch sử nhập xuất</DsMenuItem>
               {canReceive ? <DsMenuItem onSelect={() => setCsv("receipts")}>Nhập kho nhiều thuốc từ tệp</DsMenuItem> : null}
               {canCatalog ? <DsMenuItem onSelect={() => setCsv("catalog")}>Nhập danh mục từ tệp</DsMenuItem> : null}
             </DsMenu>
@@ -156,7 +155,7 @@ export default function MedicinesPage() {
             />
           </div>
           {canReceive ? (
-            <DsButton variant="primary" onClick={() => openReceipt()}>
+            <DsButton variant="primary" onClick={() => setReceipt({})}>
               <Plus aria-hidden="true" />
               Nhập thuốc
             </DsButton>
@@ -208,13 +207,13 @@ export default function MedicinesPage() {
         ) : null}
       </DsPanel>
       {selectedId ? <MedicineDetail key={selectedId} id={selectedId} onClose={() => setSelectedId(null)} /> : null}
-      {receipt ? <ReceiveDialog key={receipt.turn} medicine={receipt.medicine} canCreate={canCatalog} onNext={() => openReceipt()} onClose={() => setReceipt(null)} /> : null}
+      {receipt ? <ReceiveDialog medicine={receipt.medicine} canCreate={canCatalog} onClose={() => setReceipt(null)} /> : null}
       {creating ? <CreateMedicineDialog onClose={() => setCreating(false)} /> : null}
       {csv === "export" ? (
         <DsDialog open size="md" title="Xuất tệp CSV" onOpenChange={(open) => (open ? undefined : setCsv(null))}>
           <div style={{ display: "grid", gap: 16 }}>
             <ExportCsvButton ds path="/dashboard/pharmacy/medicines/export" fallbackName="ton-kho-thuoc.csv" ranged={false} label="Xuất tồn kho" />
-            <ExportCsvButton ds path="/dashboard/pharmacy/movements/export" fallbackName="so-kho-thuoc.csv" label="Xuất sổ kho" />
+            <ExportCsvButton ds path="/dashboard/pharmacy/movements/export" fallbackName="so-kho-thuoc.csv" label="Xuất lịch sử nhập xuất" />
           </div>
         </DsDialog>
       ) : null}
@@ -235,7 +234,7 @@ export default function MedicinesPage() {
           title="Nhập kho từ CSV"
           templateName="mau-nhap-kho.csv"
           templateCsv={RECEIPT_TEMPLATE}
-          hint="Mỗi dòng là một phiếu nhập cho một thuốc đã có trong danh mục, ghi vào sổ kho như nhập tay. Cột Số lô và Hạn dùng (dd/mm/yyyy) là tuỳ chọn nhưng phải khai cùng nhau; một thuốc có thể có nhiều lô, mỗi lô một dòng. Tối đa 500 dòng."
+          hint="Mỗi dòng là một phiếu nhập cho một thuốc đã có trong danh mục, ghi vào lịch sử như nhập tay. Cột Số lô và Hạn dùng (dd/mm/yyyy) là tuỳ chọn nhưng phải khai cùng nhau; một thuốc có thể có nhiều lô, mỗi lô một dòng. Tối đa 500 dòng."
           onDone={() => void refresh()}
           onClose={() => setCsv(null)}
         />

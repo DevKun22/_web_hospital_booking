@@ -541,6 +541,16 @@ test("pharmacy CSV receipts can carry lot and expiry; exports include them", asy
   assert.equal(inventory.status, 200);
   assert.ok(inventory.text.includes("Hạn dùng gần nhất"));
   assert.ok(inventory.text.includes(iso(90)));
+  // Tệp xuất và danh sách cùng một cách tính: tồn đúng bằng mức nhắc là sắp hết.
+  const lowColumn = async () => {
+    const [head, ...rows] = (await download("/api/v1/dashboard/pharmacy/medicines/export")).text.trim().split(/\r?\n/).map((line) => line.split(","));
+    return rows.find((row) => row[0]!.includes("LOT-CSV"))![head!.findIndex((name) => name.includes("Sắp hết"))];
+  };
+  const enough = await lowColumn();
+  await prisma.medicine.update({ where: { id: medicine.id }, data: { minStock: 25 } });
+  assert.notEqual(await lowColumn(), enough);
+  const lowList = await http.request("/api/v1/dashboard/pharmacy/medicines?lowStock=true", { headers: dashboardHeaders(cookie) });
+  assert.deepEqual(lowList.body.data.items.map((item: { code: string }) => item.code), ["LOT-CSV"]);
   const movements = await download("/api/v1/dashboard/pharmacy/movements/export");
   assert.equal(movements.status, 200);
   assert.ok(movements.text.includes("Số lô"));
