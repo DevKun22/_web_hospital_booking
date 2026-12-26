@@ -26,6 +26,7 @@ Future<String?> showRescheduleSheet(
   // Đóng bằng nút hoặc Back để không lỡ tay vuốt mất khi đang gửi.
   enableDrag: false,
   isDismissible: false,
+  showClose: false,
   builder: (_) => AppointmentRescheduleSheet(appointment: appointment),
 );
 
