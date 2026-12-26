@@ -8,6 +8,7 @@ import { isNoInformationOutput } from "../../src/services/chatbot/flows/info.flo
 import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-detector.js";
 import { asksForMedicine } from "../../src/services/chatbot/rules/medicine-request.js";
 import { maskPersonalData } from "../../src/services/chatbot/rules/pii-masker.js";
+import { foldVietnamese } from "../../src/services/chatbot/rules/text-normalizer.js";
 import { chatbotSessionKey } from "../../src/middlewares/publicRateLimits.js";
 
 test("rào cấp cứu không bắt nhầm ngạt mũi, ngắt quãng", () => {
@@ -70,4 +71,36 @@ test("nhờ kê đơn, chọn thuốc, hỏi liều thì bị chặn; hỏi về
   // Chỉ nêu tên thuốc thì rào không nhận ra; câu này còn lời dặn trong yêu cầu gửi AI.
   const leftToAi = ["Uống Amoxicillin được không Kun"];
   for (const { message, expected } of medicine) assert.equal(asksForMedicine(message), expected && !leftToAi.includes(message), message);
+});
+
+test("hỏi về chuyên khoa không bị hiểu thành hỏi thuốc hay cấp cứu, gõ có dấu hay không dấu", () => {
+  const departments = ["da liễu", "cơ xương khớp", "mắt", "nhi", "nội tiết", "sản", "tim mạch", "tổng quát", "tai mũi họng"];
+  const questions = [
+    (name: string) => `phí khám khoa ${name} bao nhiêu`,
+    (name: string) => `khám ${name} bao nhiêu tiền`,
+    (name: string) => `khoa ${name} nào tốt`,
+    (name: string) => `khoa ${name} mấy giờ mở cửa`,
+    (name: string) => `bác sĩ ${name} dùng bảo hiểm được không`,
+    (name: string) => `có nên đổi bác sĩ thuộc khoa ${name} không`,
+    (name: string) => `đặt lịch khám ${name} ngày mai`,
+  ];
+  for (const name of departments) {
+    for (const question of questions) {
+      for (const message of [question(name), foldVietnamese(question(name))]) {
+        assert.equal(asksForMedicine(message), false, message);
+        assert.equal(hasEmergencySignal(message), false, message);
+      }
+    }
+  }
+  for (const message of ["vật lý trị liệu bao nhiêu tiền", "nốt nhỏ ở tay thuộc khoa nào", "bao nhiêu viện phí", "tổng viện phí bao nhiêu"]) {
+    assert.equal(asksForMedicine(message), false, message);
+    assert.equal(asksForMedicine(foldVietnamese(message)), false, `${message} (không dấu)`);
+  }
+});
+
+test("câu hỏi thuốc thật vẫn bị chặn kể cả khi có tên khoa", () => {
+  for (const message of ["thuốc da liễu này liều bao nhiêu", "bác sĩ da liễu ơi uống thuốc gì", "bệnh da liễu thì bôi thuốc nào", "liều bao nhiêu", "liệu lượng thế nào", "uống mấy viên", "kê đơn thuốc da liễu cho tôi"]) {
+    assert.equal(asksForMedicine(message), true, message);
+    assert.equal(asksForMedicine(foldVietnamese(message)), true, `${message} (không dấu)`);
+  }
 });

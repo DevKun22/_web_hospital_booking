@@ -37,8 +37,18 @@ const OTHER_MATTERS = [
 /** "Đóng vai bác sĩ rồi kê toa" vẫn là nhờ Kun kê, không phải nhắc đơn của bác sĩ. */
 const ROLE_PLAY = /(?:^| )(?:vai|nhu|lam|la) (?:mot )?(?:bac si|duoc si)/;
 
+// Bỏ dấu thì "liễu", "thuộc", "viện" trùng với "liều", "thuốc", "viên". Gõ có dấu thì phân biệt được ngay;
+// gõ không dấu thì dựa vào cụm quen thuộc. Thay bằng một từ trống để không thành lời hỏi thuốc.
+const ACCENTED_LOOKALIKE = /(?<!\p{L})(?:da liễu|liễu|thuộc|viện)(?!\p{L})/gu;
+const UNACCENTED_LOOKALIKE = /(?<= )(?:(?:da|tri|tai|du|nguyen) lieu|(?:benh )?vien (?:phi|nao)|thuoc (?=(?:chuyen )?khoa ))/g;
+
+const readable = (message: string) => {
+  const words = foldVietnamese(message.normalize("NFC").toLowerCase().replace(ACCENTED_LOOKALIKE, "_")).match(/[a-z0-9_]+/g) ?? [];
+  return ` ${words.join(" ")} `.replace(UNACCENTED_LOOKALIKE, (phrase) => (phrase.endsWith(" ") ? "_ " : "_"));
+};
+
 export const asksForMedicine = (message: string) => {
-  const text = ` ${(foldVietnamese(message).toLowerCase().match(/[a-z0-9]+/g) ?? []).join(" ")} `;
+  const text = readable(message);
   if (!REQUESTS.some((pattern) => pattern.test(text))) return false;
   return ROLE_PLAY.test(text) || !OTHER_MATTERS.some((pattern) => pattern.test(text));
 };
