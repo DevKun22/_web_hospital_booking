@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:dio/dio.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
@@ -13,11 +15,15 @@ class BookingCatalog {
     required this.departments,
     required this.doctors,
     this.packages = const [],
+    this.listPageSize = 8,
   });
 
   final List<CatalogDepartment> departments;
   final List<CatalogDoctor> doctors;
   final List<MedicalPackage> packages;
+
+  /// Số mục mỗi lần hiện của danh sách, quản trị đặt.
+  final int listPageSize;
 }
 
 class BookingCatalogRepository {
@@ -45,6 +51,7 @@ class BookingCatalogRepository {
           data,
           'packages',
         ).map(MedicalPackage.fromJson).toList(growable: false),
+        listPageSize: math.max(1, jsonInt(data['listPageSize'], fallback: 8)),
       );
     });
   }

@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -269,11 +270,10 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
 Future<void> _showAnnouncementDetails(
   BuildContext context,
   PatientNotification item,
-) => showModalBottomSheet<void>(
+) => showAppSheet<void>(
   context: context,
   useRootNavigator: true,
   isScrollControlled: true,
-  showDragHandle: true,
   builder: (context) => SafeArea(
     child: Padding(
       padding: EdgeInsets.fromLTRB(

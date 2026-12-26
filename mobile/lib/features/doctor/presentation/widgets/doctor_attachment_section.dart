@@ -157,6 +157,7 @@ void _viewPicked(BuildContext context, DoctorAttachment file) => unawaited(
   Navigator.of(context).push<void>(
     MaterialPageRoute(
       builder: (_) => MedicalDocumentViewer(
+        fallbackLocation: '/doctor/records',
         title: file.name,
         document: AsyncData(
           MedicalDocument(

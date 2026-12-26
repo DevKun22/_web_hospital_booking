@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -83,7 +84,10 @@ class _DependentWizardScreenState extends ConsumerState<DependentWizardScreen> {
         if (!didPop) setState(() => _step -= 1);
       },
       child: Scaffold(
-        appBar: AppBar(title: const Text('Thêm người thân')),
+        appBar: AppBar(
+          leading: const AppRouteBackButton(fallbackLocation: '/dependents'),
+          title: const Text('Thêm người thân'),
+        ),
         body: Column(
           children: [
             Expanded(

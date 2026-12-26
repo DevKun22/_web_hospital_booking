@@ -9,7 +9,6 @@ import { PublicPagination } from "@/components/public/public-catalog-controls";
 import { CATALOG_COPY } from "@/lib/catalog-copy";
 import { getVietnamDateInput } from "@/lib/date";
 import { DoctorFilterBar } from "@/features/doctors/components/doctor-filter-bar";
-import { PAGE_SIZE } from "@/features/doctors/filters";
 import { useDoctorFilters } from "@/features/doctors/use-doctor-filters";
 import { usePublicDepartments, usePublicDoctorCatalog } from "@/lib/public-lists-query";
 
@@ -29,7 +28,6 @@ export function DoctorCatalog() {
     availableToday: filters.availableToday || undefined,
     sort: filters.sort,
     page: filters.page,
-    limit: PAGE_SIZE,
   });
 
   const departments = useMemo(() => departmentsQuery.data || [], [departmentsQuery.data]);

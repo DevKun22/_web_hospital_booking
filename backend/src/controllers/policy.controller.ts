@@ -1,4 +1,5 @@
 import type { Request, Response } from "express";
+import HomePageConfigService from "../services/homePageConfig.service.js";
 import PolicyService from "../services/policy.service.js";
 import { getPolicyDefaults, POLICY_LIMITS, POLICY_RELATIONS } from "../config/configurationPolicy.js";
 import SlotPlannerService from "../services/slotPlanner.service.js";
@@ -11,8 +12,9 @@ const refreshSlotWindow = () => {
 };
 
 export const getPublicPresentationPolicyHandler = async (_req: Request, res: Response) => {
-  const { homeCacheSeconds, bookingCacheSeconds, slotFreshSeconds, slotPollSeconds, bookingWindowCacheSeconds } = await PolicyService.get();
-  return res.json({ success: true, data: { homeCacheSeconds, bookingCacheSeconds, slotFreshSeconds, slotPollSeconds, bookingWindowCacheSeconds } });
+  const [{ homeCacheSeconds, bookingCacheSeconds, slotFreshSeconds, slotPollSeconds, bookingWindowCacheSeconds }, listPageSize] =
+    await Promise.all([PolicyService.get(), HomePageConfigService.listPageSize()]);
+  return res.json({ success: true, data: { homeCacheSeconds, bookingCacheSeconds, slotFreshSeconds, slotPollSeconds, bookingWindowCacheSeconds, listPageSize } });
 };
 
 export const getPolicyHandler = async (

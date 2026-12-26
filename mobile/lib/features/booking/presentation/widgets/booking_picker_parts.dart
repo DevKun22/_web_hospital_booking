@@ -1,23 +1,20 @@
+import 'dart:math' as math;
+
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
-
-/// Số dòng hiện thêm mỗi lần cuộn tới cuối danh sách.
-const bookingPickerPageSize = 20;
+import 'package:hospital_booking_mobile/core/widgets/app_show_more.dart';
 
 Future<void> showBookingPickerSheet(
   BuildContext context,
   Widget Function(BuildContext, ScrollController) builder,
-) => showModalBottomSheet<void>(
+) => showAppSheet<void>(
   context: context,
   isScrollControlled: true,
   useRootNavigator: true,
   useSafeArea: true,
-  showDragHandle: true,
   backgroundColor: context.colors.canvas,
-  shape: const RoundedRectangleBorder(
-    borderRadius: BorderRadius.vertical(top: Radius.circular(AppRadius.xl)),
-  ),
   builder: (sheetContext) => DraggableScrollableSheet(
     expand: false,
     initialChildSize: 0.92,
@@ -49,40 +46,59 @@ class BookingSearchField extends StatelessWidget {
   );
 }
 
-/// Danh sách tải dần: hiện [bookingPickerPageSize] dòng đầu, cuộn gần cuối thì hiện thêm.
+/// Danh sách hiện từng đợt [pageSize] mục, bấm "Xem thêm" thì nối tiếp bên dưới.
 class BookingPagedList<T> extends StatefulWidget {
   const BookingPagedList({
     super.key,
     required this.items,
+    required this.pageSize,
+    required this.noun,
+    required this.filterKey,
+    required this.isSelected,
     required this.scrollController,
     required this.itemBuilder,
     required this.emptyMessage,
   });
 
   final List<T> items;
+  final int pageSize;
+  final String noun;
+
+  /// Từ khóa và bộ lọc đang áp; đổi thì danh sách bắt đầu lại từ đợt đầu.
+  final Object filterKey;
+  final bool Function(T) isSelected;
   final ScrollController scrollController;
   final Widget Function(BuildContext, T) itemBuilder;
   final String emptyMessage;
 
   @override
-  State<BookingPagedList<T>> createState() => BookingPagedListState<T>();
+  State<BookingPagedList<T>> createState() => _BookingPagedListState<T>();
 }
 
-class BookingPagedListState<T> extends State<BookingPagedList<T>> {
-  int _visible = bookingPickerPageSize;
+class _BookingPagedListState<T> extends State<BookingPagedList<T>> {
+  int _opened = 0;
 
   @override
   void didUpdateWidget(covariant BookingPagedList<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (!identical(oldWidget.items, widget.items) &&
-        oldWidget.items.length != widget.items.length) {
-      _visible = bookingPickerPageSize;
-    }
+    if (oldWidget.filterKey != widget.filterKey) _opened = 0;
+  }
+
+  /// Ít nhất đủ để mục đang chọn không bị ẩn.
+  int get _shown {
+    final size = widget.pageSize;
+    final selected = widget.items.indexWhere(widget.isSelected);
+    final needed = ((selected + size) ~/ size) * size;
+    return math.min(
+      widget.items.length,
+      math.max(_opened, math.max(size, needed)),
+    );
   }
 
   @override
   Widget build(BuildContext context) {
     final items = widget.items;
+    final text = Theme.of(context).textTheme;
     if (items.isEmpty) {
       return Center(
         child: Padding(
@@ -90,37 +106,41 @@ class BookingPagedListState<T> extends State<BookingPagedList<T>> {
           child: Text(
             widget.emptyMessage,
             textAlign: TextAlign.center,
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: context.colors.muted),
+            style: text.bodyMedium?.copyWith(color: context.colors.muted),
           ),
         ),
       );
     }
-    final shown = items.length < _visible ? items.length : _visible;
-    return NotificationListener<ScrollNotification>(
-      onNotification: (notification) {
-        if (shown < items.length &&
-            notification.metrics.extentAfter < 240 &&
-            notification is ScrollUpdateNotification) {
-          setState(() => _visible += bookingPickerPageSize);
-        }
-        return false;
-      },
-      child: ListView.separated(
-        controller: widget.scrollController,
-        keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.page,
-          AppSpacing.xs,
-          AppSpacing.page,
-          AppSpacing.xl,
-        ),
-        itemCount: shown,
-        separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
-        itemBuilder: (context, index) =>
-            widget.itemBuilder(context, items[index]),
+    final shown = _shown;
+    return ListView.separated(
+      controller: widget.scrollController,
+      keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.page,
+        AppSpacing.xxs,
+        AppSpacing.page,
+        AppSpacing.xl,
       ),
+      // Dòng đầu là số lượng, dòng cuối là nút Xem thêm.
+      itemCount: shown + 2,
+      separatorBuilder: (_, _) => const SizedBox(height: AppSpacing.xs),
+      itemBuilder: (context, index) {
+        if (index == 0) {
+          return Text(
+            shownLabel(shown, items.length, widget.noun),
+            style: text.labelMedium?.copyWith(color: context.colors.muted),
+          );
+        }
+        if (index <= shown) {
+          return widget.itemBuilder(context, items[index - 1]);
+        }
+        return AppShowMoreButton(
+          remaining: items.length - shown,
+          pageSize: widget.pageSize,
+          noun: widget.noun,
+          onPressed: () => setState(() => _opened = shown + widget.pageSize),
+        );
+      },
     );
   }
 }

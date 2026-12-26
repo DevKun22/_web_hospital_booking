@@ -11,12 +11,14 @@ import 'package:hospital_booking_mobile/features/packages/domain/medical_package
 Future<void> showBookingPackagePicker(
   BuildContext context, {
   required List<MedicalPackage> packages,
+  required int pageSize,
   required ValueChanged<String> onSelected,
   String? selectedId,
 }) => showBookingPickerSheet(
   context,
   (sheetContext, scrollController) => _PackagePicker(
     packages: packages,
+    pageSize: pageSize,
     selectedId: selectedId,
     scrollController: scrollController,
     onSelected: (id) {
@@ -29,12 +31,14 @@ Future<void> showBookingPackagePicker(
 class _PackagePicker extends StatefulWidget {
   const _PackagePicker({
     required this.packages,
+    required this.pageSize,
     required this.scrollController,
     required this.onSelected,
     this.selectedId,
   });
 
   final List<MedicalPackage> packages;
+  final int pageSize;
   final ScrollController scrollController;
   final ValueChanged<String> onSelected;
   final String? selectedId;
@@ -81,6 +85,10 @@ class _PackagePickerState extends State<_PackagePicker> {
         Expanded(
           child: BookingPagedList<MedicalPackage>(
             items: filtered,
+            pageSize: widget.pageSize,
+            noun: 'gói khám',
+            filterKey: _query,
+            isSelected: (item) => item.id == widget.selectedId,
             scrollController: widget.scrollController,
             emptyMessage: 'Không tìm thấy gói khám phù hợp.',
             itemBuilder: (context, item) => _PackageTile(

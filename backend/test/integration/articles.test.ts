@@ -302,6 +302,28 @@ test("trang chủ: số bài viết và khối hiện hay ẩn theo cấu hình 
   assert.equal((await http.request("/api/v1/articles")).body.data.items.length, 6);
 });
 
+test("số mục mỗi lần hiện do quản trị đặt áp dụng cho mọi danh sách công khai", async () => {
+  const { admin } = await cookies();
+  const save = (listPageSize: number) => dashboardCall("PATCH", "/api/v1/dashboard/homepage-config", admin, { listPageSize });
+  const read = async (path: string) => (await http.request(`/api/v1/${path}`)).body.data;
+  try {
+    assert.equal((await save(5)).status, 200);
+    for (const name of ["doctors", "departments", "packages"]) {
+      assert.equal((await read(`${name}/catalog`)).pagination.limit, 5, name);
+      assert.equal((await read(`${name}/catalog?limit=3`)).pagination.limit, 3, `${name} nói rõ số mục thì theo số đó`);
+    }
+    assert.equal((await read("public/presentation-policy")).listPageSize, 5);
+    assert.equal((await read("public/bootstrap?view=catalog")).listPageSize, 5);
+
+    // Lưu phần khác của trang chủ không làm mất số đã đặt.
+    await dashboardCall("PATCH", "/api/v1/dashboard/homepage-config", admin, { sections: { articles: { limit: 4 } } });
+    assert.equal((await read("public/presentation-policy")).listPageSize, 5);
+    for (const wrong of [3, 21, 6.5]) assert.equal((await save(wrong)).status, 400, String(wrong));
+  } finally {
+    await save(8);
+  }
+});
+
 test("bài bị sửa sau khi bác sĩ mở đọc thì không duyệt được bản chưa đọc", async () => {
   const { admin, doctor } = await cookies();
   const article = await createArticle(admin);

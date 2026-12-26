@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
@@ -17,7 +18,7 @@ import 'package:hospital_booking_mobile/features/booking/presentation/widgets/bo
 Future<String?> showRescheduleSheet(
   BuildContext context,
   PatientAppointment appointment,
-) => showModalBottomSheet<String>(
+) => showAppSheet<String>(
   context: context,
   isScrollControlled: true,
   useSafeArea: true,
@@ -25,6 +26,7 @@ Future<String?> showRescheduleSheet(
   // Đóng bằng nút hoặc Back để không lỡ tay vuốt mất khi đang gửi.
   enableDrag: false,
   isDismissible: false,
+  showClose: false,
   builder: (_) => AppointmentRescheduleSheet(appointment: appointment),
 );
 

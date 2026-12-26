@@ -11,7 +11,6 @@ import { usePublicDepartmentCatalog } from "@/lib/public-lists-query";
 import { openPublicChatbot } from "@/lib/public-ui-events";
 import { MEDIA_RATIO } from "@/lib/media-ratio";
 
-const PAGE_SIZE = 8;
 
 export function DepartmentCatalogClient() {
   const resultsRef = useRef<HTMLElement>(null);
@@ -32,7 +31,6 @@ export function DepartmentCatalogClient() {
     available: available || undefined,
     sort,
     page,
-    limit: PAGE_SIZE,
   });
   const data = catalogQuery.data;
   const items = useMemo(() => data?.items || [], [data?.items]);

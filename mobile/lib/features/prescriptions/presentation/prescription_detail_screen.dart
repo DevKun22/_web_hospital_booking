@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -20,6 +21,7 @@ class PrescriptionDetailScreen extends ConsumerWidget {
     final detail = ref.watch(prescriptionDetailProvider(prescriptionId));
     return Scaffold(
       appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/prescriptions'),
         title: const Text('Chi tiết đơn thuốc'),
         actions: [
           IconButton(

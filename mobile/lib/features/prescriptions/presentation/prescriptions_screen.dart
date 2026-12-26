@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -24,13 +25,7 @@ class PrescriptionsScreen extends ConsumerWidget {
     final visits = only.isEmpty ? all : only;
     return Scaffold(
       appBar: AppBar(
-        leading: Navigator.of(context).canPop()
-            ? null
-            : IconButton(
-                tooltip: 'Trang chủ',
-                onPressed: () => context.go('/home'),
-                icon: const Icon(Icons.home_outlined),
-              ),
+        leading: const AppRouteBackButton(fallbackLocation: '/profile'),
         title: const Text('Đơn thuốc'),
         actions: [
           IconButton(

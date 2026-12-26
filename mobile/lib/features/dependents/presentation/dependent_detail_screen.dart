@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -39,7 +40,10 @@ class DependentDetailScreen extends ConsumerWidget {
     }
     if (dependent == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Hồ sơ người thân')),
+        appBar: AppBar(
+          leading: const AppRouteBackButton(fallbackLocation: '/dependents'),
+          title: const Text('Hồ sơ người thân'),
+        ),
         body: state.loaded
             ? AppEmptyState(
                 icon: Icons.person_off_outlined,
@@ -109,7 +113,10 @@ class DependentDetailScreen extends ConsumerWidget {
         saving ? null : () => action();
 
     return Scaffold(
-      appBar: AppBar(title: Text(person.fullName)),
+      appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/dependents'),
+        title: Text(person.fullName),
+      ),
       body: SafeArea(
         child: ListView(
           padding: const EdgeInsets.fromLTRB(

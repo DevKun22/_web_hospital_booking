@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/features/support/presentation/widgets/support_sections.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
@@ -18,7 +19,10 @@ class SupportCenterScreen extends ConsumerWidget {
     final content = homeState.content;
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Trung tâm hỗ trợ')),
+      appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/home'),
+        title: const Text('Trung tâm hỗ trợ'),
+      ),
       body: RefreshIndicator(
         onRefresh: ref.read(homeContentControllerProvider.notifier).refresh,
         child: ListView(

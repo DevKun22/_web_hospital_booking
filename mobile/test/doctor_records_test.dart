@@ -606,13 +606,13 @@ void main() {
     await tester.tap(find.text('Sửa'));
     await tester.pumpAndSettle();
     await tester.enterText(find.byKey(const Key('record-diagnosis')), 'Viêm');
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Quay lại'));
     await tester.pumpAndSettle();
     expect(find.text('Bỏ nội dung chưa lưu?'), findsOneWidget);
     await tester.tap(find.text('Ghi tiếp'));
     await tester.pumpAndSettle();
     expect(find.text('Viêm'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Quay lại'));
     await tester.pumpAndSettle();
     await tester.tap(find.text('Bỏ nội dung'));
     await tester.pumpAndSettle();
@@ -1050,7 +1050,7 @@ void main() {
     await tester.tap(find.byKey(const Key('lab-attachment-view')));
     await tester.pumpAndSettle();
     expect(find.byType(InteractiveViewer), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Quay lại'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('lab-save')));
@@ -1107,7 +1107,7 @@ void main() {
         await tester.tap(find.byKey(const Key('doctor-lab-file-l1')));
         await tester.pumpAndSettle();
         expect(find.text('Tệp xét nghiệm'), findsOneWidget);
-        await tester.pageBack();
+        await tester.tap(find.byTooltip('Quay lại'));
         await tester.pumpAndSettle();
       }
       expect(records.fetches, 1);
@@ -1146,7 +1146,7 @@ void main() {
     await tester.tap(find.byKey(const Key('lab-attachment-view')));
     await tester.pumpAndSettle();
     expect(find.text('Tệp xét nghiệm'), findsOneWidget);
-    await tester.pageBack();
+    await tester.tap(find.byTooltip('Quay lại'));
     await tester.pumpAndSettle();
 
     await tester.tap(find.byKey(const Key('lab-attachment-clear')));

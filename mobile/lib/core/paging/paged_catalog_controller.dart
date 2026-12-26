@@ -15,6 +15,7 @@ class PagedCatalogState<T, F> {
     this.page = 0,
     this.total = 0,
     this.totalPages = 0,
+    this.pageSize = 0,
     this.isLoading = false,
     this.isLoadingMore = false,
   });
@@ -26,10 +27,16 @@ class PagedCatalogState<T, F> {
   final int page;
   final int total;
   final int totalPages;
+
+  /// Số mục mỗi lần tải, do máy chủ quyết định theo cài đặt của quản trị.
+  final int pageSize;
   final bool isLoading;
   final bool isLoadingMore;
 
   bool get hasMore => page < totalPages;
+
+  /// Số mục chưa tải; trang cuối đã tải thì không còn, dù có mục trùng bị bỏ.
+  int get remaining => hasMore ? total - items.length : 0;
 
   PagedCatalogState<T, F> copyWith({
     List<T>? items,
@@ -40,6 +47,7 @@ class PagedCatalogState<T, F> {
     int? page,
     int? total,
     int? totalPages,
+    int? pageSize,
     bool? isLoading,
     bool? isLoadingMore,
   }) => PagedCatalogState<T, F>(
@@ -50,6 +58,7 @@ class PagedCatalogState<T, F> {
     page: page ?? this.page,
     total: total ?? this.total,
     totalPages: totalPages ?? this.totalPages,
+    pageSize: pageSize ?? this.pageSize,
     isLoading: isLoading ?? this.isLoading,
     isLoadingMore: isLoadingMore ?? this.isLoadingMore,
   );
@@ -124,6 +133,7 @@ abstract class PagedCatalogController<T, F>
         page: result.page,
         total: result.total,
         totalPages: result.totalPages,
+        pageSize: result.limit,
         isLoading: false,
       );
     } on ApiException catch (error) {
@@ -153,6 +163,7 @@ abstract class PagedCatalogController<T, F>
         page: result.page,
         total: result.total,
         totalPages: result.totalPages,
+        pageSize: result.limit,
         isLoadingMore: false,
       );
     } on ApiException catch (error) {

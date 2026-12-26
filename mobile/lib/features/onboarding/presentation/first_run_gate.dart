@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -32,9 +33,8 @@ class _FirstRunGateState extends ConsumerState<FirstRunGate> {
     _checked = true;
     final seen = await ref.read(onboardingControllerProvider.future);
     if (seen || !mounted) return;
-    final goLogin = await showModalBottomSheet<bool>(
+    final goLogin = await showAppSheet<bool>(
       context: context,
-      showDragHandle: true,
       isScrollControlled: true,
       builder: (_) => const _FirstRunSheet(),
     );

@@ -1,5 +1,6 @@
 import { doctorsFor, packagesFor, type ServiceMode } from "@/features/booking/model";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
+import { ChoiceList } from "@/features/booking/components/choice-list";
 import { PersonPicker } from "@/features/booking/components/person-picker";
 import { Field, GroupLabel, INPUT_CLASS, StepFrame } from "@/features/booking/components/step-frame";
 import { doctorDisplayName, doctorInitial } from "@/lib/doctor";
@@ -67,9 +68,16 @@ export function ServiceStep({ flow, loading }: { flow: BookingFlow; loading: boo
       {selection.serviceMode === "PACKAGE" ? (
         <fieldset className="min-w-0">
           <GroupLabel>Gói khám</GroupLabel>
-          <div className="mt-1.5 overflow-hidden rounded-lg border border-[var(--public-border)]" role="radiogroup" aria-label="Gói khám">
-            {packages.length ? (
-              packages.map((item) => (
+          <ChoiceList
+            key={selection.departmentId}
+            label="Gói khám"
+            noun="gói khám"
+            items={packages}
+            selectedId={selection.packageId}
+            searchText={(item) => `${item.name} ${item.summary ?? ""}`}
+            emptyText="Chuyên khoa này chưa có gói khám."
+          >
+            {(item) => (
                 <label key={item.id} className="choice-row">
                   <input type="radio" name="package" checked={selection.packageId === item.id} onChange={() => change({ packageId: item.id })} />
                   <span className="min-w-0 flex-1">
@@ -79,20 +87,24 @@ export function ServiceStep({ flow, loading }: { flow: BookingFlow; loading: boo
                   <span className="shrink-0 text-sm font-semibold tabular-nums text-[var(--public-primary-dark)]">{formatCurrency(item.finalPrice)}</span>
                   <span className="choice-row__mark" aria-hidden="true" />
                 </label>
-              ))
-            ) : (
-              <p className="px-3 py-4 text-sm text-[var(--public-muted)]">Chuyên khoa này chưa có gói khám.</p>
             )}
-          </div>
+          </ChoiceList>
         </fieldset>
       ) : null}
 
       {selection.serviceMode && !needsPackage ? (
         <fieldset className="min-w-0">
           <GroupLabel>{selection.serviceMode === "PACKAGE" ? "Bác sĩ tiếp nhận gói" : "Bác sĩ"}</GroupLabel>
-          <div className="mt-1.5 overflow-hidden rounded-lg border border-[var(--public-border)]" role="radiogroup" aria-label="Bác sĩ">
-            {doctors.length ? (
-              doctors.map((item) => (
+          <ChoiceList
+            key={selection.departmentId}
+            label="Bác sĩ"
+            noun="bác sĩ"
+            items={doctors}
+            selectedId={selection.doctorId}
+            searchText={(item) => `${doctorDisplayName(item)} ${item.specialization ?? ""}`}
+            emptyText="Chuyên khoa này chưa có bác sĩ nhận lịch."
+          >
+            {(item) => (
                 <label key={item.id} className="choice-row">
                   <input
                     type="radio"
@@ -121,11 +133,8 @@ export function ServiceStep({ flow, loading }: { flow: BookingFlow; loading: boo
                   ) : null}
                   <span className="choice-row__mark" aria-hidden="true" />
                 </label>
-              ))
-            ) : (
-              <p className="px-3 py-4 text-sm text-[var(--public-muted)]">Chuyên khoa này chưa có bác sĩ nhận lịch.</p>
             )}
-          </div>
+          </ChoiceList>
           {selection.serviceMode === "PACKAGE" ? (
             <p className="mt-1.5 text-xs leading-5 text-[var(--public-muted)]">Khám theo gói không tính phí khám riêng của bác sĩ; giá tạm tính theo gói.</p>
           ) : null}

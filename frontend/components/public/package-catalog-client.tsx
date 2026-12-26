@@ -11,7 +11,6 @@ import { usePublicPackageCatalog } from "@/lib/public-lists-query";
 import { PackageEntityCard } from "@/components/public/entity-cards";
 
 import { formatCurrency } from "@/lib/format";
-const PAGE_SIZE = 9;
 type PackageKind = "ALL" | "POPULAR" | "BHYT";
 type PackageSort = "POPULAR_DESC" | "PRICE_ASC" | "PRICE_DESC" | "NAME_ASC";
 
@@ -37,7 +36,6 @@ export function PackageCatalogClient() {
     isBHYTSupport: kind === "BHYT" ? true : undefined,
     sort,
     page,
-    limit: PAGE_SIZE,
   });
   const data = catalogQuery.data;
   const items = useMemo(() => data?.items || [], [data?.items]);
@@ -141,7 +139,7 @@ export function PackageCatalogClient() {
         {data?.summary.packageCount ? <p className="mb-3 text-sm text-[var(--public-muted)]">Khoảng giá toàn danh mục: {formatCurrency(data.summary.minPrice)} đến {formatCurrency(data.summary.maxPrice)}</p> : null}
         {loading ? (
           <ul className="grid gap-4 sm:grid-cols-2 lg:grid-cols-4" aria-busy="true">
-            {Array.from({ length: PAGE_SIZE }).map((_, index) => <li key={index}><span className="skeleton-shimmer block h-80 rounded-2xl" /></li>)}
+            {Array.from({ length: 8 }).map((_, index) => <li key={index}><span className="skeleton-shimmer block h-80 rounded-2xl" /></li>)}
           </ul>
         ) : items.length ? (
           <ul inert={stale} aria-busy={catalogQuery.isFetching} className={`grid gap-4 sm:grid-cols-2 lg:grid-cols-4 ${stale ? "opacity-70" : ""}`}>

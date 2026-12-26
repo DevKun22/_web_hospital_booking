@@ -1,3 +1,4 @@
+import HomePageConfigService from "./homePageConfig.service.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { databaseSchema, prisma } from "../config/prisma.js";
 import { TtlCache } from "../utils/ttlCache.js";
@@ -213,7 +214,7 @@ class PublicDoctorService {
     limit?: number;
   }) {
     const page = Math.max(Math.trunc(query.page || 1), 1);
-    const limit = Math.min(Math.max(Math.trunc(query.limit || 10), 1), 50);
+    const limit = Math.min(Math.max(Math.trunc(query.limit || (await HomePageConfigService.listPageSize())), 1), 50);
     const baseWhere = await this.buildWhere({
       search: query.search,
       departmentId: query.departmentId,

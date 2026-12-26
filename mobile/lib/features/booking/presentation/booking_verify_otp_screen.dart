@@ -69,12 +69,12 @@ class _BookingVerifyOtpScreenState
       },
       child: Scaffold(
         appBar: AppBar(
-          title: const Text('Xác thực đặt lịch'),
           leading: IconButton(
             onPressed: isBusy ? null : () => context.go('/home'),
             tooltip: 'Về trang chủ',
             icon: const Icon(Icons.close_outlined),
           ),
+          title: const Text('Xác thực đặt lịch'),
         ),
         body: SafeArea(
           child: switch (state.status) {

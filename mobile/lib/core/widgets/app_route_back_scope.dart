@@ -26,6 +26,7 @@ class AppRouteBackScope extends StatelessWidget {
   }
 }
 
+/// Nút quay lại ở góc trên bên trái của mọi màn không phải tab gốc: về màn trước, hoặc về [fallbackLocation] khi được mở thẳng.
 class AppRouteBackButton extends StatelessWidget {
   const AppRouteBackButton({required this.fallbackLocation, super.key});
 
@@ -35,12 +36,11 @@ class AppRouteBackButton extends StatelessWidget {
   Widget build(BuildContext context) => IconButton(
     tooltip: 'Quay lại',
     icon: const Icon(Icons.arrow_back_outlined),
-    onPressed: () {
-      if (context.canPop()) {
-        context.pop();
-      } else {
-        context.go(fallbackLocation);
-      }
+    onPressed: () async {
+      if (!context.canPop()) return context.go(fallbackLocation);
+      // maybePop để màn đang giữ nội dung chưa lưu được hỏi trước khi rời.
+      final handled = await Navigator.of(context).maybePop();
+      if (!handled && context.mounted) context.pop();
     },
   );
 }

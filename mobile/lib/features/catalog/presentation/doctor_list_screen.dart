@@ -3,6 +3,7 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_show_more.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
@@ -75,19 +76,22 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
       embedded: widget.embedded,
       title: 'Đội ngũ bác sĩ',
       onRefresh: () => controller.load(),
-      onLoadMore: controller.loadMore,
       pageStorageKey: const PageStorageKey('doctor-catalog-list'),
       itemCount: state.items.length,
       itemBuilder: (context, index) => Padding(
         padding: const EdgeInsets.only(bottom: AppSpacing.sm),
         child: DoctorCatalogCard(doctor: state.items[index]),
       ),
-      footer: state.isLoadingMore
-          ? const Padding(
-              padding: EdgeInsets.symmetric(vertical: AppSpacing.lg),
-              child: Center(child: CircularProgressIndicator()),
-            )
-          : null,
+      footer: Padding(
+        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.page),
+        child: AppShowMoreButton(
+          remaining: state.remaining,
+          pageSize: state.pageSize,
+          noun: 'bác sĩ',
+          loading: state.isLoadingMore,
+          onPressed: controller.loadMore,
+        ),
+      ),
       children: [
         if (!widget.embedded) ...[
           AppPageIntro(
@@ -148,7 +152,7 @@ class _DoctorListScreenState extends ConsumerState<DoctorListScreen> {
           Padding(
             padding: const EdgeInsets.only(top: AppSpacing.md),
             child: Text(
-              '${state.total} bác sĩ',
+              shownLabel(state.items.length, state.total, 'bác sĩ'),
               style: Theme.of(
                 context,
               ).textTheme.titleSmall?.copyWith(color: context.colors.textSoft),

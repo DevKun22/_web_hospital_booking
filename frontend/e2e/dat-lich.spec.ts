@@ -406,3 +406,29 @@ test("địa chỉ bác sĩ cũ (tên kèm số thứ tự) chuyển hướng sa
   await expect(page).toHaveURL(new RegExp(`/bac-si/${slug}$`));
   await expect(page.getByRole("complementary", { name: "Đặt lịch với bác sĩ" })).toBeVisible();
 });
+
+test("danh sách bác sĩ khi đặt lịch hiện từng đợt theo số quản trị đặt, có ô tìm", async ({ page }) => {
+  await page.route("**/public/presentation-policy", (route) =>
+    route.fulfill({ json: { success: true, data: { homeCacheSeconds: 60, bookingCacheSeconds: 300, slotFreshSeconds: 30, slotPollSeconds: 60, bookingWindowCacheSeconds: 300, listPageSize: 1 } } }),
+  );
+  const departmentId = fixture.data.departments[0].id;
+  const doctors = fixture.data.doctors.filter((item) => item.department.id === departmentId);
+  expect(doctors).toHaveLength(2);
+  await page.goto("/dat-lich");
+  const list = page.getByRole("radiogroup", { name: "Bác sĩ" });
+  await expect(async () => {
+    await page.locator("select").first().selectOption(departmentId);
+    await page.getByRole("button", { name: "Khám theo bác sĩ" }).click({ timeout: 1000 });
+  }).toPass();
+  await expect(page.getByText("Đang hiện 1 trong 2 bác sĩ")).toBeVisible();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: path.join(process.env.SHOT_DIR, "xem-them.png"), fullPage: true });
+  await page.getByRole("button", { name: "Xem thêm 1 bác sĩ" }).click();
+  await expect(list.getByRole("radio")).toHaveCount(2);
+  await expect(page.getByRole("button", { name: /^Xem thêm/ })).toHaveCount(0);
+
+  const search = page.getByRole("searchbox", { name: "Tìm bác sĩ" });
+  await search.fill("zzz");
+  await expect(list.getByText("Không tìm thấy bác sĩ phù hợp. Thử từ khóa khác.")).toBeVisible();
+  await search.fill(doctors[1].user.fullName);
+  await expect(list.getByRole("radio")).toHaveCount(1);
+});

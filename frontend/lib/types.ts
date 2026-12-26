@@ -1105,6 +1105,7 @@ export type HomePageSectionConfig = {
 };
 
 export type HomePageConfigValue = {
+  listPageSize: number;
   announcement: {
     enabled: boolean;
     label: string;

@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -39,7 +40,10 @@ class DoctorPrescriptionScreen extends ConsumerWidget {
         .where((item) => item.id == prescriptionId)
         .firstOrNull;
     return Scaffold(
-      appBar: AppBar(title: Text(rx?.code ?? 'Đơn thuốc')),
+      appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/doctor/records'),
+        title: Text(rx?.code ?? 'Đơn thuốc'),
+      ),
       body: detail.when(
         skipError: true,
         loading: () => const Padding(

@@ -1,3 +1,4 @@
+import HomePageConfigService from "./homePageConfig.service.js";
 import { TtlCache } from "../utils/ttlCache.js";
 import { getPublicContentVersion } from "./publicContentVersion.js";
 import { createFoldedMatcher } from "../utils/textSearch.js";
@@ -451,7 +452,7 @@ class PackageService {
     limit?: number;
   }) {
     const page = Math.max(Math.trunc(query.page || 1), 1);
-    const limit = Math.min(Math.max(Math.trunc(query.limit || 10), 1), 50);
+    const limit = Math.min(Math.max(Math.trunc(query.limit || (await HomePageConfigService.listPageSize())), 1), 50);
     // Một truy vấn (đệm 30 giây) cho cả danh mục: phần tóm tắt cần toàn bộ gói, còn lọc và tìm không dấu chạy trên bộ nhớ.
     const allPackages = await publicPackageCache.getOrLoad(
       "all",

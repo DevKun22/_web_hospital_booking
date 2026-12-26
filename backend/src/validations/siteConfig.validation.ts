@@ -1,3 +1,4 @@
+import { LIST_PAGE_SIZE } from "../services/homePageConfig.service.js";
 import { z } from "zod";
 
 const optionalText = (max = 500) => z.string().trim().max(max).nullable().optional();
@@ -38,6 +39,7 @@ const homeSectionSchema = z.object({
 });
 
 export const updateHomePageConfigSchema = z.object({
+  listPageSize: z.number().int().min(LIST_PAGE_SIZE.min).max(LIST_PAGE_SIZE.max).optional(),
   announcement: z
     .object({
       enabled: z.boolean().optional(),

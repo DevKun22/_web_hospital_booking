@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/features/invoices/application/invoices_controller.dart';
 import 'package:hospital_booking_mobile/features/invoices/domain/patient_invoice.dart';
@@ -25,6 +26,7 @@ class InvoiceDetailScreen extends ConsumerWidget {
     final invoice = detail.value;
     return Scaffold(
       appBar: AppBar(
+        leading: const AppRouteBackButton(fallbackLocation: '/invoices'),
         title: const Text('Chi tiết hóa đơn'),
         actions: [
           IconButton(

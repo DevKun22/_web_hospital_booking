@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
@@ -12,11 +13,10 @@ import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doc
 
 /// Mở bảng chọn thuốc trong danh mục kho (tìm theo tên, mã, hoạt chất). Trả thuốc được chọn, hoặc null khi đóng bảng.
 Future<DoctorMedicineOption?> showDoctorMedicinePicker(BuildContext context) =>
-    showModalBottomSheet<DoctorMedicineOption>(
+    showAppSheet<DoctorMedicineOption>(
       context: context,
       isScrollControlled: true,
       useSafeArea: true,
-      showDragHandle: true,
       builder: (_) => const _MedicinePicker(),
     );
 

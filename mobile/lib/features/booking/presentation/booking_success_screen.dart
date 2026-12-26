@@ -5,6 +5,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_zone.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -29,7 +30,10 @@ class BookingSuccessScreen extends ConsumerWidget {
         .appointment;
     if (appointment == null) {
       return Scaffold(
-        appBar: AppBar(title: const Text('Kết quả đặt lịch')),
+        appBar: AppBar(
+          leading: const AppRouteBackButton(fallbackLocation: '/home'),
+          title: const Text('Kết quả đặt lịch'),
+        ),
         body: AppEmptyState(
           icon: Icons.event_busy_outlined,
           title: 'Không có kết quả đặt lịch',

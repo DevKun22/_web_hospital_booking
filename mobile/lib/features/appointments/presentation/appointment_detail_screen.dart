@@ -7,6 +7,8 @@ import 'package:hospital_booking_mobile/features/appointments/presentation/widge
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_reschedule_sheet.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:go_router/go_router.dart';
@@ -43,6 +45,9 @@ class AppointmentDetailScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
+        leading: const AppRouteBackButton(
+          fallbackLocation: '/appointment-list',
+        ),
         title: const Text('Chi tiết lịch khám'),
         actions: [
           IconButton(
@@ -252,7 +257,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
   Future<String?> _showCancellationSheet(
     BuildContext context,
     PatientAppointment appointment,
-  ) => showModalBottomSheet<String>(
+  ) => showAppSheet<String>(
     context: context,
     isScrollControlled: true,
     useSafeArea: true,

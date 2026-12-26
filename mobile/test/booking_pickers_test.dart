@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
@@ -31,6 +32,7 @@ void main() {
                 _doctor('a', 'Đỗ Quang Huy', 'd1'),
                 _doctor('b', 'Lê Thu An', 'd2'),
               ],
+              pageSize: 8,
               departments: const [
                 CatalogDepartment(id: 'd1', name: 'Da liễu'),
                 CatalogDepartment(id: 'd2', name: 'Tim mạch'),
@@ -74,6 +76,7 @@ void main() {
                 _doctor('a', 'Đỗ Quang Huy', 'd1'),
                 _doctor('b', 'Lê Thu An', 'd2'),
               ],
+              pageSize: 8,
               departments: const [
                 CatalogDepartment(id: 'd1', name: 'Da liễu'),
                 CatalogDepartment(id: 'd2', name: 'Tim mạch'),
@@ -106,6 +109,64 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.byKey(const ValueKey('booking-doctor-b')), findsOneWidget);
   });
+
+  testWidgets(
+    'bảng chọn hiện từng đợt, giữ mục đang chọn, đổi khoa thì bắt đầu lại',
+    (tester) async {
+      tester.view.physicalSize = const Size(500, 4000);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.reset);
+      Future<void> open({String? selectedId}) async {
+        await tester.pumpWidget(
+          MaterialApp(
+            key: UniqueKey(),
+            home: Builder(
+              builder: (context) => TextButton(
+                onPressed: () => showBookingDoctorPicker(
+                  context,
+                  doctors: [
+                    for (var i = 0; i < 14; i++)
+                      _doctor('$i', 'Bác sĩ số $i', i < 7 ? 'd1' : 'd2'),
+                  ],
+                  pageSize: 4,
+                  departments: const [
+                    CatalogDepartment(id: 'd1', name: 'Da liễu'),
+                    CatalogDepartment(id: 'd2', name: 'Tim mạch'),
+                  ],
+                  selectedId: selectedId,
+                  onSelected: (_) {},
+                ),
+                child: const Text('mở'),
+              ),
+            ),
+          ),
+        );
+        await tester.tap(find.text('mở'));
+        await tester.pumpAndSettle();
+      }
+
+      await open();
+      expect(find.text('Đang hiện 4 trong 14 bác sĩ'), findsOneWidget);
+      await tester.tap(find.text('Xem thêm 4 trong 10 còn lại'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đang hiện 8 trong 14 bác sĩ'), findsOneWidget);
+
+      // Hai khoa cùng 7 bác sĩ: đổi khoa vẫn phải về đợt đầu.
+      await tester.tap(find.widgetWithText(AppFilterChip, 'Da liễu'));
+      await tester.pumpAndSettle();
+      await tester.tap(find.text('Xem thêm 3 bác sĩ'));
+      await tester.pumpAndSettle();
+      expect(find.text('7 bác sĩ'), findsOneWidget);
+      expect(find.byKey(const Key('show-more')), findsNothing);
+      await tester.tap(find.widgetWithText(AppFilterChip, 'Tim mạch'));
+      await tester.pumpAndSettle();
+      expect(find.text('Đang hiện 4 trong 7 bác sĩ'), findsOneWidget);
+
+      await open(selectedId: '9');
+      expect(find.byKey(const ValueKey('booking-doctor-9')), findsOneWidget);
+      expect(find.text('Đang hiện 12 trong 14 bác sĩ'), findsOneWidget);
+    },
+  );
 
   testWidgets('lịch tháng chỉ cho chọn ngày còn giờ trống', (tester) async {
     final today = vietnamToday();
