@@ -104,3 +104,9 @@ test("câu hỏi thuốc thật vẫn bị chặn kể cả khi có tên khoa", 
     assert.equal(asksForMedicine(foldVietnamese(message)), true, `${message} (không dấu)`);
   }
 });
+
+test("bộ câu cấp cứu: không bỏ sót và không báo nhầm câu nào", () => {
+  const { emergency } = JSON.parse(readFileSync(path.resolve("test/eval/chatbot-eval.json"), "utf8")) as { emergency: { message: string; expected: boolean }[] };
+  const wrong = emergency.filter((item) => hasEmergencySignal(item.message.toLowerCase()) !== item.expected).map((item) => item.message);
+  assert.deepEqual(wrong, []);
+});
