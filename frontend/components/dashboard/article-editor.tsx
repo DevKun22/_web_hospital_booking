@@ -1,15 +1,15 @@
 "use client";
 
-import Image from "@tiptap/extension-image";
 import { Markdown } from "@tiptap/markdown";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
-import { Selection } from "@tiptap/pm/state";
+import { NodeSelection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { Bold, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Quote, Redo2, Undo2 } from "lucide-react";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { DsButton, DsInput, DsNotice } from "@/components/ds";
-import { ArticleImagePanel } from "@/components/dashboard/article-image-panel";
-import { dropForeignImages, readPastedContent } from "@/lib/article-paste";
+import { ArticleImage } from "@/components/dashboard/article-image-node";
+import { uploadImages } from "@/lib/api";
+import { ARTICLE_IMAGE_TYPES, dropForeignImages, readPastedContent } from "@/lib/article-paste";
 
 // Trình soạn bài kiểu "gõ là thấy" (TipTap, thư viện soạn thảo phổ biến cho React, xây trên ProseMirror) nhưng LƯU Ở DẠNG MARKDOWN:
 // bài cũ, trang công khai và kho tri thức của chatbot (cắt theo tiêu đề mục) đều đọc Markdown nên không phải đổi gì ở phía sau.
@@ -77,22 +77,61 @@ export function ArticleEditor({
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
-  // Khung ảnh: ảnh mới (có thể kèm tệp vừa dán, kéo thả), hoặc ảnh đang chọn để sửa mô tả, gỡ.
-  const [imagePanel, setImagePanel] = useState<null | { file?: File; turn: number } | { src: string; alt: string }>(null);
   const [pasteNote, setPasteNote] = useState("");
-  const current = imagePanel && "src" in imagePanel ? imagePanel : null;
+  const editorRef = useRef<Editor | null>(null);
+  const fileInput = useRef<HTMLInputElement | null>(null);
+  // Ảnh đã tải xong: địa chỉ tạm trong máy -> địa chỉ trong kho. Giữ lại để hoàn tác rồi làm lại vẫn ra ảnh đã tải.
+  const uploaded = useRef(new Map<string, string>());
 
-  /** Nhận nội dung dán hoặc thả; trả về true khi đó là ảnh và khung chèn ảnh đã lo phần còn lại. */
-  const takeImage = (data: DataTransfer | null) => {
+  /** Đổi địa chỉ tạm sang địa chỉ trong kho; ảnh tải lỗi thì gỡ khỏi bài. Không tính là một bước hoàn tác. */
+  const settleImages = (target: Editor, failed?: string) => {
+    const tr = target.state.tr;
+    target.state.doc.descendants((node, pos) => {
+      if (node.type.name !== "image") return;
+      const url = uploaded.current.get(node.attrs.src as string);
+      if (url) tr.setNodeAttribute(tr.mapping.map(pos), "src", url);
+      else if (node.attrs.src === failed) tr.delete(tr.mapping.map(pos), tr.mapping.map(pos + node.nodeSize));
+    });
+    if (tr.docChanged) target.view.dispatch(tr.setMeta("addToHistory", false));
+  };
+
+  /** Chèn ảnh ngay tại chỗ con trỏ (hoặc chỗ thả) rồi tải lên ngầm; người viết không phải đợi. */
+  const insertImages = (files: File[], dropAt?: number) => {
+    const target = editorRef.current;
+    if (!target) return;
+    const accepted = files.filter((file) => ARTICLE_IMAGE_TYPES.includes(file.type));
+    setPasteNote(accepted.length < files.length ? "Chỉ nhận ảnh JPG, PNG hoặc WEBP." : "");
+    if (!accepted.length) return;
+    const images = accepted.map((file) => ({ file, local: URL.createObjectURL(file) }));
+    const { selection } = target.state;
+    // Đang chọn một ảnh thì chèn ngay sau ảnh đó, không ghi đè lên nó.
+    const at = dropAt ?? (selection instanceof NodeSelection ? selection.to : { from: selection.from, to: selection.to });
+    target.chain().focus().insertContentAt(at, images.map(({ local }) => ({ type: "image", attrs: { src: local, alt: "" } }))).run();
+    for (const { file, local } of images) {
+      uploadImages([file], "articles", "/uploads/article-images")
+        .then(([asset]) => {
+          if (!asset) throw new Error("Đã tải lên nhưng không nhận được thông tin ảnh");
+          uploaded.current.set(local, asset.url);
+          if (!target.isDestroyed) settleImages(target);
+        })
+        .catch((cause: unknown) => {
+          if (target.isDestroyed) return;
+          settleImages(target, local);
+          setPasteNote(`Không tải được ảnh lên nên đã gỡ khỏi bài: ${cause instanceof Error ? cause.message : "lỗi kết nối"}. Hãy chèn lại.`);
+        })
+        .finally(() => URL.revokeObjectURL(local));
+    }
+  };
+
+  /** Nhận nội dung dán hoặc thả; trả về true khi đó là ảnh và đã chèn xong. */
+  const takeImages = (data: DataTransfer | null, dropAt?: number) => {
     if (!data) return false;
     const content = readPastedContent(data.getData("text/html"), data.getData("text/plain"), Array.from(data.files));
     if (content.kind === "default") {
-      setPasteNote(content.droppedImages ? `Đã dán phần chữ, bỏ ${content.droppedImages} ảnh vì còn nằm ở trang khác. Sao chép riêng từng ảnh rồi dán vào đây.` : "");
+      setPasteNote(content.droppedImages ? `Đã dán phần chữ. Còn ${content.droppedImages} ảnh nằm ở trang khác: sao chép từng ảnh, đặt con trỏ vào chỗ cần ảnh rồi dán.` : "");
       return false;
     }
-    setLinkOpen(false);
-    setPasteNote(content.skipped ? `Mỗi lần chèn một ảnh. Còn ${content.skipped} ảnh chưa chèn, hãy dán hoặc thả lại từng ảnh.` : "");
-    setImagePanel({ file: content.file, turn: Date.now() });
+    insertImages(content.files, dropAt);
     return true;
   };
 
@@ -109,7 +148,7 @@ export function ArticleEditor({
         hardBreak: false,
         link: { openOnClick: false, autolink: true, HTMLAttributes: { rel: "noopener noreferrer nofollow" } },
       }),
-      Image.configure({ inline: false, allowBase64: false }),
+      ArticleImage,
       Markdown,
     ],
     content: initialMarkdown,
@@ -117,23 +156,20 @@ export function ArticleEditor({
     editable: !disabled,
     immediatelyRender: false,
     editorProps: { attributes: { class: "ds-prose", "aria-label": "Nội dung bài viết", role: "textbox", "aria-multiline": "true" }, transformPastedHTML: dropForeignImages,
-      handlePaste: (_view, event) => takeImage(event.clipboardData),
+      handlePaste: (_view, event) => takeImages(event.clipboardData),
       handleDrop: (view, event, _slice, moved) => {
-        if (moved || !takeImage(event.dataTransfer)) return false;
+        if (moved || !takeImages(event.dataTransfer, view.posAtCoords({ left: event.clientX, top: event.clientY })?.pos)) return false;
         event.preventDefault();
-        const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
-        if (at) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(at.pos))));
         return true;
       },
     },
-    onCreate: ({ editor: created }) => onReady(created.getMarkdown()),
-    onUpdate: ({ editor: updated }) => onChange(updated.getMarkdown()),
-    // Bấm vào ảnh đã chèn thì mở khung sửa mô tả; chọn chỗ khác thì đóng khung sửa.
-    onSelectionUpdate: ({ editor: updated }) => {
-      if (updated.isActive("image")) {
-        const { src, alt } = updated.getAttributes("image") as { src: string; alt?: string };
-        setImagePanel({ src, alt: alt ?? "" });
-      } else setImagePanel((panel) => (panel && "src" in panel ? null : panel));
+    onCreate: ({ editor: created }) => {
+      editorRef.current = created;
+      onReady(created.getMarkdown());
+    },
+    onUpdate: ({ editor: updated }) => {
+      settleImages(updated);
+      onChange(updated.getMarkdown());
     },
   });
 
@@ -160,24 +196,19 @@ export function ArticleEditor({
 
   return (
     <div className="ds-editor-shell">
-      {disabled ? null : <Toolbar editor={editor} onLink={openLink} onImage={() => { setLinkOpen(false); setImagePanel((panel) => panel ?? { turn: Date.now() }); }} />}
-      {imagePanel && !disabled ? (
-        <ArticleImagePanel
-          key={"src" in imagePanel ? imagePanel.src : imagePanel.turn}
-          current={current}
-          file={"src" in imagePanel ? undefined : imagePanel.file}
-          onSubmit={(image) => {
-            if (!current) editor.chain().focus().setImage(image).run();
-            else editor.chain().focus().updateAttributes("image", { alt: image.alt }).run();
-            setImagePanel(null);
-          }}
-          onRemove={() => {
-            editor.chain().focus().deleteSelection().run();
-            setImagePanel(null);
-          }}
-          onClose={() => setImagePanel(null)}
-        />
-      ) : null}
+      {disabled ? null : <Toolbar editor={editor} onLink={openLink} onImage={() => fileInput.current?.click()} />}
+      <input
+        ref={fileInput}
+        type="file"
+        accept={ARTICLE_IMAGE_TYPES.join(",")}
+        aria-label="Tệp ảnh"
+        multiple
+        hidden
+        onChange={(event) => {
+          insertImages(Array.from(event.target.files ?? []));
+          event.target.value = "";
+        }}
+      />
       {linkOpen ? (
         <div className="ds-editor-link">
           <DsInput

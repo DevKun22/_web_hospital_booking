@@ -6,6 +6,7 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Monitor, Smartphone } from "lucide-react";
 import { DsButton, DsDialog, DsField, DsInput, DsLoading, DsNotice, DsSelect, DsStatusPill, DsTextarea, useConfirm, useToast } from "@/components/ds";
 import { apiRequest, uploadImages } from "@/lib/api";
+import { articleImageState } from "@/lib/article-paste";
 import { ARTICLE_STAGE_LABEL, ARTICLE_STAGE_TONE, getArticleStage, shouldAutoSlug } from "@/lib/article-ui";
 import { useAuth } from "@/lib/auth";
 import { formatVietnamDateTime } from "@/lib/date";
@@ -205,8 +206,11 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
       setUploadingCover(false);
     }
   };
-  const canSave = !locked && meta.title.trim().length >= 3 && content.trim().length > 0 && (dirty || !article);
-  const reviewHint = dirty ? "Lưu bài trước khi duyệt để bác sĩ duyệt đúng bản đang xem." : undefined;
+  const images = articleImageState(content);
+  const canSave = !locked && !images.uploading && meta.title.trim().length >= 3 && content.trim().length > 0 && (dirty || !article);
+  const altHint = images.missingAlt ? `Còn ${images.missingAlt} ảnh chưa có mô tả` : "";
+  const reviewHint = altHint || (dirty ? "Lưu bài trước khi duyệt để bác sĩ duyệt đúng bản đang xem." : undefined);
+  const saveState = images.uploading ? "Đang tải ảnh lên…" : busy === "save" ? "Đang lưu…" : dirty ? "Có thay đổi chưa lưu" : article ? "Đã lưu" : "";
 
   return (
     <DsDialog
@@ -227,7 +231,7 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
       dismissOnOutsideClick={false}
       footer={
         <>
-          <span className="ds-article-foot-note">{preview ? `Bản xem trước${dirty || !article ? ", có phần chưa lưu" : ""}` : busy === "save" ? "Đang lưu…" : dirty ? "Có thay đổi chưa lưu" : article ? "Đã lưu" : ""}</span>
+          <span className="ds-article-foot-note">{preview ? `Bản xem trước${dirty || !article ? ", có phần chưa lưu" : ""}` : [saveState, altHint].filter(Boolean).join(" · ")}</span>
           {article && canPublish ? (
             <DsButton variant="ghost" disabled={Boolean(busy)} onClick={() => void remove()}>
               Xóa bài
@@ -240,12 +244,12 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
             </DsButton>
           ) : null}
           {stage === "READY" && canPublish ? (
-            <DsButton variant="primary" loading={busy === "publish"} disabled={Boolean(busy) || dirty} onClick={() => void publish()}>
+            <DsButton variant="primary" loading={busy === "publish"} disabled={Boolean(busy) || dirty || Boolean(altHint)} title={altHint || undefined} onClick={() => void publish()}>
               Xuất bản
             </DsButton>
           ) : null}
           {stage === "PENDING_REVIEW" && canReview && !isAuthor ? (
-            <DsButton variant="primary" loading={busy === "review"} disabled={Boolean(busy) || dirty} title={reviewHint} onClick={() => void review()}>
+            <DsButton variant="primary" loading={busy === "review"} disabled={Boolean(busy) || dirty || Boolean(altHint)} title={reviewHint} onClick={() => void review()}>
               Duyệt nội dung
             </DsButton>
           ) : null}
