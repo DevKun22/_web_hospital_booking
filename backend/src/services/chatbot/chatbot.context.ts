@@ -2,6 +2,7 @@ import { TtlCache } from "../../utils/ttlCache.js";
 import { prisma } from "../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { getVietnamNowParts, parseDateOnly } from "../../utils/time.js";
+import { minutesOf, slotCardsOf } from "./flows/slot-cards.js";
 import type { ChatBookingDraft, ChatbotRating, ChatbotResultGroup, ChatIntent } from "./chatbot.types.js";
 import type { NLUCatalog } from "./ai/nlu.service.js";
 import { getRuntimeConfig } from "../../config/runtimeConfig.js";
@@ -400,13 +401,14 @@ class ChatbotContextService {
       AND: [notPast, { date: { lte: window.lastDate } }],
     };
 
+    const slotSelect = {
+      id: true, doctorId: true, date: true, startTime: true, endTime: true,
+      doctor: { select: { title: true, user: { select: { fullName: true } }, department: { select: { id: true, name: true } } } },
+    } satisfies Prisma.DoctorTimeSlotSelect;
     const findSlots = (date: Date | { gte: Date }, take: number, anyPeriod = false) =>
       prisma.doctorTimeSlot.findMany({
         where: { ...baseWhere, ...(anyPeriod ? { startTime: undefined } : {}), date },
-        select: {
-          id: true, doctorId: true, date: true, startTime: true, endTime: true,
-          doctor: { select: { title: true, user: { select: { fullName: true } }, department: { select: { id: true, name: true } } } },
-        },
+        select: slotSelect,
         orderBy: [{ date: "asc" }, { startTime: "asc" }],
         take,
       });
@@ -417,9 +419,10 @@ class ChatbotContextService {
     // Ngày yêu cầu không còn lịch phù hợp: tìm từ ngày đó trở đi (luồng sẽ nói rõ là ngày khác).
     if (requestedDate && !slots.length) slots = await findSlots({ gte: parseDateOnly(requestedDate) }, limit);
     // Cả thời gian tới không có buổi đó (buổi tối): tìm giờ gần nhất ở buổi khác, luồng đặt lịch nói rõ là khác buổi.
-    if (!slots.length && Object.keys(periodFilter).length) slots = await findSlots({ gte: parseDateOnly(requestedDate ?? today) }, limit, true);
+    const otherPeriod = !slots.length && Object.keys(periodFilter).length > 0;
+    if (otherPeriod) slots = await findSlots({ gte: parseDateOnly(requestedDate ?? today) }, limit, true);
 
-    let mapped = slots.map((slot) => ({
+    const toSlot = (slot: (typeof slots)[number]) => ({
       id: slot.id,
       doctorId: slot.doctorId,
       doctorName: slot.doctor ? [slot.doctor.title, slot.doctor.user.fullName].filter(Boolean).join(" ") : undefined,
@@ -428,7 +431,8 @@ class ChatbotContextService {
       date: toDateOnly(slot.date),
       startTime: slot.startTime,
       endTime: slot.endTime,
-    }));
+    });
+    let mapped = slots.map(toSlot);
     if (draft.preferredTime) {
       const wanted = minutesOf(draft.preferredTime);
       const firstDate = mapped[0]?.date;
@@ -437,7 +441,20 @@ class ChatbotContextService {
         .sort((a, b) => Math.abs(minutesOf(a.startTime) - wanted) - Math.abs(minutesOf(b.startTime) - wanted) || a.startTime.localeCompare(b.startTime))
         .slice(0, PREFERRED_TIME_ALTERNATIVES);
     }
-    return mapped;
+    // Danh sách trên bị giới hạn số dòng: nạp đủ giờ trong ngày của các bác sĩ sẽ hiện, để số "còn thêm" trên thẻ là số thật.
+    const cards = slotCardsOf(mapped, draft);
+    if (!cards.length) return mapped;
+    const rest = await prisma.doctorTimeSlot.findMany({
+      where: {
+        ...baseWhere,
+        ...(otherPeriod ? { startTime: undefined } : {}),
+        id: { notIn: mapped.map((slot) => slot.id) },
+        OR: cards.map(([first]) => ({ doctorId: first.doctorId, date: parseDateOnly(first.date) })),
+      },
+      select: slotSelect,
+      orderBy: [{ date: "asc" }, { startTime: "asc" }],
+    });
+    return [...mapped, ...rest.map(toSlot)];
   }
 }
 
@@ -445,8 +462,6 @@ class ChatbotContextService {
 const SLOT_RESULT_LIMIT = 20;
 /** Hỏi một giờ cụ thể: trả giờ đó (nếu còn) và tối đa chừng này giờ gần nhất. */
 const PREFERRED_TIME_ALTERNATIVES = 6;
-
-const minutesOf = (time: string) => Number(time.slice(0, 2)) * 60 + Number(time.slice(3, 5));
 
 /** Điều kiện giờ bắt đầu của từng buổi, áp ở truy vấn DB: sáng trước 12:00, chiều 12:00–17:59, tối từ 18:00. */
 export const startTimeOfPeriod = (period: ChatBookingDraft["timePeriod"]): Prisma.StringFilter => {

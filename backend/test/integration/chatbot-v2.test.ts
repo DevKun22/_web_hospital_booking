@@ -470,3 +470,19 @@ test("xin liệt kê khoa: kể đủ tên từ danh mục, không qua AI", asyn
     assert.equal(results[0].total, open.length);
   }
 });
+
+test("giờ khám gợi ý: đủ mọi giờ còn trống trong ngày của bác sĩ hiện ra, không dừng ở số dòng nạp đầu", async () => {
+  const date = futureDate(9);
+  const startTimes = Array.from({ length: 24 }, (_, index) => `${String(7 + Math.floor(index / 2)).padStart(2, "0")}:${index % 2 ? "30" : "00"}`);
+  const endOf = (time: string) => (time.endsWith("00") ? `${time.slice(0, 2)}:30` : `${String(Number(time.slice(0, 2)) + 1).padStart(2, "0")}:00`);
+  await prisma.doctorTimeSlot.createMany({
+    data: startTimes.map((startTime) => ({ doctorId: fixture.doctorOne.id, date: dateOnly(date), startTime, endTime: endOf(startTime), status: startTime === "07:30" ? ("LOCKED" as const) : ("AVAILABLE" as const) })),
+  });
+  fakeNlu("SEARCH_SLOT", { departmentName: fixture.department.name });
+  const { data } = (await ask(`${fixture.department.name} ngày ${date.split("-").reverse().join("/")} còn lịch trống không`)).body;
+  const group = data.results.find((item: { type: string }) => item.type === "slots");
+  const mine = group.items.filter((item: { doctorId: string; date: string }) => item.doctorId === fixture.doctorOne.id && item.date === date);
+  assert.deepEqual(mine.map((item: { startTime: string }) => item.startTime), startTimes.filter((time) => time !== "07:30"));
+  assert.equal(group.slotMinutes, 30);
+  assert.equal(mine[0].consultationFee, fixture.doctorOne.consultationFee);
+});

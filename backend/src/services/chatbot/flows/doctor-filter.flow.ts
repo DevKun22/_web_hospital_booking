@@ -109,7 +109,7 @@ class DoctorFilterFlow {
     const results = buildDoctorResults({ ...context, doctors: list }, undefined, SHOWN).map((group) => ({
       ...group,
       // Màn danh sách bác sĩ chưa lọc theo các điều kiện này nên nhãn nút không được ghi số đã lọc.
-      viewAll: { label: scope ? `Xem mọi bác sĩ ${scope.name}` : "Xem mọi bác sĩ" },
+      viewAll: scope ? { label: `Xem mọi bác sĩ ${scope.name}`, departmentId: scope.id } : { label: "Xem mọi bác sĩ" },
     }));
     return {
       reply: partial ? `Kun lọc theo điều kiện dưới đây, chưa lọc theo chi tiết khác trong câu hỏi. ${reply}` : reply,

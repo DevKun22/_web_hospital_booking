@@ -254,8 +254,10 @@ class ChatbotResultGroup {
     required this.limit,
     this.description,
     this.scopeLabel,
+    this.slotMinutes = 0,
     this.viewAllLabel,
     this.viewAllTab,
+    this.viewAllDepartmentId,
   });
 
   factory ChatbotResultGroup.fromJson(Map<String, dynamic> json) =>
@@ -264,6 +266,7 @@ class ChatbotResultGroup {
         title: json['title']?.toString() ?? '',
         description: jsonNullableString(json['description']),
         scopeLabel: jsonNullableString(json['scopeLabel']),
+        slotMinutes: jsonInt(json['slotMinutes']),
         items: _maps(
           json['items'],
         ).map(ChatbotResultItem.fromJson).toList(growable: false),
@@ -271,6 +274,9 @@ class ChatbotResultGroup {
         limit: jsonInt(json['limit']),
         viewAllLabel: jsonNullableString(_viewAll(json)?['label']),
         viewAllTab: jsonNullableString(_viewAll(json)?['tab']),
+        viewAllDepartmentId: jsonNullableString(
+          _viewAll(json)?['departmentId'],
+        ),
       );
 
   static Map<String, dynamic>? _viewAll(Map<String, dynamic> json) =>
@@ -282,6 +288,9 @@ class ChatbotResultGroup {
   final String title;
   final String? description;
   final String? scopeLabel;
+
+  /// Độ dài chung của các khung giờ (phút); 0 là không đều nhau, khi đó nút ghi cả giờ kết thúc.
+  final int slotMinutes;
   final List<ChatbotResultItem> items;
   final int total;
   final int limit;
@@ -289,6 +298,7 @@ class ChatbotResultGroup {
   /// Nhãn nút xem đủ và phần cần mở sẵn của màn danh sách, do máy chủ khai báo.
   final String? viewAllLabel;
   final String? viewAllTab;
+  final String? viewAllDepartmentId;
 }
 
 String _formatDate(String value) {

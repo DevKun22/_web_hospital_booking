@@ -252,6 +252,12 @@ type ChatbotResultItem =
       date: string;
       startTime: string;
       endTime: string;
+      /** Thông tin để chọn bác sĩ; thiếu thì thẻ bỏ phần đó. */
+      avatar?: string | null;
+      experience?: number | null;
+      rating?: ChatbotRating | null;
+      /** Bỏ trống khi người khám đang chọn gói, vì khi đó trả theo giá gói. */
+      consultationFee?: number;
     };
 
 export type ChatbotResultGroup = {
@@ -259,11 +265,13 @@ export type ChatbotResultGroup = {
   title: string;
   description?: string;
   scopeLabel?: string;
+  /** Độ dài chung của các khung giờ (phút); có thì thẻ chỉ ghi giờ bắt đầu, không thì ghi cả giờ kết thúc. */
+  slotMinutes?: number;
   items: ChatbotResultItem[];
   total: number;
   limit: number;
-  /** Nút xem đủ danh sách: nhãn ghi rõ nơi đến, `tab` là phần cần mở sẵn trên màn đó. */
-  viewAll?: { label: string; tab?: string };
+  /** Nút xem đủ danh sách: nhãn ghi rõ nơi đến, `tab` hoặc `departmentId` là phần cần mở sẵn trên màn đó. */
+  viewAll?: { label: string; tab?: string; departmentId?: string };
 };
 export type ChatbotRequestInput = {
   sessionId?: string;

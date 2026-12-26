@@ -7,6 +7,7 @@ import 'package:hospital_booking_mobile/features/chatbot/domain/chatbot_models.d
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_catalog_card.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_record_card.dart';
+import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_slot_cards.dart';
 
 class ChatbotResultGroups extends StatelessWidget {
   const ChatbotResultGroups({
@@ -36,7 +37,7 @@ class ChatbotResultGroups extends StatelessWidget {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  group.type == 'slots' ? 'Giờ khám gợi ý' : group.title,
+                  group.title,
                   style: Theme.of(context).textTheme.labelLarge?.copyWith(
                     fontWeight: AppFontWeight.strong,
                   ),
@@ -45,13 +46,14 @@ class ChatbotResultGroups extends StatelessWidget {
                   Text(
                     [
                       ?group.scopeLabel,
-                      'Đang gợi ý ${group.items.length} khung giờ',
+                      if (group.slotMinutes > 0)
+                        'Mỗi lượt khám ${group.slotMinutes} phút',
                     ].join(' · '),
                     style: Theme.of(context).textTheme.bodySmall,
                   ),
                   const SizedBox(height: AppSpacing.xs),
-                  _SlotResults(
-                    items: group.items,
+                  ChatbotSlotCards(
+                    group: group,
                     browseAction: actions
                         .where(
                           (action) =>
@@ -119,116 +121,24 @@ ChatbotAction? _listAction(ChatbotResultGroup group) {
     'packages' => ('package', 'gói khám'),
     'doctors' => ('doctor', 'bác sĩ'),
     'articles' => ('article', 'bài viết'),
+    'appointments' => ('appointment', 'lịch hẹn'),
     'records' => (group.items.first.kind, 'mục'),
     _ => (null, ''),
   };
   if (kind == null) return null;
-  final departments = group.items.map((item) => item.departmentId).toSet();
+  final departmentId = group.viewAllDepartmentId;
   return ChatbotAction(
     type: 'OPEN_LIST',
-    label: group.viewAllLabel ?? 'Xem tất cả ${group.total} $noun',
+    // Màn gói khám trong app chưa lọc theo khoa nên nhãn không ghi số của riêng khoa.
+    label: kind == 'package' && departmentId != null
+        ? 'Xem tất cả gói khám'
+        : group.viewAllLabel ?? 'Xem tất cả ${group.total} $noun',
     payload: {
       'kind': kind,
       'tab': ?group.viewAllTab,
-      if (kind == 'doctor' && departments.length == 1)
-        'departmentId': departments.first,
+      if (kind == 'doctor') 'departmentId': ?departmentId,
     },
   );
-}
-
-class _SlotResults extends StatelessWidget {
-  const _SlotResults({
-    required this.items,
-    required this.browseAction,
-    required this.disabled,
-    required this.onAction,
-  });
-
-  final List<ChatbotResultItem> items;
-  final ChatbotAction? browseAction;
-  final bool disabled;
-  final ValueChanged<ChatbotAction> onAction;
-
-  @override
-  Widget build(BuildContext context) {
-    final groups = <(String?, String?), List<ChatbotResultItem>>{};
-    for (final slot in items.where(
-      (item) => item.type == ChatbotResultType.slot,
-    )) {
-      (groups[(slot.doctorId, slot.date)] ??= []).add(slot);
-    }
-    final prefill = browseAction?.payload['prefill'];
-    final textTheme = Theme.of(context).textTheme;
-    final colors = Theme.of(context).colorScheme;
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.stretch,
-      children: [
-        for (final slots in groups.values)
-          Container(
-            margin: const EdgeInsets.only(bottom: AppSpacing.xs),
-            padding: const EdgeInsets.all(AppSpacing.sm),
-            decoration: BoxDecoration(
-              color: colors.surfaceContainerLowest,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-              border: Border.all(color: colors.outlineVariant),
-            ),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(slots.first.displayName, style: textTheme.labelLarge),
-                Text(
-                  [
-                    ?slots.first.departmentName,
-                    if (slots.first.date case final day?) formatDateVi(day),
-                  ].join(' · '),
-                  style: textTheme.bodySmall,
-                ),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  crossAxisAlignment: WrapCrossAlignment.center,
-                  children: [
-                    for (final slot in slots)
-                      OutlinedButton(
-                        onPressed: disabled || slot.action == null
-                            ? null
-                            : () => onAction(slot.action!),
-                        child: Text(
-                          '${slot.startTime ?? ''}–${slot.endTime ?? ''}',
-                        ),
-                      ),
-                    if (slots.first.doctorId != null &&
-                        slots.first.date != null)
-                      TextButton(
-                        onPressed: disabled
-                            ? null
-                            : () => onAction(
-                                ChatbotAction(
-                                  type: 'START_BOOKING',
-                                  label: 'Xem lịch bác sĩ',
-                                  payload: {
-                                    'browseSlots': true,
-                                    'prefill': {
-                                      if (prefill is Map)
-                                        ...Map<String, dynamic>.from(prefill),
-                                      if (slots.first.departmentId != null)
-                                        'departmentId':
-                                            slots.first.departmentId,
-                                      'doctorId': slots.first.doctorId,
-                                      'date': slots.first.date,
-                                    },
-                                  },
-                                ),
-                              ),
-                        child: const Text('Xem lịch bác sĩ'),
-                      ),
-                  ],
-                ),
-              ],
-            ),
-          ),
-      ],
-    );
-  }
 }
 
 /// Thẻ lịch hẹn và các loại chưa có thẻ riêng.

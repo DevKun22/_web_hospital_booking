@@ -1,4 +1,6 @@
 import type { ChatbotContext } from "../chatbot.context.js";
+import { getVietnamNowParts } from "../../../utils/time.js";
+import { minutesOf, slotCardsOf } from "./slot-cards.js";
 import { sanitizeBookingDraft } from "../rules/draft-sanitizer.js";
 import type {
   AIChatbotOutput,
@@ -117,14 +119,21 @@ export const buildDepartmentResults = (
   ];
 };
 
+/** Nút xem đủ danh sách: cả danh sách cùng một khoa thì nhãn ghi tên khoa và mở đúng khoa đó, không mở mọi khoa. */
+const viewAllOf = (list: { departmentId: string | null; departmentName: string | null }[], noun: string) => {
+  const { departmentId, departmentName } = list[0];
+  return departmentId && list.every((item) => item.departmentId === departmentId)
+    ? { label: `Xem tất cả ${list.length} ${noun} ${departmentName ?? ""}`.trim(), departmentId }
+    : { label: `Xem tất cả ${list.length} ${noun}` };
+};
+
 export const buildPackageResults = (
   context: ChatbotContext,
   departmentId?: string,
   limit = 6,
 ): ChatbotResultGroup[] => {
-  const packages = context.packages
-    .filter((item) => !departmentId || item.departmentId === departmentId)
-    .slice(0, limit);
+  const all = context.packages.filter((item) => !departmentId || item.departmentId === departmentId);
+  const packages = all.slice(0, limit);
   if (!packages.length) return [];
 
   return [
@@ -146,8 +155,9 @@ export const buildPackageResults = (
         supportsInsurance: item.supportsInsurance,
         finalPrice: item.finalPrice,
       })),
-      total: context.packages.filter((item) => !departmentId || item.departmentId === departmentId).length,
+      total: all.length,
       limit,
+      viewAll: viewAllOf(all, "gói khám"),
     },
   ];
 };
@@ -157,9 +167,8 @@ export const buildDoctorResults = (
   departmentId?: string,
   limit = 6,
 ): ChatbotResultGroup[] => {
-  const doctors = context.doctors
-    .filter((doctor) => !departmentId || doctor.departmentId === departmentId)
-    .slice(0, limit);
+  const all = context.doctors.filter((doctor) => !departmentId || doctor.departmentId === departmentId);
+  const doctors = all.slice(0, limit);
   if (!doctors.length) return [];
 
   return [
@@ -182,8 +191,9 @@ export const buildDoctorResults = (
         departmentName: doctor.departmentName,
         consultationFee: doctor.consultationFee,
       })),
-      total: context.doctors.filter((doctor) => !departmentId || doctor.departmentId === departmentId).length,
+      total: all.length,
       limit,
+      viewAll: viewAllOf(all, "bác sĩ"),
     },
   ];
 };
@@ -253,12 +263,11 @@ const getMatchingSlots = (
 export const buildSlotResults = (
   context: ChatbotContext,
   draft: ChatBookingDraft,
-  limit = 6,
 ): ChatbotResultGroup[] => {
-  const slots = getMatchingSlots(context, draft.doctorId);
+  const slots = slotCardsOf(getMatchingSlots(context, draft.doctorId), draft).flat();
   if (!slots.length) return [];
 
-  const items = slots.slice(0, limit).map((slot) => {
+  const items = slots.map((slot) => {
     const doctor = context.doctors.find((item) => item.id === slot.doctorId);
 
     return {
@@ -271,8 +280,12 @@ export const buildSlotResults = (
       date: slot.date,
       startTime: slot.startTime,
       endTime: slot.endTime,
+      ...(doctor ? { avatar: doctor.avatar, experience: doctor.experience, rating: doctor.rating } : {}),
+      ...(doctor && !draft.packageId && !draft.packageSlug ? { consultationFee: doctor.consultationFee } : {}),
     };
   });
+  const lengths = new Set(items.map((item) => minutesOf(item.endTime) - minutesOf(item.startTime)));
+  const [slotMinutes] = lengths;
   const department = items[0].departmentName;
   const day = items[0].date;
   const period = !draft.preferredTime && !missedPeriod(context, draft) ? draft.timePeriod : undefined;
@@ -280,7 +293,7 @@ export const buildSlotResults = (
   const scopeLabel = [
     items.every((item) => item.departmentName === department) ? department : undefined,
     periodLabel,
-    items.every((item) => item.date === day) ? formatDateLabel(day) : undefined,
+    items.every((item) => item.date === day) ? `${day === getVietnamNowParts().date ? "Hôm nay, " : ""}${formatDateLabel(day)}` : undefined,
   ].filter(Boolean).join(" · ");
 
   return [
@@ -288,9 +301,10 @@ export const buildSlotResults = (
       type: "slots",
       title: "Giờ khám gợi ý",
       scopeLabel: scopeLabel || undefined,
+      ...(lengths.size === 1 && slotMinutes > 0 ? { slotMinutes } : {}),
       items,
-      total: slots.length,
-      limit,
+      total: items.length,
+      limit: items.length,
     },
   ];
 };

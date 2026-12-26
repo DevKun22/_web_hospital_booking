@@ -4,7 +4,7 @@ test.describe.configure({ timeout: 120_000 });
 
 const reply = (data: unknown) => ({ success: true, data });
 const results = [
-  { type: "doctors", title: "Bác sĩ phù hợp", total: 2, items: [
+  { type: "doctors", title: "Bác sĩ phù hợp", total: 9, viewAll: { label: "Xem tất cả 9 bác sĩ Khoa Tim mạch", departmentId: "k1" }, items: [
     { type: "doctor", id: "bs-1", slug: "nguyen-van-an", fullName: "Nguyễn Văn An", title: "BS.CKI", departmentId: "k1", departmentName: "Khoa Tim mạch", experience: 12, expertise: ["Tăng huyết áp", "Rối loạn nhịp tim"], consultationFee: 200000, rating: { average: 4.8, count: 25 } },
     { type: "doctor", id: "bs-2", fullName: "Trần Bình", departmentId: "k1", departmentName: "Khoa Tim mạch", consultationFee: 150000, rating: null },
   ] },
@@ -41,6 +41,7 @@ for (const width of [390, 1280]) {
     await expect(dialog.getByText("8 hạng mục · Kết quả: Trong ngày · Hỗ trợ BHYT")).toBeVisible();
     await expect(dialog.getByText("4 bác sĩ · 2 gói khám")).toBeVisible();
     await expect(dialog.getByRole("link", { name: "Xem tất cả 5 bài viết" })).toHaveAttribute("href", "/kien-thuc");
+    await expect(dialog.getByRole("link", { name: "Xem tất cả 9 bác sĩ Khoa Tim mạch" })).toHaveAttribute("href", "/bac-si?departmentId=k1");
     await full.scrollIntoViewIfNeeded();
     await page.screenshot({ path: testInfo.outputPath("the-tren.png") });
     const article = dialog.getByRole("article").filter({ hasText: "Bài viết thử nghiệm" });
