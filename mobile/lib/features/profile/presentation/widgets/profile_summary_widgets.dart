@@ -1,110 +1,79 @@
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_info_list.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/profile/domain/patient_profile.dart';
 
-/// Đầu tab Tài khoản: thẻ xanh có chữ cái đầu, tên, email và dải "đủ N/6 mục" kèm nút hoàn thiện (chỉ khi còn thiếu).
+/// Đầu tab Tài khoản: tên, email; bấm cả thẻ để mở Thông tin cá nhân. Chỉ nhắc bổ sung khi thông tin cá nhân còn thiếu,
+/// phần sức khỏe còn thiếu thì dòng "Bảo hiểm và sức khỏe" tự nhắc.
 class ProfileHeader extends StatelessWidget {
-  const ProfileHeader({super.key, required this.profile, this.onComplete});
+  const ProfileHeader({super.key, required this.profile, required this.onTap});
 
   final PatientProfile profile;
-
-  /// Bấm "Hoàn thiện": mở trang thông tin cá nhân.
-  final VoidCallback? onComplete;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    final colors = context.colors;
     final text = Theme.of(context).textTheme;
-    final missing = profile.completedCount < profile.totalCount;
-    return Container(
-      padding: const EdgeInsets.all(AppSpacing.md),
-      decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [AppPalette.heroDeep, AppPalette.heroMid],
-        ),
-        borderRadius: BorderRadius.circular(AppRadius.xl),
-      ),
-      child: Column(
-        children: [
-          Row(
-            children: [
-              CircleAvatar(
-                radius: 26,
-                backgroundColor: AppPalette.onHero,
-                child: Text(
-                  profile.fullName.isEmpty
-                      ? 'B'
-                      : profile.fullName.substring(0, 1).toUpperCase(),
-                  style: text.titleLarge?.copyWith(color: AppPalette.heroDeep),
+    final muted = text.bodySmall?.copyWith(color: colors.muted);
+    final personalMissing =
+        profile.completedCount + (profile.hasHealthInfo ? 0 : 1) <
+        profile.totalCount;
+    return AppInfoCard(
+      children: [
+        InkWell(
+          key: const Key('profile-personal'),
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(AppSpacing.md),
+            child: Row(
+              children: [
+                CircleAvatar(
+                  radius: 26,
+                  backgroundColor: colors.primarySoft,
+                  child: Text(
+                    profile.fullName.isEmpty
+                        ? 'B'
+                        : profile.fullName.substring(0, 1).toUpperCase(),
+                    style: text.titleLarge?.copyWith(color: colors.primary),
+                  ),
                 ),
-              ),
-              const SizedBox(width: AppSpacing.sm),
-              Expanded(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text(
-                      profile.fullName,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: text.titleMedium?.copyWith(
-                        color: AppPalette.onHero,
-                      ),
-                    ),
-                    if (profile.email != null)
+                const SizedBox(width: AppSpacing.sm),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
                       Text(
-                        profile.email!,
+                        profile.fullName,
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: text.bodySmall?.copyWith(
-                          color: AppPalette.onHeroMuted,
+                        style: text.titleMedium,
+                      ),
+                      if (profile.email != null)
+                        Text(
+                          profile.email!,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: muted,
                         ),
+                      Text(
+                        personalMissing
+                            ? 'Đã có ${profile.completedCount}/${profile.totalCount} mục, bổ sung thêm'
+                            : 'Thông tin cá nhân',
+                        style: personalMissing
+                            ? muted?.copyWith(color: colors.warning)
+                            : muted,
                       ),
-                  ],
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: AppSpacing.sm),
-          Container(
-            padding: const EdgeInsets.symmetric(
-              horizontal: AppSpacing.sm,
-              vertical: AppSpacing.xs,
-            ),
-            decoration: BoxDecoration(
-              color: AppPalette.onHeroFaint,
-              borderRadius: BorderRadius.circular(AppRadius.md),
-            ),
-            child: Wrap(
-              alignment: WrapAlignment.spaceBetween,
-              crossAxisAlignment: WrapCrossAlignment.center,
-              spacing: AppSpacing.sm,
-              children: [
-                Text(
-                  missing
-                      ? 'Hồ sơ đã đủ ${profile.completedCount}/${profile.totalCount} mục'
-                      : 'Hồ sơ đã đủ thông tin',
-                  style: text.labelLarge?.copyWith(color: AppPalette.onHero),
-                ),
-                if (missing && onComplete != null)
-                  TextButton(
-                    key: const Key('profile-complete'),
-                    onPressed: onComplete,
-                    style: TextButton.styleFrom(
-                      backgroundColor: AppPalette.onHero,
-                      foregroundColor: AppPalette.heroDeep,
-                      visualDensity: VisualDensity.compact,
-                      padding: const EdgeInsets.symmetric(
-                        horizontal: AppSpacing.md,
-                      ),
-                    ),
-                    child: const Text('Hoàn thiện'),
+                    ],
                   ),
+                ),
+                Icon(Icons.chevron_right_outlined, color: colors.muted),
               ],
             ),
           ),
-        ],
-      ),
+        ),
+      ],
     );
   }
 }

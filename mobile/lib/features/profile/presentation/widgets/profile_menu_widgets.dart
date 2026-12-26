@@ -11,8 +11,7 @@ import 'package:hospital_booking_mobile/features/notifications/application/push_
 import 'package:hospital_booking_mobile/features/notifications/domain/push_permission_status.dart';
 import 'package:hospital_booking_mobile/features/profile/domain/patient_profile.dart';
 
-/// Hai khối danh sách của tab Tài khoản: "Hồ sơ" (cá nhân, bảo hiểm và sức khỏe kèm chip trạng thái) và "Ứng dụng"
-/// (khóa ứng dụng bằng vân tay, thông báo, hỗ trợ).
+/// Các nhóm của tab Tài khoản: Sức khỏe, Ứng dụng, Trợ giúp.
 class ProfileMenuGroups extends ConsumerWidget {
   const ProfileMenuGroups({
     super.key,
@@ -25,44 +24,36 @@ class ProfileMenuGroups extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
     final lock = ref.watch(appLockControllerProvider);
     final missing = [
       if (profile.hasBhyt && profile.healthInsuranceCode == null) 'mã thẻ',
       if (!profile.hasHealthInfo) 'chỉ số sức khỏe',
     ];
-    final health = missing.isEmpty
-        ? ('Đã có', colors.success, colors.successContainer)
-        : ('Cần bổ sung', colors.warning, colors.warningContainer);
-    final healthNote = missing.isNotEmpty
-        ? 'Thiếu ${missing.join(', ')}'
-        : (profile.hasBhyt ? null : 'Không dùng BHYT');
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         AppInfoSection(
-          title: 'Hồ sơ',
+          title: 'Sức khỏe',
           children: [
-            _MenuRow(
-              key: const Key('profile-personal'),
-              icon: Icons.person_outline_outlined,
-              title: 'Thông tin cá nhân',
-              onTap: () => context.push('/profile/personal'),
-            ),
-            _MenuRow(
+            ProfileMenuRow(
               key: const Key('profile-health'),
               icon: Icons.health_and_safety_outlined,
               title: 'Bảo hiểm và sức khỏe',
-              subtitle: healthNote,
-              chip: health,
+              warning: missing.isEmpty ? null : 'Thiếu ${missing.join(', ')}',
               onTap: () => context.push('/profile/health'),
+            ),
+            ProfileMenuRow(
+              key: const Key('profile-dependents'),
+              icon: Icons.family_restroom_outlined,
+              title: 'Người thân',
+              onTap: () => context.push('/dependents'),
             ),
           ],
         ),
         AppInfoSection(
           title: 'Ứng dụng',
           children: [
-            _MenuRow(
+            ProfileMenuRow(
               key: const Key('profile-app-lock'),
               icon: Icons.fingerprint_outlined,
               title: 'Khóa bằng vân tay',
@@ -85,15 +76,19 @@ class ProfileMenuGroups extends ConsumerWidget {
                 );
               },
             ),
-            _MenuRow(
+            ProfileMenuRow(
               key: const Key('profile-notification-settings'),
               icon: Icons.notifications_none_outlined,
               title: 'Thông báo',
               trailingText: profileNotificationStatus(pushState),
-              highlight: pushState.isAllowed,
               onTap: () => context.push('/notification-settings'),
             ),
-            _MenuRow(
+          ],
+        ),
+        AppInfoSection(
+          title: 'Trợ giúp',
+          children: [
+            ProfileMenuRow(
               key: const Key('profile-support-center'),
               icon: Icons.support_agent_outlined,
               title: 'Trung tâm hỗ trợ',
@@ -106,16 +101,17 @@ class ProfileMenuGroups extends ConsumerWidget {
   }
 }
 
-class _MenuRow extends StatelessWidget {
-  const _MenuRow({
+/// Một dòng của tab Tài khoản. Mũi tên hoặc công tắc luôn nằm sát phải; chữ dài thì phần trạng thái tự xuống dòng.
+class ProfileMenuRow extends StatelessWidget {
+  const ProfileMenuRow({
     super.key,
     required this.icon,
     required this.title,
     this.onTap,
-    this.subtitle,
-    this.chip,
+    this.warning,
     this.trailingText,
-    this.highlight = false,
+    this.danger = false,
+    this.busy = false,
     this.switchValue,
     this.switchBusy = false,
     this.onSwitch,
@@ -123,7 +119,9 @@ class _MenuRow extends StatelessWidget {
 
   final IconData icon;
   final String title;
-  final String? subtitle;
+
+  /// Lời nhắc còn thiếu gì, hiện dưới tên mục.
+  final String? warning;
   final VoidCallback? onTap;
 
   /// Dòng có công tắc thay cho mũi tên: bấm cả dòng cũng đổi công tắc.
@@ -131,10 +129,11 @@ class _MenuRow extends StatelessWidget {
   final bool switchBusy;
   final ValueChanged<bool>? onSwitch;
 
-  /// Chip trạng thái (nhãn, màu chữ, màu nền).
-  final (String, Color, Color)? chip;
   final String? trailingText;
-  final bool highlight;
+
+  /// Việc rời đi như đăng xuất: chữ đỏ, không có mũi tên.
+  final bool danger;
+  final bool busy;
 
   @override
   Widget build(BuildContext context) {
@@ -153,61 +152,58 @@ class _MenuRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
           child: Row(
             children: [
-              Icon(icon, size: 22, color: colors.primary),
+              if (busy)
+                const SizedBox.square(
+                  dimension: 22,
+                  child: CircularProgressIndicator(strokeWidth: 2),
+                )
+              else
+                Icon(
+                  icon,
+                  size: 22,
+                  color: danger ? colors.danger : colors.primary,
+                ),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
-                child: Column(
-                  mainAxisSize: MainAxisSize.min,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+                child: Wrap(
+                  alignment: WrapAlignment.spaceBetween,
+                  crossAxisAlignment: WrapCrossAlignment.center,
+                  spacing: AppSpacing.xs,
                   children: [
-                    Text(title, style: text.bodyLarge),
-                    if (subtitle != null)
+                    Column(
+                      mainAxisSize: MainAxisSize.min,
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          title,
+                          style: danger
+                              ? text.bodyLarge?.copyWith(color: colors.danger)
+                              : text.bodyLarge,
+                        ),
+                        if (warning != null)
+                          Text(
+                            warning!,
+                            style: text.bodySmall?.copyWith(
+                              color: colors.warning,
+                            ),
+                          ),
+                      ],
+                    ),
+                    if (trailingText != null)
                       Text(
-                        subtitle!,
-                        style: text.bodySmall?.copyWith(color: colors.muted),
+                        trailingText!,
+                        style: text.labelMedium?.copyWith(color: colors.muted),
                       ),
                   ],
                 ),
               ),
-              if (chip != null)
-                Flexible(
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(
-                      horizontal: AppSpacing.sm,
-                      vertical: AppSpacing.xxs,
-                    ),
-                    decoration: BoxDecoration(
-                      color: chip!.$3,
-                      borderRadius: BorderRadius.circular(AppRadius.pill),
-                    ),
-                    child: Text(
-                      chip!.$1,
-                      style: text.labelMedium?.copyWith(
-                        color: chip!.$2,
-                        fontWeight: AppFontWeight.strong,
-                      ),
-                    ),
-                  ),
-                ),
-              if (trailingText != null)
-                Flexible(
-                  child: Text(
-                    trailingText!,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.labelMedium?.copyWith(
-                      color: highlight ? colors.primary : colors.muted,
-                      fontWeight: AppFontWeight.strong,
-                    ),
-                  ),
-                ),
               if (toggle != null)
                 Switch(
                   key: const Key('app-lock-switch'),
                   value: toggle,
                   onChanged: switchBusy ? null : onSwitch,
                 )
-              else
+              else if (!danger)
                 Icon(Icons.chevron_right_outlined, color: colors.muted),
             ],
           ),

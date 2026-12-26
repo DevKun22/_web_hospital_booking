@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/features/legal/legal.dart';
+import 'package:hospital_booking_mobile/features/legal/legal_document_screen.dart';
 
 Widget _host({
   required LegalDocuments legal,
@@ -43,7 +44,7 @@ void main() {
         legal: const LegalDocuments(
           terms: LegalDocument(
             title: 'Điều khoản sử dụng',
-            body: 'Nội dung điều khoản thử.',
+            body: '## 1. Phạm vi\n\nNội dung điều khoản thử.',
             version: 'v1',
           ),
         ),
@@ -70,6 +71,39 @@ void main() {
     await tester.tapOnText(find.textRange.ofSubstring('Điều khoản sử dụng'));
     await tester.pumpAndSettle();
     expect(find.text('Nội dung điều khoản thử.'), findsOneWidget);
+    // Đọc như trang web, không lộ ký hiệu định dạng.
+    expect(find.text('1. Phạm vi'), findsOneWidget);
+    expect(find.textContaining('##'), findsNothing);
+  });
+
+  testWidgets('màn chính sách đọc ngay trong app; chưa tải được thì thử lại', (
+    tester,
+  ) async {
+    var loads = 0;
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          legalDocumentsProvider.overrideWith((ref) async {
+            loads += 1;
+            return loads == 1
+                ? LegalDocuments.empty
+                : const LegalDocuments(
+                    privacy: LegalDocument(
+                      title: 'Chính sách bảo mật',
+                      body: '- **Liên hệ:** họ tên',
+                      version: 'v1',
+                    ),
+                  );
+          }),
+        ],
+        child: const MaterialApp(home: LegalDocumentScreen(isPrivacy: true)),
+      ),
+    );
+    await tester.pumpAndSettle();
+    expect(find.byTooltip('Quay lại'), findsOneWidget);
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Liên hệ: họ tên'), findsOneWidget);
   });
 
   test('chỉ coi là điều khoản khi có nội dung và phiên bản', () {
