@@ -355,14 +355,16 @@ class ChatbotFeedbackRow extends StatelessWidget {
       ChatbotFeedback value,
       String label,
       IconData icon,
-      IconData chosenIcon,
     ) => IconButton(
       key: Key(key),
       tooltip: chosen ? 'Bỏ đánh giá' : label,
       isSelected: chosen,
       color: chosen ? colors.primary : null,
+      style: chosen
+          ? IconButton.styleFrom(backgroundColor: context.colors.primarySoft)
+          : null,
       onPressed: disabled ? null : () => onRate(chosen ? null : value),
-      icon: Icon(chosen ? chosenIcon : icon, size: AppIconSize.md),
+      icon: Icon(icon, size: AppIconSize.md),
     );
     return Wrap(
       crossAxisAlignment: WrapCrossAlignment.center,
@@ -373,7 +375,6 @@ class ChatbotFeedbackRow extends StatelessWidget {
           ChatbotFeedback.helpful,
           'Câu trả lời hữu ích',
           Icons.thumb_up_outlined,
-          Icons.thumb_up,
         ),
         button(
           'chatbot-feedback-not-helpful',
@@ -381,7 +382,6 @@ class ChatbotFeedbackRow extends StatelessWidget {
           ChatbotFeedback.notHelpful,
           'Câu trả lời chưa đúng',
           Icons.thumb_down_outlined,
-          Icons.thumb_down,
         ),
         if (feedback != null && feedback != ChatbotFeedback.notHelpful)
           Text(
