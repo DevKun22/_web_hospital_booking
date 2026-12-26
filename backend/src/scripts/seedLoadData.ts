@@ -1,40 +1,44 @@
 /**
- * Nạp bộ dữ liệu quy mô vừa và lớn để thử tải và xem giao diện khi có đủ dữ liệu: thêm bác sĩ, người khám và người thân,
- * lịch hẹn ở mọi trạng thái, bệnh án, kết quả xét nghiệm, đơn thuốc, hóa đơn, giao dịch VNPay, đánh giá (sao) của bác sĩ,
- * thông báo, thuốc và ảnh đại diện cho chuyên khoa, gói khám, bác sĩ, bài viết.
+ * Bộ dữ liệu mẫu: bác sĩ bổ sung, người khám, người thân, lịch khám, hồ sơ, đơn thuốc, hóa đơn, đánh giá và thông báo.
+ * Mỗi lượt khám lấy trọn một tình huống trong seedLoadCases, nên chuyên khoa, tuổi, chẩn đoán, xét nghiệm, thuốc và tiền khớp nhau.
  *
- * Chạy sau `npm run seed:clinic`. Chỉ dành cho máy phát triển hoặc môi trường thử: từ chối khi NODE_ENV=production
- * hoặc cơ sở dữ liệu không nằm trên máy này (trừ khi đặt LOAD_SEED_ALLOW_REMOTE=true).
+ * Chỉ ghi vào dữ liệu do chính bộ này tạo (tài khoản có đuôi email @load.devkuncare.test, thuốc mã LD-*). Không sửa tài khoản, bác sĩ,
+ * lịch khám, chuyên khoa, gói khám, bài viết hay cài đặt khác. Bác sĩ bổ sung đã có thì cập nhật tại chỗ vì có thể đã nhận lịch của người khám khác.
  *
- * Bắt buộc: ALLOW_LOAD_SEED=true và SEED_PASSWORD (>= 12 ký tự, mật khẩu của bác sĩ thêm).
- * Tùy chọn (số lượng): LOAD_PATIENTS (1500), LOAD_EXTRA_DOCTORS (30), LOAD_APPOINTMENTS (12000), LOAD_DAYS_BACK (150),
- * LOAD_SEED (hạt giống ngẫu nhiên, mặc định 20261129), LOAD_IMAGE_URL (ảnh đại diện).
- * Nạp lại: LOAD_SEED_RESET=true xóa phần đã nạp (nhận biết bằng đuôi email @load.devkuncare.test) rồi nạp mới.
- * Chỉ bổ sung trường còn trống trên dữ liệu đã nạp: LOAD_ENRICH_ONLY=true (xem seedLoadCoverage.ts), LOAD_FILE_URL (tệp mẫu PDF).
+ * Chạy sau `npm run seed:clinic`. Bắt buộc ALLOW_LOAD_SEED=true. Lần nạp đầu cần SEED_PASSWORD (từ 12 ký tự) cho bác sĩ bổ sung.
+ * LOAD_SEED_RESET=true: thay bộ đã nạp. Xóa cũ và ghi mới nằm trong một giao dịch: lỗi giữa chừng thì dữ liệu cũ còn nguyên.
+ * Cơ sở dữ liệu không nằm trên máy này: cần thêm LOAD_SEED_ALLOW_REMOTE=true.
+ * Số lượng: LOAD_PATIENTS (1500), LOAD_EXTRA_DOCTORS (27), LOAD_APPOINTMENTS (12000), LOAD_DAYS_BACK (177), LOAD_SEED (hạt giống ngẫu nhiên).
  */
 import { randomUUID } from "node:crypto";
+import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { hashPassword } from "../utils/password.js";
 import { buildTimeSlots } from "../utils/time.js";
-import { enrichCoverage } from "./seedLoadCoverage.js";
+import {
+  CASES_BY_DEPARTMENT, EXPERTISE_BY_DEPARTMENT, RETIRED_MEDICINE_CODES, SAMPLE_MEDICINES, drugQuantity,
+  type SampleCase, type SampleGender,
+} from "./seedLoadCases.js";
 
 const DOMAIN = "load.devkuncare.test";
-const IMAGE_URL =
-  process.env.LOAD_IMAGE_URL?.trim() || "https://aeonmall-review-rikkei.cdn.vccloud.vn/public/wp/16/editors/zgvb65D6W8syYydGI8ZeRDuzYb5DlwiqIUgUpHQi.jpg";
-const FILE_URL = process.env.LOAD_FILE_URL?.trim() || "https://www.w3.org/WAI/ER/tests/xhtml/testfiles/resources/pdf/dummy.pdf";
-const ENRICH_ONLY = process.env.LOAD_ENRICH_ONLY === "true";
+const SAMPLE_EMAIL = { endsWith: `@${DOMAIN}` };
 const num = (name: string, fallback: number) => {
   const value = Number(process.env[name]);
   return Number.isFinite(value) && value > 0 ? Math.floor(value) : fallback;
 };
 const PATIENTS = num("LOAD_PATIENTS", 1500);
-const EXTRA_DOCTORS = num("LOAD_EXTRA_DOCTORS", 30);
+const EXTRA_DOCTORS = num("LOAD_EXTRA_DOCTORS", 27);
 const APPOINTMENTS = num("LOAD_APPOINTMENTS", 12000);
-const DAYS_BACK = num("LOAD_DAYS_BACK", 150);
+const DAYS_BACK = num("LOAD_DAYS_BACK", 177);
 const DAYS_AHEAD = 14;
+// Lịch sắp tới chỉ giữ ở mức vừa đủ xem: hết ngày mà không ai tiếp nhận thì hệ thống tự ghi nhận là không đến khám.
+const UPCOMING_SHARE = 0.025;
+// Hóa đơn chưa trả và đơn chờ cấp chỉ xuất hiện ở vài ngày gần nhất, để hàng đợi của quầy giống một ngày làm việc thật.
+const OPEN_WORK_DAYS = 3;
+const NOTICE_DAYS = 60;
 
 // Số ngẫu nhiên có hạt giống: chạy lại cho cùng bộ dữ liệu.
-let state = num("LOAD_SEED", 20261129) >>> 0;
+let state = num("LOAD_SEED", 20261226) >>> 0;
 const rand = () => {
   state = (state + 0x6d2b79f5) >>> 0;
   let t = state;
@@ -46,8 +50,7 @@ const int = (min: number, max: number) => min + Math.floor(rand() * (max - min +
 const pick = <T>(items: readonly T[]): T => items[Math.floor(rand() * items.length)];
 const chance = (p: number) => rand() < p;
 const weighted = <T>(entries: readonly (readonly [T, number])[]): T => {
-  const total = entries.reduce((sum, [, weight]) => sum + weight, 0);
-  let roll = rand() * total;
+  let roll = rand() * entries.reduce((sum, [, weight]) => sum + weight, 0);
   for (const [value, weight] of entries) {
     roll -= weight;
     if (roll < 0) return value;
@@ -58,361 +61,468 @@ const weighted = <T>(entries: readonly (readonly [T, number])[]): T => {
 const DAY_MS = 86_400_000;
 const startOfTodayUtc = () => new Date(`${new Date(Date.now() + 7 * 3_600_000).toISOString().slice(0, 10)}T00:00:00.000Z`);
 const addDays = (date: Date, days: number) => new Date(date.getTime() + days * DAY_MS);
+const addMinutes = (date: Date, minutes: number) => new Date(date.getTime() + minutes * 60_000);
+/** Giờ Việt Nam trong ngày khám đổi sang giờ quốc tế. */
 const at = (date: Date, time: string) => {
   const [h, m] = time.split(":").map(Number);
-  return new Date(date.getTime() + (h * 60 + m - 420) * 60_000);
+  return addMinutes(date, h * 60 + m - 420);
 };
 const ymd = (date: Date) => date.toISOString().slice(0, 10).replaceAll("-", "");
-const code = (prefix: string, date: Date, seq: number, digits = 6) => `${prefix}${ymd(date)}${String(seq).padStart(digits, "0")}`;
-
-async function insert<T>(label: string, rows: T[], write: (batch: T[]) => Promise<unknown>, size = 2000) {
-  for (let index = 0; index < rows.length; index += size) await write(rows.slice(index, index + size));
-  console.log(`  ${label}: ${rows.length}`);
-}
+const yearsBetween = (from: Date, to: Date) => Math.floor((to.getTime() - from.getTime()) / (365.25 * DAY_MS));
+const money = (value: number) => `${value.toLocaleString("vi-VN")} đ`;
 
 const LAST = ["Nguyễn", "Trần", "Lê", "Phạm", "Hoàng", "Huỳnh", "Phan", "Vũ", "Võ", "Đặng", "Bùi", "Đỗ", "Hồ", "Ngô", "Dương", "Lý"];
-const MIDDLE_M = ["Văn", "Minh", "Quốc", "Đức", "Hữu", "Thanh", "Gia", "Anh", "Công", "Xuân"];
-const MIDDLE_F = ["Thị", "Ngọc", "Thu", "Kim", "Bích", "Hồng", "Mai", "Phương", "Thùy", "Diệu"];
-const FIRST_M = ["Hùng", "Nam", "Khôi", "Bảo", "Dũng", "Long", "Tuấn", "Phúc", "Đạt", "Hiếu", "Khang", "Sơn", "Quân", "Thịnh", "Trung"];
-const FIRST_F = ["Lan", "Hà", "Linh", "Ngọc", "Trang", "Thảo", "Vy", "Hạnh", "Nhi", "Yến", "Chi", "My", "Oanh", "Phượng", "Quyên"];
-const personName = (gender: "MALE" | "FEMALE") =>
-  gender === "MALE" ? `${pick(LAST)} ${pick(MIDDLE_M)} ${pick(FIRST_M)}` : `${pick(LAST)} ${pick(MIDDLE_F)} ${pick(FIRST_F)}`;
+const MIDDLE = { MALE: ["Văn", "Minh", "Quốc", "Đức", "Hữu", "Thanh", "Gia", "Anh", "Công", "Xuân"], FEMALE: ["Thị", "Ngọc", "Thu", "Kim", "Bích", "Hồng", "Mai", "Phương", "Thùy", "Diệu"] };
+const FIRST = {
+  MALE: ["Hùng", "Nam", "Khôi", "Bảo", "Dũng", "Long", "Tuấn", "Phúc", "Đạt", "Hiếu", "Khang", "Sơn", "Quân", "Thịnh", "Trung"],
+  FEMALE: ["Lan", "Hà", "Linh", "Ngân", "Trang", "Thảo", "Vy", "Hạnh", "Nhi", "Yến", "Chi", "My", "Oanh", "Phượng", "Quyên"],
+};
+const personName = (gender: SampleGender, last = pick(LAST)) => `${last} ${pick(MIDDLE[gender])} ${pick(FIRST[gender])}`;
 const slugify = (value: string) =>
-  value.normalize("NFD").replace(/[̀-ͯ]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
+  value.normalize("NFD").replace(/[\u0300-\u036f]/g, "").replace(/đ/g, "d").replace(/Đ/g, "D").toLowerCase().replace(/[^a-z0-9]+/g, "-").replace(/(^-|-$)/g, "");
 const phone = (n: number) => `09${String(10_000_000 + n).slice(-8)}`;
 
-const SYMPTOMS = ["Ho kéo dài, đau họng", "Đau đầu, chóng mặt", "Đau thượng vị, đầy bụng", "Đau lưng, tê chân", "Mệt mỏi, khó ngủ", "Sốt cao, ớn lạnh", "Nổi mẩn, ngứa da", "Hồi hộp, tức ngực", "Đau khớp gối", "Khám sức khỏe định kỳ"];
-const DIAGNOSES = ["Viêm họng cấp", "Rối loạn tiền đình nhẹ", "Viêm dạ dày", "Thoái hóa cột sống thắt lưng", "Rối loạn giấc ngủ", "Nhiễm siêu vi", "Viêm da cơ địa", "Tăng huyết áp độ 1", "Thoái hóa khớp gối", "Sức khỏe bình thường"];
-const TREATMENTS = ["Dùng thuốc theo đơn, nghỉ ngơi, uống đủ nước", "Điều chỉnh sinh hoạt, tái khám sau 2 tuần", "Vật lý trị liệu kết hợp dùng thuốc", "Theo dõi tại nhà, tái khám nếu triệu chứng nặng hơn", "Ăn nhạt, hạn chế rượu bia, tập thể dục đều"];
-const LABS: [string, string, string, string][] = [
-  ["Glucose máu lúc đói", "5.2", "mmol/L", "3.9 - 6.4"], ["Cholesterol toàn phần", "4.9", "mmol/L", "< 5.2"], ["Công thức máu: bạch cầu", "7.1", "G/L", "4.0 - 10.0"],
-  ["Creatinin", "82", "µmol/L", "62 - 115"], ["AST (SGOT)", "28", "U/L", "< 40"], ["ALT (SGPT)", "31", "U/L", "< 41"], ["Acid uric", "340", "µmol/L", "208 - 428"],
-];
 const COMMENTS: Record<number, string[]> = {
-  5: ["Bác sĩ khám kỹ, giải thích dễ hiểu, mình rất yên tâm.", "Đặt lịch nhanh, đến đúng giờ là được khám, nhân viên nhiệt tình.", "Bác sĩ tận tâm, kê đơn rõ ràng, sẽ quay lại tái khám.", "Cơ sở sạch sẽ, thanh toán thuận tiện."],
-  4: ["Khám tốt, chỉ hơi chờ lâu một chút.", "Bác sĩ nhiệt tình, cơ sở gọn gàng.", "Quy trình rõ ràng, thanh toán dễ dàng."],
-  3: ["Bình thường, thời gian chờ hơi lâu.", "Bác sĩ ổn nhưng phần hướng dẫn thanh toán chưa rõ."],
-  2: ["Chờ lâu hơn giờ hẹn, mong cải thiện.", "Chưa hài lòng về thời gian khám."],
-  1: ["Trải nghiệm chưa tốt, hy vọng cơ sở cải thiện."],
+  5: ["Bác sĩ khám kỹ, giải thích dễ hiểu, mình rất yên tâm.", "Đặt lịch nhanh, đến đúng giờ là được khám.", "Bác sĩ tận tâm, dặn dò rõ ràng, sẽ quay lại tái khám.", "Nhân viên nhiệt tình, thanh toán thuận tiện.", "Khám nhẹ nhàng, hỏi bệnh kỹ, hướng dẫn chi tiết."],
+  4: ["Khám tốt, chỉ hơi chờ một chút.", "Bác sĩ nhiệt tình, cơ sở gọn gàng.", "Quy trình rõ ràng, dễ làm theo.", "Hài lòng, mong có thêm khung giờ buổi tối."],
+  3: ["Khám ổn nhưng thời gian chờ hơi lâu.", "Bác sĩ ổn, phần hướng dẫn thanh toán chưa rõ."],
+  2: ["Chờ lâu hơn giờ hẹn, mong cải thiện.", "Chưa hài lòng về thời gian chờ."],
+  1: ["Phải chờ quá lâu, mong cơ sở cải thiện."],
 };
-const TITLES = ["BS.CKI", "BS.CKII", "ThS.BS", "TS.BS", "BS"];
 
 async function guard() {
-  if (process.env.ALLOW_LOAD_SEED !== "true") throw new Error("Đặt ALLOW_LOAD_SEED=true để nạp dữ liệu tải.");
-  if (process.env.NODE_ENV === "production") throw new Error("Không nạp dữ liệu tải vào production.");
-  const url = process.env.DATABASE_URL ?? "";
-  const local = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(url);
-  if (!local && process.env.LOAD_SEED_ALLOW_REMOTE !== "true") throw new Error("Cơ sở dữ liệu không nằm trên máy này; đặt LOAD_SEED_ALLOW_REMOTE=true nếu chắc chắn đây là môi trường thử.");
-  if (!ENRICH_ONLY && (process.env.SEED_PASSWORD ?? "").length < 12) throw new Error("Đặt SEED_PASSWORD (tối thiểu 12 ký tự).");
+  if (process.env.ALLOW_LOAD_SEED !== "true") throw new Error("Đặt ALLOW_LOAD_SEED=true để nạp dữ liệu mẫu.");
+  if (process.env.NODE_ENV === "production") throw new Error("Không nạp dữ liệu mẫu khi NODE_ENV=production.");
+  const local = /@(localhost|127\.0\.0\.1|\[::1\])[:/]/.test(process.env.DATABASE_URL ?? "");
+  if (!local && process.env.LOAD_SEED_ALLOW_REMOTE !== "true") throw new Error("Cơ sở dữ liệu không nằm trên máy này; đặt LOAD_SEED_ALLOW_REMOTE=true nếu chắc chắn.");
+  if (process.env.LOAD_SEED_RESET !== "true" && (await prisma.user.count({ where: { email: SAMPLE_EMAIL } }))) {
+    throw new Error("Dữ liệu mẫu đã có. Đặt LOAD_SEED_RESET=true để thay bằng bộ mới.");
+  }
 }
 
-async function resetLoadData() {
-  const today = startOfTodayUtc();
-  const mine = { OR: [{ patientEmail: { endsWith: `@${DOMAIN}` } }] };
-  await prisma.appointment.deleteMany({ where: mine });
-  await prisma.doctorTimeSlot.deleteMany({ where: { date: { lt: today }, appointment: null } });
-  await prisma.doctorTimeSlot.updateMany({ where: { status: "BOOKED", appointment: null }, data: { status: "AVAILABLE" } });
-  await prisma.user.deleteMany({ where: { email: { endsWith: `@${DOMAIN}` } } });
-  // Sổ kho chỉ thêm dòng (không xóa được), nên thuốc LD-* và lô nhập của chúng được giữ lại; lần nạp sau dùng lại.
-  console.log("Đã xóa phần dữ liệu tải cũ.");
+type Person = { ownerId: string; ownerPhone: string; ownerEmail: string; dependentId: string | null; fullName: string; gender: SampleGender; dob: Date; hasBHYT: boolean; bhytCode: string | null; address: string; cccd: string | null; allergies: string | null; joined: Date };
+
+/** Người khám và người thân: con, cha mẹ, vợ chồng có tuổi và giới hợp lý so với chủ tài khoản. */
+function buildPeople(today: Date) {
+  const users: Prisma.UserCreateManyInput[] = [];
+  const profiles: Prisma.PatientProfileCreateManyInput[] = [];
+  const dependents: Prisma.DependentProfileCreateManyInput[] = [];
+  const people: Person[] = [];
+  const allergy = () => (chance(0.12) ? pick(["Penicillin", "Hải sản", "Phấn hoa", "Bụi nhà"]) : null);
+  const bornYearsAgo = (years: number) => addDays(today, -Math.floor(years * 365.25) - int(1, 360));
+  for (let index = 0; index < PATIENTS; index += 1) {
+    const id = randomUUID();
+    const gender: SampleGender = chance(0.45) ? "MALE" : "FEMALE";
+    const last = pick(LAST);
+    const fullName = personName(gender, last);
+    const age = weighted([[int(18, 29), 25], [int(30, 45), 40], [int(46, 60), 22], [int(61, 78), 13]] as const);
+    const dob = bornYearsAgo(age);
+    // Một phần đã có tài khoản từ trước, phần còn lại đăng ký rải đều nên tháng nào cũng có người khám mới.
+    const joined = at(addDays(today, chance(0.4) ? -int(DAYS_BACK, DAYS_BACK + 60) : -int(3, DAYS_BACK)), `${int(7, 21)}:${int(10, 59)}`);
+    const hasBHYT = chance(0.6);
+    const email = `bn${String(index + 1).padStart(5, "0")}@${DOMAIN}`;
+    const person: Person = {
+      ownerId: id, ownerPhone: phone(index), ownerEmail: email, dependentId: null, fullName, gender, dob, hasBHYT,
+      bhytCode: hasBHYT ? `DN479${String(1_000_000_000 + index).slice(-10)}` : null,
+      address: `${int(1, 300)} đường ${pick(["Lê Lợi", "Trần Hưng Đạo", "Nguyễn Huệ", "Hai Bà Trưng", "Điện Biên Phủ"])}, TP. Hồ Chí Minh`,
+      cccd: `079${String(1_000_000_000 + index).slice(-9)}`, allergies: allergy(), joined,
+    };
+    users.push({ id, fullName, email, phone: person.ownerPhone, role: "PATIENT", isEmailVerified: true, isActive: true, termsAcceptedAt: joined, termsVersion: "v1", createdAt: joined });
+    const height = gender === "MALE" ? int(160, 180) : int(150, 168);
+    profiles.push({
+      userId: id, dateOfBirth: dob, gender, cccd: person.cccd, address: person.address, hasBHYT, healthInsuranceCode: person.bhytCode, registeredHospital: hasBHYT ? "Cơ sở khám ban đầu theo thẻ" : null,
+      bloodType: weighted([["O", 42], ["B", 30], ["A", 22], ["AB", 6]] as const), height, weight: Math.round((height / 100) ** 2 * int(19, 26)), allergies: person.allergies,
+      healthConsentAt: joined, healthConsentVersion: "v1",
+    });
+    people.push(person);
+    const addDependent = (relationship: "CHILD" | "PARENT" | "SPOUSE", kinGender: SampleGender, kinAge: number, kinLast: string) => {
+      const kin: Person = {
+        ...person, dependentId: randomUUID(), fullName: personName(kinGender, kinLast), gender: kinGender, dob: bornYearsAgo(kinAge), allergies: allergy(), hasBHYT: true, cccd: null,
+        bhytCode: `${relationship === "CHILD" && kinAge < 6 ? "TE1" : "GD4"}79${String(2_000_000_000 + dependents.length).slice(-10)}`,
+      };
+      people.push(kin);
+      dependents.push({ id: kin.dependentId!, ownerId: id, fullName: kin.fullName, relationship, gender: kinGender, dateOfBirth: kin.dob, address: kin.address, hasBHYT: true, healthInsuranceCode: kin.bhytCode, allergies: kin.allergies, isActive: true, consentConfirmedAt: joined, createdAt: joined });
+    };
+    const gender2 = (): SampleGender => (chance(0.5) ? "MALE" : "FEMALE");
+    if (age >= 26 && age <= 48 && chance(0.55)) for (let i = int(1, 2); i > 0; i -= 1) addDependent("CHILD", gender2(), int(1, Math.min(14, age - 24)), last);
+    if (age >= 25 && age <= 52 && chance(0.15)) { const g = gender2(); addDependent("PARENT", g, age + int(22, 32), g === "MALE" ? last : pick(LAST)); }
+    if (age >= 28 && chance(0.12)) addDependent("SPOUSE", gender === "MALE" ? "FEMALE" : "MALE", Math.max(22, age + int(-4, 4)), pick(LAST));
+  }
+  return { users, profiles, dependents, people };
 }
+
+/** Hồ sơ bác sĩ bổ sung: học hàm, kinh nghiệm và phí khám đi cùng nhau. */
+function doctorProfile(fullName: string, departmentName: string, today: Date) {
+  const experience = int(5, 28);
+  const title = experience >= 18 ? pick(["BS.CKII", "TS.BS"]) : experience >= 9 ? pick(["BS.CKI", "ThS.BS"]) : "BS";
+  const expertise = EXPERTISE_BY_DEPARTMENT[departmentName] ?? ["Khám và tư vấn điều trị"];
+  const year = today.getUTCFullYear();
+  const joined = year - int(2, Math.min(8, experience - 2));
+  return {
+    title, experience, expertise, specialization: departmentName.replace(/^Khoa /, "").replace(/^./, (letter) => letter.toLocaleUpperCase("vi")),
+    consultationFee: experience >= 18 ? int(30, 35) * 10_000 : experience >= 9 ? int(23, 29) * 10_000 : int(17, 22) * 10_000,
+    bio: `${title} ${fullName} có ${experience} năm kinh nghiệm, khám và điều trị tại chuyên khoa ${departmentName.replace(/^Khoa /, "").toLowerCase()}. Bác sĩ thường khám ${expertise.slice(0, 2).join(", ").toLowerCase()}.`,
+    motto: null, memberships: [] as string[],
+    careerTimeline: [{ period: `${joined} - nay`, place: "DevKunCare", role: "Bác sĩ khám ngoại trú" }, { period: `${year - experience} - ${joined}`, place: "Bệnh viện đa khoa khu vực", role: "Bác sĩ điều trị" }],
+    profileReviewerName: "Quản trị DevKunCare", profileUpdatedAt: addDays(today, -int(10, 120)),
+  };
+}
+
+async function prepareDoctors(today: Date, departments: { id: string; name: string }[], facilityId: string) {
+  const existing = await prisma.doctorProfile.findMany({ where: { user: { email: SAMPLE_EMAIL } }, select: { id: true, department: { select: { name: true } }, user: { select: { fullName: true } } }, orderBy: { id: "asc" } });
+  if (existing.length) {
+    return { updates: existing.map((doctor) => ({ id: doctor.id, data: doctorProfile(doctor.user.fullName, doctor.department.name, today) })), users: [], profiles: [], schedules: [], slots: [] };
+  }
+  if ((process.env.SEED_PASSWORD ?? "").length < 12) throw new Error("Đặt SEED_PASSWORD (tối thiểu 12 ký tự) để tạo bác sĩ bổ sung.");
+  const password = await hashPassword(process.env.SEED_PASSWORD!);
+  const takenSlugs = new Set((await prisma.doctorProfile.findMany({ select: { slug: true } })).map((doctor) => doctor.slug));
+  const takenNames = new Set<string>();
+  const users: Prisma.UserCreateManyInput[] = [];
+  const profiles: Prisma.DoctorProfileCreateManyInput[] = [];
+  const schedules: Prisma.DoctorScheduleCreateManyInput[] = [];
+  const slots: Prisma.DoctorTimeSlotCreateManyInput[] = [];
+  for (let index = 0; index < EXTRA_DOCTORS; index += 1) {
+    const department = departments[index % departments.length];
+    let fullName = "";
+    do fullName = personName(chance(0.5) ? "MALE" : "FEMALE"); while (takenNames.has(fullName) || takenSlugs.has(slugify(fullName)));
+    takenNames.add(fullName);
+    const userId = randomUUID();
+    const doctorId = randomUUID();
+    users.push({ id: userId, fullName, email: `doctor${String(index + 1).padStart(3, "0")}@${DOMAIN}`, phone: phone(500_000 + index), role: "DOCTOR", password, isActive: true, isEmailVerified: true });
+    profiles.push({ id: doctorId, userId, slug: slugify(fullName), departmentId: department.id, isAvailable: true, ...doctorProfile(fullName, department.name, today) });
+    for (const dayOfWeek of [1, 2, 3, 4, 5, 6]) for (const [startTime, endTime] of [["08:00", "11:30"], ["13:30", "16:30"]]) {
+      const scheduleId = randomUUID();
+      schedules.push({ id: scheduleId, doctorId, facilityId, dayOfWeek, startTime, endTime, slotDuration: 30, isActive: true });
+      for (let offset = 0; offset < DAYS_AHEAD; offset += 1) {
+        const date = addDays(today, offset);
+        if (date.getUTCDay() === dayOfWeek) for (const slot of buildTimeSlots(startTime, endTime, 30)) slots.push({ id: randomUUID(), doctorId, facilityId, scheduleId, date, startTime: slot.startTime, endTime: slot.endTime });
+      }
+    }
+  }
+  return { updates: [], users, profiles, schedules, slots };
+}
+
+type Slot = { id: string; doctorId: string; facilityId: string | null; date: Date; startTime: string; endTime: string };
+type Visit = Slot & { status: "COMPLETED" | "NO_SHOW" | "CANCELLED_BY_PATIENT" | "CANCELLED_BY_DOCTOR" | "CANCELLED_BY_ADMIN" | "RESCHEDULED" | "CONFIRMED" | "PENDING_CONFIRM" };
+const HOLDS_SLOT = new Set<Visit["status"]>(["COMPLETED", "NO_SHOW", "CONFIRMED", "PENDING_CONFIRM"]);
 
 async function main() {
   await guard();
-  if (ENRICH_ONLY) {
-    await enrichCoverage({ imageUrl: IMAGE_URL, fileUrl: FILE_URL, rand, int, pick, chance });
-    return;
-  }
-  if (process.env.LOAD_SEED_RESET === "true") await resetLoadData();
-  else if (await prisma.user.count({ where: { email: { endsWith: `@${DOMAIN}` } } })) {
-    throw new Error("Dữ liệu tải đã có. Đặt LOAD_SEED_RESET=true để xóa và nạp lại.");
-  }
-
-  const [departments, packages, facilities, medicines0, admin, pharmacist] = await Promise.all([
-    prisma.department.findMany({ where: { isActive: true } }),
-    prisma.package.findMany({ where: { isActive: true } }),
-    prisma.facility.findMany({ where: { isActive: true } }),
-    prisma.medicine.findMany({ where: { isActive: true } }),
-    prisma.user.findFirst({ where: { role: "ADMIN" } }),
-    prisma.user.findFirst({ where: { role: "PHARMACIST" } }),
-  ]);
-  if (!departments.length || !facilities.length || !admin) throw new Error("Chưa có dữ liệu nền: chạy `npm run seed:clinic` trước.");
   const today = startOfTodayUtc();
-  const password = await hashPassword(process.env.SEED_PASSWORD!);
-  console.log("Nạp dữ liệu tải...");
-
-  // 1. Ảnh đại diện
-  const images = await Promise.all([
-    prisma.department.updateMany({ where: { image: null }, data: { image: IMAGE_URL } }),
-    prisma.package.updateMany({ where: { image: null }, data: { image: IMAGE_URL } }),
-    prisma.article.updateMany({ where: { coverImage: null }, data: { coverImage: IMAGE_URL } }),
-    prisma.user.updateMany({ where: { role: "DOCTOR", avatar: null }, data: { avatar: IMAGE_URL } }),
+  const [departments, packages, facility, admin, pharmacist, baseMedicines] = await Promise.all([
+    prisma.department.findMany({ where: { isActive: true, name: { in: Object.keys(CASES_BY_DEPARTMENT) } }, orderBy: { name: "asc" } }),
+    prisma.package.findMany({ where: { isActive: true } }),
+    prisma.facility.findFirst({ where: { isActive: true }, orderBy: { isDefault: "desc" } }),
+    prisma.user.findFirst({ where: { role: "ADMIN" }, orderBy: { createdAt: "asc" } }),
+    prisma.user.findFirst({ where: { role: "PHARMACIST" }, orderBy: { createdAt: "asc" } }),
+    prisma.medicine.findMany(),
   ]);
-  console.log(`  ảnh: chuyên khoa ${images[0].count}, gói ${images[1].count}, bài viết ${images[2].count}, bác sĩ ${images[3].count}`);
+  if (!departments.length || !facility || !admin || !pharmacist) throw new Error("Chưa có dữ liệu nền: chạy `npm run seed:clinic` trước.");
 
-  // 2. Thêm thuốc (kèm lô nhập kho)
-  const MED_NAMES: [string, string, string, string][] = [
-    ["Paracetamol 500 mg", "Paracetamol", "viên", "Viên nén"], ["Ibuprofen 400 mg", "Ibuprofen", "viên", "Viên nén"], ["Amoxicillin 500 mg", "Amoxicillin", "viên", "Viên nang"],
-    ["Cetirizin 10 mg", "Cetirizin", "viên", "Viên nén"], ["Omeprazol 20 mg", "Omeprazol", "viên", "Viên nang"], ["Metformin 850 mg", "Metformin", "viên", "Viên nén"],
-    ["Amlodipin 5 mg", "Amlodipin", "viên", "Viên nén"], ["Atorvastatin 20 mg", "Atorvastatin", "viên", "Viên nén"], ["Loratadin 10 mg", "Loratadin", "viên", "Viên nén"],
-    ["Vitamin C 500 mg", "Acid ascorbic", "viên", "Viên sủi"], ["Oresol", "Điện giải", "gói", "Bột pha"], ["Salbutamol 2 mg", "Salbutamol", "viên", "Viên nén"],
-    ["Azithromycin 250 mg", "Azithromycin", "viên", "Viên nang"], ["Cefuroxim 500 mg", "Cefuroxim", "viên", "Viên nén"], ["Diclofenac 50 mg", "Diclofenac", "viên", "Viên nén"],
-    ["Domperidon 10 mg", "Domperidon", "viên", "Viên nén"], ["Lansoprazol 30 mg", "Lansoprazol", "viên", "Viên nang"], ["Gliclazid 60 mg", "Gliclazid", "viên", "Viên nén"],
-    ["Losartan 50 mg", "Losartan", "viên", "Viên nén"], ["Bisoprolol 5 mg", "Bisoprolol", "viên", "Viên nén"], ["Acetylcystein 200 mg", "Acetylcystein", "gói", "Bột pha"],
-    ["Natri clorid 0,9%", "Natri clorid", "chai", "Dung dịch"], ["Povidon iod 10%", "Povidon iod", "chai", "Dung dịch"], ["Kẽm gluconat 70 mg", "Kẽm", "viên", "Viên nén"],
-    ["Sắt fumarat", "Sắt", "viên", "Viên nén"], ["Canxi D3", "Canxi, vitamin D3", "viên", "Viên nén"], ["Prednisolon 5 mg", "Prednisolon", "viên", "Viên nén"],
-    ["Metronidazol 250 mg", "Metronidazol", "viên", "Viên nén"], ["Ciprofloxacin 500 mg", "Ciprofloxacin", "viên", "Viên nén"], ["Hydrocortison 1% kem", "Hydrocortison", "tuýp", "Kem bôi"],
-    ["Clotrimazol 1% kem", "Clotrimazol", "tuýp", "Kem bôi"], ["Nước muối nhỏ mắt", "Natri clorid", "lọ", "Nhỏ mắt"], ["Berberin 100 mg", "Berberin", "viên", "Viên nén"],
-    ["Simethicon 40 mg", "Simethicon", "viên", "Viên nhai"], ["Alpha chymotrypsin", "Alpha chymotrypsin", "viên", "Viên nén"],
+  const medicineIds = new Map(baseMedicines.map((medicine) => [medicine.code, medicine.id]));
+  const newMedicines = SAMPLE_MEDICINES.filter((item) => !medicineIds.has(item.code)).map((item) => ({ ...item, id: randomUUID(), stock: item.unit === "viên" || item.unit === "gói" ? int(600, 2400) : int(60, 240) }));
+  for (const item of newMedicines) medicineIds.set(item.code, item.id);
+  const medicines = new Map([
+    ...baseMedicines.map((item) => [item.code, { id: item.id, name: item.name, unit: item.unit, price: item.unitPrice }] as const),
+    ...SAMPLE_MEDICINES.map((item) => [item.code, { id: medicineIds.get(item.code)!, name: item.name, unit: item.unit, price: item.price }] as const),
+  ]);
+
+  const doctorPlan = await prepareDoctors(today, departments, facility.id);
+  const { users, profiles, dependents, people } = buildPeople(today);
+
+  // Bác sĩ nhận lịch: bác sĩ sẵn có (chỉ đọc) và bác sĩ bổ sung.
+  const updated = new Map(doctorPlan.updates.map((item) => [item.id, item.data.consultationFee]));
+  const current = await prisma.doctorProfile.findMany({ where: { isAvailable: true, departmentId: { in: departments.map((d) => d.id) } }, select: { id: true, userId: true, departmentId: true, consultationFee: true, user: { select: { fullName: true } }, schedules: { where: { isActive: true } } } });
+  const doctors = [
+    ...current.map((d) => ({ id: d.id, userId: d.userId, name: d.user.fullName, departmentId: d.departmentId, fee: updated.get(d.id) ?? d.consultationFee, schedules: d.schedules.map((s) => ({ ...s, facilityId: s.facilityId ?? facility.id })) })),
+    ...doctorPlan.profiles.map((d, index) => ({ id: d.id!, userId: d.userId, name: doctorPlan.users[index].fullName, departmentId: d.departmentId, fee: d.consultationFee!, schedules: doctorPlan.schedules.filter((s) => s.doctorId === d.id).map((s) => ({ dayOfWeek: s.dayOfWeek, startTime: s.startTime, endTime: s.endTime, slotDuration: 30, facilityId: facility.id })) })),
+  ].filter((d) => d.schedules.length).map((d) => ({ ...d, weight: 0.6 + rand() * 1.4, quality: 4.15 + rand() * 0.6 }));
+  const doctorById = new Map(doctors.map((d) => [d.id, d]));
+  const departmentName = new Map(departments.map((d) => [d.id, d.name]));
+
+  // Khung giờ: chỉ tránh khung đang gắn với lịch không thuộc bộ mẫu.
+  const slotKey = (doctorId: string, date: Date, startTime: string) => `${doctorId}|${ymd(date)}|${startTime}`;
+  const notSample = { appointment: { is: { patientEmail: { not: SAMPLE_EMAIL } } } };
+  const takenPast = new Set((await prisma.doctorTimeSlot.findMany({ where: { date: { lt: today }, ...notSample }, select: { doctorId: true, date: true, startTime: true } })).map((s) => slotKey(s.doctorId, s.date, s.startTime)));
+  const openSlots: Slot[] = [
+    ...(await prisma.doctorTimeSlot.findMany({
+      where: { date: { gte: addDays(today, 1), lt: addDays(today, DAYS_AHEAD) }, doctorId: { in: [...doctorById.keys()] }, OR: [{ status: "AVAILABLE", appointment: null }, { status: "BOOKED", appointment: { is: { patientEmail: SAMPLE_EMAIL } } }] },
+      select: { id: true, doctorId: true, facilityId: true, date: true, startTime: true, endTime: true }, orderBy: { id: "asc" },
+    })),
+    ...doctorPlan.slots.filter((s) => (s.date as Date) > today).map((s) => ({ id: s.id!, doctorId: s.doctorId, facilityId: s.facilityId ?? null, date: s.date as Date, startTime: s.startTime, endTime: s.endTime })),
   ];
-  const haveCodes = new Set(medicines0.map((m) => m.code));
-  const newMeds = MED_NAMES.map(([name, ingredient, unit, form], index) => ({
-    id: randomUUID(), code: `LD-${String(index + 1).padStart(3, "0")}`, name, activeIngredient: ingredient, dosageForm: form, unit,
-    unitPrice: int(2, 60) * 1000, minStock: 100, stockQuantity: 0,
-  })).filter((med) => !haveCodes.has(med.code));
-  const batches = newMeds.map((med, index) => {
-    const quantity = index % 9 === 0 ? int(20, 80) : int(400, 3000);
-    med.stockQuantity = quantity;
-    return { med, batch: { id: randomUUID(), medicineId: med.id, batchNumber: `LD${String(index + 1).padStart(3, "0")}A`, expiryDate: addDays(today, int(60, 700)), receivedQuantity: quantity, quantity } };
-  });
-  await insert("thuốc", newMeds, (rows) => prisma.medicine.createMany({ data: rows }));
-  await insert("lô thuốc", batches.map((b) => b.batch), (rows) => prisma.stockBatch.createMany({ data: rows }));
-  await insert("phiếu nhập kho", batches.map(({ med, batch }) => ({ medicineId: med.id, batchId: batch.id, type: "RECEIPT" as const, quantity: batch.receivedQuantity, balanceAfter: batch.receivedQuantity, reason: "Nhập kho dữ liệu tải", actorId: admin.id })), (rows) => prisma.stockMovement.createMany({ data: rows }));
-  const medicines = [...medicines0, ...newMeds.map((m) => ({ id: m.id, name: m.name, unit: m.unit, unitPrice: m.unitPrice }))];
 
-  // 3. Bác sĩ thêm (lịch làm việc cố định hai buổi, thứ 2 đến thứ 7)
-  const doctorUsers = Array.from({ length: EXTRA_DOCTORS }, (_, index) => {
-    const gender = chance(0.5) ? "MALE" : "FEMALE";
-    return { id: randomUUID(), fullName: personName(gender), email: `doctor${String(index + 1).padStart(3, "0")}@${DOMAIN}`, phone: phone(500_000 + index), role: "DOCTOR" as const, password, isActive: true, isEmailVerified: true, avatar: IMAGE_URL };
-  });
-  // Địa chỉ trang bác sĩ là tên không dấu; chỉ thêm số thứ tự khi trùng với bác sĩ đã có.
-  const takenSlugs = new Set((await prisma.doctorProfile.findMany({ select: { slug: true } })).map((doctor) => doctor.slug));
-  const doctorSlug = (fullName: string, index: number) => {
-    const base = slugify(fullName);
-    const slug = takenSlugs.has(base) ? `${base}-${index + 1}` : base;
-    takenSlugs.add(slug);
-    return slug;
-  };
-  const newDoctors = doctorUsers.map((user, index) => {
-    const department = departments[index % departments.length];
-    const title = pick(TITLES);
-    const experience = int(4, 28);
-    return {
-      id: randomUUID(), userId: user.id, slug: doctorSlug(user.fullName, index), departmentId: department.id, title,
-      specialization: department.name.replace(/^Khoa /, ""), experience, consultationFee: int(15, 45) * 10_000,
-      bio: `${title} ${user.fullName} có ${experience} năm kinh nghiệm tại ${department.name.toLowerCase()}.`, isAvailable: true,
-      facilityId: facilities[index % facilities.length].id,
-    };
-  });
-  await insert("tài khoản bác sĩ", doctorUsers, (rows) => prisma.user.createMany({ data: rows }));
-  await insert("hồ sơ bác sĩ", newDoctors.map(({ facilityId: _f, ...rest }) => rest), (rows) => prisma.doctorProfile.createMany({ data: rows }));
-  const ranges = [{ startTime: "08:00", endTime: "11:30" }, { startTime: "13:30", endTime: "16:30" }];
-  await insert("lịch làm việc", newDoctors.flatMap((d) => [1, 2, 3, 4, 5, 6].flatMap((dayOfWeek) => ranges.map((r) => ({ doctorId: d.id, facilityId: d.facilityId, dayOfWeek, ...r, slotDuration: 30, isActive: true })))), (rows) => prisma.doctorSchedule.createMany({ data: rows }));
-
-  // Khung giờ 14 ngày tới cho bác sĩ thêm
-  const futureSlots: { doctorId: string; facilityId: string; date: Date; startTime: string; endTime: string }[] = [];
-  for (const d of newDoctors) {
-    for (let offset = 0; offset < DAYS_AHEAD; offset += 1) {
-      const date = addDays(today, offset);
-      if (date.getUTCDay() === 0) continue;
-      for (const r of ranges) for (const s of buildTimeSlots(r.startTime, r.endTime, 30)) futureSlots.push({ doctorId: d.id, facilityId: d.facilityId, date, startTime: s.startTime, endTime: s.endTime });
-    }
-  }
-  await insert("khung giờ (bác sĩ thêm)", futureSlots, (rows) => prisma.doctorTimeSlot.createMany({ data: rows, skipDuplicates: true }));
-
-  // Danh sách bác sĩ chung (cũ và mới): mỗi người có độ nổi tiếng (nhiều lịch) và chất lượng (sao trung bình) khác nhau
-  const allDoctors = await prisma.doctorProfile.findMany({ where: { isAvailable: true }, include: { schedules: { where: { isActive: true } } } });
-  const traits = new Map(allDoctors.map((d) => [d.id, { weight: 0.3 + rand() * 2.2, quality: 2.9 + rand() * 2.05 }]));
-  const doctorEntries = allDoctors.map((d) => [d, traits.get(d.id)!.weight] as const);
-
-  // 4. Người khám, hồ sơ, người thân
-  const patients = Array.from({ length: PATIENTS }, (_, index) => {
-    const gender = chance(0.5) ? "MALE" as const : "FEMALE" as const;
-    return { id: randomUUID(), fullName: personName(gender), gender, email: `bn${String(index + 1).padStart(5, "0")}@${DOMAIN}`, phone: phone(index), bhyt: chance(0.4), dob: new Date(Date.UTC(int(1950, 2008), int(0, 11), int(1, 28))) };
-  });
-  await insert("người khám", patients.map((p) => ({ id: p.id, fullName: p.fullName, email: p.email, phone: p.phone, role: "PATIENT" as const, isEmailVerified: true, isActive: true, termsAcceptedAt: addDays(today, -int(1, DAYS_BACK)), termsVersion: "v1" })), (rows) => prisma.user.createMany({ data: rows }));
-  await insert("hồ sơ người khám", patients.map((p, index) => ({
-    userId: p.id, dateOfBirth: p.dob, gender: p.gender, cccd: `079${String(1_000_000_000 + index).slice(-9)}`, address: `${int(1, 300)} đường ${pick(["Lê Lợi", "Trần Hưng Đạo", "Nguyễn Huệ", "Hai Bà Trưng", "Điện Biên Phủ"])}, TP. Hồ Chí Minh`,
-    hasBHYT: p.bhyt, healthInsuranceCode: p.bhyt ? `DN479${String(100_000_000 + index).slice(-9)}` : null, registeredHospital: p.bhyt ? "Bệnh viện Quận Bình Thạnh" : null,
-    bloodType: pick(["A", "B", "O", "AB"]), height: int(150, 185), weight: int(45, 90), allergies: chance(0.15) ? pick(["Penicillin", "Hải sản", "Phấn hoa"]) : null,
-    healthConsentAt: addDays(today, -int(1, DAYS_BACK)), healthConsentVersion: "v1",
-  })), (rows) => prisma.patientProfile.createMany({ data: rows }));
-  const dependents: { id: string; ownerId: string; fullName: string; gender: "MALE" | "FEMALE"; dob: Date }[] = [];
-  for (const p of patients) {
-    const count = chance(0.3) ? int(1, 2) : 0;
-    for (let i = 0; i < count; i += 1) {
-      const gender = chance(0.5) ? "MALE" as const : "FEMALE" as const;
-      dependents.push({ id: randomUUID(), ownerId: p.id, fullName: personName(gender), gender, dob: new Date(Date.UTC(int(1940, 2020), int(0, 11), int(1, 28))) });
-    }
-  }
-  await insert("người thân", dependents, (rows) => prisma.dependentProfile.createMany({ data: rows.map((d) => ({ id: d.id, ownerId: d.ownerId, fullName: d.fullName, relationship: weighted([["CHILD", 4], ["PARENT", 3], ["SPOUSE", 2], ["SIBLING", 1]] as const), gender: d.gender, dateOfBirth: d.dob, isActive: true })) }));
-  const dependentsByOwner = new Map<string, typeof dependents>();
-  for (const d of dependents) dependentsByOwner.set(d.ownerId, [...(dependentsByOwner.get(d.ownerId) ?? []), d]);
-
-  // 5. Lịch hẹn: quá khứ dùng khung giờ tự tạo, tương lai dùng khung giờ trống sẵn có
-  const upcomingTarget = Math.round(APPOINTMENTS * 0.14);
-  const pastTarget = APPOINTMENTS - upcomingTarget;
-  type Plan = { id: string; seq: number; doctorId: string; departmentId: string; facilityId: string | null; date: Date; startTime: string; endTime: string; status: string; timeSlotId: string | null };
-  const plans: Plan[] = [];
-  const pastSlots: { id: string; doctorId: string; facilityId: string | null; date: Date; startTime: string; endTime: string; status: "BOOKED" }[] = [];
-  const used = new Set<string>();
-  // Khung giờ quá khứ đã có sẵn (do lần nạp trước hoặc ngày đã qua) thì tránh, vì (bác sĩ, ngày, giờ) là duy nhất.
-  for (const slot of await prisma.doctorTimeSlot.findMany({ where: { date: { lt: today } }, select: { doctorId: true, date: true, startTime: true } })) used.add(`${slot.doctorId}|${ymd(slot.date)}|${slot.startTime}`);
-  let attempts = 0;
-  while (plans.length < pastTarget && attempts < pastTarget * 40) {
-    attempts += 1;
+  const visits: Visit[] = [];
+  const upcoming = Math.min(openSlots.length, Math.round(APPOINTMENTS * UPCOMING_SHARE));
+  const doctorEntries = doctors.map((d) => [d, d.weight] as const);
+  for (let attempts = 0; visits.length < APPOINTMENTS - upcoming && attempts < APPOINTMENTS * 40; attempts += 1) {
     const doctor = weighted(doctorEntries);
     const date = addDays(today, -int(1, DAYS_BACK));
-    const schedule = doctor.schedules.filter((s) => s.dayOfWeek === date.getUTCDay());
-    if (!schedule.length) continue;
-    const range = pick(schedule);
-    const slot = pick(buildTimeSlots(range.startTime, range.endTime, range.slotDuration));
-    const key = `${doctor.id}|${ymd(date)}|${slot.startTime}`;
-    if (used.has(key)) continue;
-    used.add(key);
-    const status = weighted([["COMPLETED", 74], ["CANCELLED_BY_PATIENT", 9], ["CANCELLED_BY_DOCTOR", 2], ["CANCELLED_BY_ADMIN", 2], ["NO_SHOW", 5], ["RESCHEDULED", 3]] as const);
-    const bookedSlot = status === "COMPLETED" || status === "NO_SHOW";
-    const slotId = bookedSlot ? randomUUID() : null;
-    if (slotId) pastSlots.push({ id: slotId, doctorId: doctor.id, facilityId: range.facilityId, date, startTime: slot.startTime, endTime: slot.endTime, status: "BOOKED" });
-    plans.push({ id: randomUUID(), seq: plans.length + 1, doctorId: doctor.id, departmentId: doctor.departmentId, facilityId: range.facilityId, date, startTime: slot.startTime, endTime: slot.endTime, status, timeSlotId: slotId });
+    const shifts = doctor.schedules.filter((s) => s.dayOfWeek === date.getUTCDay());
+    if (!shifts.length) continue;
+    const shift = pick(shifts);
+    const time = pick(buildTimeSlots(shift.startTime, shift.endTime, shift.slotDuration));
+    const key = slotKey(doctor.id, date, time.startTime);
+    if (takenPast.has(key)) continue;
+    takenPast.add(key);
+    const status = weighted([["COMPLETED", 83], ["CANCELLED_BY_PATIENT", 7], ["NO_SHOW", 4], ["RESCHEDULED", 3], ["CANCELLED_BY_DOCTOR", 1.5], ["CANCELLED_BY_ADMIN", 1.5]] as const);
+    visits.push({ id: randomUUID(), doctorId: doctor.id, facilityId: shift.facilityId, date, startTime: time.startTime, endTime: time.endTime, status });
   }
-  const free = await prisma.doctorTimeSlot.findMany({ where: { status: "AVAILABLE", date: { gte: addDays(today, 1) }, appointment: null }, select: { id: true, doctorId: true, facilityId: true, date: true, startTime: true, endTime: true } });
-  for (let i = free.length - 1; i > 0; i -= 1) {
-    const j = Math.floor(rand() * (i + 1));
-    [free[i], free[j]] = [free[j], free[i]];
+  for (let i = 0; i < upcoming; i += 1) {
+    const j = int(i, openSlots.length - 1);
+    [openSlots[i], openSlots[j]] = [openSlots[j], openSlots[i]];
+    visits.push({ ...openSlots[i], status: chance(0.75) ? "CONFIRMED" : "PENDING_CONFIRM" });
   }
-  const departmentOf = new Map(allDoctors.map((d) => [d.id, d.departmentId]));
-  const futurePicked = free.slice(0, upcomingTarget);
-  const futureBookedIds: string[] = [];
-  for (const slot of futurePicked) {
-    const status = weighted([["CONFIRMED", 55], ["PENDING_CONFIRM", 35], ["CANCELLED_BY_PATIENT", 10]] as const);
-    // Lịch đã hủy trả lại khung giờ, không giữ chỗ.
-    if (status !== "CANCELLED_BY_PATIENT") futureBookedIds.push(slot.id);
-    plans.push({ id: randomUUID(), seq: plans.length + 1, doctorId: slot.doctorId, departmentId: departmentOf.get(slot.doctorId)!, facilityId: slot.facilityId, date: slot.date, startTime: slot.startTime, endTime: slot.endTime, status, timeSlotId: status === "CANCELLED_BY_PATIENT" ? null : slot.id });
-  }
-  await insert("khung giờ quá khứ", pastSlots, (rows) => prisma.doctorTimeSlot.createMany({ data: rows, skipDuplicates: true }));
-  await prisma.doctorTimeSlot.updateMany({ where: { id: { in: futureBookedIds } }, data: { status: "BOOKED" } });
+  visits.sort((a, b) => a.date.getTime() - b.date.getTime() || a.startTime.localeCompare(b.startTime));
 
-  const doctorById = new Map(allDoctors.map((d) => [d.id, d]));
-  const packagesByDept = new Map<string, typeof packages>();
-  for (const pack of packages) if (pack.departmentId) packagesByDept.set(pack.departmentId, [...(packagesByDept.get(pack.departmentId) ?? []), pack]);
+  // Mã không trùng với lịch, hóa đơn, đơn thuốc và hồ sơ của người khám khác.
+  const keep = { patient: { email: { not: SAMPLE_EMAIL } } };
+  const takenCodes = new Set((await Promise.all([
+    prisma.appointment.findMany({ where: keep, select: { bookingCode: true } }).then((rows) => rows.map((r) => r.bookingCode)),
+    prisma.invoice.findMany({ where: keep, select: { invoiceCode: true, barcode: true } }).then((rows) => rows.flatMap((r) => [r.invoiceCode, r.barcode])),
+    prisma.medicalRecord.findMany({ where: keep, select: { recordCode: true } }).then((rows) => rows.map((r) => r.recordCode)),
+    prisma.prescription.findMany({ where: keep, select: { prescriptionCode: true } }).then((rows) => rows.map((r) => r.prescriptionCode)),
+    prisma.paymentTransaction.findMany({ where: { invoice: keep }, select: { transactionCode: true } }).then((rows) => rows.map((r) => r.transactionCode)),
+  ])).flat());
+  const counters = new Map<string, number>();
+  const nextCode = (prefix: string, date: Date, digits = 6) => {
+    for (;;) {
+      const seq = (counters.get(prefix) ?? 0) + 1;
+      counters.set(prefix, seq);
+      const code = `${prefix}${ymd(date)}${String(seq).padStart(digits, "0")}`;
+      if (!takenCodes.has(code)) return code;
+    }
+  };
 
-  const apptRows: Record<string, unknown>[] = [];
-  const infoRows: Record<string, unknown>[] = [];
-  const recordRows: Record<string, unknown>[] = [];
-  const labRows: Record<string, unknown>[] = [];
-  const rxRows: Record<string, unknown>[] = [];
-  const rxItemRows: Record<string, unknown>[] = [];
-  const invoiceRows: Record<string, unknown>[] = [];
-  const invoiceItemRows: Record<string, unknown>[] = [];
-  const paymentRows: Record<string, unknown>[] = [];
-  const reviewRows: Record<string, unknown>[] = [];
-  const noteRows: Record<string, unknown>[] = [];
-  const counters = { record: 0, rx: 0, inv: 0, pay: 0 };
+  const rows = {
+    appointments: [] as Prisma.AppointmentCreateManyInput[], links: [] as { id: string; from: string; reason: string }[], infos: [] as Prisma.AppointmentPatientInfoCreateManyInput[],
+    records: [] as Prisma.MedicalRecordCreateManyInput[], labs: [] as Prisma.LabResultCreateManyInput[], prescriptions: [] as Prisma.PrescriptionCreateManyInput[], drugs: [] as Prisma.PrescriptionItemCreateManyInput[],
+    invoices: [] as Prisma.InvoiceCreateManyInput[], lines: [] as Prisma.InvoiceItemCreateManyInput[], payments: [] as Prisma.PaymentTransactionCreateManyInput[], reviews: [] as Prisma.ReviewCreateManyInput[], notices: [] as Prisma.NotificationCreateManyInput[],
+  };
+  const pastSlots: Prisma.DoctorTimeSlotCreateManyInput[] = [];
+  const bookedSlotIds: string[] = [];
+  const busy = new Set<string>();
+  const waitingMove = new Map<string, { id: string; reason: string; person: Person; sample: SampleCase; packageId: string | null }>();
+  const personKey = (person: Person, date: Date) => `${person.dependentId ?? person.ownerId}|${ymd(date)}`;
+  const children = people.filter((p) => yearsBetween(p.dob, today) < 16);
+  const adults = people.filter((p) => yearsBetween(p.dob, today) >= 18);
+  // Người dị ứng penicillin không được kê kháng sinh nhóm này; dị ứng hải sản không dùng glucosamin.
+  const conflicts = (person: Person, sample: SampleCase) => sample.drugs?.some((drug) => (person.allergies === "Penicillin" && ["AMOX500", "AUG625"].includes(drug.code)) || (person.allergies === "Hải sản" && drug.code === "LD-042")) ?? false;
+  const findPerson = (sample: SampleCase, date: Date) => {
+    const pool = sample.ages[1] <= 16 ? children : adults;
+    for (let i = 0; i < 400; i += 1) {
+      const person = pick(pool);
+      const age = yearsBetween(person.dob, date);
+      if (age < sample.ages[0] || age > sample.ages[1] || (sample.gender && person.gender !== sample.gender) || conflicts(person, sample) || person.joined > addDays(date, -1) || busy.has(personKey(person, date))) continue;
+      return person;
+    }
+    return null;
+  };
 
-  for (const plan of plans) {
-    const patient = pick(patients);
-    const dependent = chance(0.15) ? pick(dependentsByOwner.get(patient.id) ?? [undefined as never]) : undefined;
-    const doctor = doctorById.get(plan.doctorId)!;
-    const pack = chance(0.35) ? pick(packagesByDept.get(plan.departmentId) ?? [undefined as never]) : undefined;
-    const base = pack ? pack.basePrice : doctor.consultationFee;
+  for (const visit of visits) {
+    const doctor = doctorById.get(visit.doctorId)!;
+    const cases = CASES_BY_DEPARTMENT[departmentName.get(doctor.departmentId)!];
+    // Lịch đã đổi được nối với lần khám kế tiếp của cùng bác sĩ, cùng người và cùng lý do.
+    const moved = visit.status === "COMPLETED" || visit.status === "CONFIRMED" ? waitingMove.get(doctor.id) : undefined;
+    const reuse = moved && !busy.has(personKey(moved.person, visit.date)) ? moved : undefined;
+    if (reuse) waitingMove.delete(doctor.id);
+    let pack = reuse ? packages.find((p) => p.id === reuse.packageId) : chance(0.3) ? pick([...packages.filter((p) => p.departmentId === doctor.departmentId), undefined]) : undefined;
+    let sample = reuse?.sample ?? weighted(cases.filter((c) => Boolean(c.inPackage) === Boolean(pack)).map((c) => [c, c.weight] as const));
+    let person = reuse?.person ?? findPerson(sample, visit.date);
+    if (!person) {
+      pack = undefined;
+      sample = cases.filter((c) => !c.inPackage).sort((a, b) => b.ages[1] - b.ages[0] - (a.ages[1] - a.ages[0]))[0];
+      person = findPerson(sample, visit.date);
+    }
+    if (!person) continue;
+    busy.add(personKey(person, visit.date));
+
+    const isPast = visit.date < today;
+    const holds = HOLDS_SLOT.has(visit.status);
+    let timeSlotId: string | null = null;
+    if (holds && isPast) {
+      timeSlotId = randomUUID();
+      pastSlots.push({ id: timeSlotId, doctorId: doctor.id, facilityId: visit.facilityId, date: visit.date, startTime: visit.startTime, endTime: visit.endTime, status: "BOOKED" });
+    } else if (holds) {
+      timeSlotId = visit.id;
+      bookedSlotIds.push(visit.id);
+    }
+    const appointmentId = randomUUID();
+    const reason = reuse?.reason ?? pick(sample.reasons);
+    const bookedAt = new Date(Math.min(at(addDays(visit.date, -int(1, 10)), `${String(int(7, 21)).padStart(2, "0")}:${pick(["05", "17", "32", "48"])}`).getTime(), Date.now() - int(1, 20) * 3_600_000));
+    const createdAt = new Date(Math.max(bookedAt.getTime(), addMinutes(person.joined, int(3, 90)).getTime()));
+    const started = at(visit.date, visit.startTime);
+    const finishedAt = addMinutes(at(visit.date, visit.endTime), int(0, 8));
+    const done = visit.status === "COMPLETED";
+    const cancelled = visit.status.startsWith("CANCELLED");
+    const base = pack ? pack.basePrice : doctor.fee;
     const serviceFee = pack ? pack.serviceFee : 0;
-    const bhyt = patient.bhyt && chance(0.5) ? Math.round(base * 0.15) : 0;
-    const finalAmount = base + serviceFee - bhyt;
-    const createdAt = addDays(plan.date, -int(1, 7));
-    const done = plan.status === "COMPLETED";
-    const cancelled = plan.status.startsWith("CANCELLED");
-    const ownerName = dependent ? dependent.fullName : patient.fullName;
-    apptRows.push({
-      id: plan.id, bookingCode: code("BK", plan.date, plan.seq), appointmentDate: plan.date, startTime: plan.startTime, endTime: plan.endTime, status: plan.status,
-      reason: pick(SYMPTOMS), patientName: ownerName, patientPhone: patient.phone, patientEmail: patient.email, estimatedPrice: base, serviceFee, bhytDiscount: bhyt, finalAmount,
-      patientId: patient.id, dependentProfileId: dependent?.id ?? null, facilityId: plan.facilityId, doctorId: plan.doctorId, departmentId: plan.departmentId, packageId: pack?.id ?? null, timeSlotId: plan.timeSlotId,
-      confirmedAt: plan.status === "PENDING_CONFIRM" ? null : createdAt, completedAt: done ? at(plan.date, plan.endTime) : null,
-      cancelledAt: cancelled ? addDays(plan.date, -1) : null, cancelledByRole: plan.status === "CANCELLED_BY_PATIENT" ? "PATIENT" : plan.status === "CANCELLED_BY_DOCTOR" ? "DOCTOR" : plan.status === "CANCELLED_BY_ADMIN" ? "ADMIN" : null,
-      cancelledReason: cancelled ? pick(["Bận việc đột xuất", "Đã đổi lịch", "Sức khỏe đã ổn hơn"]) : null, createdAt,
-    });
-    infoRows.push({ appointmentId: plan.id, gender: dependent?.gender ?? patient.gender, dateOfBirth: dependent?.dob ?? patient.dob, hasBHYT: patient.bhyt, healthInsuranceCode: patient.bhyt ? "DN4790000000000" : null, healthConsentAt: createdAt, healthConsentVersion: "v1" });
+    const bookingCode = nextCode("BK", visit.date);
+    const daysAgo = Math.round((today.getTime() - visit.date.getTime()) / DAY_MS);
+    const notify = (type: Prisma.NotificationCreateManyInput["type"], title: string, body: string, entityType: string, entityId: string, when: Date, key: string) => {
+      if (daysAgo > NOTICE_DAYS) return;
+      rows.notices.push({ userId: person.ownerId, type, title, body, entityType, entityId, dedupeKey: `load:${appointmentId}:${key}`, scheduledAt: when, publishedAt: when, dispatchedAt: when, readAt: daysAgo > 3 || chance(0.5) ? addMinutes(when, int(3, 240)) : null, createdAt: when });
+    };
 
-    if (plan.status === "CONFIRMED" || plan.status === "PENDING_CONFIRM") {
-      noteRows.push({ userId: patient.id, type: plan.status === "CONFIRMED" ? "APPOINTMENT_CONFIRMED" : "APPOINTMENT_CREATED", title: plan.status === "CONFIRMED" ? "Lịch khám đã được xác nhận" : "Đã nhận yêu cầu đặt lịch", body: `Lịch ${plan.startTime} ngày ${plan.date.toISOString().slice(0, 10)} với ${doctor.title ?? "bác sĩ"}.`, entityType: "APPOINTMENT", entityId: plan.id, dedupeKey: `load:${plan.id}:created`, publishedAt: createdAt, readAt: chance(0.4) ? addDays(createdAt, 1) : null, createdAt });
-      continue;
-    }
-    if (cancelled) {
-      noteRows.push({ userId: patient.id, type: "APPOINTMENT_CANCELLED", title: "Lịch khám đã hủy", body: "Lịch khám của bạn đã được hủy.", entityType: "APPOINTMENT", entityId: plan.id, dedupeKey: `load:${plan.id}:cancelled`, publishedAt: addDays(plan.date, -1), readAt: chance(0.7) ? plan.date : null, createdAt: addDays(plan.date, -1) });
-      if (plan.status === "CANCELLED_BY_PATIENT" && pack && chance(0.3)) {
-        counters.inv += 1;
-        const invId = randomUUID();
-        invoiceRows.push({ id: invId, invoiceCode: code("INV", plan.date, counters.inv), barcode: code("BC", plan.date, counters.inv, 9), appointmentId: plan.id, patientId: patient.id, totalAmount: base + serviceFee, bhytDiscount: bhyt, finalAmount, status: "REFUNDED", paymentMethod: "VNPAY", paymentReference: `VNP${plan.seq}`, paidAt: createdAt, refundReason: "Hủy lịch, hoàn tiền", refundedAt: addDays(plan.date, -1), refundedAmount: finalAmount, createdAt });
-        invoiceItemRows.push({ invoiceId: invId, type: "PACKAGE", description: pack.name, quantity: 1, unitPrice: base, amount: base, sortOrder: 0 });
-      }
-      continue;
-    }
-    if (!done) continue;
+    // Tiền: phí khám hoặc gói, phí dịch vụ, tiền thuốc đã phát hành; bảo hiểm trả 80% phí khám khi đúng tuyến.
+    const lines: Prisma.InvoiceItemCreateManyInput[] = [];
+    const invoiceId = randomUUID();
+    const addLine = (type: Prisma.InvoiceItemCreateManyInput["type"], description: string, quantity: number, unitPrice: number, prescriptionItemId?: string) => lines.push({ invoiceId, type, description, quantity, unitPrice, amount: quantity * unitPrice, sortOrder: lines.length, prescriptionItemId });
+    addLine(pack ? "PACKAGE" : "CONSULTATION", pack ? pack.name : "Phí khám", 1, base);
+    if (serviceFee) addLine("SERVICE_FEE", "Phí dịch vụ đặt lịch", 1, serviceFee);
+    const insured = done && !pack && person.hasBHYT && chance(0.45);
+    const discount = insured ? Math.floor(base * 0.8) : 0;
 
-    // Đã khám: bệnh án, xét nghiệm, đơn thuốc, hóa đơn, đánh giá, thông báo
-    counters.record += 1;
-    const recordId = randomUUID();
-    const diagnosisIndex = int(0, DIAGNOSES.length - 1);
-    const published = chance(0.9);
-    const finishedAt = at(plan.date, plan.endTime);
-    recordRows.push({ id: recordId, recordCode: code("MR", plan.date, counters.record), appointmentId: plan.id, patientId: patient.id, doctorId: plan.doctorId, symptoms: SYMPTOMS[diagnosisIndex], diagnosis: DIAGNOSES[diagnosisIndex], treatment: pick(TREATMENTS), doctorNotes: chance(0.5) ? "Dặn tái khám nếu có dấu hiệu bất thường." : null, status: published ? "PUBLISHED" : "DRAFT", publishedAt: published ? finishedAt : null, createdAt: finishedAt });
-    if (chance(0.35)) for (const lab of Array.from({ length: int(1, 3) }, () => pick(LABS))) labRows.push({ medicalRecordId: recordId, testName: lab[0], resultValue: lab[1], unit: lab[2], referenceRange: lab[3], conclusion: "Trong giới hạn bình thường", createdAt: finishedAt });
-    if (chance(0.55)) {
-      counters.rx += 1;
-      const rxId = randomUUID();
-      const state = weighted([["ISSUED", 92], ["CANCELLED", 4], ["DRAFT", 4]] as const);
-      const dispensed = state === "ISSUED" && chance(0.4);
-      rxRows.push({ id: rxId, prescriptionCode: code("PR", plan.date, counters.rx), medicalRecordId: recordId, appointmentId: plan.id, patientId: patient.id, doctorId: plan.doctorId, status: state, note: chance(0.3) ? "Uống sau ăn" : null, dispenseStatus: dispensed ? "DISPENSED" : "NOT_DISPENSED", dispensedAt: dispensed ? finishedAt : null, dispensedById: dispensed ? (pharmacist?.id ?? null) : null, dispenseNote: dispensed ? "Người khám tự mua ngoài" : null, issuedAt: state === "ISSUED" ? finishedAt : null, cancelledAt: state === "CANCELLED" ? finishedAt : null, createdAt: finishedAt });
-      Array.from({ length: int(1, 4) }).forEach((_, order) => {
-        const med = pick(medicines);
-        rxItemRows.push({ prescriptionId: rxId, medicineId: med.id, medicineName: med.name, dosage: pick(["1 viên", "2 viên", "1 gói"]), frequency: pick(["2 lần/ngày", "3 lần/ngày", "1 lần/ngày"]), duration: pick(["3 ngày", "5 ngày", "7 ngày", "14 ngày"]), quantity: int(6, 30), unit: med.unit, instruction: "Uống sau ăn", sortOrder: order, dispensedQuantity: 0, fulfillmentStatus: dispensed ? "OUTSIDE" : "PENDING" });
+    const open = done && daysAgo <= OPEN_WORK_DAYS;
+    const paid = done && !(open && chance(0.12));
+    const draftRecord = open && !paid && chance(0.3);
+    const drugs = draftRecord ? undefined : sample.drugs;
+    if (done) {
+      const recordId = randomUUID();
+      const publishedAt = draftRecord ? null : addMinutes(finishedAt, int(1, 20));
+      rows.records.push({
+        id: recordId, recordCode: nextCode("MR", visit.date), appointmentId, patientId: person.ownerId, doctorId: doctor.id, symptoms: sample.symptoms, diagnosis: sample.diagnosis, treatment: sample.treatment,
+        doctorNotes: sample.followUp ? `Tái khám sau ${sample.followUp} ngày.` : null, status: draftRecord ? "DRAFT" : "PUBLISHED", publishedAt, createdAt: started,
       });
-      if (state === "ISSUED") noteRows.push({ userId: patient.id, type: "PRESCRIPTION_ISSUED", title: "Đơn thuốc đã sẵn sàng", body: "Bác sĩ đã kê đơn thuốc cho lần khám của bạn.", entityType: "PRESCRIPTION", entityId: rxId, dedupeKey: `load:${plan.id}:rx`, publishedAt: finishedAt, readAt: chance(0.6) ? addDays(finishedAt, 1) : null, createdAt: finishedAt });
+      for (const item of sample.labs ?? []) {
+        const numeric = "min" in item;
+        rows.labs.push({
+          medicalRecordId: recordId, testName: item.name, resultValue: numeric ? (item.min + rand() * (item.max - item.min)).toFixed(item.digits).replace(".", ",") : item.text,
+          unit: numeric ? item.unit : null, referenceRange: numeric ? item.range : null, conclusion: item.note, createdAt: addMinutes(started, 15),
+        });
+      }
+      if (drugs) {
+        const prescriptionId = randomUUID();
+        const selfBuy = chance(0.12);
+        // Đơn tự mua cũng được quầy thuốc xác nhận xong, chỉ khác là không trừ kho và không tính tiền.
+        const closed = paid && !(open && chance(0.3));
+        const dispensed = closed && !selfBuy;
+        const dispensedAt = closed ? addMinutes(finishedAt, int(15, 60)) : null;
+        rows.prescriptions.push({
+          id: prescriptionId, prescriptionCode: nextCode("PR", visit.date), medicalRecordId: recordId, appointmentId, patientId: person.ownerId, doctorId: doctor.id, status: "ISSUED", note: null, issuedAt: finishedAt,
+          dispenseStatus: closed ? "DISPENSED" : "NOT_DISPENSED", dispensedAt, dispensedById: closed ? pharmacist.id : null, createdAt: finishedAt,
+        });
+        drugs.forEach((drug, order) => {
+          const medicine = medicines.get(drug.code);
+          if (!medicine) throw new Error(`Chưa có thuốc ${drug.code} trong danh mục.`);
+          const id = randomUUID();
+          const quantity = drugQuantity(drug);
+          rows.drugs.push({
+            id, prescriptionId, medicineId: medicine.id, medicineName: medicine.name, unit: medicine.unit, quantity, sortOrder: order,
+            dosage: typeof drug.dose === "number" ? `${drug.dose} ${medicine.unit}` : drug.dose, frequency: `${drug.perDay} lần/ngày`, duration: `${drug.days} ngày`, instruction: drug.how ?? null,
+            fulfillmentStatus: selfBuy ? "OUTSIDE" : dispensed ? "DISPENSED" : "PENDING", fulfillmentNote: selfBuy ? "Người khám tự mua bên ngoài" : null, dispensedQuantity: dispensed ? quantity : 0,
+          });
+          if (!selfBuy) addLine("MEDICINE", medicine.name, quantity, medicine.price, id);
+        });
+        notify("PRESCRIPTION_ISSUED", "Đơn thuốc đã sẵn sàng", `Bác sĩ ${doctor.name} đã kê đơn thuốc cho lần khám ${bookingCode}.`, "PRESCRIPTION", prescriptionId, finishedAt, "prescription");
+      }
+      if (publishedAt) notify("MEDICAL_RESULT_PUBLISHED", "Kết quả khám đã có", `Kết quả khám ${bookingCode} đã được công bố.`, "MEDICAL_RECORD", recordId, publishedAt, "record");
     }
-    counters.inv += 1;
-    const invId = randomUUID();
-    const status = weighted([["PAID", 84], ["UNPAID", 13], ["CANCELLED", 3]] as const);
-    const method = weighted([["VNPAY", 40], ["CASH", 30], ["CARD", 15], ["BANK_TRANSFER", 15]] as const);
-    invoiceRows.push({ id: invId, invoiceCode: code("INV", plan.date, counters.inv), barcode: code("BC", plan.date, counters.inv, 9), appointmentId: plan.id, patientId: patient.id, totalAmount: base + serviceFee, bhytDiscount: bhyt, finalAmount, insuranceEligibleAmount: bhyt ? base : 0, insuranceCoverageRate: bhyt ? 15 : 0, insuranceRouteType: bhyt ? "RIGHT_ROUTE" : null, status, paymentMethod: status === "PAID" ? method : null, paymentReference: status === "PAID" ? `REF${plan.seq}` : null, paidAt: status === "PAID" ? finishedAt : null, createdAt: finishedAt });
-    invoiceItemRows.push({ invoiceId: invId, type: pack ? "PACKAGE" : "CONSULTATION", description: pack ? pack.name : "Phí khám", quantity: 1, unitPrice: base, amount: base, sortOrder: 0 });
-    if (serviceFee) invoiceItemRows.push({ invoiceId: invId, type: "SERVICE_FEE", description: "Phí dịch vụ", quantity: 1, unitPrice: serviceFee, amount: serviceFee, sortOrder: 1 });
-    if (status === "PAID" && method === "VNPAY" || status === "UNPAID" && chance(0.25)) {
-      counters.pay += 1;
-      const ok = status === "PAID";
-      paymentRows.push({ invoiceId: invId, provider: "VNPAY", status: ok ? "SUCCESS" : "EXPIRED", amount: finalAmount, transactionCode: code("PAY", plan.date, counters.pay), providerOrderId: `LD${plan.seq}`, paidAt: ok ? finishedAt : null, expiredAt: addDays(finishedAt, 1), createdAt: finishedAt });
-    }
-    noteRows.push({ userId: patient.id, type: "INVOICE_CREATED", title: "Hóa đơn mới", body: `Hóa đơn ${finalAmount.toLocaleString("vi-VN")} đ cho lần khám.`, entityType: "INVOICE", entityId: invId, dedupeKey: `load:${plan.id}:inv`, publishedAt: finishedAt, readAt: chance(0.65) ? addDays(finishedAt, 1) : null, createdAt: finishedAt });
-    if (published) noteRows.push({ userId: patient.id, type: "MEDICAL_RESULT_PUBLISHED", title: "Kết quả khám đã có", body: "Kết quả khám của bạn đã được công bố.", entityType: "MEDICAL_RECORD", entityId: recordId, dedupeKey: `load:${plan.id}:result`, publishedAt: finishedAt, readAt: chance(0.7) ? addDays(finishedAt, 1) : null, createdAt: finishedAt });
 
-    if (chance(0.65)) {
-      const quality = traits.get(plan.doctorId)!.quality;
-      const stars = (offset: number) => Math.max(1, Math.min(5, Math.round(quality + offset + (rand() - 0.5) * 1.6)));
-      const doctorRating = stars(0.1);
-      const serviceRating = stars(-0.1);
-      const facilityRating = stars(0);
+    const total = lines.reduce((sum, line) => sum + line.amount, 0);
+    const finalAmount = total - discount;
+    // Cơ sở hủy sau khi người khám đã trả trước thì có hóa đơn hoàn tiền.
+    const refunded = (visit.status === "CANCELLED_BY_DOCTOR" || visit.status === "CANCELLED_BY_ADMIN") && chance(0.25);
+    const cancelReason = visit.status === "CANCELLED_BY_PATIENT" ? pick(["Bận việc đột xuất", "Sức khỏe đã ổn hơn", "Muốn chọn ngày khác"]) : cancelled ? pick(["Bác sĩ có lịch họp chuyên môn đột xuất", "Bác sĩ nghỉ phép"]) : null;
+    const cancelledAt = cancelled ? new Date(Math.max(createdAt.getTime() + 3_600_000, started.getTime() - int(4, 40) * 3_600_000)) : null;
+    if (done || refunded) {
+      const method = refunded ? "VNPAY" as const : weighted([["VNPAY", 45], ["CASH", 30], ["CARD", 10], ["BANK_TRANSFER", 15]] as const);
+      const issuedAt = refunded ? addMinutes(createdAt, 5) : addMinutes(finishedAt, 1);
+      const paidAt = paid || refunded ? addMinutes(issuedAt, int(2, 12)) : null;
+      const invoiceCode = nextCode("INV", visit.date);
+      rows.invoices.push({
+        id: invoiceId, invoiceCode, barcode: nextCode("BC", visit.date, 9), appointmentId, patientId: person.ownerId, totalAmount: total, bhytDiscount: discount, finalAmount,
+        insuranceEligibleAmount: insured ? base : 0, insuranceCoverageRate: insured ? 80 : 0, insuranceRouteType: insured ? "RIGHT_ROUTE" : null, insuranceNote: insured ? "Bảo hiểm chi trả 80% phí khám." : null,
+        status: refunded ? "REFUNDED" : paid ? "PAID" : "UNPAID", paymentMethod: paidAt ? method : null, paidAt, createdAt: issuedAt,
+        ...(refunded ? { refundReason: cancelReason, refundedAt: addMinutes(cancelledAt!, 60), refundedAmount: finalAmount, refundReference: `MAU-RF-${bookingCode}`, refundAttemptedAt: addMinutes(cancelledAt!, 60) } : {}),
+      });
+      rows.lines.push(...lines);
+      if (paidAt && method === "VNPAY") rows.payments.push({ invoiceId, provider: "VNPAY", status: "SUCCESS", amount: finalAmount, transactionCode: nextCode("PAY", visit.date), providerOrderId: `MAU${bookingCode}`, paidAt, expiredAt: addMinutes(issuedAt, 15), createdAt: issuedAt });
+      if (done) notify("INVOICE_CREATED", "Hóa đơn mới", `Hóa đơn ${invoiceCode} của lần khám ${bookingCode}: ${money(finalAmount)}.`, "INVOICE", invoiceId, issuedAt, "invoice");
+    }
+
+    rows.appointments.push({
+      id: appointmentId, bookingCode, appointmentDate: visit.date, startTime: visit.startTime, endTime: visit.endTime, status: visit.status, reason, patientName: person.fullName, patientPhone: person.ownerPhone, patientEmail: person.ownerEmail,
+      estimatedPrice: base, serviceFee, bhytDiscount: discount, finalAmount, patientId: person.ownerId, dependentProfileId: person.dependentId, facilityId: visit.facilityId, doctorId: doctor.id, departmentId: doctor.departmentId, packageId: pack?.id ?? null, timeSlotId,
+      confirmedAt: visit.status === "PENDING_CONFIRM" ? null : addMinutes(createdAt, 20), completedAt: done ? finishedAt : null, createdAt, cancelledAt, cancelledReason: cancelReason,
+      cancelledByRole: visit.status === "CANCELLED_BY_PATIENT" ? "PATIENT" : visit.status === "CANCELLED_BY_DOCTOR" ? "DOCTOR" : visit.status === "CANCELLED_BY_ADMIN" ? "ADMIN" : null,
+      cancelledById: visit.status === "CANCELLED_BY_PATIENT" ? person.ownerId : visit.status === "CANCELLED_BY_DOCTOR" ? doctor.userId : visit.status === "CANCELLED_BY_ADMIN" ? admin.id : null,
+      ...(visit.status === "RESCHEDULED" ? { rescheduledAt: addMinutes(createdAt, 180), rescheduledReason: "Trùng lịch công việc" } : {}),
+    });
+    rows.infos.push({ appointmentId, gender: person.gender, dateOfBirth: person.dob, address: person.address, cccd: person.cccd, hasBHYT: person.hasBHYT, healthInsuranceCode: person.bhytCode, allergies: person.allergies, healthConsentAt: createdAt, healthConsentVersion: "v1" });
+    if (reuse) rows.links.push({ id: appointmentId, from: reuse.id, reason: "Trùng lịch công việc" });
+    if (visit.status === "RESCHEDULED") waitingMove.set(doctor.id, { id: appointmentId, reason, person, sample, packageId: pack?.id ?? null });
+    if (visit.status === "CONFIRMED") notify("APPOINTMENT_CONFIRMED", "Lịch khám đã được xác nhận", `Lịch khám ${bookingCode} đã được xác nhận.`, "APPOINTMENT", appointmentId, addMinutes(createdAt, 20), "confirmed");
+    if (cancelled) notify("APPOINTMENT_CANCELLED", "Lịch khám đã hủy", `Lịch khám ${bookingCode} đã được hủy.`, "APPOINTMENT", appointmentId, cancelledAt!, "cancelled");
+
+    if (done && !draftRecord && daysAgo > 0 && chance(0.45)) {
+      const star = (offset: number) => Math.max(1, Math.min(5, Math.round(doctor.quality + offset + (rand() - 0.5) * 1.5 - (chance(0.04) ? 2 : 0))));
+      const [doctorRating, serviceRating, facilityRating] = [star(0.15), star(0), star(0)];
       const rating = Math.round(((doctorRating + serviceRating + facilityRating) / 3) * 10) / 10;
-      const visible = chance(0.9);
-      reviewRows.push({ rating, doctorRating, serviceRating, facilityRating, comment: chance(0.7) ? pick(COMMENTS[Math.round(rating)] ?? COMMENTS[4]) : null, isVisible: visible, moderationNote: visible ? null : "Nội dung chờ kiểm duyệt", moderatedAt: visible ? null : addDays(finishedAt, 2), appointmentId: plan.id, doctorId: plan.doctorId, createdAt: addDays(finishedAt, int(0, 5)) });
+      const reviewedAt = new Date(Math.min(addMinutes(finishedAt, int(60, 2 * 1440)).getTime(), Date.now() - 60_000));
+      const waiting = daysAgo <= 2 && chance(0.4);
+      rows.reviews.push({ appointmentId, doctorId: doctor.id, rating, doctorRating, serviceRating, facilityRating, comment: chance(0.7) ? pick(COMMENTS[Math.round(rating)]) : null, isVisible: !waiting, moderatedAt: waiting ? null : addMinutes(reviewedAt, 30), createdAt: reviewedAt });
     }
   }
 
-  await insert("lịch hẹn", apptRows, (rows) => prisma.appointment.createMany({ data: rows as never }));
-  await insert("thông tin người khám theo lịch", infoRows, (rows) => prisma.appointmentPatientInfo.createMany({ data: rows as never }));
-  await insert("bệnh án", recordRows, (rows) => prisma.medicalRecord.createMany({ data: rows as never }));
-  await insert("kết quả xét nghiệm", labRows, (rows) => prisma.labResult.createMany({ data: rows as never }));
-  await insert("đơn thuốc", rxRows, (rows) => prisma.prescription.createMany({ data: rows as never }));
-  await insert("dòng đơn thuốc", rxItemRows, (rows) => prisma.prescriptionItem.createMany({ data: rows as never }));
-  await insert("hóa đơn", invoiceRows, (rows) => prisma.invoice.createMany({ data: rows as never }));
-  await insert("dòng hóa đơn", invoiceItemRows, (rows) => prisma.invoiceItem.createMany({ data: rows as never }));
-  await insert("giao dịch VNPay", paymentRows, (rows) => prisma.paymentTransaction.createMany({ data: rows as never }));
-  await insert("đánh giá bác sĩ", reviewRows, (rows) => prisma.review.createMany({ data: rows as never }));
-  await insert("thông báo", noteRows, (rows) => prisma.notification.createMany({ data: rows as never, skipDuplicates: true }));
+  console.log("Đang thay dữ liệu mẫu trong một giao dịch...");
+  await prisma.$transaction(async (tx) => {
+    const insert = async <T>(label: string, data: T[], write: (batch: T[]) => Promise<unknown>, size = 1500) => {
+      for (let index = 0; index < data.length; index += size) await write(data.slice(index, index + size));
+      console.log(`  ${label}: ${data.length}`);
+    };
+    // Xóa bộ cũ. Khung giờ sắp tới của lịch mẫu cũ được trả lại, khung giờ đã qua thì bỏ.
+    const oldSlots = (await tx.appointment.findMany({ where: { patient: { email: SAMPLE_EMAIL }, timeSlotId: { not: null } }, select: { timeSlotId: true } })).map((a) => a.timeSlotId!);
+    const removed = await tx.appointment.deleteMany({ where: { patient: { email: SAMPLE_EMAIL } } });
+    for (let index = 0; index < oldSlots.length; index += 5000) {
+      const id = { in: oldSlots.slice(index, index + 5000) };
+      await tx.doctorTimeSlot.deleteMany({ where: { id, date: { lt: today } } });
+      await tx.doctorTimeSlot.updateMany({ where: { id, status: "BOOKED" }, data: { status: "AVAILABLE" } });
+    }
+    const removedPatients = await tx.user.deleteMany({ where: { email: SAMPLE_EMAIL, role: "PATIENT" } });
+    console.log(`  đã bỏ bộ cũ: ${removed.count} lịch, ${removedPatients.count} người khám`);
+    // Khung giờ đã qua, còn trống, trùng chỗ với lịch sắp ghi.
+    await tx.doctorTimeSlot.deleteMany({ where: { date: { lt: today, gte: addDays(today, -DAYS_BACK) }, appointment: null } });
 
-  await enrichCoverage({ imageUrl: IMAGE_URL, fileUrl: FILE_URL, rand, int, pick, chance });
+    await tx.medicine.updateMany({ where: { code: { in: RETIRED_MEDICINE_CODES } }, data: { isActive: false } });
+    for (const item of SAMPLE_MEDICINES) {
+      const data = { name: item.name, activeIngredient: item.ingredient, strength: item.strength, dosageForm: item.form, unit: item.unit, unitPrice: item.price, note: item.note, isActive: true };
+      const created = newMedicines.find((entry) => entry.code === item.code);
+      if (!created) {
+        await tx.medicine.update({ where: { code: item.code }, data });
+        continue;
+      }
+      await tx.medicine.create({ data: { id: created.id, code: item.code, ...data, minStock: Math.round(created.stock / 10), stockQuantity: created.stock } });
+      const batch = await tx.stockBatch.create({ data: { medicineId: created.id, batchNumber: `${item.code.replace("-", "")}A`, expiryDate: addDays(today, int(240, 700)), receivedQuantity: created.stock, quantity: created.stock } });
+      await tx.stockMovement.create({ data: { medicineId: created.id, batchId: batch.id, type: "RECEIPT", quantity: created.stock, balanceAfter: created.stock, reason: "Nhập kho ban đầu (dữ liệu mẫu)", actorId: pharmacist.id } });
+    }
+    console.log(`  thuốc: ${SAMPLE_MEDICINES.length} (mới ${newMedicines.length})`);
 
-  const summary = await prisma.review.groupBy({ by: ["doctorId"], where: { isVisible: true }, _avg: { rating: true }, _count: true });
-  const avg = summary.map((s) => s._avg.rating ?? 0);
-  console.log(`Hoàn tất. Đánh giá hiển thị trên ${summary.length} bác sĩ, trung bình từ ${Math.min(...avg).toFixed(1)} đến ${Math.max(...avg).toFixed(1)} sao.`);
+    for (const doctor of doctorPlan.updates) await tx.doctorProfile.update({ where: { id: doctor.id }, data: doctor.data });
+    await insert("bác sĩ bổ sung (tạo mới)", doctorPlan.users, (data) => tx.user.createMany({ data }));
+    await tx.doctorProfile.createMany({ data: doctorPlan.profiles });
+    await tx.doctorSchedule.createMany({ data: doctorPlan.schedules });
+    await insert("khung giờ sắp tới (bác sĩ mới)", doctorPlan.slots, (data) => tx.doctorTimeSlot.createMany({ data }));
+    await insert("người khám", users, (data) => tx.user.createMany({ data }));
+    await insert("hồ sơ người khám", profiles, (data) => tx.patientProfile.createMany({ data }));
+    await insert("người thân", dependents, (data) => tx.dependentProfile.createMany({ data }));
+    await insert("khung giờ đã khám", pastSlots, (data) => tx.doctorTimeSlot.createMany({ data }));
+    const booked = await tx.doctorTimeSlot.updateMany({ where: { id: { in: bookedSlotIds }, status: "AVAILABLE" }, data: { status: "BOOKED" } });
+    if (booked.count !== bookedSlotIds.length) throw new Error("Có khung giờ vừa được người khác đặt. Chạy lại lệnh.");
+    await insert("lịch khám", rows.appointments, (data) => tx.appointment.createMany({ data }));
+    for (const link of rows.links) await tx.appointment.update({ where: { id: link.id }, data: { rescheduledFromId: link.from, rescheduledReason: link.reason } });
+    await insert("thông tin người được khám", rows.infos, (data) => tx.appointmentPatientInfo.createMany({ data }));
+    await insert("hồ sơ khám", rows.records, (data) => tx.medicalRecord.createMany({ data }));
+    await insert("kết quả xét nghiệm", rows.labs, (data) => tx.labResult.createMany({ data }));
+    await insert("đơn thuốc", rows.prescriptions, (data) => tx.prescription.createMany({ data }));
+    await insert("dòng thuốc", rows.drugs, (data) => tx.prescriptionItem.createMany({ data }));
+    await insert("hóa đơn", rows.invoices, (data) => tx.invoice.createMany({ data }));
+    await insert("dòng hóa đơn", rows.lines, (data) => tx.invoiceItem.createMany({ data }));
+    await insert("giao dịch VNPay", rows.payments, (data) => tx.paymentTransaction.createMany({ data }));
+    await insert("đánh giá", rows.reviews, (data) => tx.review.createMany({ data }));
+    await insert("thông báo", rows.notices, (data) => tx.notification.createMany({ data }));
+  }, { maxWait: 20_000, timeout: 900_000 });
+  console.log("Hoàn tất.");
 }
 
 main()
