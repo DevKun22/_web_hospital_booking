@@ -1,3 +1,4 @@
+import { AppError } from "../../utils/appError.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../config/prisma.js";
 import { getRuntimeConfig } from "../../config/runtimeConfig.js";
@@ -177,6 +178,18 @@ class ChatbotSettingsService {
     };
     writeRuntimeSettingsCache(normalized);
     return normalized;
+  }
+
+  /** Đưa các tham số của lần sửa gần nhất về giá trị trước đó, theo nhật ký. Bấm lần nữa thì quay lại giá trị vừa bỏ. */
+  async undoLastChange(context: AuditContext) {
+    const last = await prisma.auditLog.findFirst({
+      where: { action: "SYSTEM_CONFIGURATION_UPDATED", targetType: "APP_SETTING", targetId: CHATBOT_RUNTIME_SETTING_KEY },
+      orderBy: { createdAt: "desc" },
+      select: { meta: true },
+    });
+    const changes = (last?.meta as { changes?: { key: string; from: unknown }[] } | null)?.changes;
+    if (!changes?.length) throw new AppError("Chưa có lần sửa nào để khôi phục", 409);
+    return this.updateRuntimeSettings(Object.fromEntries(changes.map(({ key, from }) => [key, from])) as UpdateRuntimeSettingsInput, context);
   }
 
   async updateRuntimeSettings(input: UpdateRuntimeSettingsInput, context: AuditContext) {

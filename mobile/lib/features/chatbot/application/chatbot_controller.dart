@@ -31,7 +31,21 @@ enum ChatbotAvailability { checking, ready, disabled, unavailable }
 enum ChatMessageRole { user, assistant, alert }
 
 /// Đánh giá của người dùng cho một câu trả lời của Kun.
-enum ChatbotFeedback { helpful, notHelpful }
+/// [notHelpful] là vừa chê, chưa nói lý do; ba giá trị sau là lời chê kèm lý do.
+enum ChatbotFeedback {
+  helpful,
+  notHelpful,
+  wrongInfo(reason: 'WRONG_INFO', label: 'Sai thông tin'),
+  notMyIntent(reason: 'NOT_MY_INTENT', label: 'Không đúng ý tôi'),
+  missingInfo(reason: 'MISSING_INFO', label: 'Thiếu thông tin');
+
+  const ChatbotFeedback({this.reason, this.label = ''});
+
+  final String? reason;
+  final String label;
+
+  static final reasons = values.where((value) => value.reason != null);
+}
 
 class ChatMessage {
   const ChatMessage({
@@ -350,15 +364,16 @@ class ChatbotController extends Notifier<ChatbotState> {
     }
   }
 
-  /// Gửi đánh giá cho một câu trả lời. Hiện kết quả ngay, gửi lỗi thì trả lại trạng thái chưa đánh giá để người dùng bấm lại.
+  /// Gửi đánh giá cho một câu trả lời. Hiện kết quả ngay, gửi lỗi thì trả lại trạng thái trước đó để người dùng bấm lại.
   Future<bool> rateMessage(String messageId, ChatbotFeedback value) async {
     final sessionId = state.sessionId;
     final current = state.messages.where((m) => m.messageId == messageId);
-    if (sessionId == null ||
-        current.isEmpty ||
-        current.first.feedback != null) {
-      return false;
-    }
+    if (sessionId == null || current.isEmpty) return false;
+    final previous = current.first.feedback;
+    // Mỗi câu đánh giá một lần; riêng lời chê được bổ sung lý do.
+    final addsReason =
+        previous == ChatbotFeedback.notHelpful && value.reason != null;
+    if (previous != null && !addsReason) return false;
     final requestVersion = _requestVersion;
     _setFeedback(messageId, value);
     try {
@@ -368,10 +383,11 @@ class ChatbotController extends Notifier<ChatbotState> {
             sessionId: sessionId,
             messageId: messageId,
             helpful: value == ChatbotFeedback.helpful,
+            reason: value.reason,
           );
       return true;
     } on ApiException {
-      if (requestVersion == _requestVersion) _setFeedback(messageId, null);
+      if (requestVersion == _requestVersion) _setFeedback(messageId, previous);
       return false;
     }
   }

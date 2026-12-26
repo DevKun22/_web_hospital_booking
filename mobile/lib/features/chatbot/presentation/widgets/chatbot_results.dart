@@ -331,7 +331,7 @@ class ChatbotFactCardView extends StatelessWidget {
   }
 }
 
-/// "Câu trả lời này thế nào?" với hai nút; đã đánh giá thì chỉ còn lời cảm ơn. Nút đủ lớn để chạm, tự xuống dòng khi chữ lớn.
+/// "Câu trả lời này thế nào?" với hai nút; bấm chê thì hỏi thêm lý do, đánh giá xong chỉ còn lời cảm ơn. Nút đủ lớn để chạm, tự xuống dòng khi chữ lớn.
 class ChatbotFeedbackRow extends StatelessWidget {
   const ChatbotFeedbackRow({
     super.key,
@@ -346,6 +346,24 @@ class ChatbotFeedbackRow extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    if (feedback == ChatbotFeedback.notHelpful) {
+      return Wrap(
+        spacing: AppSpacing.xs,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Text(
+            'Chưa đúng ở đâu ạ?',
+            style: Theme.of(context).textTheme.labelMedium,
+          ),
+          for (final reason in ChatbotFeedback.reasons)
+            ActionChip(
+              key: Key('chatbot-feedback-${reason.name}'),
+              label: Text(reason.label),
+              onPressed: disabled ? null : () => onRate(reason),
+            ),
+        ],
+      );
+    }
     if (feedback != null) {
       return Text(
         'Cảm ơn Quý khách đã phản hồi.',

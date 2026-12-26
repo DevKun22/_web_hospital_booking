@@ -26,12 +26,19 @@ model ChatbotLog {
   // Phản hồi của người dùng về câu trả lời: HELPFUL | NOT_HELPFUL; chỉ lưu giá trị và thời điểm, không thêm nội dung nào.
   feedback   String?
   feedbackAt DateTime?
+  // Vì sao chê: WRONG_INFO | NOT_MY_INTENT | MISSING_INFO; người dùng có thể bỏ qua.
+  feedbackReason String?
+
+  // Quản trị đã xử lý ra sao: ANSWERED (soạn hỏi đáp) | RULE (chờ sửa quy tắc) | NO_ACTION.
+  resolution String?
+  resolvedAt DateTime?
 
   createdAt DateTime @default(now())
 
   @@index([userId])
   @@index([sessionId])
   @@index([createdAt])
+  @@index([resolvedAt, createdAt])
 }
 
 // Kho tri thức của chatbot (RAG): mỗi dòng là một đoạn văn dựng từ FAQ, chuyên khoa, bác sĩ, gói khám, chính sách hoặc

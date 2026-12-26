@@ -17,6 +17,7 @@ import {
   type ChatWidgetMessage,
   type ClearableField,
 } from "@/lib/chatbot-ui";
+import type { FeedbackReason } from "@/lib/kun-review";
 import type {
   ChatBookingDraft,
   ChatbotDraftSummary,
@@ -272,19 +273,20 @@ export function useChatbot({ online }: { online: boolean }) {
     [isCurrentTurn, online, ready, send],
   );
 
-  /** Gửi phản hồi hữu ích / chưa đúng cho một câu trả lời; hiện ngay, lỗi mạng thì hoàn lại và nhắc thử lại. */
+  /** Gửi phản hồi cho một câu trả lời, sau đó có thể gửi thêm lý do chê; hiện ngay, lỗi mạng thì hoàn lại và nhắc thử lại. */
   const rate = useCallback(
-    async (messageId: string, value: "HELPFUL" | "NOT_HELPFUL") => {
+    async (messageId: string, value: "HELPFUL" | "NOT_HELPFUL", reason?: FeedbackReason) => {
       if (!ready || !sessionId) return;
       const turn = turnRef.current;
-      const set = (feedback?: "HELPFUL" | "NOT_HELPFUL") =>
-        setMessages((current) => current.map((item) => (item.messageId === messageId ? { ...item, feedback } : item)));
-      set(value);
+      const set = (changes: Pick<ChatWidgetMessage, "feedback" | "feedbackReason">) =>
+        setMessages((current) => current.map((item) => (item.messageId === messageId ? { ...item, ...changes } : item)));
+      set({ feedback: value, feedbackReason: reason });
       try {
-        await apiRequest("/chatbot/feedback", { method: "POST", body: { sessionId, messageId, value } });
+        await apiRequest("/chatbot/feedback", { method: "POST", body: { sessionId, messageId, value, reason } });
       } catch {
         if (!isCurrentTurn(turn)) return;
-        set(undefined);
+        // Lý do gửi lỗi thì vẫn giữ lời chê đã gửi trước đó, hiện lại các lý do để chọn.
+        set({ feedback: reason ? value : undefined, feedbackReason: undefined });
         setNotice("Chưa gửi được phản hồi, Quý khách thử lại sau nhé.");
       }
     },

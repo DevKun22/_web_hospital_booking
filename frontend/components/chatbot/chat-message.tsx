@@ -5,6 +5,7 @@ import { ListenButton } from "@/components/chatbot/listen-button";
 import { ChatbotResultCards } from "@/components/chatbot/result-cards";
 import { KunAvatar } from "@/components/chatbot/kun-avatar";
 import { getNoInformationLinks, getQuickReplies, getSourceReviewLine, type ChatContact, type ChatWidgetMessage } from "@/lib/chatbot-ui";
+import { FEEDBACK_REASONS, type FeedbackReason } from "@/lib/kun-review";
 import type { ChatbotSuggestedAction } from "@/lib/types";
 
 const NOTICE_KIND = {
@@ -31,7 +32,7 @@ type Props = {
   isLatest?: boolean;
   onAction: (action: ChatbotSuggestedAction) => void;
   onRetry: () => void;
-  onRate?: (messageId: string, value: "HELPFUL" | "NOT_HELPFUL") => void;
+  onRate?: (messageId: string, value: "HELPFUL" | "NOT_HELPFUL", reason?: FeedbackReason) => void;
   contact?: ChatContact;
 };
 
@@ -143,7 +144,22 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
         {message.retryable || message.id === "welcome" ? null : (
           <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-[var(--public-muted)]">
             <ListenButton id={message.id} text={message.content} />
-            {!message.messageId || message.kind || !onRate ? null : message.feedback ? (
+            {!message.messageId || message.kind || !onRate ? null : message.feedback === "NOT_HELPFUL" && !message.feedbackReason ? (
+              <div role="group" aria-label="Vì sao câu trả lời chưa đúng" className="flex flex-wrap items-center gap-1.5">
+                <span role="status">Chưa đúng ở đâu ạ?</span>
+                {FEEDBACK_REASONS.map(({ value, label }) => (
+                  <button
+                    key={value}
+                    type="button"
+                    disabled={disabled}
+                    onClick={() => onRate(message.messageId as string, "NOT_HELPFUL", value)}
+                    className="min-h-9 rounded-full border border-[var(--public-border)] px-3 hover:border-[var(--public-primary)] hover:text-[var(--public-primary)] disabled:opacity-60"
+                  >
+                    {label}
+                  </button>
+                ))}
+              </div>
+            ) : message.feedback ? (
               <p role="status">Cảm ơn Quý khách đã phản hồi.</p>
             ) : (
               RATINGS.map(({ value, label, Icon }) => (

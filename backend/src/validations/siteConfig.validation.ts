@@ -97,7 +97,9 @@ export const createPublicFAQSchema = z.object({
   order: z.number().int().min(0).default(0),
   showOnWeb: z.boolean().default(true),
   useInChatbot: z.boolean().default(true),
-  isActive: z.boolean().default(true),
+  isMedical: z.boolean().default(false),
+  /** Câu trò chuyện đã dẫn tới việc soạn câu này. */
+  logId: z.string().uuid().optional(),
 });
 
 // Không dùng .partial() trên schema có default để PATCH không ghi đè giá trị cũ.
@@ -110,4 +112,11 @@ export const updatePublicFAQSchema = z.object({
   showOnWeb: z.boolean().optional(),
   useInChatbot: z.boolean().optional(),
   isActive: z.boolean().optional(),
+  isMedical: z.boolean().optional(),
+  logId: z.string().uuid().optional(),
 });
+
+// Duyệt hoặc trả lại đúng bản người duyệt đã đọc: bản vừa được sửa tiếp thì từ chối.
+export const approveFAQSchema = z.object({ submittedAt: z.string().datetime() });
+export const returnFAQSchema = approveFAQSchema.extend({ reason: z.string().trim().min(1, "Vui lòng ghi lý do trả lại").max(500) });
+export const restoreFAQSchema = z.object({ versionId: z.string().uuid() });

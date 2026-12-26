@@ -75,6 +75,7 @@ class _Repository extends ChatbotRepository {
     required String sessionId,
     required String messageId,
     required bool helpful,
+    String? reason,
   }) async {
     if (failFeedback) {
       throw const ApiException(
@@ -83,7 +84,7 @@ class _Repository extends ChatbotRepository {
       );
     }
     feedback.add(
-      '$sessionId|$messageId|${helpful ? 'HELPFUL' : 'NOT_HELPFUL'}',
+      '$sessionId|$messageId|${helpful ? 'HELPFUL' : 'NOT_HELPFUL'}${reason == null ? '' : '|$reason'}',
     );
   }
 
@@ -591,6 +592,40 @@ void main() {
       expect(find.text('Cảm ơn Quý khách đã phản hồi.'), findsNothing);
     },
   );
+
+  testWidgets('chê thì được chọn lý do; gửi lý do lỗi vẫn giữ lời chê', (
+    tester,
+  ) async {
+    final repository = _Repository(response: _slotResponse);
+    final router = _router();
+    await _pump(tester, router, repository);
+    final container = ProviderScope.containerOf(
+      tester.element(find.byType(ChatbotScreen)),
+    );
+    await container
+        .read(chatbotControllerProvider.notifier)
+        .sendMessage('giá gói khám tổng quát');
+    await tester.pumpAndSettle();
+    final dislike = find.byKey(const Key('chatbot-feedback-not-helpful'));
+    await tester.ensureVisible(dislike);
+    await tester.tap(dislike);
+    await tester.pumpAndSettle();
+    expect(repository.feedback, ['session-2|msg-2|NOT_HELPFUL']);
+
+    final reason = find.byKey(const Key('chatbot-feedback-wrongInfo'));
+    repository.failFeedback = true;
+    await tester.ensureVisible(reason);
+    await tester.tap(reason);
+    await tester.pumpAndSettle();
+    expect(reason, findsOneWidget);
+
+    repository.failFeedback = false;
+    await tester.tap(reason);
+    await tester.pumpAndSettle();
+    expect(repository.feedback.last, 'session-2|msg-2|NOT_HELPFUL|WRONG_INFO');
+    expect(find.text('Cảm ơn Quý khách đã phản hồi.'), findsOneWidget);
+    expect(reason, findsNothing);
+  });
 
   testWidgets(
     'lời chào không có hàng đánh giá; chỉ câu trả lời có mã tin mới có',

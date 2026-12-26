@@ -1,3 +1,4 @@
+import type { FeedbackReason } from "@/lib/kun-review";
 import type {
   ChatBookingDraft,
   ChatbotSource,
@@ -25,6 +26,8 @@ export type ChatWidgetMessage = {
   /** Mã câu trả lời phía máy chủ; có thì người dùng gửi được phản hồi hữu ích / chưa đúng. */
   messageId?: string;
   feedback?: "HELPFUL" | "NOT_HELPFUL";
+  /** Đã chọn lý do hoặc bỏ qua: không hỏi nữa. */
+  feedbackReason?: FeedbackReason;
   /** Lời nhắc việc đang chờ Kun tự gửi lúc mở khung; khi chưa trò chuyện thì nằm trong màn mở. */
   isOverview?: boolean;
   /** Tin lỗi gửi: hiện nút "Thử lại". */

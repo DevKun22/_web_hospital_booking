@@ -602,10 +602,10 @@ class ChatbotService {
   }
 
   /** Ghi nhận phản hồi hữu ích / chưa đúng của người dùng cho một câu trả lời; chỉ chấp nhận khi mã nhật ký thuộc đúng phiên đó. */
-  async recordFeedback(input: { sessionId: string; messageId: string; value: "HELPFUL" | "NOT_HELPFUL" }) {
+  async recordFeedback(input: { sessionId: string; messageId: string; value: "HELPFUL" | "NOT_HELPFUL"; reason?: string }) {
     const result = await prisma.chatbotLog.updateMany({
       where: { id: input.messageId, sessionId: input.sessionId },
-      data: { feedback: input.value, feedbackAt: new Date() },
+      data: { feedback: input.value, feedbackAt: new Date(), feedbackReason: input.value === "NOT_HELPFUL" ? (input.reason ?? null) : null },
     });
     if (!result.count) throw new AppError("Không tìm thấy câu trả lời cần phản hồi", 404);
   }

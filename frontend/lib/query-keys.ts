@@ -117,32 +117,10 @@ export const queryKeys = {
     limit?: number;
   }) => ["dashboard", "uploads", filters || {}] as const,
   dashboardChatbot: ["dashboard", "chatbot"] as const,
-  dashboardChatbotOverview: (filters?: {
-    dateFrom?: string;
-    dateTo?: string;
-  }) => ["dashboard", "chatbot", "overview", filters || {}] as const,
   dashboardChatbotSettings: ["dashboard", "chatbot", "settings"] as const,
-  dashboardChatbotSessions: (filters?: {
-    search?: string;
-    intent?: string;
-    state?: string;
-    isActive?: string;
-    dateFrom?: string;
-    dateTo?: string;
-    page?: number;
-    limit?: number;
-  }) => ["dashboard", "chatbot", "sessions", filters || {}] as const,
   dashboardChatbotSession: (id?: string) =>
     ["dashboard", "chatbot", "sessions", id || ""] as const,
-  dashboardChatbotLogs: (filters?: {
-    search?: string;
-    sessionId?: string;
-    intent?: string;
-    dateFrom?: string;
-    dateTo?: string;
-    page?: number;
-    limit?: number;
-  }) => ["dashboard", "chatbot", "logs", filters || {}] as const,
+  dashboardChatbotLogs: (filters?: Record<string, unknown>) => ["dashboard", "chatbot", "logs", filters || {}] as const,
   publicDepartments: (filters?: { search?: string }) =>
     ["public", "departments", filters || {}] as const,
   publicDepartmentCatalog: (filters?: {
