@@ -94,6 +94,40 @@ test("due deliveries from different notifications are sent in one FCM batch and 
   assert.equal((await prisma.notification.findUniqueOrThrow({ where: { id: notices[2].id } })).dispatchedAt, null);
 });
 
+test("thông báo lịch khám được đẩy trước thông báo chung đang xếp hàng", async () => {
+  const { user } = await createPatientWithPush("0911000006", "push-token-uu-tien-01");
+  const send = (type: "SYSTEM_ANNOUNCEMENT" | "APPOINTMENT_CONFIRMED", title: string) =>
+    NotificationService.create({ userId: user.id, type, title, body: "Nội dung" });
+  await send("SYSTEM_ANNOUNCEMENT", "Chung 1");
+  await send("SYSTEM_ANNOUNCEMENT", "Chung 2");
+  await send("APPOINTMENT_CONFIRMED", "Lịch khám");
+
+  const calls = await withStubbedFcm(
+    (inputs) => inputs.map(() => ({ outcome: "SENT", providerMessageId: "m" })),
+    async () => {
+      assert.equal((await NotificationDeliveryService.dispatchDue(2)).sent, 2);
+      assert.equal((await NotificationDeliveryService.dispatchDue(2)).sent, 1);
+      assert.equal((await NotificationDeliveryService.dispatchDue(2)).scanned, 0);
+    },
+  );
+  assert.deepEqual(calls.map((call) => call.map((item) => item.title)), [["Lịch khám", "Chung 1"], ["Chung 2"]]);
+});
+
+test("hai tiến trình cùng quét thì mỗi điện thoại chỉ được báo một lần", async () => {
+  const { user } = await createPatientWithPush("0911000007", "push-token-cung-luc-1");
+  for (let index = 0; index < 5; index += 1) {
+    await NotificationService.create({ userId: user.id, type: "APPOINTMENT_CONFIRMED", title: "Lịch " + index, body: "Nội dung" });
+  }
+  const calls = await withStubbedFcm(
+    (inputs) => inputs.map(() => ({ outcome: "SENT", providerMessageId: "m" })),
+    async () => {
+      await Promise.all([NotificationDeliveryService.dispatchDue(), NotificationDeliveryService.dispatchDue()]);
+    },
+  );
+  assert.equal(calls.flat().length, 5);
+  assert.equal(await prisma.notificationDelivery.count({ where: { status: "SENT", attempts: 1 } }), 5);
+});
+
 test("finished delivery rows are cleaned up after the retention window but pending ones stay", async () => {
   const { user, sessionId } = await createPatientWithPush("0911000005", "push-token-cleanup-001");
   const make = async (status: "SENT" | "PENDING" | "EXHAUSTED") => {

@@ -1,6 +1,6 @@
 "use client";
 
-import { FormEvent, useEffect, useMemo, useState } from "react";
+import { FormEvent, useEffect, useMemo, useRef, useState } from "react";
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { BellRing, RefreshCw } from "lucide-react";
 import {
@@ -64,7 +64,7 @@ type Announcement = {
   departmentName?: string | null;
 };
 
-type CreateResult = { recipientCount: number; publishedAt: string | null };
+type CreateResult = { recipientCount: number; deliveryCount: number; publishedAt: string | null };
 
 const audienceLabels: Record<AnnouncementAudience, string> = {
   ALL_PATIENTS: "Tất cả người khám đang hoạt động",
@@ -93,6 +93,19 @@ const statusTabs = [
   { id: "CANCELLED", label: "Đã hủy" },
 ];
 
+const count = (value: number) => value.toLocaleString("vi-VN");
+
+/** Điện thoại đang bật nhận thông báo: đã báo tới bao nhiêu trên tổng số. Nhân sự chỉ nhận trong hộp thư trên web. */
+const phoneProgress = (item: Pick<Announcement, "audience" | "deliverySummary">) => {
+  if (staffAudiences.includes(item.audience)) return "Chỉ hộp thư";
+  const all = Object.values(item.deliverySummary).reduce((sum, value) => sum + value, 0);
+  const total = all - (item.deliverySummary.CANCELLED ?? 0);
+  return total ? `${count(item.deliverySummary.SENT ?? 0)}/${count(total)} máy` : "Chưa có máy nhận";
+};
+
+const isSending = (item: Announcement) =>
+  campaignStatus(item) === "PUBLISHED" && (!item.expiresAt || new Date(item.expiresAt) > new Date()) && Boolean(item.deliverySummary.PENDING);
+
 type PaneState = { kind: "compose" } | { kind: "view"; id: string } | null;
 
 export default function DashboardNotificationsPage() {
@@ -110,6 +123,8 @@ export default function DashboardNotificationsPage() {
   const staffUsers = usersQuery.data?.items ?? [];
   const [confirming, setConfirming] = useState(false);
   const [submitting, setSubmitting] = useState(false);
+  // Mã của bản đang soạn: mất mạng rồi bấm gửi lại đúng nội dung đó thì máy chủ không gửi trùng.
+  const draft = useRef<{ content: string; campaignId: string } | null>(null);
   const [cancelling, setCancelling] = useState(false);
   const confirm = useConfirm();
   const [message, setMessage] = useState<{ tone: "good" | "bad"; text: string } | null>(null);
@@ -123,6 +138,8 @@ export default function DashboardNotificationsPage() {
     staleTime: 15_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
+    // Còn máy đang chờ báo thì cập nhật số liên tục cho tới khi xong.
+    refetchInterval: ({ state }) => (state.data?.items.some(isSending) ? 5_000 : false),
   });
   const allItems = announcementsQuery.data?.items ?? [];
   const items = statusFilter ? allItems.filter((item) => campaignStatus(item) === statusFilter) : allItems;
@@ -170,18 +187,22 @@ export default function DashboardNotificationsPage() {
     setSubmitting(true);
     setMessage(null);
     try {
+      const input = {
+        title: title.trim(),
+        body: body.trim(),
+        scheduledAt: sendMode === "schedule" ? fromVietnamDateTimeInput(scheduledAt) : undefined,
+        expiresAt: expiresAt ? fromVietnamDateTimeInput(expiresAt) : undefined,
+        audience,
+        departmentId: audience === "DEPARTMENT_APPOINTMENTS" ? departmentId : undefined,
+        userId: audience === "ONE_USER" ? userId : undefined,
+      };
+      const content = JSON.stringify(input);
+      if (draft.current?.content !== content) draft.current = { content, campaignId: crypto.randomUUID() };
       const result = await apiRequest<CreateResult>("/dashboard/notifications", {
         method: "POST",
-        body: {
-          title: title.trim(),
-          body: body.trim(),
-          scheduledAt: sendMode === "schedule" ? fromVietnamDateTimeInput(scheduledAt) : undefined,
-          expiresAt: expiresAt ? fromVietnamDateTimeInput(expiresAt) : undefined,
-          audience,
-          departmentId: audience === "DEPARTMENT_APPOINTMENTS" ? departmentId : undefined,
-          userId: audience === "ONE_USER" ? userId : undefined,
-        },
+        body: { ...input, campaignId: draft.current.campaignId },
       });
+      draft.current = null;
       setConfirming(false);
       setTitle("");
       setBody("");
@@ -194,7 +215,15 @@ export default function DashboardNotificationsPage() {
       closePane();
       setMessage({
         tone: "good",
-        text: result.publishedAt ? `Đã tạo thông báo cho ${result.recipientCount} người nhận.` : `Đã lên lịch thông báo cho ${result.recipientCount} người nhận.`,
+        text: !result.publishedAt
+          ? `Đã lên lịch thông báo cho ${count(result.recipientCount)} người nhận.`
+          : `Đã vào hộp thư của ${count(result.recipientCount)} người. ${
+              staffAudiences.includes(audience)
+                ? ""
+                : result.deliveryCount
+                  ? `Đang báo tới ${count(result.deliveryCount)} điện thoại.`
+                  : "Chưa có điện thoại nào đang bật nhận thông báo."
+            }`.trim(),
       });
       await announcementsQuery.refetch();
     } catch (error) {
@@ -238,8 +267,8 @@ export default function DashboardNotificationsPage() {
       ),
     },
     { key: "audience", header: "Nhóm nhận", cell: (row) => row.departmentName ?? audienceLabels[row.audience] },
-    { key: "recipients", header: "Người nhận", align: "num", cell: (row) => row.recipientCount },
-    { key: "sent", header: "Đẩy đã gửi", align: "num", cell: (row) => row.deliverySummary.SENT ?? 0 },
+    { key: "recipients", header: "Vào hộp thư", align: "num", cell: (row) => count(row.recipientCount) },
+    { key: "sent", header: "Báo tới điện thoại", align: "num", cell: phoneProgress },
     {
       key: "status",
       header: "Trạng thái",
@@ -278,7 +307,7 @@ export default function DashboardNotificationsPage() {
                   <span className="ds-listrow__main">
                     <strong>{item.title}</strong>
                     <small>
-                      {item.recipientCount} người nhận · {formatVietnamDateTime(status === "SCHEDULED" ? item.scheduledAt : item.createdAt)}
+                      {count(item.recipientCount)} người nhận · {formatVietnamDateTime(status === "SCHEDULED" ? item.scheduledAt : item.createdAt)}
                     </small>
                   </span>
                   <DsStatusPill tone={statusTone[status]}>{statusLabel[status]}</DsStatusPill>
@@ -431,8 +460,8 @@ export default function DashboardNotificationsPage() {
         <DsKeyValue
           items={[
             { label: "Nhóm nhận", value: selected.departmentName ?? audienceLabels[selected.audience] },
-            { label: "Người nhận", value: selected.recipientCount },
-            { label: "Thông báo đẩy đã gửi", value: selected.deliverySummary.SENT ?? 0 },
+            { label: "Vào hộp thư", value: `${count(selected.recipientCount)} người` },
+            { label: "Báo tới điện thoại", value: phoneProgress(selected) },
             {
               label: "Gửi lỗi",
               value: (selected.deliverySummary.FAILED ?? 0) + (selected.deliverySummary.EXHAUSTED ?? 0) + (selected.deliverySummary.INVALID_TOKEN ?? 0),

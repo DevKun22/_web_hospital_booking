@@ -1,3 +1,4 @@
+import { randomUUID } from "node:crypto";
 import { AppointmentService, AuthOtpService, AuthSessionService, InvoiceService, MedicalRecordService, NotificationService, PolicyService, PrescriptionService, RbacService, ScheduleReconciliationService, activeDatabase, activeDatabaseMarker, activeDatabaseSchema, activeDatabaseUrl, after, assert, authCookie, before, beforeEach, bookingBody, buildVnpayCallbackQuery, buildVnpayQueryResponse, buildVnpayRefundResponse, callVnpayRefund, createApp, createDashboardUser, createIssuedPrescription, createMedicineViaApi, createPayableInvoice, createStoredAppointment, createVnpayPaidInvoice, createVnpayPayment, dashboardCall, dashboardHeaders, dateOnly, emailBookingBody, fixture, futureDate, generateDashboardAccessToken, generatePatientAccessToken, getCookie, http, isFirebaseAdminConfigured, isoDateFromToday, jwt, loginPatient, moveAppointmentStart, prisma, receiveViaApi, resetDatabase, seedFixture, startHttpServer, test, vietnamClock, vnpayIpn, withStubbedVnpayQuery, withStubbedVnpayRefund, appointmentLogs, emailOf, settleBackgroundWork,
 } from "./support/context.js";
 
@@ -995,6 +996,19 @@ test("dashboard hospital announcements reuse the patient inbox and support sched
   assert.ok(stored.every((item) => item.type === "SYSTEM_ANNOUNCEMENT"));
   assert.ok(stored.every((item) => item.createdById === fixture.adminUser.id));
 
+  // Bấm gửi hai lần cùng lúc rồi gửi lại lần nữa với cùng mã bản soạn: mỗi người chỉ nhận một thông báo.
+  const draft = { campaignId: randomUUID(), title: "Nghỉ lễ", body: "Cơ sở khám nghỉ lễ một ngày.", audience: "ALL_PATIENTS" };
+  const send = (body: unknown) =>
+    http.request("/api/v1/dashboard/notifications", { method: "POST", headers: dashboardHeaders(adminCookie), body });
+  const repeated = [...(await Promise.all([send(draft), send(draft)])), await send(draft)];
+  assert.deepEqual(repeated.map((item) => item.status), [201, 201, 201]);
+  assert.ok(repeated.every((item) => item.body.data.recipientCount === 2 && item.body.data.deliveryCount === 1));
+  assert.equal(await prisma.notification.count({ where: { campaignId: draft.campaignId } }), 2);
+  const changed = await send({ ...draft, body: "Nội dung khác với bản đã gửi." });
+  assert.equal(changed.status, 409);
+  assert.equal(changed.body.code, "ANNOUNCEMENT_ALREADY_SENT");
+  await prisma.notification.deleteMany({ where: { campaignId: draft.campaignId } });
+
   const scheduledAt = new Date(Date.now() + 60 * 60 * 1000).toISOString();
   const scheduled = await http.request("/api/v1/dashboard/notifications", {
     method: "POST",
@@ -1014,6 +1028,10 @@ test("dashboard hospital announcements reuse the patient inbox and support sched
   assert.equal(history.status, 200);
   assert.equal(history.body.data.items.length, 2);
   assert.equal(history.body.data.items[0].recipientCount, 2);
+  assert.equal(history.body.data.items[0].campaignId, scheduled.body.data.campaignId);
+  assert.equal(history.body.data.items[0].createdBy.id, fixture.adminUser.id);
+  assert.deepEqual(history.body.data.items[0].deliverySummary, { PENDING: 1 });
+  assert.equal(new Date(history.body.data.items[0].scheduledAt).toISOString(), scheduledAt);
 
   const cancelled = await http.request(
     `/api/v1/dashboard/notifications/${scheduled.body.data.campaignId}/cancel`,

@@ -43,11 +43,14 @@ const dispatch = async () => {
   if (running) return;
   running = true;
   let hadWork = false;
+  let moreWaiting = false;
   try {
     const [result, outbox] = await Promise.all([
       NotificationDeliveryService.dispatchDue(batchSize),
       OutboxEventService.dispatchDue(),
     ]);
+    // Lô đầy nghĩa là còn hàng chờ: gửi tiếp ngay, không đợi nhịp quét. Tin lỗi đã có giờ thử lại riêng nên không lặp vô hạn.
+    moreWaiting = result.scanned >= batchSize;
     hadWork = result.published > 0 || result.scanned > 0 || outbox.scanned > 0;
     if (Date.now() - lastCleanupAt >= cleanupIntervalMs) {
       const [cleanup, outboxCleanup, deliveryCleanup] = await Promise.all([
@@ -85,7 +88,7 @@ const dispatch = async () => {
   } finally {
     running = false;
     currentDelayMs = hadWork ? busyMs : Math.min(currentDelayMs * 2, idleMaxMs);
-    schedule(currentDelayMs);
+    schedule(moreWaiting ? 0 : currentDelayMs);
   }
 };
 

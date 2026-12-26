@@ -36,53 +36,43 @@ const emptySummary = () => ({ sent: 0, failed: 0, exhausted: 0, invalid: 0, canc
 
 class NotificationDeliveryService {
   // Xử lý một nhóm dòng chuyển phát (có thể thuộc nhiều thông báo): hủy dòng không còn hợp lệ, giành quyền gửi bằng cập
-  // nhật có điều kiện, gửi FCM theo lô (tối đa 500 tin mỗi lệnh gọi) rồi ghi kết quả từng dòng.
+  // nhật có điều kiện, gửi FCM theo lô (tối đa 500 tin mỗi lệnh gọi) rồi ghi kết quả.
   private async processDeliveries(deliveries: DueDelivery[], now: Date) {
     const summary = emptySummary();
-    const toSend: { delivery: DueDelivery; token: string }[] = [];
+    const closed = { muted: [] as string[], unreachable: [] as string[] };
+    const candidates: { delivery: DueDelivery; token: string }[] = [];
 
     for (const delivery of deliveries) {
-      const token = delivery.session.pushToken;
-      const pushEnabled = isNotificationPushEnabled(
-        delivery.notification.type,
-        delivery.notification.user.notificationPreference,
-      );
-      if (
-        !token ||
-        !pushEnabled ||
-        delivery.session.revokedAt ||
-        delivery.session.pushDisabledAt ||
-        delivery.session.expiresAt <= now
-      ) {
-        summary.cancelled += 1;
-        await prisma.notificationDelivery.update({
-          where: { id: delivery.id },
-          data: {
-            status: "CANCELLED",
-            lastError: pushEnabled
-              ? "Phiên thiết bị không còn nhận thông báo"
-              : "Người dùng đã tắt push cho nhóm thông báo này",
-            nextAttemptAt: null,
-          },
-        });
-        continue;
-      }
-
-      const claimed = await prisma.notificationDelivery.updateMany({
-        where: {
-          id: delivery.id,
-          status: delivery.status,
-          attempts: delivery.attempts,
-          OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
-        },
-        data: {
-          attempts: { increment: 1 },
-          nextAttemptAt: new Date(now.getTime() + DELIVERY_LEASE_MS),
-        },
-      });
-      if (claimed.count === 1) toSend.push({ delivery, token });
+      const { session, notification } = delivery;
+      if (!isNotificationPushEnabled(notification.type, notification.user.notificationPreference)) closed.muted.push(delivery.id);
+      else if (!session.pushToken || session.revokedAt || session.pushDisabledAt || session.expiresAt <= now) closed.unreachable.push(delivery.id);
+      else candidates.push({ delivery, token: session.pushToken });
     }
+    for (const [ids, lastError] of [
+      [closed.muted, "Người dùng đã tắt push cho nhóm thông báo này"],
+      [closed.unreachable, "Phiên thiết bị không còn nhận thông báo"],
+    ] as const) {
+      if (ids.length === 0) continue;
+      summary.cancelled += ids.length;
+      await prisma.notificationDelivery.updateMany({
+        where: { id: { in: ids } },
+        data: { status: "CANCELLED", lastError, nextAttemptAt: null },
+      });
+    }
+    if (candidates.length === 0) return summary;
 
+    // Giành quyền gửi cả nhóm trong một lệnh: dòng đã có tiến trình khác giữ thì không nằm trong kết quả.
+    const claimed = await prisma.notificationDelivery.updateManyAndReturn({
+      where: {
+        id: { in: candidates.map(({ delivery }) => delivery.id) },
+        status: { in: ["PENDING", "FAILED"] },
+        OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
+      },
+      data: { attempts: { increment: 1 }, nextAttemptAt: new Date(now.getTime() + DELIVERY_LEASE_MS) },
+      select: { id: true },
+    });
+    const claimedIds = new Set(claimed.map((item) => item.id));
+    const toSend = candidates.filter(({ delivery }) => claimedIds.has(delivery.id));
     if (toSend.length === 0) return summary;
 
     const results = await FcmPushService.sendBatch(
@@ -100,23 +90,26 @@ class NotificationDeliveryService {
       })),
     );
 
+    // Tin đã gửi được ghi cả nhóm trong một lệnh; tin lỗi thường ít nên ghi từng dòng.
+    const sent = toSend.flatMap(({ delivery }, index) => {
+      const result = results[index];
+      return result?.outcome === "SENT" ? [{ id: delivery.id, providerMessageId: result.providerMessageId }] : [];
+    });
+    summary.sent = sent.length;
+    if (sent.length > 0) {
+      const sentAt = new Date();
+      await prisma.$executeRaw`
+        UPDATE "NotificationDelivery" d
+        SET "status" = 'SENT', "providerMessageId" = v."messageId", "lastError" = NULL, "nextAttemptAt" = NULL,
+          "sentAt" = ${sentAt}::timestamp, "updatedAt" = ${sentAt}::timestamp
+        FROM unnest(${sent.map((item) => item.id)}::text[], ${sent.map((item) => item.providerMessageId)}::text[]) AS v("id", "messageId")
+        WHERE d."id" = v."id"`;
+    }
+
     for (const [index, { delivery, token }] of toSend.entries()) {
       const result = results[index] ?? { outcome: "FAILED" as const, error: "Thiếu kết quả gửi FCM" };
 
-      if (result.outcome === "SENT") {
-        summary.sent += 1;
-        await prisma.notificationDelivery.update({
-          where: { id: delivery.id },
-          data: {
-            status: "SENT",
-            providerMessageId: result.providerMessageId,
-            lastError: null,
-            nextAttemptAt: null,
-            sentAt: new Date(),
-          },
-        });
-        continue;
-      }
+      if (result.outcome === "SENT") continue;
 
       if (result.outcome === "INVALID_TOKEN") {
         summary.invalid += 1;
@@ -185,20 +178,26 @@ class NotificationDeliveryService {
       return { configured, published: published.count, scanned: 0, ...emptySummary(), errors: 0 };
     }
 
-    const due = await prisma.notificationDelivery.findMany({
-      where: {
-        status: { in: ["PENDING", "FAILED"] },
-        OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
-        notification: {
-          publishedAt: { lte: now },
-          cancelledAt: null,
-          OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+    // Thông báo gắn với một người (lịch khám, kết quả, hóa đơn) đi trước; thông báo chung dùng chỗ còn lại của lô.
+    const batchSize = Math.max(1, Math.min(limit, 500));
+    const findDue = (type: Prisma.EnumNotificationTypeFilter, take: number) =>
+      prisma.notificationDelivery.findMany({
+        where: {
+          status: { in: ["PENDING", "FAILED"] },
+          OR: [{ nextAttemptAt: null }, { nextAttemptAt: { lte: now } }],
+          notification: {
+            type,
+            publishedAt: { lte: now },
+            cancelledAt: null,
+            OR: [{ expiresAt: null }, { expiresAt: { gt: now } }],
+          },
         },
-      },
-      include: deliveryInclude,
-      orderBy: { createdAt: "asc" },
-      take: Math.max(1, Math.min(limit, 500)),
-    });
+        include: deliveryInclude,
+        orderBy: { createdAt: "asc" },
+        take,
+      });
+    const due = await findDue({ not: "SYSTEM_ANNOUNCEMENT" }, batchSize);
+    if (due.length < batchSize) due.push(...(await findDue({ equals: "SYSTEM_ANNOUNCEMENT" }, batchSize - due.length)));
 
     const summary = { configured, published: published.count, scanned: due.length, ...emptySummary(), errors: 0 };
     if (due.length === 0) return summary;
