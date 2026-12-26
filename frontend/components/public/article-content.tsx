@@ -1,14 +1,25 @@
 import Link from "next/link";
 import { SmartImage } from "@/components/ui/smart-image";
+import { isHighlight, isTextColor } from "@/lib/article-marks";
 import type { Block, InlineNode } from "@/lib/markdown";
 
 // Hiển thị nội dung bài viết từ cấu trúc do lib/markdown tạo ra (không dùng dangerouslySetInnerHTML).
+
+function Styled({ tag, children }: { tag: string; children: React.ReactNode }) {
+  const color = tag.slice(2);
+  if (tag === "u") return <u className="underline-offset-2">{children}</u>;
+  if (tag.startsWith("c-") && isTextColor(color)) return <span className={`bai-c-${color}`}>{children}</span>;
+  if (tag.startsWith("n-") && isHighlight(color)) return <mark className={`bai-n-${color}`}>{children}</mark>;
+  return children;
+}
 
 function Inline({ nodes }: { nodes: InlineNode[] }) {
   return (
     <>
       {nodes.map((node, index) => {
         if (node.type === "text") return node.text;
+        if (node.type === "break") return <br key={index} />;
+        if (node.type === "style") return <Styled key={index} tag={node.tag}><Inline nodes={node.children} /></Styled>;
         if (node.type === "bold") return <strong key={index}>{<Inline nodes={node.children} />}</strong>;
         if (node.type === "italic") return <em key={index}>{<Inline nodes={node.children} />}</em>;
         const external = /^https?:\/\//i.test(node.href);
@@ -53,6 +64,24 @@ export function ArticleContent({ blocks }: { blocks: Block[] }) {
                 </li>
               ))}
             </List>
+          );
+        }
+        if (block.type === "divider") return <hr key={index} className="border-[var(--public-border)]" />;
+        if (block.type === "table") {
+          return (
+            // Bảng rộng hơn màn hình thì vuốt ngang trong khung của nó, trang không bị kéo theo.
+            <div key={index} className="tableWrapper font-[family-name:var(--app-font-sans)]" role="region" aria-label="Bảng trong bài viết" tabIndex={0}>
+              <table className="article-table">
+                <thead>
+                  <tr>{block.head.map((cell, column) => <th key={column} scope="col"><Inline nodes={cell} /></th>)}</tr>
+                </thead>
+                <tbody>
+                  {block.rows.map((row, line) => (
+                    <tr key={line}>{row.map((cell, column) => <td key={column}><Inline nodes={cell} /></td>)}</tr>
+                  ))}
+                </tbody>
+              </table>
+            </div>
           );
         }
         if (block.type === "image") {

@@ -1,5 +1,6 @@
 import { createHash } from "node:crypto";
 import { createSlug } from "../../../utils/slug.js";
+import { articleTextForKun } from "../../../utils/articleText.js";
 import type { KnowledgeDoc } from "./rag.types.js";
 
 // Dựng kho tri thức từ dữ liệu đang có: không có nguồn tri thức thứ hai để quản trị. Mỗi bản ghi nghiệp vụ thành một đoạn
@@ -253,7 +254,7 @@ export const splitArticleSections = (markdown: string): Section[] => {
   let current: Section = { heading: null, body: "" };
   // Đồng bộ với Markdown web. Cấp ID trước khi gộp/tách để số thứ tự không phụ thuộc độ dài đoạn RAG.
   const usedIds = new Set(["bai-viet", "noi-dung-bai-viet", "related-title"]);
-  for (const rawLine of markdown.replace(/\r\n/g, "\n").split("\n")) {
+  for (const rawLine of articleTextForKun(markdown).split("\n")) {
     const line = rawLine.trimEnd();
     const heading = line.match(/^#{2,3}\s+(.+?)\s*#*$/);
     if (heading) {

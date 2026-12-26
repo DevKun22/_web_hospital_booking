@@ -4,7 +4,7 @@ import type { AIChatbotOutput, ChatBookingDraft, ChatbotResponseSource, Suggeste
 import { summarizeArticleText } from "../rag/generator.js";
 import KnowledgeService from "../rag/knowledge.service.js";
 import { TtlCache } from "../../../utils/ttlCache.js";
-import { stripArticleImages } from "../../../utils/articleImages.js";
+import { articleTextForKun } from "../../../utils/articleText.js";
 import { vary } from "../rules/variants.js";
 import { withFocus } from "./follow-up.js";
 import { appScreenOf } from "../rag/source-screen.js";
@@ -25,7 +25,7 @@ const headingsOf = (markdown: string) =>
   [...markdown.matchAll(/^#{2,3}\s+(.+?)\s*#*\s*$/gm)].map((match) => match[1].trim()).filter(Boolean);
 
 const plainLead = (markdown: string) => {
-  const paragraph = stripArticleImages(markdown)
+  const paragraph = markdown
     .split(/\n{2,}/)
     .map((part) => part.replace(/^#{1,6}\s+.*$/gm, "").replace(/[*_`>#-]/g, "").replace(/\s+/g, " ").trim())
     .find((part) => part.length >= 40);
@@ -52,7 +52,7 @@ const joinItems = (items: string[], whole: boolean) => {
 
 /** Ý chính của từng mục trong bài, để bản tóm tắt không cần AI vẫn có nội dung chứ không chỉ tên mục. */
 const sectionPoints = (markdown: string) =>
-  stripArticleImages(markdown)
+  markdown
     .split(/^#{2,3}\s+/m)
     .slice(1)
     .flatMap((block) => {
@@ -76,9 +76,10 @@ const sectionPoints = (markdown: string) =>
 
 /** Bản tóm tắt không cần AI: đoạn mô tả của bài (hoặc đoạn mở đầu) và các mục chính. */
 export const fallbackSummary = (article: { title: string; summary: string | null; content: string }) => {
-  const lead = article.summary?.trim() || plainLead(article.content);
-  const headings = headingsOf(article.content).slice(0, MAX_FALLBACK_HEADINGS);
-  const sections = sectionPoints(article.content).slice(0, MAX_FALLBACK_HEADINGS);
+  const content = articleTextForKun(article.content);
+  const lead = article.summary?.trim() || plainLead(content);
+  const headings = headingsOf(content).slice(0, MAX_FALLBACK_HEADINGS);
+  const sections = sectionPoints(content).slice(0, MAX_FALLBACK_HEADINGS);
   const parts = [
     // Bài không có phần mở riêng thì đoạn mô tả chính là câu đầu của một mục: không lặp lại.
     lead && !sections.some((point) => point.includes(lead)) ? `• ${lead}` : "",

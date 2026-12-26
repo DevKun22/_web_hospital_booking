@@ -58,3 +58,9 @@ test("thời gian đọc tối thiểu 1 phút", () => {
   assert.equal(estimateReadingMinutes("ngắn"), 1);
   assert.equal(estimateReadingMinutes(Array(450).fill("từ").join(" ")), 2);
 });
+
+test("neo của tiêu đề có màu giống backend, dòng trống của trình soạn không hiện ký hiệu lạ", () => {
+  const blocks = parseMarkdown("## <c-do>Ăn uống</c-do> &amp; <n-vang>vận động</n-vang>\n\n&nbsp;\n\nHết.");
+  assert.deepEqual(getOutline(blocks), [{ id: "an-uong-van-dong", text: "Ăn uống & vận động" }]);
+  assert.equal(blocks.length, 2);
+});
