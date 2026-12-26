@@ -77,7 +77,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                 appointment.status == PatientAppointmentStatus.completed;
             final details = <Widget>[
               AppointmentStatusHeader(appointment: appointment),
-              if (_supportsVisitActions(appointment.status)) ...[
+              if (appointment.needsVisitCode) ...[
                 const SizedBox(height: AppSpacing.sm),
                 AppointmentVisitActions(appointment: appointment),
               ],
@@ -264,9 +264,3 @@ class AppointmentDetailScreen extends ConsumerWidget {
     builder: (_) => AppointmentCancellationSheet(appointment: appointment),
   );
 }
-
-bool _supportsVisitActions(PatientAppointmentStatus status) => switch (status) {
-  PatientAppointmentStatus.pendingConfirm ||
-  PatientAppointmentStatus.confirmed => true,
-  _ => false,
-};

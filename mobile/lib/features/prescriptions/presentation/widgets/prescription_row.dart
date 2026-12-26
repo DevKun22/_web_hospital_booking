@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
@@ -26,7 +27,7 @@ class PrescriptionRow extends StatelessWidget {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
     final cancelled = prescription.isCancelled;
-    return InkWell(
+    final row = InkWell(
       key: Key('prescription-${prescription.id}'),
       onTap: () =>
           unawaited(context.push<void>('/prescriptions/${prescription.id}')),
@@ -75,6 +76,28 @@ class PrescriptionRow extends StatelessWidget {
           ],
         ),
       ),
+    );
+    if (!prescription.awaitingPickup) return row;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        row,
+        Padding(
+          padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md,
+            0,
+            AppSpacing.md,
+            AppSpacing.md,
+          ),
+          child: VisitCodeButton(
+            counter: VisitCounter.pharmacy,
+            bookingCode: prescription.bookingCode,
+            patientName: prescription.patientName,
+            appointmentDate: prescription.appointmentDate,
+            startTime: prescription.startTime,
+          ),
+        ),
+      ],
     );
   }
 }

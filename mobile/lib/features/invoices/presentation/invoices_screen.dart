@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_tab_pager.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -357,7 +358,8 @@ class _InvoiceCard extends StatelessWidget {
           style: text.bodyMedium?.copyWith(color: colors.primaryDark),
         ),
       ),
-      extra: invoice.bhytDiscount > 0 || unpaid || invoice.refundPending > 0
+      extra:
+          invoice.bhytDiscount > 0 || invoice.isDue || invoice.refundPending > 0
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
@@ -381,6 +383,16 @@ class _InvoiceCard extends StatelessWidget {
                       child: const Text('Thanh toán'),
                     ),
                   ),
+                if (invoice.isDue) ...[
+                  const SizedBox(height: AppSpacing.xs),
+                  VisitCodeButton(
+                    counter: VisitCounter.cashier,
+                    bookingCode: invoice.bookingCode,
+                    patientName: invoice.patientName,
+                    appointmentDate: invoice.appointmentDate,
+                    startTime: invoice.startTime,
+                  ),
+                ],
               ],
             )
           : null,

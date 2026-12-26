@@ -322,7 +322,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('home-appointment-qr')));
     await tester.pumpAndSettle();
-    expect(find.text('Vé khám QR'), findsWidgets);
+    expect(find.text('Mã khám'), findsWidgets);
     expect(find.text('HB-1001'), findsWidgets);
   });
 

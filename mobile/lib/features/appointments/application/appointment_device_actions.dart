@@ -53,8 +53,4 @@ class AppointmentDeviceActions {
     if (hour == null || minute == null) return null;
     return DateTime(day.year, day.month, day.day, hour, minute);
   }
-
-  /// Nội dung QR vé khám: chỉ mã đặt lịch. Máy quét ở quầy (kiểu bàn phím) gõ thẳng mã vào ô tìm kiếm Lịch hẹn
-  /// của khu quản trị; không chứa tên, bác sĩ hay mã nội bộ của lịch.
-  String qrPayload(PatientAppointment appointment) => appointment.bookingCode;
 }

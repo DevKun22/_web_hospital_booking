@@ -7,6 +7,8 @@ import { PRESCRIPTION_TONES } from "@/components/patient/prescription-row";
 import { RelatedLinks } from "@/components/patient/related-links";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { usePrescription } from "@/features/portal/hooks";
+import { VisitCodeButton } from "@/components/patient/visit-code";
+import { prescriptionNeedsCode } from "@/lib/visit-code";
 import { formatMoney, formatShortDate } from "@/lib/format";
 import type { PatientPrescription } from "@/lib/patient-portal-types";
 
@@ -61,6 +63,7 @@ export default function PrescriptionDetailPage() {
         {invoiceId && (refund || item.state === "UNPAID") ? (
           <Link href={`/tai-khoan/hoa-don/${invoiceId}`} className="public-button-secondary mt-3 inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">Mở hóa đơn</Link>
         ) : null}
+        {prescriptionNeedsCode(item.state) ? <VisitCodeButton visit={item.appointment} counter="pharmacy" className="mt-3" /> : null}
       </section>
 
       <section className={CARD}>

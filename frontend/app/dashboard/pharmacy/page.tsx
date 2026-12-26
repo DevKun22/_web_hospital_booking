@@ -4,10 +4,12 @@ import { useState } from "react";
 import { RefreshCw } from "lucide-react";
 import { DsButton, DsEmptyState, DsInput, DsLoading, DsNotice, DsPageHeader, DsPanel, DsStatusPill, DsTabs, DsToolbar } from "@/components/ds";
 import { useAuth } from "@/lib/auth";
+import { apiRequest } from "@/lib/api";
 import { can } from "@/lib/permissions";
-import { paymentState, queueGroupLabel, queueGroups, queueTimeText, usePharmacyQueue, type QueueGroup, type QueuePrescription } from "@/lib/pharmacy-queue";
+import { paymentState, queueGroupLabel, queueGroups, queueTimeText, usePharmacyQueue, type QueueGroup, type QueuePage, type QueuePrescription } from "@/lib/pharmacy-queue";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { useOpenFromLink } from "@/lib/use-open-from-link";
+import { useVisitCodeScan } from "@/lib/use-visit-code-scan";
 import { useTabParam } from "@/lib/use-tab-param";
 import { DispenseDialog } from "./dispense-dialog";
 
@@ -35,6 +37,27 @@ export default function PharmacyQueuePage() {
     setLinkError,
   );
 
+  const { input: scanInput, submit: submitScan } = useVisitCodeScan<QueuePrescription>({
+    // Một lần khám có thể có nhiều đơn: ưu tiên đơn cấp được ngay, rồi đơn để lâu, đơn chờ thu tiền, cuối cùng là đơn đã cấp.
+    find: async (code) => {
+      for (const key of ["READY", "STALE", "WAITING_PAYMENT", "DISPENSED"] as const) {
+        const found = await apiRequest<QueuePage>("/dashboard/pharmacy/prescriptions", { query: { group: key, q: code, limit: 5 } });
+        const item = found.items.find((entry) => entry.appointment.bookingCode.toUpperCase() === code);
+        if (item) return item;
+        if (!Object.values(found.counts).some((count) => count > 0)) return null;
+      }
+      return null;
+    },
+    open: (item) => {
+      if (item.group !== "CLOSED") setGroup(item.group);
+      setPage(1);
+      setSelectedId(item.id);
+    },
+    missing: "Lần khám này chưa có đơn thuốc, hoặc mã không đúng.",
+    clear: () => setSearch(""),
+    onError: setLinkError,
+  });
+
   const queue = usePharmacyQueue({ group, q, page });
   const { items = [], counts, pagination } = queue.data ?? {};
   const totalPages = pagination?.totalPages ?? 1;
@@ -59,19 +82,28 @@ export default function PharmacyQueuePage() {
         }
       />
       <DsPanel flush>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void submitScan(search);
+          }}
+          aria-label="Tìm đơn thuốc"
+        >
         <DsToolbar>
           <div style={{ minWidth: 160, flex: "1 1 200px" }}>
             <DsInput
+              ref={scanInput}
               aria-label="Tìm đơn"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Tên, số điện thoại, mã đơn hoặc mã lịch khám"
+              placeholder="Quét mã khám, hoặc gõ tên, SĐT, mã đơn"
             />
           </div>
         </DsToolbar>
+        </form>
         <DsTabs
           label="Nhóm đơn thuốc"
           items={queueGroups.map((key) => ({ id: key, label: queueGroupLabel[key], count: counts?.[key] }))}

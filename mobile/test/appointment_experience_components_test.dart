@@ -2,7 +2,6 @@ import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
-import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_qr_ticket.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_appointment_action_card.dart';
 
 const _appointment = PatientAppointment(
@@ -46,26 +45,6 @@ void main() {
       tester.getSize(find.byKey(const Key('home-appointment-qr'))).height,
       greaterThanOrEqualTo(48),
     );
-  });
-
-  testWidgets('shared QR ticket carries a useful accessibility label', (
-    tester,
-  ) async {
-    await tester.pumpWidget(
-      MaterialApp(
-        theme: AppTheme.light,
-        home: const Scaffold(
-          body: AppointmentQrTicketDialog(
-            appointment: _appointment,
-            payload: 'devkuncare://app/appointments/appointment-1',
-          ),
-        ),
-      ),
-    );
-
-    expect(find.bySemanticsLabel('QR mã lịch HB-1001'), findsOneWidget);
-    expect(find.text('Không chia sẻ công khai ảnh QR.'), findsNothing);
-    expect(find.textContaining('Không chia sẻ công khai'), findsOneWidget);
   });
 
   testWidgets('checked-in appointment prioritizes progress over QR', (

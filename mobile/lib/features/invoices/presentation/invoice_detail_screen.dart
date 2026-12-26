@@ -7,6 +7,7 @@ import 'dart:async';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/features/invoices/application/invoices_controller.dart';
@@ -132,6 +133,16 @@ class _DetailContent extends StatelessWidget {
       for (final supplement in invoice.supplements)
         if (supplement.isUnpaid) _supplement(context, supplement),
       InvoiceHeader(invoice: invoice),
+      if (invoice.isDue) ...[
+        const SizedBox(height: AppSpacing.xs),
+        VisitCodeButton(
+          counter: VisitCounter.cashier,
+          bookingCode: invoice.bookingCode,
+          patientName: invoice.patientName,
+          appointmentDate: invoice.appointmentDate,
+          startTime: invoice.startTime,
+        ),
+      ],
       const SizedBox(height: AppSpacing.md),
       InvoiceCostSection(invoice: invoice),
       const SizedBox(height: AppSpacing.md),

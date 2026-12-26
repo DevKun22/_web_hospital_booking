@@ -2,6 +2,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_labels.dart';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_status_visuals.dart';
@@ -11,7 +12,6 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointment_device_actions.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
-import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_qr_ticket.dart';
 
 /// Các khối dựng danh sách Lịch hẹn: bộ lọc, thẻ lịch gần nhất, hàng lịch, trạng thái trống và đang tải.
 enum AppointmentListFilter {
@@ -116,58 +116,63 @@ class AppointmentNextCard extends ConsumerWidget {
                   overflow: TextOverflow.ellipsis,
                   style: text.bodySmall?.copyWith(color: colors.onPrimary),
                 ),
-                const SizedBox(height: AppSpacing.sm),
-                Row(
-                  children: [
-                    Expanded(
-                      child: FilledButton.icon(
-                        key: const Key('appointment-next-qr'),
-                        onPressed: () => showAppointmentQrTicket(
-                          context,
-                          appointment: appointment,
-                          payload: actions.qrPayload(appointment),
-                        ),
-                        style: FilledButton.styleFrom(
-                          backgroundColor: colors.surface,
-                          foregroundColor: colors.primaryDark,
-                        ),
-                        icon: const Icon(Icons.qr_code_2_outlined, size: 20),
-                        label: const Text('Mở vé QR'),
-                      ),
-                    ),
-                    const SizedBox(width: AppSpacing.xs),
-                    Expanded(
-                      child: OutlinedButton.icon(
-                        key: const Key('appointment-next-calendar'),
-                        onPressed: () async {
-                          var opened = false;
-                          try {
-                            opened = await actions.addToCalendar(appointment);
-                          } catch (_) {
-                            opened = false;
-                          }
-                          if (!context.mounted || opened) return;
-                          showAppToast(
+                if (appointment.needsVisitCode) ...[
+                  const SizedBox(height: AppSpacing.sm),
+                  Row(
+                    children: [
+                      Expanded(
+                        child: FilledButton.icon(
+                          key: const Key('appointment-next-qr'),
+                          onPressed: () => showVisitCode(
                             context,
-                            'Không thể mở ứng dụng lịch trên thiết bị này.',
-                            tone: AppStatusTone.danger,
-                          );
-                        },
-                        style: OutlinedButton.styleFrom(
-                          foregroundColor: colors.onPrimary,
-                          side: BorderSide(
-                            color: colors.onPrimary.withValues(alpha: 0.6),
+                            counter: VisitCounter.reception,
+                            bookingCode: appointment.bookingCode,
+                            patientName: appointment.patientName,
+                            appointmentDate: appointment.appointmentDate,
+                            startTime: appointment.startTime,
                           ),
+                          style: FilledButton.styleFrom(
+                            backgroundColor: colors.surface,
+                            foregroundColor: colors.primaryDark,
+                          ),
+                          icon: const Icon(Icons.qr_code_2_outlined, size: 20),
+                          label: const Text('Mã QR'),
                         ),
-                        icon: const Icon(
-                          Icons.edit_calendar_outlined,
-                          size: 20,
-                        ),
-                        label: const Text('Thêm vào lịch'),
                       ),
-                    ),
-                  ],
-                ),
+                      const SizedBox(width: AppSpacing.xs),
+                      Expanded(
+                        child: OutlinedButton.icon(
+                          key: const Key('appointment-next-calendar'),
+                          onPressed: () async {
+                            var opened = false;
+                            try {
+                              opened = await actions.addToCalendar(appointment);
+                            } catch (_) {
+                              opened = false;
+                            }
+                            if (!context.mounted || opened) return;
+                            showAppToast(
+                              context,
+                              'Không thể mở ứng dụng lịch trên thiết bị này.',
+                              tone: AppStatusTone.danger,
+                            );
+                          },
+                          style: OutlinedButton.styleFrom(
+                            foregroundColor: colors.onPrimary,
+                            side: BorderSide(
+                              color: colors.onPrimary.withValues(alpha: 0.6),
+                            ),
+                          ),
+                          icon: const Icon(
+                            Icons.edit_calendar_outlined,
+                            size: 20,
+                          ),
+                          label: const Text('Thêm vào lịch'),
+                        ),
+                      ),
+                    ],
+                  ),
+                ],
               ],
             ),
           ),

@@ -27,6 +27,7 @@ import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { appointmentStatusLabel, appointmentStatusTone } from "@/lib/appointment-status";
 import { apiRequest } from "@/lib/api";
 import { useOpenFromLink } from "@/lib/use-open-from-link";
+import { useVisitCodeScan } from "@/lib/use-visit-code-scan";
 import { completeExam } from "@/lib/exam-completion-guard";
 import { examRecordHref } from "@/lib/exam-navigation";
 import { useAuth } from "@/lib/auth";
@@ -92,6 +93,8 @@ export default function AppointmentsPage() {
   const newView = status === NEW_TAB;
   // Dòng vừa mở được tô màu, để đóng hộp thoại vẫn thấy lịch đó ở đâu.
   const [openedId, setOpenedId] = useState("");
+  // Lịch mở bằng quét mã: nếu hẹn ngày khác thì không đưa nút tiếp nhận, tránh tiếp nhận nhầm ngày.
+  const [scannedId, setScannedId] = useState("");
   const work = useWorkCounts(user);
   const query = useMemo(
     () => ({
@@ -142,6 +145,7 @@ export default function AppointmentsPage() {
   };
 
   const openDetail = (appointment: Appointment) => {
+    setScannedId("");
     setOpenedId(appointment.id);
     setSelected(appointment);
     resetEditors();
@@ -155,6 +159,20 @@ export default function AppointmentsPage() {
   };
 
   useOpenFromLink<Appointment>("/dashboard/appointments", openDetail, setError);
+
+  const { input: scanInput, submit: submitScan } = useVisitCodeScan<Appointment>({
+    find: async (code) => {
+      const found = await apiRequest<{ items: Appointment[] }>("/dashboard/appointments", { query: { q: code, limit: 5 } });
+      return found.items.find((item) => item.bookingCode.toUpperCase() === code) ?? null;
+    },
+    open: (item) => {
+      openDetail(item);
+      setScannedId(item.id);
+    },
+    missing: "Không tìm thấy mã khám này. Hãy tìm bằng tên hoặc số điện thoại.",
+    clear: () => setSearch(""),
+    onError: setError,
+  });
 
   const resetFilters = () => {
     setStatus(ACTIVE_TAB);
@@ -303,17 +321,24 @@ export default function AppointmentsPage() {
 
   const list = (
     <DsPanel flush>
-      <form onSubmit={(event) => event.preventDefault()} aria-label="Lọc lịch hẹn">
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submitScan(search);
+        }}
+        aria-label="Lọc lịch hẹn"
+      >
         <DsToolbar>
           <div style={{ minWidth: 170, flex: "1 1 200px", order: -2 }}>
             <DsInput
+              ref={scanInput}
               aria-label="Tìm lịch hẹn"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Gõ SĐT, mã lịch hoặc tên để lọc"
+              placeholder="Quét mã khám, hoặc gõ SĐT, tên"
             />
           </div>
           {!activeView && !newView ? (
@@ -422,6 +447,8 @@ export default function AppointmentsPage() {
     </DsPanel>
   );
 
+  const scannedOtherDay = Boolean(selected) && selected?.id === scannedId && selected.status === "CONFIRMED" && selected.appointmentDate.slice(0, 10) !== today();
+
   const pane = selected ? (
     <DsPane
       wide
@@ -436,10 +463,20 @@ export default function AppointmentsPage() {
         {selected.createdAt ? ` · đặt lúc ${formatVietnamDateTime(selected.createdAt)}` : ""}
       </div>
 
+      {scannedOtherDay ? (
+        <div style={{ padding: "12px 16px 0" }}>
+          <DsNotice tone="warn">Lịch này hẹn ngày {formatVietnamDate(selected.appointmentDate)}, không phải hôm nay. Kiểm tra lại với người khám trước khi tiếp nhận.</DsNotice>
+        </div>
+      ) : selected.id === scannedId && selected.status === "CONFIRMED" ? (
+        <div style={{ padding: "12px 16px 0" }}>
+          <DsNotice>Hỏi lại họ tên và số điện thoại trước khi tiếp nhận.</DsNotice>
+        </div>
+      ) : null}
+
       {!isCancelled(selected.status) ? (
         <div className="ds-savebar" style={{ borderTop: 0, position: "static", paddingTop: 12 }}>
           {(() => {
-            const step = nextStep(selected);
+            const step = scannedOtherDay ? null : nextStep(selected);
             return step ? (
               <DsButton variant="primary" loading={busy} onClick={() => void runAction(selected, step.path, step.message)}>
                 {step.label}

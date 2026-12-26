@@ -11,6 +11,8 @@ import { formatMoney, formatShortDate } from "@/lib/format";
 import type { PatientInvoice } from "@/lib/patient-portal-types";
 import { invoiceStatusDisplay } from "@/lib/patient-status";
 import { useTabParam } from "@/lib/use-tab-param";
+import { VisitCodeButton } from "@/components/patient/visit-code";
+import { invoiceNeedsCode } from "@/lib/visit-code";
 
 type Tab = "pending" | "paid" | "other";
 
@@ -112,6 +114,7 @@ export default function PatientInvoicesPage() {
                       </span>
                       {invoice.refundPending ? <span className="block text-right text-xs font-semibold text-[var(--public-success)]">Chờ hoàn {formatMoney(invoice.refundPending)}</span> : null}
                     </Link>
+                    {invoiceNeedsCode(invoice) ? <div className="px-4 pb-3.5 pt-2"><VisitCodeButton visit={invoice.appointment} counter="cashier" /></div> : null}
                   </li>
                 );
               })}

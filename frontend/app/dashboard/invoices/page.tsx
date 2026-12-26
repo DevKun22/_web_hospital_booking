@@ -27,6 +27,7 @@ import {
 } from "@/components/dashboard/printable-documents";
 import { apiRequest } from "@/lib/api";
 import { useOpenFromLink } from "@/lib/use-open-from-link";
+import { useVisitCodeScan } from "@/lib/use-visit-code-scan";
 import { useAuth } from "@/lib/auth";
 import {
   useDashboardInvoice,
@@ -166,6 +167,17 @@ export default function InvoicesPage() {
   };
 
   useOpenFromLink<Invoice>("/dashboard/invoices", openDetail, setError);
+
+  const { input: scanInput, submit: submitScan } = useVisitCodeScan<Invoice>({
+    find: async (code) => {
+      const found = await apiRequest<{ items: Invoice[] }>("/dashboard/invoices", { query: { q: code, limit: 5 } });
+      return found.items.find((item) => item.appointment?.bookingCode?.toUpperCase() === code) ?? null;
+    },
+    open: openDetail,
+    missing: "Lần khám này chưa có hóa đơn, hoặc mã không đúng.",
+    clear: () => setSearch(""),
+    onError: setError,
+  });
 
   const closePane = () => {
     setSelected(null);
@@ -347,19 +359,23 @@ export default function InvoicesPage() {
   const list = (
     <DsPanel flush>
       <form
-        onSubmit={(event) => event.preventDefault()}
+        onSubmit={(event) => {
+          event.preventDefault();
+          void submitScan(search);
+        }}
         aria-label="Lọc hóa đơn"
       >
         <DsToolbar>
           <div style={{ minWidth: 180, flex: "1 1 220px" }}>
             <DsInput
+              ref={scanInput}
               aria-label="Tìm hóa đơn"
               value={search}
               onChange={(event) => {
                 setSearch(event.target.value);
                 setPage(1);
               }}
-              placeholder="Gõ mã hóa đơn, mã vạch, mã lịch, SĐT hoặc tên"
+              placeholder="Quét mã khám, hoặc gõ mã hóa đơn, SĐT, tên"
             />
           </div>
           <div style={{ minWidth: 150, flex: "0 1 190px" }}>
