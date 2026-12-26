@@ -3,19 +3,17 @@
 import Image from "@tiptap/extension-image";
 import { Markdown } from "@tiptap/markdown";
 import { EditorContent, useEditor, type Editor } from "@tiptap/react";
+import { Selection } from "@tiptap/pm/state";
 import StarterKit from "@tiptap/starter-kit";
 import { Bold, Heading2, Heading3, ImagePlus, Italic, Link2, List, ListOrdered, Quote, Redo2, Undo2 } from "lucide-react";
 import { useEffect, useState } from "react";
-import { DsButton, DsInput } from "@/components/ds";
+import { DsButton, DsInput, DsNotice } from "@/components/ds";
 import { ArticleImagePanel } from "@/components/dashboard/article-image-panel";
-import { isArticleImageSrc } from "@/lib/markdown";
+import { dropForeignImages, readPastedContent } from "@/lib/article-paste";
 
 // Trình soạn bài kiểu "gõ là thấy" (TipTap, thư viện soạn thảo phổ biến cho React, xây trên ProseMirror) nhưng LƯU Ở DẠNG MARKDOWN:
 // bài cũ, trang công khai và kho tri thức của chatbot (cắt theo tiêu đề mục) đều đọc Markdown nên không phải đổi gì ở phía sau.
 // Chỉ bật phần Markdown của trang công khai hiểu: mục lớn/nhỏ, in đậm, in nghiêng, danh sách, trích dẫn, liên kết, ảnh.
-// Ảnh dán từ nơi khác bị bỏ: ảnh trong bài phải tải lên kho bằng nút chèn ảnh.
-const dropForeignImages = (html: string) => html.replace(/<img\b[^>]*>/gi, (tag) => (isArticleImageSrc(/\ssrc="([^"]*)"/i.exec(tag)?.[1] ?? "") ? tag : ""));
-
 const isSafeHref = (href: string) => /^(https?:\/\/|\/(?!\/)|#)/i.test(href.trim());
 
 type ToolbarButton = { label: string; icon: React.ReactNode; active: boolean; disabled?: boolean; run: () => void };
@@ -79,8 +77,24 @@ export function ArticleEditor({
 }) {
   const [linkOpen, setLinkOpen] = useState(false);
   const [linkValue, setLinkValue] = useState("");
-  // Khung ảnh: "new" để chèn ảnh mới, hoặc ảnh đang chọn để sửa mô tả, gỡ.
-  const [imagePanel, setImagePanel] = useState<null | "new" | { src: string; alt: string }>(null);
+  // Khung ảnh: ảnh mới (có thể kèm tệp vừa dán, kéo thả), hoặc ảnh đang chọn để sửa mô tả, gỡ.
+  const [imagePanel, setImagePanel] = useState<null | { file?: File; turn: number } | { src: string; alt: string }>(null);
+  const [pasteNote, setPasteNote] = useState("");
+  const current = imagePanel && "src" in imagePanel ? imagePanel : null;
+
+  /** Nhận nội dung dán hoặc thả; trả về true khi đó là ảnh và khung chèn ảnh đã lo phần còn lại. */
+  const takeImage = (data: DataTransfer | null) => {
+    if (!data) return false;
+    const content = readPastedContent(data.getData("text/html"), data.getData("text/plain"), Array.from(data.files));
+    if (content.kind === "default") {
+      setPasteNote(content.droppedImages ? `Đã dán phần chữ, bỏ ${content.droppedImages} ảnh vì còn nằm ở trang khác. Sao chép riêng từng ảnh rồi dán vào đây.` : "");
+      return false;
+    }
+    setLinkOpen(false);
+    setPasteNote(content.skipped ? `Mỗi lần chèn một ảnh. Còn ${content.skipped} ảnh chưa chèn, hãy dán hoặc thả lại từng ảnh.` : "");
+    setImagePanel({ file: content.file, turn: Date.now() });
+    return true;
+  };
 
   const editor = useEditor({
     extensions: [
@@ -102,7 +116,16 @@ export function ArticleEditor({
     contentType: "markdown",
     editable: !disabled,
     immediatelyRender: false,
-    editorProps: { attributes: { class: "ds-prose", "aria-label": "Nội dung bài viết", role: "textbox", "aria-multiline": "true" }, transformPastedHTML: dropForeignImages },
+    editorProps: { attributes: { class: "ds-prose", "aria-label": "Nội dung bài viết", role: "textbox", "aria-multiline": "true" }, transformPastedHTML: dropForeignImages,
+      handlePaste: (_view, event) => takeImage(event.clipboardData),
+      handleDrop: (view, event, _slice, moved) => {
+        if (moved || !takeImage(event.dataTransfer)) return false;
+        event.preventDefault();
+        const at = view.posAtCoords({ left: event.clientX, top: event.clientY });
+        if (at) view.dispatch(view.state.tr.setSelection(Selection.near(view.state.doc.resolve(at.pos))));
+        return true;
+      },
+    },
     onCreate: ({ editor: created }) => onReady(created.getMarkdown()),
     onUpdate: ({ editor: updated }) => onChange(updated.getMarkdown()),
     // Bấm vào ảnh đã chèn thì mở khung sửa mô tả; chọn chỗ khác thì đóng khung sửa.
@@ -110,7 +133,7 @@ export function ArticleEditor({
       if (updated.isActive("image")) {
         const { src, alt } = updated.getAttributes("image") as { src: string; alt?: string };
         setImagePanel({ src, alt: alt ?? "" });
-      } else setImagePanel((current) => (current === "new" ? current : null));
+      } else setImagePanel((panel) => (panel && "src" in panel ? null : panel));
     },
   });
 
@@ -137,13 +160,14 @@ export function ArticleEditor({
 
   return (
     <div className="ds-editor-shell">
-      {disabled ? null : <Toolbar editor={editor} onLink={openLink} onImage={() => { setLinkOpen(false); setImagePanel((current) => current ?? "new"); }} />}
+      {disabled ? null : <Toolbar editor={editor} onLink={openLink} onImage={() => { setLinkOpen(false); setImagePanel((panel) => panel ?? { turn: Date.now() }); }} />}
       {imagePanel && !disabled ? (
         <ArticleImagePanel
-          key={imagePanel === "new" ? "new" : imagePanel.src}
-          current={imagePanel === "new" ? null : imagePanel}
+          key={"src" in imagePanel ? imagePanel.src : imagePanel.turn}
+          current={current}
+          file={"src" in imagePanel ? undefined : imagePanel.file}
           onSubmit={(image) => {
-            if (imagePanel === "new") editor.chain().focus().setImage(image).run();
+            if (!current) editor.chain().focus().setImage(image).run();
             else editor.chain().focus().updateAttributes("image", { alt: image.alt }).run();
             setImagePanel(null);
           }}
@@ -175,6 +199,11 @@ export function ArticleEditor({
           <DsButton onClick={() => setLinkOpen(false)}>Hủy</DsButton>
           {invalidLink ? <span className="ds-editor-link__error">Chỉ nhận địa chỉ bắt đầu bằng http, https hoặc dấu gạch chéo.</span> : <span className="ds-hint">Để trống rồi Áp dụng để gỡ liên kết.</span>}
         </div>
+      ) : null}
+      {pasteNote ? (
+        <DsNotice tone="warn">
+          <span role="status">{pasteNote}</span>
+        </DsNotice>
       ) : null}
       <EditorContent editor={editor} className="ds-editor-content" />
     </div>
