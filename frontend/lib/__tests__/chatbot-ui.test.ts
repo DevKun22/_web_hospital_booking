@@ -5,6 +5,7 @@ import {
   buildBookingHref,
   buildSummarizeArticleAction,
   describeChatError,
+  formatMessageTime,
   getNoInformationLinks,
   isNoInformationReply,
   getLoadingText,
@@ -157,4 +158,10 @@ test("chưa có thông tin: luôn có ba trang trợ giúp; hotline và email ch
   assert.equal(full.length, 5);
   assert.equal(full[3].href, "tel:0352412318");
   assert.equal(full[4].href, "mailto:a@b.vn");
+});
+
+test("giờ tin nhắn theo giờ Việt Nam; tin ngày khác kèm ngày", () => {
+  const now = new Date("2026-12-26T17:30:00Z");
+  assert.equal(formatMessageTime("2026-12-26T17:21:00Z", now), "00:21");
+  assert.equal(formatMessageTime("2026-12-26T16:59:00Z", now), "23:59 26/12");
 });

@@ -74,7 +74,7 @@ class _Repository extends ChatbotRepository {
   Future<void> sendFeedback({
     required String sessionId,
     required String messageId,
-    required bool helpful,
+    required bool? helpful,
     String? reason,
   }) async {
     if (failFeedback) {
@@ -84,7 +84,11 @@ class _Repository extends ChatbotRepository {
       );
     }
     feedback.add(
-      '$sessionId|$messageId|${helpful ? 'HELPFUL' : 'NOT_HELPFUL'}${reason == null ? '' : '|$reason'}',
+      '$sessionId|$messageId|${helpful == null
+          ? 'BO'
+          : helpful
+          ? 'HELPFUL'
+          : 'NOT_HELPFUL'}${reason == null ? '' : '|$reason'}',
     );
   }
 
@@ -550,16 +554,22 @@ void main() {
       await tester.tap(find.byKey(const Key('chatbot-feedback-helpful')));
       await tester.pumpAndSettle();
 
-      expect(find.text('Cảm ơn Quý khách đã phản hồi.'), findsOneWidget);
-      expect(find.byKey(const Key('chatbot-feedback-helpful')), findsNothing);
+      expect(find.text('Cảm ơn Quý khách.'), findsOneWidget);
       expect(repository.feedback, ['session-2|msg-2|HELPFUL']);
-      expect(
-        await container
-            .read(chatbotControllerProvider.notifier)
-            .rateMessage('msg-2', ChatbotFeedback.notHelpful),
-        isFalse,
-      );
-      expect(repository.feedback, hasLength(1));
+      // Tin của người dùng và của Kun đều có giờ gửi; lời chào thì không.
+      expect(find.textContaining(RegExp(r'^\d{2}:\d{2}$')), findsNWidgets(2));
+      // Đổi ý sang chê, rồi bấm lại nút đang chọn để bỏ đánh giá.
+      final dislike = find.byKey(const Key('chatbot-feedback-not-helpful'));
+      await tester.tap(dislike);
+      await tester.pumpAndSettle();
+      await tester.tap(dislike);
+      await tester.pumpAndSettle();
+      expect(repository.feedback.skip(1), [
+        'session-2|msg-2|NOT_HELPFUL',
+        'session-2|msg-2|BO',
+      ]);
+      expect(find.byType(ChatbotDislikeReasons), findsNothing);
+      expect(find.text('Cảm ơn Quý khách.'), findsNothing);
     },
   );
 
@@ -589,7 +599,7 @@ void main() {
         find.byKey(const Key('chatbot-feedback-not-helpful')),
         findsOneWidget,
       );
-      expect(find.text('Cảm ơn Quý khách đã phản hồi.'), findsNothing);
+      expect(find.byType(ChatbotDislikeReasons), findsNothing);
     },
   );
 
@@ -623,7 +633,7 @@ void main() {
     await tester.tap(reason);
     await tester.pumpAndSettle();
     expect(repository.feedback.last, 'session-2|msg-2|NOT_HELPFUL|WRONG_INFO');
-    expect(find.text('Cảm ơn Quý khách đã phản hồi.'), findsOneWidget);
+    expect(find.text('Cảm ơn Quý khách.'), findsOneWidget);
     expect(reason, findsNothing);
   });
 

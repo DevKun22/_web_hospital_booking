@@ -122,7 +122,7 @@ test("câu về bệnh: quản trị không thấy nút duyệt, bác sĩ duyệ
   await expect(page.getByRole("button", { name: "Duyệt", exact: true })).toHaveCount(0);
 });
 
-test("người dùng chê câu trả lời thì chọn được lý do", async ({ page }) => {
+test("người dùng chê câu trả lời thì chọn được lý do, bấm lại thì bỏ đánh giá", async ({ page }) => {
   const sent: unknown[] = [];
   const json = (data: unknown) => ({ json: { success: true, data } });
   await page.setViewportSize({ width: 390, height: 844 });
@@ -140,12 +140,19 @@ test("người dùng chê câu trả lời thì chọn được lý do", async (
   await expect(input).toBeEnabled();
   await input.fill("có chỗ đậu xe không");
   await dialog.getByRole("button", { name: "Gửi", exact: true }).click();
-  await dialog.getByRole("button", { name: "Câu trả lời chưa đúng" }).click();
+  const dislike = dialog.getByRole("button", { name: "Câu trả lời chưa đúng" });
+  await dislike.click();
+  await expect(dislike).toHaveAttribute("aria-pressed", "true");
+  await expect(dialog.locator("time")).toHaveCount(2);
   await shot(page, "kun-9-ly-do");
   await dialog.getByRole("button", { name: "Thiếu thông tin" }).click();
-  await expect(dialog.getByText("Cảm ơn Quý khách đã phản hồi.")).toBeVisible();
+  await expect(dialog.getByText("Cảm ơn Quý khách.")).toBeVisible();
+  await dislike.click();
+  await expect(dislike).toHaveAttribute("aria-pressed", "false");
+  await expect(dialog.getByRole("button", { name: "Thiếu thông tin" })).toHaveCount(0);
   expect(sent).toEqual([
     { sessionId: "s1", messageId: "m1", value: "NOT_HELPFUL" },
     { sessionId: "s1", messageId: "m1", value: "NOT_HELPFUL", reason: "MISSING_INFO" },
+    { sessionId: "s1", messageId: "m1", value: null },
   ]);
 });

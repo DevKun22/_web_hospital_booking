@@ -601,11 +601,11 @@ class ChatbotService {
     return response;
   }
 
-  /** Ghi nhận phản hồi hữu ích / chưa đúng của người dùng cho một câu trả lời; chỉ chấp nhận khi mã nhật ký thuộc đúng phiên đó. */
-  async recordFeedback(input: { sessionId: string; messageId: string; value: "HELPFUL" | "NOT_HELPFUL"; reason?: string }) {
+  /** Ghi nhận, đổi hoặc bỏ (null) phản hồi hữu ích / chưa đúng của người dùng cho một câu trả lời; chỉ chấp nhận khi mã nhật ký thuộc đúng phiên đó. */
+  async recordFeedback(input: { sessionId: string; messageId: string; value: "HELPFUL" | "NOT_HELPFUL" | null; reason?: string }) {
     const result = await prisma.chatbotLog.updateMany({
       where: { id: input.messageId, sessionId: input.sessionId },
-      data: { feedback: input.value, feedbackAt: new Date(), feedbackReason: input.value === "NOT_HELPFUL" ? (input.reason ?? null) : null },
+      data: { feedback: input.value, feedbackAt: input.value ? new Date() : null, feedbackReason: input.value === "NOT_HELPFUL" ? (input.reason ?? null) : null },
     });
     if (!result.count) throw new AppError("Không tìm thấy câu trả lời cần phản hồi", 404);
   }

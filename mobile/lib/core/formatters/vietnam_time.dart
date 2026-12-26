@@ -56,6 +56,15 @@ String formatCompactVietnamTime(DateTime value, {DateTime? now}) {
   return '${_two(at.day)}/${_two(at.month)}';
 }
 
+/// Giờ gửi dưới tin nhắn: "00:21" trong ngày, "00:21 26/12" cho ngày khác.
+String formatMessageTime(DateTime value, {DateTime? now}) {
+  final at = toVietnamTime(value);
+  final time = '${_two(at.hour)}:${_two(at.minute)}';
+  return vietnamDateOf(value) == vietnamToday(now)
+      ? time
+      : '$time ${_two(at.day)}/${_two(at.month)}';
+}
+
 /// Ngày dạng yyyy-MM-dd (tham số ngày của API), lấy theo các thành phần ngày của [value] không đổi múi giờ.
 String formatApiDate(DateTime value) =>
     '${value.year.toString().padLeft(4, '0')}-${_two(value.month)}-${_two(value.day)}';

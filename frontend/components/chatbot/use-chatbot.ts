@@ -99,6 +99,7 @@ export function useChatbot({ online }: { online: boolean }) {
   const [ownerId, setOwnerId] = useState<string | null>();
   const ready = currentUserId !== undefined && currentUserId === ownerId;
   const sendingRef = useRef(false);
+  const ratingRef = useRef(new Set<string>());
   // Tăng mỗi khi bắt đầu lại: câu trả lời của cuộc trò chuyện cũ về muộn thì bỏ.
   const turnRef = useRef(0);
   const lastRequestRef = useRef<{ content: string; action?: ChatbotSuggestedAction } | undefined>(undefined);
@@ -192,7 +193,7 @@ export function useChatbot({ online }: { online: boolean }) {
       const isOverview = action?.type === "ACCOUNT_OVERVIEW";
       setOpeningOverview(isOverview);
       lastRequestRef.current = { content: text, action };
-      if (echo) setMessages((current) => [...current, { id: createId(), role: "user", content: echoText || text }]);
+      if (echo) setMessages((current) => [...current, { id: createId(), role: "user", content: echoText || text, sentAt: new Date().toISOString() }]);
       setNotice("");
       setPlaceholder(getInputPlaceholder(action));
       setLoadingText(getLoadingText(action));
@@ -225,6 +226,7 @@ export function useChatbot({ online }: { online: boolean }) {
             id: createId(),
             role: result.state === "EMERGENCY_CARE" ? "alert" : "assistant",
             content: result.reply,
+            sentAt: new Date().toISOString(),
             kind: isNoInformationReply(result) ? "no-info" : undefined,
             isOverview,
             messageId: result.messageId,
@@ -273,24 +275,28 @@ export function useChatbot({ online }: { online: boolean }) {
     [isCurrentTurn, online, ready, send],
   );
 
-  /** Gửi phản hồi cho một câu trả lời, sau đó có thể gửi thêm lý do chê; hiện ngay, lỗi mạng thì hoàn lại và nhắc thử lại. */
+  /** Gửi, đổi hoặc bỏ (null) đánh giá một câu trả lời, kèm lý do chê nếu có; hiện ngay, lỗi mạng thì hoàn lại và nhắc thử lại. */
   const rate = useCallback(
-    async (messageId: string, value: "HELPFUL" | "NOT_HELPFUL", reason?: FeedbackReason) => {
-      if (!ready || !sessionId) return;
+    async (messageId: string, value: "HELPFUL" | "NOT_HELPFUL" | null, reason?: FeedbackReason) => {
+      // Mỗi câu gửi xong lần này mới nhận lần bấm tiếp, để máy chủ giữ đúng lựa chọn cuối.
+      if (!ready || !sessionId || ratingRef.current.has(messageId)) return;
+      const previous = messages.find((item) => item.messageId === messageId);
+      ratingRef.current.add(messageId);
       const turn = turnRef.current;
       const set = (changes: Pick<ChatWidgetMessage, "feedback" | "feedbackReason">) =>
         setMessages((current) => current.map((item) => (item.messageId === messageId ? { ...item, ...changes } : item)));
-      set({ feedback: value, feedbackReason: reason });
+      set({ feedback: value ?? undefined, feedbackReason: reason });
       try {
         await apiRequest("/chatbot/feedback", { method: "POST", body: { sessionId, messageId, value, reason } });
       } catch {
         if (!isCurrentTurn(turn)) return;
-        // Lý do gửi lỗi thì vẫn giữ lời chê đã gửi trước đó, hiện lại các lý do để chọn.
-        set({ feedback: reason ? value : undefined, feedbackReason: undefined });
+        set({ feedback: previous?.feedback, feedbackReason: previous?.feedbackReason });
         setNotice("Chưa gửi được phản hồi, Quý khách thử lại sau nhé.");
+      } finally {
+        ratingRef.current.delete(messageId);
       }
     },
-    [isCurrentTurn, ready, sessionId],
+    [isCurrentTurn, messages, ready, sessionId],
   );
 
   /** Gửi lại yêu cầu vừa lỗi (không lặp tin của người dùng). */

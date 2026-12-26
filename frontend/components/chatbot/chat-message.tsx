@@ -4,7 +4,7 @@ import { FollowUps } from "@/components/chatbot/follow-ups";
 import { ListenButton } from "@/components/chatbot/listen-button";
 import { ChatbotResultCards } from "@/components/chatbot/result-cards";
 import { KunAvatar } from "@/components/chatbot/kun-avatar";
-import { getNoInformationLinks, getQuickReplies, getSourceReviewLine, type ChatContact, type ChatWidgetMessage } from "@/lib/chatbot-ui";
+import { formatMessageTime, getNoInformationLinks, getQuickReplies, getSourceReviewLine, type ChatContact, type ChatWidgetMessage } from "@/lib/chatbot-ui";
 import { FEEDBACK_REASONS, type FeedbackReason } from "@/lib/kun-review";
 import type { ChatbotSuggestedAction } from "@/lib/types";
 
@@ -32,9 +32,12 @@ type Props = {
   isLatest?: boolean;
   onAction: (action: ChatbotSuggestedAction) => void;
   onRetry: () => void;
-  onRate?: (messageId: string, value: "HELPFUL" | "NOT_HELPFUL", reason?: FeedbackReason) => void;
+  onRate?: (messageId: string, value: "HELPFUL" | "NOT_HELPFUL" | null, reason?: FeedbackReason) => void;
   contact?: ChatContact;
 };
+
+const SentAt = ({ value }: { value?: string }) =>
+  value ? <time dateTime={value} className="ml-auto px-1 text-[11px] text-[var(--public-muted)]">{formatMessageTime(value)}</time> : null;
 
 // Một tin trong cuộc trò chuyện: người dùng (bên phải), Kun (bên trái, kèm nguồn và thẻ kết quả), thông báo hệ thống (viên thuốc),
 // và cảnh báo cấp cứu (thẻ đỏ có nút gọi).
@@ -49,8 +52,9 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
 
   if (message.role === "user") {
     return (
-      <div className="kun-enter flex justify-end">
+      <div className="kun-enter flex flex-col items-end gap-0.5">
         <p className="max-w-[85%] rounded-2xl rounded-br-sm bg-[var(--public-solid)] px-3 py-2 text-sm leading-6 text-white">{message.content}</p>
+        <SentAt value={message.sentAt} />
       </div>
     );
   }
@@ -65,7 +69,10 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
             Cần hỗ trợ khẩn cấp
           </p>
           <p className="mt-1">{message.content}</p>
-          <ListenButton id={message.id} text={message.content} />
+          <div className="flex items-center">
+            <ListenButton id={message.id} text={message.content} />
+            <SentAt value={message.sentAt} />
+          </div>
           <a
             href={`tel:${EMERGENCY_NUMBER}`}
             className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-xl bg-[var(--public-danger)] px-3 text-sm font-semibold text-white"
@@ -79,6 +86,8 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
   }
 
   const notice = message.kind ? NOTICE_KIND[message.kind] : null;
+  const canRate = Boolean(message.messageId && !message.kind && onRate);
+  const askReason = canRate && message.feedback === "NOT_HELPFUL" && !message.feedbackReason;
 
   return (
     <div className="kun-enter flex items-end gap-2">
@@ -144,40 +153,45 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
         {message.retryable || message.id === "welcome" ? null : (
           <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-[var(--public-muted)]">
             <ListenButton id={message.id} text={message.content} />
-            {!message.messageId || message.kind || !onRate ? null : message.feedback === "NOT_HELPFUL" && !message.feedbackReason ? (
-              <div role="group" aria-label="Vì sao câu trả lời chưa đúng" className="flex flex-wrap items-center gap-1.5">
-                <span role="status">Chưa đúng ở đâu ạ?</span>
-                {FEEDBACK_REASONS.map(({ value, label }) => (
-                  <button
-                    key={value}
-                    type="button"
-                    disabled={disabled}
-                    onClick={() => onRate(message.messageId as string, "NOT_HELPFUL", value)}
-                    className="min-h-9 rounded-full border border-[var(--public-border)] px-3 hover:border-[var(--public-primary)] hover:text-[var(--public-primary)] disabled:opacity-60"
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            ) : message.feedback ? (
-              <p role="status">Cảm ơn Quý khách đã phản hồi.</p>
-            ) : (
-              RATINGS.map(({ value, label, Icon }) => (
-                <button
-                  key={value}
-                  type="button"
-                  disabled={disabled}
-                  onClick={() => onRate(message.messageId as string, value)}
-                  aria-label={label}
-                  title={label}
-                  className="flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--public-surface-muted)] hover:text-[var(--public-primary)] disabled:opacity-60"
-                >
-                  <Icon className="h-4 w-4" aria-hidden="true" />
-                </button>
-              ))
-            )}
+            {canRate
+              ? RATINGS.map(({ value, label, Icon }) => {
+                  const chosen = message.feedback === value;
+                  return (
+                    <button
+                      key={value}
+                      type="button"
+                      disabled={disabled}
+                      aria-pressed={chosen}
+                      onClick={() => onRate?.(message.messageId as string, chosen ? null : value)}
+                      aria-label={label}
+                      title={chosen ? "Bấm lại để bỏ đánh giá" : label}
+                      className={`flex h-10 w-10 items-center justify-center rounded-full hover:bg-[var(--public-surface-muted)] hover:text-[var(--public-primary)] disabled:opacity-60 ${chosen ? "bg-[var(--public-primary-soft)] text-[var(--public-primary)]" : ""}`}
+                    >
+                      <Icon className="h-4 w-4" fill={chosen ? "currentColor" : "none"} aria-hidden="true" />
+                    </button>
+                  );
+                })
+              : null}
+            {message.feedback && !askReason ? <p role="status">Cảm ơn Quý khách.</p> : null}
+            <SentAt value={message.sentAt} />
           </div>
         )}
+        {askReason ? (
+          <div role="group" aria-label="Vì sao câu trả lời chưa đúng" className="mt-1 flex flex-wrap items-center gap-1.5 text-xs text-[var(--public-muted)]">
+            <span role="status" className="w-full">Chưa đúng ở đâu ạ? Có thể bỏ qua.</span>
+            {FEEDBACK_REASONS.map(({ value, label }) => (
+              <button
+                key={value}
+                type="button"
+                disabled={disabled}
+                onClick={() => onRate?.(message.messageId as string, "NOT_HELPFUL", value)}
+                className="min-h-9 rounded-full border border-[var(--public-border)] px-3 hover:border-[var(--public-primary)] hover:text-[var(--public-primary)] disabled:opacity-60"
+              >
+                {label}
+              </button>
+            ))}
+          </div>
+        ) : null}
         {isLatest && !message.retryable ? (
           <FollowUps
             actions={getQuickReplies(message.actions || [], message.results)}

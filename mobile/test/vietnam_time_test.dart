@@ -60,4 +60,16 @@ void main() {
       DateTime.utc(2026, 11, 15),
     );
   });
+
+  test('giờ tin nhắn theo giờ Việt Nam; tin ngày khác kèm ngày', () {
+    final now = DateTime.utc(2026, 12, 26, 17, 30);
+    expect(
+      formatMessageTime(DateTime.utc(2026, 12, 26, 17, 21), now: now),
+      '00:21',
+    );
+    expect(
+      formatMessageTime(DateTime.utc(2026, 12, 26, 16, 59), now: now),
+      '23:59 26/12',
+    );
+  });
 }

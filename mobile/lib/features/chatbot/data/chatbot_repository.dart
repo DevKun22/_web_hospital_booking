@@ -28,11 +28,11 @@ class ChatbotRepository {
     });
   }
 
-  /// Gửi đánh giá "hữu ích / chưa đúng" cho một câu trả lời (máy chủ chỉ nhận khi mã tin thuộc đúng phiên này).
+  /// Gửi đánh giá "hữu ích / chưa đúng" cho một câu trả lời, [helpful] null là bỏ đánh giá (máy chủ chỉ nhận khi mã tin thuộc đúng phiên này).
   Future<void> sendFeedback({
     required String sessionId,
     required String messageId,
-    required bool helpful,
+    required bool? helpful,
     String? reason,
   }) async {
     await guardApi(() async {
@@ -41,7 +41,11 @@ class ChatbotRepository {
         data: {
           'sessionId': sessionId,
           'messageId': messageId,
-          'value': helpful ? 'HELPFUL' : 'NOT_HELPFUL',
+          'value': switch (helpful) {
+            null => null,
+            true => 'HELPFUL',
+            false => 'NOT_HELPFUL',
+          },
           'reason': ?reason,
         },
       );

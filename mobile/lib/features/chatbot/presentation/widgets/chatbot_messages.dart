@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/features/chatbot/presentation/widgets/chatbot_results.dart';
 import 'package:hospital_booking_mobile/features/chatbot/application/chatbot_controller.dart';
@@ -24,7 +25,7 @@ class ChatbotMessageBubble extends StatelessWidget {
   final ValueChanged<ChatbotAction> onAction;
 
   /// Gửi đánh giá cho câu trả lời; null thì không hiện hàng đánh giá.
-  final void Function(String messageId, ChatbotFeedback value)? onRate;
+  final void Function(String messageId, ChatbotFeedback? value)? onRate;
 
   /// Tin mới nhất: chỉ tin này hiện gợi ý bước tiếp theo, tin cũ để lại như lịch sử.
   final bool isLatest;
@@ -35,7 +36,15 @@ class ChatbotMessageBubble extends StatelessWidget {
     final isAlert = message.role == ChatMessageRole.alert;
     final canListen = !isUser && message.id != 'welcome';
     final canRate = !isAlert && message.messageId != null && onRate != null;
-    return Align(
+    final sentAt = message.sentAt == null
+        ? null
+        : Text(
+            formatMessageTime(message.sentAt!),
+            style: Theme.of(context).textTheme.labelSmall?.copyWith(
+              color: Theme.of(context).colorScheme.onSurfaceVariant,
+            ),
+          );
+    final bubble = Align(
       alignment: isUser ? Alignment.centerRight : Alignment.centerLeft,
       child: ConstrainedBox(
         constraints: BoxConstraints(
@@ -103,8 +112,7 @@ class ChatbotMessageBubble extends StatelessWidget {
                   ChatbotConfirmDeadline(expiresAt: message.pendingExpiresAt!),
                 if (!isUser) ChatbotSourceChips(sources: message.sources),
                 if (canListen || (!isUser && canRate))
-                  Wrap(
-                    crossAxisAlignment: WrapCrossAlignment.center,
+                  Row(
                     children: [
                       // Chỉ đọc phần chữ trả lời, không đọc các thẻ có mã, số tiền từng khoản hay tên bác sĩ.
                       if (canListen)
@@ -112,13 +120,23 @@ class ChatbotMessageBubble extends StatelessWidget {
                           id: 'chat:${message.id}',
                           text: message.content.replaceAll('•', ''),
                         ),
-                      if (canRate)
-                        ChatbotFeedbackRow(
-                          feedback: message.feedback,
-                          disabled: disabled,
-                          onRate: (value) => onRate!(message.messageId!, value),
-                        ),
+                      Expanded(
+                        child: canRate
+                            ? ChatbotFeedbackRow(
+                                feedback: message.feedback,
+                                disabled: disabled,
+                                onRate: (value) =>
+                                    onRate!(message.messageId!, value),
+                              )
+                            : const SizedBox.shrink(),
+                      ),
+                      ?sentAt,
                     ],
+                  ),
+                if (canRate && message.feedback == ChatbotFeedback.notHelpful)
+                  ChatbotDislikeReasons(
+                    disabled: disabled,
+                    onRate: (value) => onRate!(message.messageId!, value),
                   ),
                 if (!isUser && isLatest)
                   ChatbotFollowUps(
@@ -134,6 +152,15 @@ class ChatbotMessageBubble extends StatelessWidget {
           ),
         ),
       ),
+    );
+    if (!isUser || sentAt == null) return bubble;
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.end,
+      children: [
+        bubble,
+        const SizedBox(height: AppSpacing.xxs),
+        sentAt,
+      ],
     );
   }
 }

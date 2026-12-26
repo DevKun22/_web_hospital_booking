@@ -19,7 +19,7 @@ class KunListenButton extends ConsumerWidget {
   final String id;
   final String text;
 
-  /// Nút có viền ở đầu bài viết; mặc định là nút chữ dưới câu trả lời.
+  /// Nút có viền ở đầu bài viết; mặc định là nút biểu tượng dưới câu trả lời.
   final bool article;
 
   Future<void> _toggle(BuildContext context, KunVoice voice) async {
@@ -58,14 +58,12 @@ class KunListenButton extends ConsumerWidget {
             label: Text(active ? 'Dừng đọc' : 'Nghe bài này'),
           );
         }
-        return TextButton.icon(
+        return IconButton(
           onPressed: onPressed,
-          // Thẳng lề trái với chữ của câu trả lời.
-          style: TextButton.styleFrom(
-            padding: const EdgeInsets.only(right: AppSpacing.sm),
-          ),
+          tooltip: active ? 'Dừng đọc câu trả lời' : 'Nghe câu trả lời',
+          iconSize: AppIconSize.md,
+          color: active ? Theme.of(context).colorScheme.primary : null,
           icon: icon,
-          label: Text(active ? 'Dừng' : 'Nghe'),
         );
       },
     );
