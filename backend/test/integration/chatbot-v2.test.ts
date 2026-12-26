@@ -146,6 +146,34 @@ test("phiên: bản nháp của client bị bỏ qua; đăng nhập thì xoay ph
   assert.equal(loggedOut.body.data.draft.departmentId, undefined);
 });
 
+test("xin khám kèm ngày: Kun nói rõ ngày đó còn giờ hay không, và ngày gần nhất còn giờ", async () => {
+  const [open, full] = [futureDate(9), futureDate(8)];
+  await prisma.doctorTimeSlot.deleteMany({ where: { date: { in: [dateOnly(open), dateOnly(full)] }, appointment: { is: null } } });
+  await prisma.doctorTimeSlot.createMany({ data: ["08:00", "14:00"].map((startTime) => ({ doctorId: fixture.doctorOne.id, date: dateOnly(open), startTime, endTime: `${startTime.slice(0, 3)}30` })) });
+  const label = (value: string) => value.split("-").reverse().join("/");
+  const weekday = (value: string) => ["Chủ nhật", "thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy"][dateOnly(value).getUTCDay()];
+  const choose = async () => (await ask("Chọn chuyên khoa", { action: { type: "SELECT_DEPARTMENT", payload: { departmentId: fixture.department.id } } })).body.data.sessionId;
+
+  fakeNlu("START_BOOKING");
+  const free = await ask(`đặt khám ngày ${label(open)}`, { sessionId: await choose() });
+  assert.equal(free.body.data.state, "CHOOSING_SLOT");
+  assert.ok(free.body.data.reply.includes(`${fixture.department.name} còn giờ trống vào ${weekday(open)} ${label(open)}`), free.body.data.reply);
+
+  const none = await ask(`đặt khám ngày ${label(full)}`, { sessionId: await choose() });
+  assert.ok(none.body.data.reply.includes(`${fixture.department.name} không còn giờ trống vào ${weekday(full)} ${label(full)}`), none.body.data.reply);
+  assert.ok(none.body.data.reply.includes(`${weekday(open)} ${label(open)}`), none.body.data.reply);
+  const slots = none.body.data.results.find((group: { type: string }) => group.type === "slots");
+  assert.ok(slots.items.every((item: { date: string }) => item.date === open));
+
+  // Hỏi theo buổi thì câu trả lời cũng chỉ nói về buổi đó.
+  const afternoon = await ask(`đặt khám chiều ngày ${label(open)}`, { sessionId: await choose() });
+  assert.ok(afternoon.body.data.reply.includes(`vào buổi chiều ${weekday(open)}`), afternoon.body.data.reply);
+
+  // Không nói ngày: vẫn mời chọn gói hoặc bác sĩ như cũ.
+  const noDay = await ask("tôi muốn đặt khám", { sessionId: await choose() });
+  assert.equal(noDay.body.data.state, "SUGGESTING_DEPARTMENT");
+});
+
 test("lịch trống buổi chiều: lọc trong truy vấn trước khi giới hạn, không bị 20 khung buổi sáng che mất", async () => {
   const date = futureDate(9);
   const morning = Array.from({ length: 24 }, (_, index) => {

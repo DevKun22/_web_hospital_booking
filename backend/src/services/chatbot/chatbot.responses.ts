@@ -119,6 +119,12 @@ export const chatbotReplies = {
       `Tiếc là ngày ${dateLabel} chưa còn giờ phù hợp. Kun tìm được lịch sớm nhất vào ${nearestDateLabel}, Quý khách chọn giờ nhé.`,
     ]),
 
+  /** Đã biết nơi khám và ngày: nói rõ ngày đó còn giờ hay không, không để người dùng bấm vài bước mới biết. */
+  slotsOnDate: (place: string, dayLabel: string) => `${place} còn giờ trống vào ${dayLabel}. Quý khách chọn giờ bên dưới để tiếp tục đặt lịch nhé.`,
+
+  noSlotsOnDate: (place: string, dayLabel: string, nearestDayLabel: string) =>
+    `${place} không còn giờ trống vào ${dayLabel}. Ngày gần nhất còn giờ là ${nearestDayLabel}, Quý khách xem các giờ bên dưới nhé.`,
+
   slotLookupAfterPeriodMiss: (periodLabel: string, nearestDateLabel: string) =>
     `${periodLabel} hiện không có giờ khám trống. Giờ trống gần nhất là ngày ${nearestDateLabel}, Quý khách xem các giờ bên dưới nhé.`,
 

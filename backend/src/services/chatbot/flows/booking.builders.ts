@@ -1,3 +1,4 @@
+import { chatbotReplies } from "../chatbot.responses.js";
 import type { ChatbotContext } from "../chatbot.context.js";
 import { getVietnamNowParts } from "../../../utils/time.js";
 import { minutesOf, slotCardsOf } from "./slot-cards.js";
@@ -39,6 +40,28 @@ export const formatDateLabel = (value: string) => {
   if (!match) return value;
 
   return `${match[3]}/${match[2]}/${match[1]}`;
+};
+
+const WEEKDAYS = ["Chủ nhật", "thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy"];
+
+/** "thứ Hai 28/12/2026": kèm thứ để người dùng nhận ra ngay ngày nghỉ. */
+export const formatDayLabel = (value: string) => {
+  const day = new Date(`${value}T00:00:00Z`).getUTCDay();
+  return Number.isNaN(day) ? value : `${WEEKDAYS[day]} ${formatDateLabel(value)}`;
+};
+
+/**
+ * Câu trả lời khi đã biết khoa và ngày (chưa chọn bác sĩ): ngày đó còn giờ hay không, và ngày gần nhất còn giờ.
+ * Nói kèm buổi nếu người dùng hỏi theo buổi, vì chỉ các giờ của buổi đó được tìm.
+ */
+export const dayAvailabilityReply = (context: ChatbotContext, draft: ChatBookingDraft): string | null => {
+  const [first] = context.availableSlots;
+  if (!draft.date || draft.doctorId || !draft.departmentId || !first?.departmentName) return null;
+  const period = draft.timePeriod ? `${PERIOD_LABELS[draft.timePeriod].toLowerCase()} ` : "";
+  const day = `${period}${formatDayLabel(draft.date)}`;
+  return hasExactDateSlot(context, draft)
+    ? chatbotReplies.slotsOnDate(first.departmentName, day)
+    : chatbotReplies.noSlotsOnDate(first.departmentName, day, formatDayLabel(first.date));
 };
 
 export const findDepartment = (
