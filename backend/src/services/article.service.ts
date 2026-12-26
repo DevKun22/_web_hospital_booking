@@ -151,7 +151,7 @@ class ArticleService {
   async update(id: string, input: ArticleInput, actor: Actor) {
     const current = await prisma.article.findUnique({
       where: { id },
-      select: { status: true, slug: true, title: true, summary: true, content: true, publishedAt: true },
+      select: { status: true, slug: true, title: true, summary: true, content: true, publishedAt: true, updatedAt: true },
     });
     if (!current) throw new AppError("Không tìm thấy bài viết", 404);
     // Bài đã xuất bản đang hiển thị cho người khám và chatbot: chỉ người có quyền xuất bản sửa được.
@@ -176,9 +176,7 @@ class ArticleService {
     const article = await prisma.$transaction(async (tx) => {
       // Ảnh bìa: đổi hoặc gỡ ảnh không phải đổi nội dung nên không xóa dấu duyệt.
       const cover = input.imageAssetId ? await MediaAssetService.attachAsset(input.imageAssetId, "ARTICLE", id, tx) : input.imageAssetId === null ? null : undefined;
-      const updated = await tx.article.update({
-        where: { id },
-        data: {
+      const updated = await this.writeVersion(tx, id, current.updatedAt, {
           slug,
           title: input.title,
           summary: input.summary === undefined ? undefined : blankToNull(input.summary),
@@ -188,8 +186,6 @@ class ArticleService {
           coverImage: cover === undefined ? undefined : cover?.url ?? null,
           // Nội dung đổi: dấu duyệt không còn đúng, bài đang xuất bản trở về bản nháp chờ duyệt lại.
           ...(contentChanged ? { reviewedById: null, reviewerName: null, reviewedAt: null, status: "DRAFT" as const } : {}),
-        },
-        select: dashboardDetailSelect,
       });
       if (cover !== undefined || input.content !== undefined) await this.syncImages(id, updated.content, updated.coverImage, tx);
       return updated;
@@ -198,8 +194,11 @@ class ArticleService {
     return article;
   }
 
-  /** Bác sĩ duyệt nội dung bằng tài khoản của mình; người viết không tự duyệt bài của mình. */
-  async review(id: string, actor: Actor) {
+  /**
+   * Bác sĩ duyệt nội dung bằng tài khoản của mình; người viết không tự duyệt bài của mình.
+   * seenVersion: thời điểm cập nhật của bản bác sĩ đang đọc, để dấu duyệt không gắn vào nội dung chưa đọc.
+   */
+  async review(id: string, seenVersion: Date, actor: Actor) {
     const article = await prisma.article.findUnique({ where: { id }, select: { authorId: true } });
     if (!article) throw new AppError("Không tìm thấy bài viết", 404);
     if (article.authorId === actor.userId) {
@@ -211,25 +210,17 @@ class ArticleService {
     });
     if (!reviewer) throw new AppError("Không tìm thấy tài khoản người duyệt", 404);
     const displayName = [reviewer.doctorProfile?.title, reviewer.fullName].filter(Boolean).join(" ");
-    return prisma.article.update({
-      where: { id },
-      data: { reviewedById: actor.userId, reviewerName: displayName, reviewedAt: new Date() },
-      select: dashboardDetailSelect,
-    });
+    return this.writeVersion(prisma, id, seenVersion, { reviewedById: actor.userId, reviewerName: displayName, reviewedAt: new Date() });
   }
 
   async publish(id: string) {
-    const article = await prisma.article.findUnique({ where: { id }, select: { content: true, publishedAt: true, reviewedAt: true } });
+    const article = await prisma.article.findUnique({ where: { id }, select: { content: true, publishedAt: true, reviewedAt: true, updatedAt: true } });
     if (!article) throw new AppError("Không tìm thấy bài viết", 404);
     if (!article.reviewedAt) throw new AppError("Bài chưa được bác sĩ duyệt nội dung nên chưa xuất bản được", 400);
     if (article.content.trim().length < MIN_PUBLISH_CONTENT) {
       throw new AppError(`Nội dung cần ít nhất ${MIN_PUBLISH_CONTENT} ký tự mới xuất bản được`, 400);
     }
-    const published = await prisma.article.update({
-      where: { id },
-      data: { status: "PUBLISHED", publishedAt: article.publishedAt ?? new Date() },
-      select: dashboardDetailSelect,
-    });
+    const published = await this.writeVersion(prisma, id, article.updatedAt, { status: "PUBLISHED", publishedAt: article.publishedAt ?? new Date() });
     this.refreshKnowledge();
     return published;
   }
@@ -254,6 +245,13 @@ class ArticleService {
   }
 
   // ---- Nội bộ ----
+
+  /** Chỉ ghi khi bài vẫn là bản đã đọc: dấu duyệt và việc xuất bản luôn đi với đúng nội dung đã kiểm. */
+  private async writeVersion(db: Prisma.TransactionClient, id: string, version: Date, data: Prisma.ArticleUncheckedUpdateInput) {
+    const { count } = await db.article.updateMany({ where: { id, updatedAt: version }, data });
+    if (count === 0) throw new AppError("Bài vừa được sửa ở nơi khác. Vui lòng đọc lại bản mới rồi thực hiện lại.", 409, "ARTICLE_CHANGED");
+    return db.article.findUniqueOrThrow({ where: { id }, select: dashboardDetailSelect });
+  }
 
   /** Ảnh trong bài phải là ảnh đã tải lên kho của hệ thống, có mô tả, và không thuộc nội dung khác. Kiểm trước khi ghi. */
   private async assertContentImages(content: string, articleId?: string) {

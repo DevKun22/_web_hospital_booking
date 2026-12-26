@@ -51,9 +51,22 @@ const router = Router();
 router.get("/capabilities", patientCapabilitiesHandler);
 router.get("/booking-window", bookingWindowHandler);
 router.get("/public/presentation-policy", getPublicPresentationPolicyHandler);
-// Nội dung chuyên khoa, bác sĩ, gói khám, hỏi đáp, thông tin cơ sở và chính sách đặt lịch là nguồn của kho tri thức chatbot: sửa xong thì nạp lại.
+// Mọi nơi quản trị sửa được nguồn của kho tri thức chatbot (xem buildKnowledgeDocs): sửa xong thì nạp lại.
+// Tài khoản: khóa hoặc đổi tên bác sĩ. Lịch làm việc: các buổi nhận khám. Bài viết tự nạp lại trong ArticleService.
 router.use(
-  ["/dashboard/departments", "/dashboard/doctors", "/dashboard/packages", "/dashboard/faqs", "/dashboard/site-settings", "/dashboard/policy", "/dashboard/legal"],
+  [
+    "/dashboard/departments",
+    "/dashboard/doctors",
+    "/dashboard/packages",
+    "/dashboard/faqs",
+    "/dashboard/site-settings",
+    "/dashboard/policy",
+    "/dashboard/legal",
+    "/dashboard/facilities",
+    "/dashboard/users",
+    "/dashboard/doctor-schedules",
+    "/dashboard/schedule-change-requests",
+  ],
   syncKnowledgeAfterWrite,
 );
 router.use("/auth", patientAuthRouter);

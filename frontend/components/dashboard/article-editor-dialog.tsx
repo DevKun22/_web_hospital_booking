@@ -5,7 +5,7 @@ import dynamic from "next/dynamic";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { ExternalLink, Monitor, Smartphone } from "lucide-react";
 import { DsButton, DsDialog, DsField, DsInput, DsLoading, DsNotice, DsSelect, DsStatusPill, DsTextarea, useConfirm, useToast } from "@/components/ds";
-import { apiRequest, uploadImages } from "@/lib/api";
+import { ApiError, apiRequest, uploadImages } from "@/lib/api";
 import { articleImageState } from "@/lib/article-paste";
 import { ARTICLE_STAGE_LABEL, ARTICLE_STAGE_TONE, getArticleStage, shouldAutoSlug } from "@/lib/article-ui";
 import { useAuth } from "@/lib/auth";
@@ -51,6 +51,8 @@ type Props = {
 };
 
 export function ArticleEditorDialog({ articleId, departments, categories, onClose, onChanged }: Props) {
+  // Tăng khi phải mở lại bằng bản mới (bài vừa được sửa ở nơi khác).
+  const [revision, setRevision] = useState(0);
   const detail = useQuery({
     queryKey: ["dashboard", "articles", "detail", articleId],
     queryFn: () => apiRequest<Article>(`/dashboard/articles/${articleId}`),
@@ -66,10 +68,13 @@ export function ArticleEditorDialog({ articleId, departments, categories, onClos
       </DsDialog>
     );
   }
-  return <ArticleDialogBody key={articleId ?? "new"} initial={detail.data ?? null} departments={departments} categories={categories} onClose={onClose} onChanged={onChanged} />;
+  return <ArticleDialogBody key={`${articleId ?? "new"}:${revision}`} initial={detail.data ?? null} departments={departments} categories={categories} onClose={onClose} onChanged={onChanged} onStale={async () => {
+    await detail.refetch();
+    setRevision((current) => current + 1);
+  }} />;
 }
 
-function ArticleDialogBody({ initial, departments, categories, onClose, onChanged }: Omit<Props, "articleId"> & { initial: Article | null }) {
+function ArticleDialogBody({ initial, departments, categories, onClose, onChanged, onStale }: Omit<Props, "articleId"> & { initial: Article | null; onStale: () => Promise<void> }) {
   const { user } = useAuth();
   const toast = useToast();
   const confirm = useConfirm();
@@ -125,6 +130,8 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
       const message = err instanceof Error ? err.message : "Không thực hiện được";
       setError(message);
       toast.error(message);
+      // Duyệt hoặc xuất bản một bản đã cũ: mở ngay bản mới để đọc lại. Đang lưu thì giữ phần người viết vừa gõ.
+      if (err instanceof ApiError && err.code === "ARTICLE_CHANGED" && name !== "save") await onStale();
     } finally {
       setBusy("");
     }
@@ -163,7 +170,7 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
 
   const review = () =>
     run("review", async () => {
-      adopt(await apiRequest<Article>(`/dashboard/articles/${article!.id}/review`, { method: "POST" }));
+      adopt(await apiRequest<Article>(`/dashboard/articles/${article!.id}/review`, { method: "POST", body: { updatedAt: article!.updatedAt } }));
       toast.success("Đã duyệt nội dung. Quản trị có thể xuất bản bài này.");
     });
 
