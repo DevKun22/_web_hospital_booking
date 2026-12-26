@@ -59,7 +59,7 @@ export const updateArticleHandler = async (req: Request, res: Response) => {
 };
 
 export const reviewArticleHandler = async (req: Request, res: Response) => {
-  return res.json({ success: true, data: await ArticleService.review(getRequiredPathParam(req.params.id, "mã bài viết"), actorOf(req)) });
+  return res.json({ success: true, data: await ArticleService.review(getRequiredPathParam(req.params.id, "mã bài viết"), new Date(req.body.updatedAt), actorOf(req)) });
 };
 
 export const publishArticleHandler = async (req: Request, res: Response) => {

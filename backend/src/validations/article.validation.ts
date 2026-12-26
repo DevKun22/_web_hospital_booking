@@ -31,3 +31,6 @@ export const updateArticleSchema = z.object({
   departmentId: articleFields.departmentId,
   imageAssetId: coverAssetId.nullable().optional(),
 });
+
+// Bản bác sĩ đang đọc khi bấm duyệt.
+export const reviewArticleSchema = z.object({ updatedAt: z.iso.datetime("Vui lòng tải lại trang rồi duyệt lại") });

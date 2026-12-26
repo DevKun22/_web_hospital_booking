@@ -285,3 +285,45 @@ test("sửa nội dung đúng lúc kho tri thức đang nạp: bản mới vẫn
   const chunk = await prisma.chatKnowledgeChunk.findFirst({ where: { sourceType: "DOCTOR", sourceId: fixture.doctorOne.id } });
   assert.match(chunk?.content ?? "", /Tâm niệm sửa giữa chừng/);
 });
+
+test("khóa tài khoản bác sĩ thì chatbot thôi giới thiệu bác sĩ đó mà không phải chờ lượt nạp định kỳ", async () => {
+  process.env.KNOWLEDGE_SYNC_DELAY_MS = "20";
+  try {
+    const headers = await admin();
+    const where = { sourceType: "DOCTOR" as const, sourceId: fixture.doctorOne.id };
+    await KnowledgeService.sync();
+    assert.ok(await prisma.chatKnowledgeChunk.findFirst({ where }));
+    const locked = await http.request(`/api/v1/dashboard/users/${fixture.doctorOneUser.id}/status`, { method: "PATCH", headers, body: { isActive: false } });
+    assert.equal(locked.status, 200, JSON.stringify(locked.body));
+    const deadline = Date.now() + 6000;
+    while ((await prisma.chatKnowledgeChunk.findFirst({ where })) && Date.now() < deadline) await new Promise((resolve) => setTimeout(resolve, 100));
+    assert.equal(await prisma.chatKnowledgeChunk.findFirst({ where }), null);
+  } finally {
+    delete process.env.KNOWLEDGE_SYNC_DELAY_MS;
+  }
+});
+
+test("đổi cơ sở khám hoặc lịch làm việc thì lên lịch nạp lại kho; thao tác lỗi thì không", async (t) => {
+  const original = KnowledgeService.scheduleSync;
+  let calls = 0;
+  KnowledgeService.scheduleSync = () => { calls += 1; };
+  // Bảng cơ sở khám không được dọn giữa các tệp: trả lại như trước để không thành địa chỉ trong kho tri thức của ca sau.
+  const facilityIds = (await prisma.facility.findMany({ select: { id: true } })).map((item) => item.id);
+  t.after(async () => {
+    KnowledgeService.scheduleSync = original;
+    const added = { facility: { id: { notIn: facilityIds } } };
+    await prisma.doctorTimeSlot.deleteMany({ where: added });
+    await prisma.doctorSchedule.deleteMany({ where: added });
+    await prisma.facility.deleteMany({ where: added.facility });
+  });
+  const headers = await admin();
+  const post = (path: string, body: Record<string, unknown>) => http.request(`/api/v1/dashboard/${path}`, { method: "POST", headers, body });
+
+  assert.equal((await post("facilities", { name: "x" })).status, 400);
+  assert.equal(calls, 0);
+  assert.equal((await post("facilities", { name: "Cơ sở mới", address: "Số 1, đường Thử" })).status, 201);
+  assert.equal(calls, 1);
+  const schedule = await post("doctor-schedules", { doctorId: fixture.doctorOne.id, dayOfWeek: 0, startTime: "18:00", endTime: "19:00", slotDuration: 30 });
+  assert.equal(schedule.status, 201, JSON.stringify(schedule.body));
+  assert.equal(calls, 2);
+});

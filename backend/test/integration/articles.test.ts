@@ -31,6 +31,12 @@ const cookies = async () => ({
   doctorTwo: await authCookie(fixture.doctorTwoUser.id, "DOCTOR"),
 });
 
+/** Duyệt đúng bản đang có, như bác sĩ vừa mở bài ra đọc. */
+const review = async (id: string, cookie: string) => {
+  const { updatedAt } = await prisma.article.findUniqueOrThrow({ where: { id }, select: { updatedAt: true } });
+  return dashboardCall("POST", `/api/v1/dashboard/articles/${id}/review`, cookie, { updatedAt: updatedAt.toISOString() });
+};
+
 const createArticle = async (cookie: string, extra: Record<string, unknown> = {}) => {
   const created = await dashboardCall("POST", "/api/v1/dashboard/articles", cookie, {
     title: "Ăn uống khi trời nắng nóng",
@@ -59,9 +65,9 @@ test("luồng duyệt: bản nháp ẩn, chưa duyệt thì chưa xuất bản, 
   assert.match(early.body.message, /chưa được bác sĩ duyệt/);
 
   // Quản trị không phải người duyệt nội dung.
-  assert.equal((await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/review`, admin)).status, 403);
+  assert.equal((await review(article.id, admin)).status, 403);
 
-  const reviewed = await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/review`, doctor);
+  const reviewed = await review(article.id, doctor);
   assert.equal(reviewed.status, 200);
   assert.equal(reviewed.body.data.reviewerName, "Doctor One");
   assert.ok(reviewed.body.data.reviewedAt);
@@ -89,16 +95,16 @@ test("luồng duyệt: bản nháp ẩn, chưa duyệt thì chưa xuất bản, 
 test("người viết không tự duyệt bài của mình; bác sĩ khác duyệt được", async () => {
   const { doctor, doctorTwo } = await cookies();
   const article = await createArticle(doctor);
-  const self = await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/review`, doctor);
+  const self = await review(article.id, doctor);
   assert.equal(self.status, 403);
   assert.match(self.body.message, /không tự duyệt/);
-  assert.equal((await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/review`, doctorTwo)).status, 200);
+  assert.equal((await review(article.id, doctorTwo)).status, 200);
 });
 
 test("bác sĩ không xuất bản và không sửa bài đã xuất bản; sửa nội dung xóa dấu duyệt và đưa bài về bản nháp", async () => {
   const { admin, doctor } = await cookies();
   const article = await createArticle(admin);
-  await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/review`, doctor);
+  await review(article.id, doctor);
   assert.equal((await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/publish`, doctor)).status, 403);
   assert.equal((await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/publish`, admin)).status, 200);
 
@@ -126,7 +132,7 @@ test("đường dẫn đổi được khi còn nháp và khóa sau lần xuất 
   const renamed = await dashboardCall("PATCH", `/api/v1/dashboard/articles/${article.id}`, admin, { slug: "nang-nong-an-uong" });
   assert.equal(renamed.body.data.slug, "nang-nong-an-uong");
 
-  await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/review`, doctor);
+  await review(article.id, doctor);
   await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/publish`, admin);
   const locked = await dashboardCall("PATCH", `/api/v1/dashboard/articles/${article.id}`, admin, { slug: "doi-lai" });
   assert.equal(locked.status, 400);
@@ -143,8 +149,8 @@ test("danh sách quản trị lọc theo giai đoạn: chờ duyệt, đã duy�
   const pending = await createArticle(admin, { title: "Bài chờ duyệt" });
   const ready = await createArticle(admin, { title: "Bài đã duyệt" });
   const live = await createArticle(admin, { title: "Bài đã xuất bản" });
-  await dashboardCall("POST", `/api/v1/dashboard/articles/${ready.id}/review`, doctor);
-  await dashboardCall("POST", `/api/v1/dashboard/articles/${live.id}/review`, doctor);
+  await review(ready.id, doctor);
+  await review(live.id, doctor);
   await dashboardCall("POST", `/api/v1/dashboard/articles/${live.id}/publish`, admin);
 
   const idsFor = async (stage: string) =>
@@ -157,7 +163,7 @@ test("danh sách quản trị lọc theo giai đoạn: chờ duyệt, đã duy�
 test("bài đã xuất bản thành nguồn tri thức: chatbot trả lời kèm liên kết tới đúng mục và lời nhắc tham khảo", async () => {
   const { admin, doctor } = await cookies();
   const article = await createArticle(admin);
-  await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/review`, doctor);
+  await review(article.id, doctor);
   await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/publish`, admin);
 
   const sync = await dashboardCall("POST", "/api/v1/dashboard/chatbot/knowledge/sync", admin);
@@ -192,7 +198,7 @@ test("hỏi lại đúng câu chưa có thông tin thì Kun không lặp y nguy�
 test("câu hỏi nối tiếp ngắn vẫn hiểu chủ đề của câu trước và dẫn tới đúng bài viết", async () => {
   const { admin, doctor } = await cookies();
   const article = await createArticle(admin);
-  await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/review`, doctor);
+  await review(article.id, doctor);
   await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/publish`, admin);
   await dashboardCall("POST", "/api/v1/dashboard/chatbot/knowledge/sync", admin);
 
@@ -226,7 +232,7 @@ test("ảnh bìa: gắn khi tạo, đổi và gỡ không xóa dấu duyệt, hi
   const invalid = await dashboardCall("POST", "/api/v1/dashboard/articles", admin, { title: "Bài sai ảnh", content: LONG_BODY, imageAssetId: "khong-phai-uuid" });
   assert.equal(invalid.status, 400);
 
-  assert.equal((await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/review`, doctor)).status, 200);
+  assert.equal((await review(article.id, doctor)).status, 200);
 
   // Đổi ảnh: ảnh cũ được giải phóng và dấu duyệt vẫn còn (ảnh bìa không phải nội dung chuyên môn).
   const changed = await dashboardCall("PATCH", `/api/v1/dashboard/articles/${article.id}`, admin, { imageAssetId: second.id });
@@ -294,4 +300,41 @@ test("trang chủ: số bài viết và khối hiện hay ẩn theo cấu hình 
   assert.deepEqual([featured.doctors.length, featured.departments.length > 0], [0, true]);
   // Danh sách bài viết đầy đủ không bị ảnh hưởng.
   assert.equal((await http.request("/api/v1/articles")).body.data.items.length, 6);
+});
+
+test("bài bị sửa sau khi bác sĩ mở đọc thì không duyệt được bản chưa đọc", async () => {
+  const { admin, doctor } = await cookies();
+  const article = await createArticle(admin);
+  const path = `/api/v1/dashboard/articles/${article.id}`;
+  const seen = (await dashboardCall("GET", path, doctor)).body.data.updatedAt as string;
+  assert.equal((await dashboardCall("PATCH", path, admin, { content: `${LONG_BODY}\n\nĐoạn bác sĩ chưa đọc.` })).status, 200);
+
+  const stale = await dashboardCall("POST", `${path}/review`, doctor, { updatedAt: seen });
+  assert.equal(stale.status, 409);
+  assert.equal(stale.body.code, "ARTICLE_CHANGED");
+  assert.equal((await prisma.article.findUniqueOrThrow({ where: { id: article.id } })).reviewedAt, null);
+  assert.equal((await dashboardCall("POST", `${path}/review`, doctor)).status, 400, "không nói đang đọc bản nào thì không duyệt được");
+
+  assert.equal((await review(article.id, doctor)).status, 200);
+});
+
+test("bài bị sửa đúng lúc xuất bản thì không lên website và không vào kho tri thức", async (t) => {
+  const { admin, doctor } = await cookies();
+  const article = await createArticle(admin);
+  assert.equal((await review(article.id, doctor)).status, 200);
+  const delegate = prisma.article;
+  const original = delegate.updateMany;
+  t.after(() => { delegate.updateMany = original; });
+  // Người viết lưu bản mới ngay sau khi máy chủ kiểm dấu duyệt, trước khi ghi trạng thái xuất bản.
+  delegate.updateMany = (async (args: Parameters<typeof original>[0]) => {
+    delegate.updateMany = original;
+    await prisma.article.update({ where: { id: article.id }, data: { content: `${LONG_BODY}\n\nChưa duyệt.`, reviewedAt: null, reviewerName: null, reviewedById: null } });
+    return original.call(delegate, args);
+  }) as unknown as typeof original;
+
+  const published = await dashboardCall("POST", `/api/v1/dashboard/articles/${article.id}/publish`, admin);
+  assert.equal(published.status, 409);
+  assert.equal((await prisma.article.findUniqueOrThrow({ where: { id: article.id } })).status, "DRAFT");
+  await KnowledgeService.sync();
+  assert.equal(await prisma.chatKnowledgeChunk.count({ where: { sourceType: "ARTICLE" } }), 0);
 });
