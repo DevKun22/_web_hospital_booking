@@ -30,9 +30,9 @@ export const PERMISSIONS = {
   "appointment.view": { group: "Lịch hẹn", label: "Xem lịch hẹn", eligibleRoles: [A, S, D], fixedRoles: [], defaultRoles: [A, S, D] },
   "appointment.front_desk": { group: "Lịch hẹn", label: "Tiếp nhận: xác nhận, tiếp nhận, không đến khám, đổi lịch, sửa thông tin", eligibleRoles: [A, S], fixedRoles: [], defaultRoles: [A, S] },
   "appointment.cancel": { group: "Lịch hẹn", label: "Hủy lịch hẹn", eligibleRoles: [A, S, D], fixedRoles: [], defaultRoles: [A, S, D] },
-  "appointment.exam_start": { group: "Lịch hẹn", label: "Bắt đầu buổi khám", eligibleRoles: [S, D], fixedRoles: [D], defaultRoles: [S, D] },
-  // Kết thúc buổi khám đánh dấu lịch COMPLETED và mở khâu hóa đơn, nên mặc định chỉ bác sĩ.
+  // Bắt đầu khám tạo hồ sơ khám và báo người khám; kết thúc đánh dấu lịch COMPLETED và mở khâu hóa đơn: mặc định chỉ bác sĩ.
   // Nhân viên chỉ làm thay khi quản trị chủ động cấp quyền này.
+  "appointment.exam_start": { group: "Lịch hẹn", label: "Bắt đầu buổi khám", eligibleRoles: [S, D], fixedRoles: [D], defaultRoles: [D] },
   "appointment.exam_finish": { group: "Lịch hẹn", label: "Kết thúc buổi khám (hoàn tất lịch, mở khâu hóa đơn)", eligibleRoles: [S, D], fixedRoles: [D], defaultRoles: [D] },
 
   // Bệnh án và đơn thuốc: dữ liệu y tế, chỉ vai trò lâm sàng. Quản trị đủ điều kiện để được

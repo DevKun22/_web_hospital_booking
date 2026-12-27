@@ -4,7 +4,10 @@ import { AppError } from "../utils/appError.js";
 import { createSlug } from "../utils/slug.js";
 import { normalizeOptionalString } from "../utils/text.js";
 import type { DoctorProfileContent } from "../validations/catalogContent.validation.js";
-import { publishedContentData } from "./doctorProfileContent.service.js";
+import { assertCanPublishContent, publishedContentData } from "./doctorProfileContent.service.js";
+
+/** Người đang lưu hồ sơ: tên hiện ở dấu duyệt và có quyền duyệt phần giới thiệu không. */
+type ProfileEditor = { name: string | null; canReview: boolean };
 
 type CreateDoctorProfileInput = DoctorProfileContent & {
   userId: string;
@@ -143,7 +146,8 @@ class DoctorService {
     return doctor;
   }
 
-  async create(input: CreateDoctorProfileInput, actorName?: string | null) {
+  async create(input: CreateDoctorProfileInput, editor: ProfileEditor) {
+    assertCanPublishContent(input, editor.canReview);
     const user = await prisma.user.findUnique({
       where: { id: input.userId },
       select: {
@@ -183,7 +187,7 @@ class DoctorService {
         userId: input.userId,
         departmentId: input.departmentId,
         title: normalizeOptionalString(input.title),
-        ...publishedContentData(input, actorName),
+        ...publishedContentData(input, editor.name),
         specialization: normalizeOptionalString(input.specialization),
         experience: input.experience,
         consultationFee: input.consultationFee ?? 0,
@@ -195,8 +199,9 @@ class DoctorService {
     return doctor;
   }
 
-  async update(id: string, input: UpdateDoctorProfileInput, actorName?: string | null) {
+  async update(id: string, input: UpdateDoctorProfileInput, editor: ProfileEditor) {
     const current = await this.getById(id);
+    assertCanPublishContent(input, editor.canReview, current);
 
     if (input.departmentId) {
       const department = await prisma.department.findUnique({
@@ -214,7 +219,7 @@ class DoctorService {
       data: {
         departmentId: input.departmentId,
         title: normalizeOptionalString(input.title),
-        ...publishedContentData(input, actorName, current),
+        ...publishedContentData(input, editor.name, current),
         specialization: normalizeOptionalString(input.specialization),
         experience: input.experience,
         consultationFee: input.consultationFee,

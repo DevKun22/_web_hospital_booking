@@ -54,12 +54,20 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
     const cancelAction =
       actor.role === "DOCTOR" ? "CANCELLED_BY_DOCTOR" : "CANCELLED_BY_ADMIN";
 
+    // Đang khám thì đã có hồ sơ: chỉ quản trị được hủy; bác sĩ kết thúc ca bằng "Hoàn tất khám".
+    const canCancelExam = actor.role === "ADMIN";
+
     const transition = await prisma.$transaction(async (tx) => {
+      if (!canCancelExam) {
+        const current = await tx.appointment.findFirst({ where: this.getActorScopedAppointmentWhere(id, actor), select: { status: true } });
+        if (current?.status === "IN_PROGRESS") {
+          throw new AppError("Bác sĩ đang khám nên chỉ quản trị mới hủy được lịch này.", 409, "APPOINTMENT_IN_EXAM");
+        }
+      }
       await this.claimAppointmentTransition(tx, {
         id,
         actor,
-        // Đang khám thì đã có hồ sơ: chỉ lễ tân, quản trị được hủy; bác sĩ kết thúc ca bằng "Hoàn tất khám".
-        expectedStatuses: DASHBOARD_CANCEL_ALLOWED_STATUSES.filter((status) => actor.role !== "DOCTOR" || status !== "IN_PROGRESS"),
+        expectedStatuses: DASHBOARD_CANCEL_ALLOWED_STATUSES.filter((status) => canCancelExam || status !== "IN_PROGRESS"),
         nextStatus: cancelStatus,
         data: {
           cancelledAt: new Date(),

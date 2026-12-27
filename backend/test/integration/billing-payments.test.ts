@@ -1257,7 +1257,7 @@ test("VNPay refund API refuses non-VNPAY invoices and users without invoice.refu
   assert.equal((await callVnpayRefund(cash.invoice.id, adminCookie, "ab")).status, 400);
 });
 
-test("only a doctor finishes an exam by default, and invoice adjustments are audited", async () => {
+test("only a doctor starts and finishes an exam by default, and invoice adjustments are audited", async () => {
   const staff = await createDashboardUser("STAFF", "0900000103");
   const staffCookie = await authCookie(staff.id, "STAFF");
   const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
@@ -1267,7 +1267,7 @@ test("only a doctor finishes an exam by default, and invoice adjustments are aud
     (await dashboardCall("PATCH", "/api/v1/dashboard/appointments/any-id/complete", staffCookie, {})).status,
     403,
   );
-  assert.notEqual(
+  assert.equal(
     (await dashboardCall("PATCH", "/api/v1/dashboard/appointments/any-id/start", staffCookie, {})).status,
     403,
   );

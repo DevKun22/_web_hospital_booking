@@ -87,6 +87,8 @@ export default function AppointmentsPage() {
   const [editingPatientInfo, setEditingPatientInfo] = useState(false);
 
   const canStaffActions = can(user, "appointment.front_desk");
+  const canStartExam = can(user, "appointment.exam_start");
+  const canFinishExam = can(user, "appointment.exam_finish");
   const isDoctor = user?.role === "DOCTOR";
 
   // Gõ đến đâu lọc đến đó (chờ ngừng gõ một chút rồi mới gọi máy chủ).
@@ -239,8 +241,8 @@ export default function AppointmentsPage() {
   const nextStep = (appointment: Appointment) => {
     if (canStaffActions && appointment.status === "PENDING_CONFIRM") return { label: "Xác nhận", path: "/confirm", message: "Đã xác nhận lịch" };
     if (canStaffActions && appointment.status === "CONFIRMED") return { label: "Tiếp nhận", path: "/check-in", message: "Đã tiếp nhận người khám" };
-    if (appointment.status === "CHECKED_IN") return { label: "Bắt đầu khám", path: "/start", message: "Đã bắt đầu khám" };
-    if (appointment.status === "IN_PROGRESS") return { label: "Hoàn tất khám", path: "/complete", message: "Đã hoàn tất khám" };
+    if (canStartExam && appointment.status === "CHECKED_IN") return { label: "Bắt đầu khám", path: "/start", message: "Đã bắt đầu khám" };
+    if (canFinishExam && appointment.status === "IN_PROGRESS") return { label: "Hoàn tất khám", path: "/complete", message: "Đã hoàn tất khám" };
     return null;
   };
 
@@ -495,7 +497,7 @@ export default function AppointmentsPage() {
               {selected.invoice ? "Mở hóa đơn" : "Tạo hóa đơn"}
             </Link>
           ) : null}
-          {["IN_PROGRESS", "COMPLETED"].includes(selected.status) ? (
+          {can(user, "record.view") && ["IN_PROGRESS", "COMPLETED"].includes(selected.status) ? (
             <Link href={examRecordHref(selected.bookingCode)} className="ds-btn">
               Hồ sơ khám
             </Link>
@@ -511,7 +513,7 @@ export default function AppointmentsPage() {
             </DsButton>
           ) : null}
           <span style={{ flex: 1 }} />
-          {selected.status !== "PENDING_OTP" && selected.status !== "COMPLETED" && !(isDoctor && selected.status === "IN_PROGRESS") ? (
+          {can(user, "appointment.cancel") && selected.status !== "PENDING_OTP" && selected.status !== "COMPLETED" && (user?.role === "ADMIN" || selected.status !== "IN_PROGRESS") ? (
             <DsButton variant="ghost" loading={busy} onClick={() => startCancel(selected)}>
               Hủy lịch
             </DsButton>

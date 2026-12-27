@@ -6,7 +6,7 @@ import { stableJson } from "../utils/stableJson.js";
 import type { DoctorProfileContent } from "../validations/catalogContent.validation.js";
 
 // Phần giới thiệu công khai của bác sĩ: bác sĩ soạn bản nháp, quản trị duyệt thì mới hiện công khai (ghi người duyệt và ngày cập nhật).
-// Quản trị tự sửa thì có hiệu lực ngay, vì chính quản trị là người duyệt.
+// Người có quyền duyệt tự sửa thì có hiệu lực ngay; người chỉ có quyền sửa danh mục thì không đổi được phần này.
 
 const contentSelect = {
   bio: true,
@@ -55,6 +55,22 @@ export const publishedContentData = (input: DoctorProfileContent, reviewerName?:
   expertise: input.expertise,
   ...(hasContent(input) && changesContent(input, current) ? { profileUpdatedAt: new Date(), profileReviewerName: reviewerName ?? null } : {}),
 });
+
+const orEmpty = (value: unknown) => (value === null || value === undefined || value === "" || (Array.isArray(value) && value.length === 0) ? null : value);
+
+/**
+ * Phần giới thiệu hiện công khai ngay khi lưu ở hồ sơ bác sĩ, nên chỉ người có quyền duyệt mới được đổi (kể cả xóa trắng).
+ * Người khác vẫn lưu được phí khám, chuyên khoa... khi phần giới thiệu giữ nguyên.
+ */
+export const assertCanPublishContent = (input: DoctorProfileContent, canReview: boolean, current?: StoredContent) => {
+  if (canReview) return;
+  const changed = (["bio", "motto", "careerTimeline", "memberships", "expertise"] as const).some((field) => {
+    if (input[field] === undefined) return false;
+    const next = typeof input[field] === "string" ? input[field].trim() : input[field];
+    return stableJson(orEmpty(next)) !== stableJson(orEmpty(current?.[field]));
+  });
+  if (changed) throw new AppError("Phần giới thiệu công khai của bác sĩ cần người có quyền duyệt. Bác sĩ tự soạn và gửi duyệt trong tài khoản của mình.", 403, "PROFILE_REVIEW_REQUIRED");
+};
 
 class DoctorProfileContentService {
   private async profileOfUser(userId: string) {

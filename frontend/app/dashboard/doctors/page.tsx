@@ -77,32 +77,33 @@ const toForm = (doctor: DoctorProfile): DoctorForm => ({
   isAvailable: doctor.isAvailable,
 });
 
-const buildCreatePayload = (form: DoctorForm) => ({
+// Phần giới thiệu hiện công khai ngay khi lưu nên chỉ gửi khi người lưu có quyền duyệt.
+const introPayload = (form: DoctorForm) => ({
+  bio: form.bio.trim() || null,
+  motto: form.motto.trim() || null,
+  expertise: cleanStrings(form.expertise),
+  memberships: cleanStrings(form.memberships),
+  careerTimeline: cleanTimeline(form.careerTimeline),
+});
+
+const buildCreatePayload = (form: DoctorForm, withIntro: boolean) => ({
   userId: form.userId,
   departmentId: form.departmentId,
   title: form.title.trim() || null,
   specialization: form.specialization.trim() || null,
   experience: form.experience === "" ? undefined : Number(form.experience),
   consultationFee: form.consultationFee === "" ? undefined : Number(form.consultationFee),
-  bio: form.bio.trim() || null,
-  motto: form.motto.trim() || null,
-  expertise: cleanStrings(form.expertise),
-  memberships: cleanStrings(form.memberships),
-  careerTimeline: cleanTimeline(form.careerTimeline),
+  ...(withIntro ? introPayload(form) : {}),
   isAvailable: form.isAvailable,
 });
 
-const buildUpdatePayload = (form: DoctorForm) => ({
+const buildUpdatePayload = (form: DoctorForm, withIntro: boolean) => ({
   departmentId: form.departmentId,
   title: form.title.trim() || null,
   specialization: form.specialization.trim() || null,
   experience: form.experience === "" ? null : Number(form.experience),
   consultationFee: form.consultationFee === "" ? 0 : Number(form.consultationFee),
-  bio: form.bio.trim() || null,
-  motto: form.motto.trim() || null,
-  expertise: cleanStrings(form.expertise),
-  memberships: cleanStrings(form.memberships),
-  careerTimeline: cleanTimeline(form.careerTimeline),
+  ...(withIntro ? introPayload(form) : {}),
   isAvailable: form.isAvailable,
 });
 
@@ -140,6 +141,7 @@ export default function DoctorsPage() {
 
   const canWrite = can(user, "catalog.manage");
   const canDelete = can(user, "catalog.delete");
+  const canWriteIntro = canWrite && can(user, "profile.review");
 
   // Gõ đến đâu lọc đến đó (chờ ngừng gõ một chút rồi mới gọi máy chủ).
   const term = useDebouncedValue(search.trim());
@@ -196,10 +198,10 @@ export default function DoctorsPage() {
 
     try {
       if (pane?.kind === "edit") {
-        await apiRequest<DoctorProfile>(`/dashboard/doctors/${pane.id}`, { method: "PATCH", body: buildUpdatePayload(form) });
+        await apiRequest<DoctorProfile>(`/dashboard/doctors/${pane.id}`, { method: "PATCH", body: buildUpdatePayload(form, canWriteIntro) });
         setNotice("Đã cập nhật hồ sơ bác sĩ");
       } else {
-        await apiRequest<DoctorProfile>("/dashboard/doctors", { method: "POST", body: buildCreatePayload(form) });
+        await apiRequest<DoctorProfile>("/dashboard/doctors", { method: "POST", body: buildCreatePayload(form, canWriteIntro) });
         setNotice("Đã tạo hồ sơ bác sĩ");
         closePane();
       }
@@ -443,15 +445,15 @@ export default function DoctorsPage() {
         <DsField label="Phí khám" htmlFor="dr-fee" hint={form.consultationFee ? `Tương đương ${formatCurrency(Number(form.consultationFee))}` : "Ví dụ: 150.000"}>
           <DsInput id="dr-fee" maxLength={13} inputMode="numeric" value={formatMoneyInput(form.consultationFee)} placeholder="150.000" disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, consultationFee: parseMoneyInput(event.target.value) }))} />
         </DsField>
-        <DsField label="Giới thiệu" htmlFor="dr-bio">
-          <DsTextarea id="dr-bio" maxLength={4000} rows={4} value={form.bio} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, bio: event.target.value }))} />
+        <DsField label="Giới thiệu" htmlFor="dr-bio" hint={canWrite && !canWriteIntro ? "Bác sĩ tự soạn phần giới thiệu và gửi quản trị duyệt." : undefined}>
+          <DsTextarea id="dr-bio" maxLength={4000} rows={4} value={form.bio} disabled={!canWriteIntro} onChange={(event) => setForm((current) => ({ ...current, bio: event.target.value }))} />
         </DsField>
-        <DsField label="Tâm niệm nghề nghiệp" htmlFor="dr-motto" hint="Một câu do bác sĩ chọn. Lưu ở đây là hiển thị ngay, không qua bước duyệt.">
-          <DsInput id="dr-motto" maxLength={300} value={form.motto} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, motto: event.target.value }))} />
+        <DsField label="Tâm niệm nghề nghiệp" htmlFor="dr-motto" hint={canWriteIntro ? "Một câu do bác sĩ chọn. Lưu ở đây là hiển thị ngay, không qua bước duyệt." : "Một câu do bác sĩ chọn."}>
+          <DsInput id="dr-motto" maxLength={300} value={form.motto} disabled={!canWriteIntro} onChange={(event) => setForm((current) => ({ ...current, motto: event.target.value }))} />
         </DsField>
-        <StringListEditor id="dr-expertise" label="Lĩnh vực chuyên sâu" values={form.expertise} onChange={(expertise) => setForm((current) => ({ ...current, expertise }))} addLabel="Thêm lĩnh vực" itemLabel="lĩnh vực" disabled={!canWrite} />
-        <StringListEditor id="dr-memberships" label="Hiệp hội chuyên môn" values={form.memberships} onChange={(memberships) => setForm((current) => ({ ...current, memberships }))} addLabel="Thêm hiệp hội" itemLabel="hiệp hội" disabled={!canWrite} />
-        <TimelineEditor id="dr-career" values={form.careerTimeline} onChange={(careerTimeline) => setForm((current) => ({ ...current, careerTimeline }))} disabled={!canWrite} />
+        <StringListEditor id="dr-expertise" label="Lĩnh vực chuyên sâu" values={form.expertise} onChange={(expertise) => setForm((current) => ({ ...current, expertise }))} addLabel="Thêm lĩnh vực" itemLabel="lĩnh vực" disabled={!canWriteIntro} />
+        <StringListEditor id="dr-memberships" label="Hiệp hội chuyên môn" values={form.memberships} onChange={(memberships) => setForm((current) => ({ ...current, memberships }))} addLabel="Thêm hiệp hội" itemLabel="hiệp hội" disabled={!canWriteIntro} />
+        <TimelineEditor id="dr-career" values={form.careerTimeline} onChange={(careerTimeline) => setForm((current) => ({ ...current, careerTimeline }))} disabled={!canWriteIntro} />
         <label className="ds-check" style={{ cursor: canWrite ? "pointer" : "default" }}>
           <input type="checkbox" checked={form.isAvailable} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, isAvailable: event.target.checked }))} style={{ marginTop: 3 }} />
           <span>

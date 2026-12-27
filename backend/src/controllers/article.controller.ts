@@ -47,7 +47,7 @@ export const listDashboardArticlesHandler = async (req: Request, res: Response) 
 };
 
 export const getDashboardArticleHandler = async (req: Request, res: Response) => {
-  return res.json({ success: true, data: await ArticleService.getById(getRequiredPathParam(req.params.id, "mã bài viết")) });
+  return res.json({ success: true, data: await ArticleService.getById(getRequiredPathParam(req.params.id, "mã bài viết"), actorOf(req)) });
 };
 
 export const createArticleHandler = async (req: Request, res: Response) => {

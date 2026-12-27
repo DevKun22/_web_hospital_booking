@@ -94,7 +94,7 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
   const canPublish = can(user, "article.publish");
   const canReview = can(user, "article.review");
   const stage = article ? getArticleStage(article) : null;
-  const isAuthor = Boolean(article?.authorId && article.authorId === user?.id);
+  const isWriter = Boolean(article?.writtenByMe ?? (article?.authorId && article.authorId === user?.id));
   const slugLocked = Boolean(article?.publishedAt);
   const locked = article?.status === "PUBLISHED" && !canPublish;
   const dirty = baseline.content !== null && (content !== baseline.content || JSON.stringify(meta) !== JSON.stringify(baseline.meta));
@@ -255,12 +255,12 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
               Xuất bản
             </DsButton>
           ) : null}
-          {stage === "PENDING_REVIEW" && canReview && !isAuthor ? (
+          {stage === "PENDING_REVIEW" && canReview && !isWriter ? (
             <DsButton variant="primary" loading={busy === "review"} disabled={Boolean(busy) || dirty || Boolean(altHint)} title={reviewHint} onClick={() => void review()}>
               Duyệt nội dung
             </DsButton>
           ) : null}
-          <DsButton variant={stage === "PENDING_REVIEW" && canReview && !isAuthor ? "default" : "primary"} loading={busy === "save"} disabled={Boolean(busy) || !canSave} onClick={() => void save()}>
+          <DsButton variant={stage === "PENDING_REVIEW" && canReview && !isWriter ? "default" : "primary"} loading={busy === "save"} disabled={Boolean(busy) || !canSave} onClick={() => void save()}>
             {article ? "Lưu" : "Lưu bản nháp"}
           </DsButton>
         </>
@@ -334,7 +334,7 @@ function ArticleDialogBody({ initial, departments, categories, onClose, onChange
                   Đã được {article.reviewerName} duyệt lúc {formatVietnamDateTime(article.reviewedAt)}
                 </div>
               ) : article ? (
-                <div className="ds-hint">{isAuthor && canReview ? "Bạn là người viết nên cần bác sĩ khác duyệt." : canReview ? "Đọc kỹ rồi bấm Duyệt nội dung ở cuối hộp." : "Chờ bác sĩ duyệt nội dung chuyên môn."}</div>
+                <div className="ds-hint">{isWriter && canReview ? "Bạn đã viết hoặc sửa bài này nên cần bác sĩ khác duyệt." : canReview ? "Đọc kỹ rồi bấm Duyệt nội dung ở cuối hộp." : "Chờ bác sĩ duyệt nội dung chuyên môn."}</div>
               ) : (
                 <div className="ds-hint">Lưu bản nháp trước, sau đó bác sĩ duyệt và quản trị xuất bản.</div>
               )}

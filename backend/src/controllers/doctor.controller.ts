@@ -2,6 +2,7 @@ import type { Request, Response } from "express";
 import DoctorService from "../services/doctor.service.js";
 import DoctorProfileContentService from "../services/doctorProfileContent.service.js";
 import { prisma } from "../config/prisma.js";
+import { roleHasAnyPermission } from "../services/rbac.service.js";
 import { AppError } from "../utils/appError.js";
 import PublicBootstrapService from "../services/publicBootstrap.service.js";
 import { getRequiredPathParam as getParam, parseBooleanQuery, parseNumberQuery, parseStringQuery } from "../shared/http/requestParsers.js";
@@ -13,6 +14,11 @@ const actorName = async (req: Request) => {
   const user = await prisma.user.findUnique({ where: { id: userId }, select: { fullName: true } });
   return user?.fullName ?? null;
 };
+
+const profileEditor = async (req: Request) => ({
+  name: await actorName(req),
+  canReview: await roleHasAnyPermission(req.user?.role, ["profile.review"]),
+});
 
 const requireUserId = (req: Request) => {
   if (!req.user?.userId) throw new AppError("Chưa đăng nhập", 401);
@@ -85,7 +91,7 @@ export const createDoctorHandler = async (
   req: Request,
   res: Response,
 ) => {
-  const doctor = await DoctorService.create(req.body, await actorName(req));
+  const doctor = await DoctorService.create(req.body, await profileEditor(req));
   PublicBootstrapService.invalidate();
 
   return res.status(201).json({
@@ -102,7 +108,7 @@ export const updateDoctorHandler = async (
   const doctor = await DoctorService.update(
     getParam(req.params.id),
     req.body,
-    await actorName(req),
+    await profileEditor(req),
   );
   PublicBootstrapService.invalidate();
 
