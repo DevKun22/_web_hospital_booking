@@ -58,10 +58,12 @@ class DependentProfilesController
     extends SyncedNotifier<DependentProfilesState> {
   String? _ownerId;
   int _requestVersion = 0;
+  Future<void>? _loading;
 
   @override
   DependentProfilesState build() {
     _requestVersion += 1;
+    _loading = null;
     _ownerId = ref.watch(
       authControllerProvider.select((state) => state.user?.id),
     );
@@ -80,7 +82,18 @@ class DependentProfilesController
   @override
   Future<void> refresh() => load(force: true);
 
-  Future<void> load({bool force = false}) async {
+  /// Đang tải dở thì chờ chung lượt đó: gọi thêm lượt nữa sẽ làm nơi gọi trước đọc phải danh sách trống.
+  Future<void> load({bool force = false}) {
+    final running = _loading;
+    if (running != null && !force) return running;
+    late final Future<void> current;
+    current = _load(force: force).whenComplete(() {
+      if (identical(_loading, current)) _loading = null;
+    });
+    return _loading = current;
+  }
+
+  Future<void> _load({required bool force}) async {
     if (_ownerId == null || state.isSaving) return;
     if (state.loaded && !force) return;
     final version = ++_requestVersion;

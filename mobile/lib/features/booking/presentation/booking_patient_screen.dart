@@ -12,7 +12,7 @@ import 'package:hospital_booking_mobile/features/booking/application/booking_flo
 import 'package:hospital_booking_mobile/features/booking/application/booking_patient_prefill.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_submission_controller.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
-import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_patient_type_selector.dart';
+import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_person_picker.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_journey_indicator.dart';
 import 'package:hospital_booking_mobile/features/dependents/application/dependent_profiles_controller.dart';
 import 'package:hospital_booking_mobile/features/dependents/domain/dependent_profile.dart';
@@ -68,6 +68,9 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
     final authenticatedUser = ref.watch(
       authControllerProvider.select((state) => state.user),
     );
+    final dependents = authenticatedUser == null
+        ? const DependentProfilesState()
+        : ref.watch(dependentProfilesControllerProvider);
     final selectedDoctor = booking.selectedDoctor;
     final selectedSlot = booking.selectedSlot;
     final selectedPackage = booking.selectedPackage;
@@ -189,31 +192,22 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
               const SizedBox(height: AppSpacing.sm),
-              BookingPatientTypeSelector(
-                selected: _patientType,
-                relativeEnabled: authenticatedUser != null,
-                relativeUnavailableLabel: 'Cần đăng nhập',
-                onChanged: (value) => value == BookingPatientType.self
-                    ? _selectSelf()
-                    : _chooseDependent(),
-                onUnavailableRelativeTap: _showRelativeLoginNotice,
+              BookingPersonPicker(
+                signedIn: authenticatedUser != null,
+                selfName: authenticatedUser?.fullName,
+                people: dependents.items,
+                selectedId: _selectedDependent?.id,
+                loading: dependents.isLoading,
+                failed: dependents.error != null,
+                enabled: !isBusy,
+                onSelf: _selectSelf,
+                onPerson: _applyDependent,
+                onAdd: _addDependent,
+                onRetry: () => ref
+                    .read(dependentProfilesControllerProvider.notifier)
+                    .load(force: true),
+                onSignInNotice: _showRelativeLoginNotice,
               ),
-              if (_selectedDependent != null) ...[
-                const SizedBox(height: AppSpacing.sm),
-                Card(
-                  margin: EdgeInsets.zero,
-                  color: Theme.of(context).colorScheme.primaryContainer,
-                  child: ListTile(
-                    leading: const Icon(Icons.family_restroom_outlined),
-                    title: Text(_selectedDependent!.fullName),
-                    subtitle: Text(_selectedDependent!.relationship.label),
-                    trailing: TextButton(
-                      onPressed: isBusy ? null : _chooseDependent,
-                      child: const Text('Đổi'),
-                    ),
-                  ),
-                ),
-              ],
               const SizedBox(height: AppSpacing.lg),
               Row(
                 children: [
@@ -376,28 +370,20 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
     setState(() {});
   }
 
-  Future<void> _chooseDependent() async {
-    final controller = ref.read(dependentProfilesControllerProvider.notifier);
-    await controller.load();
-    if (!mounted) return;
-    var items = ref.read(dependentProfilesControllerProvider).items;
-
-    if (items.isEmpty) {
-      final create = await showNoDependentDialog(context);
-      if (create != true || !mounted) return;
-      final created = await context.push<bool>('/dependents/new');
-      if (!mounted || created != true) return;
-      items = ref.read(dependentProfilesControllerProvider).items;
-      if (items.isEmpty) return;
-    }
-
-    final selected = await showDependentPicker(
-      context,
-      items: items,
-      selectedId: _selectedDependent?.id,
-    );
-    if (selected == null || !mounted) return;
-    _applyDependent(selected);
+  /// Thêm người thân xong thì chọn luôn người vừa thêm.
+  Future<void> _addDependent() async {
+    final before = {
+      for (final item in ref.read(dependentProfilesControllerProvider).items)
+        item.id,
+    };
+    final created = await context.push<bool>('/dependents/new');
+    if (!mounted || created != true) return;
+    final added = ref
+        .read(dependentProfilesControllerProvider)
+        .items
+        .where((item) => !before.contains(item.id))
+        .firstOrNull;
+    if (added != null) _applyDependent(added);
   }
 
   void _applyDependent(DependentProfile dependent) {
