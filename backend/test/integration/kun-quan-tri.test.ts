@@ -146,6 +146,13 @@ test("người dùng bỏ lời chê thì câu không còn nằm trong nhóm b�
   assert.equal((await call("GET", "/chatbot/logs?view=todo", cookie)).body.data.items.length, 0);
   const saved = await prisma.chatbotLog.findUniqueOrThrow({ where: { id } });
   assert.deepEqual([saved.feedback, saved.feedbackReason, saved.feedbackAt], [null, null, null]);
+
+  // Đổi từ chê sang khen thì được; đã khen thì giữ nguyên, bấm trùng không báo lỗi.
+  assert.equal((await rate("NOT_HELPFUL")).status, 200);
+  assert.deepEqual([(await rate("HELPFUL")).status, (await rate("HELPFUL")).status], [200, 200]);
+  assert.deepEqual([(await rate(null)).status, (await rate("NOT_HELPFUL", "WRONG_INFO")).status], [409, 409]);
+  const liked = await prisma.chatbotLog.findUniqueOrThrow({ where: { id } });
+  assert.deepEqual([liked.feedback, liked.feedbackReason], ["HELPFUL", null]);
 });
 
 test("khôi phục cấu hình Kun về giá trị trước lần sửa gần nhất", async () => {

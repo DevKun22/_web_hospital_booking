@@ -153,7 +153,8 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
         {message.retryable || message.id === "welcome" ? null : (
           <div className="mt-1 flex flex-wrap items-center gap-1 text-xs text-[var(--public-muted)]">
             <ListenButton id={message.id} text={message.content} />
-            {canRate
+            {/* Đã khen thì chỉ còn lời cảm ơn; đã chê thì còn đổi hoặc bỏ được. */}
+            {canRate && message.feedback !== "HELPFUL"
               ? RATINGS.map(({ value, label, Icon }) => {
                   const chosen = message.feedback === value;
                   return (
@@ -172,7 +173,7 @@ export function ChatMessage({ message, selectedSlotId, disabled, isLatest, onAct
                   );
                 })
               : null}
-            {message.feedback && !askReason ? <p role="status">Cảm ơn Quý khách.</p> : null}
+            {message.feedback && !askReason ? <p role="status" className="flex min-h-10 items-center">Cảm ơn Quý khách.</p> : null}
             <SentAt value={message.sentAt} />
           </div>
         )}

@@ -10,7 +10,7 @@ const MAX_TOKENS = 10;
 const DOCTOR_WORDS = /^(?:(?:bac si|bs|ths|ts|pgs|gs|ckii?|ck[12])(?: |$))+/;
 const GENDER_WORDS = { FEMALE: "nu", MALE: "nam" } as const;
 // Chữ đệm không giúp phân biệt nội dung, chỉ bỏ khi phải tìm mục gần nhất.
-const FILLER_WORDS = new Set(["cho", "o", "la", "gi", "co", "va", "cua", "bao", "nhieu", "toi", "can", "muon", "nao", "khong", "duoc", "the"]);
+const FILLER_WORDS = new Set(["cho", "o", "la", "gi", "co", "va", "cua", "gia", "bao", "nhieu", "toi", "can", "muon", "nao", "khong", "duoc", "the"]);
 // Từ cuối ngắn hơn mức này thường là đang gõ dở nên phải khớp theo tiền tố ngay.
 const WHOLE_WORD_LETTERS = 3;
 

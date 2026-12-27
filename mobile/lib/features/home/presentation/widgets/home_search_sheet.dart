@@ -10,6 +10,7 @@ import 'package:hospital_booking_mobile/features/home/data/home_search_history_s
 import 'package:hospital_booking_mobile/features/home/domain/home_content.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_search_history_entry.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_search_result.dart';
+import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_search_items.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 
 void showHomeSearch(
@@ -97,30 +98,27 @@ class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
   }
 
   /// Chưa gõ: gợi ý từ nội dung trang chủ đã tải sẵn.
-  List<_HomeSearchResult> get _suggestions => <_HomeSearchResult>[
+  List<HomeSearchItem> get _suggestions => <HomeSearchItem>[
     for (final item in widget.content.departments)
-      _HomeSearchResult(
+      HomeSearchItem(
         title: item.name,
         subtitle: 'Chuyên khoa',
-        icon: Icons.local_hospital_outlined,
         kind: HomeSearchHistoryKind.department,
         location: '/departments/${Uri.encodeComponent(item.id)}',
       ),
     for (final item in widget.content.doctors)
-      _HomeSearchResult(
+      HomeSearchItem(
         title: item.displayName,
         subtitle:
             distinctSpecialization(item.specialization, item.departmentName) ??
             item.departmentName,
-        icon: Icons.person_search_outlined,
         kind: HomeSearchHistoryKind.doctor,
         location: '/doctors/${Uri.encodeComponent(item.id)}',
       ),
     for (final item in widget.content.packages)
-      _HomeSearchResult(
+      HomeSearchItem(
         title: item.name,
         subtitle: 'Gói khám • ${formatVnd(item.finalPrice)}',
-        icon: Icons.health_and_safety_outlined,
         kind: HomeSearchHistoryKind.medicalPackage,
         location: item.slug == null
             ? '/booking?packageId=${Uri.encodeQueryComponent(item.id)}'
@@ -128,37 +126,52 @@ class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
       ),
   ].take(10).toList(growable: false);
 
-  /// Vài mục đầu mỗi loại, kèm lối mở toàn bộ danh sách khi còn nhiều hơn.
-  List<_HomeSearchResult> _resultsOf(HomeSearchResults data) {
-    final rows = <_HomeSearchResult>[];
+  /// Mỗi loại một nhóm, vài mục đầu kèm lối mở toàn bộ khi còn nhiều hơn.
+  List<Widget> _groupsOf(HomeSearchResults data) {
+    final rows = <Widget>[];
     for (final kind in HomeSearchHistoryKind.values) {
       final hits = data.hits.where((item) => item.kind == kind);
-      // Danh sách chuyên khoa không nhận từ khóa nên hiện hết ngay tại đây.
+      if (hits.isEmpty) continue;
+      // Danh sách chuyên khoa và bài viết không nhận từ khóa nên hiện hết ngay tại đây.
       final all = switch (kind) {
-        HomeSearchHistoryKind.department => null,
         HomeSearchHistoryKind.doctor => ('/doctors', 'bác sĩ'),
         HomeSearchHistoryKind.medicalPackage => ('/packages', 'gói khám'),
+        _ => null,
       };
-      rows.addAll(
-        (all == null ? hits : hits.take(_perKind)).map(
-          _HomeSearchResult.fromHit,
+      final total = data.totals[kind] ?? 0;
+      rows.add(
+        HomeSearchGroupHeader(
+          title: homeSearchKindLabel(kind),
+          total: total,
+          onSeeAll: all == null || total <= _perKind
+              ? null
+              : () => _select(
+                  HomeSearchItem(
+                    title: 'Xem cả $total ${all.$2}',
+                    subtitle: 'Kết quả cho “$_sent”',
+                    kind: kind,
+                    location:
+                        '${all.$1}?search=${Uri.encodeQueryComponent(_sent)}',
+                  ),
+                ),
         ),
       );
-      final total = data.totals[kind] ?? 0;
-      if (all != null && total > _perKind) {
-        rows.add(
-          _HomeSearchResult(
-            title: 'Xem cả $total ${all.$2}',
-            subtitle: 'Kết quả cho “$_sent”',
-            icon: Icons.manage_search_outlined,
-            kind: kind,
-            location: '${all.$1}?search=${Uri.encodeQueryComponent(_sent)}',
+      rows.addAll(
+        (all == null ? hits : hits.take(_perKind)).map(
+          (hit) => HomeSearchItemTile(
+            item: HomeSearchItem.fromHit(hit),
+            query: _sent,
+            onTap: _select,
           ),
-        );
-      }
+        ),
+      );
     }
     return rows;
   }
+
+  void _askKun() => widget.onSelected(
+    Uri(path: '/chatbot', queryParameters: {'prompt': _query}).toString(),
+  );
 
   Future<void> _loadRecent() async {
     try {
@@ -170,7 +183,7 @@ class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
     }
   }
 
-  Future<void> _select(_HomeSearchResult item) async {
+  Future<void> _select(HomeSearchItem item) async {
     try {
       await widget.historyStore.remember(item.toHistoryEntry());
     } catch (error) {
@@ -202,10 +215,13 @@ class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
     final failed = searching && !waiting && (search?.hasError ?? false);
     final shown = _shown;
     final results = !searching
-        ? _suggestions
+        ? [
+            for (final item in _suggestions)
+              HomeSearchItemTile(item: item, onTap: _select),
+          ]
         : shown == null
-        ? const <_HomeSearchResult>[]
-        : _resultsOf(shown);
+        ? const <Widget>[]
+        : _groupsOf(shown);
     return Material(
       color: context.colors.surface,
       borderRadius: const BorderRadius.vertical(
@@ -309,12 +325,7 @@ class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
                     message: 'Thử từ khóa ngắn hơn, hoặc hỏi Kun.',
                     action: OutlinedButton.icon(
                       key: const Key('home-search-ask-kun'),
-                      onPressed: () => widget.onSelected(
-                        Uri(
-                          path: '/chatbot',
-                          queryParameters: {'prompt': _query},
-                        ).toString(),
-                      ),
+                      onPressed: _askKun,
                       icon: const Icon(Icons.auto_awesome_outlined),
                       label: const Text('Hỏi Kun'),
                     ),
@@ -349,8 +360,8 @@ class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
                           ],
                         ),
                         for (final item in _recent)
-                          _HomeSearchResultTile(
-                            item: _HomeSearchResult.fromHistory(item),
+                          HomeSearchItemTile(
+                            item: HomeSearchItem.fromHistory(item),
                             isRecent: true,
                             onTap: _select,
                           ),
@@ -365,8 +376,14 @@ class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
                           ),
                         ),
                       ],
-                      for (final item in results)
-                        _HomeSearchResultTile(item: item, onTap: _select),
+                      if (searching && shown!.near)
+                        Text(
+                          'Không có mục khớp đủ, đây là các mục gần nhất.',
+                          style: Theme.of(context).textTheme.bodySmall,
+                        ),
+                      ...results,
+                      if (searching && !waiting && shown!.offerKun)
+                        HomeSearchAskKun(query: _query, onTap: _askKun),
                     ],
                   ),
           ),
@@ -374,111 +391,4 @@ class _HomeSearchSheetState extends ConsumerState<_HomeSearchSheet> {
       ),
     );
   }
-}
-
-class _HomeSearchResult {
-  const _HomeSearchResult({
-    required this.title,
-    required this.subtitle,
-    required this.icon,
-    required this.kind,
-    required this.location,
-  });
-
-  factory _HomeSearchResult.fromHistory(HomeSearchHistoryEntry entry) =>
-      _HomeSearchResult(
-        title: entry.title,
-        subtitle: entry.subtitle,
-        icon: _iconOf(entry.kind),
-        kind: entry.kind,
-        location: entry.location,
-      );
-
-  factory _HomeSearchResult.fromHit(HomeSearchHit hit) => _HomeSearchResult(
-    title: hit.title,
-    subtitle: switch (hit.kind) {
-      HomeSearchHistoryKind.department => 'Chuyên khoa',
-      HomeSearchHistoryKind.doctor => hit.departmentName ?? 'Bác sĩ',
-      HomeSearchHistoryKind.medicalPackage =>
-        hit.price == null ? 'Gói khám' : 'Gói khám • ${formatVnd(hit.price!)}',
-    },
-    icon: _iconOf(hit.kind),
-    kind: hit.kind,
-    location: hit.location,
-  );
-
-  static IconData _iconOf(HomeSearchHistoryKind kind) => switch (kind) {
-    HomeSearchHistoryKind.department => Icons.local_hospital_outlined,
-    HomeSearchHistoryKind.doctor => Icons.person_search_outlined,
-    HomeSearchHistoryKind.medicalPackage => Icons.health_and_safety_outlined,
-  };
-
-  final String title;
-  final String subtitle;
-  final IconData icon;
-  final HomeSearchHistoryKind kind;
-  final String location;
-
-  HomeSearchHistoryEntry toHistoryEntry() => HomeSearchHistoryEntry(
-    title: title,
-    subtitle: subtitle,
-    location: location,
-    kind: kind,
-  );
-}
-
-class _HomeSearchResultTile extends StatelessWidget {
-  const _HomeSearchResultTile({
-    required this.item,
-    required this.onTap,
-    this.isRecent = false,
-  });
-
-  final _HomeSearchResult item;
-  final ValueChanged<_HomeSearchResult> onTap;
-  final bool isRecent;
-
-  @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      ListTile(
-        key: ValueKey(
-          '${isRecent ? 'home-search-recent' : 'home-search-result'}-${item.location}',
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xxs,
-          vertical: AppSpacing.xxs,
-        ),
-        onTap: () => onTap(item),
-        leading: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: context.colors.primarySoft,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: Icon(
-            isRecent ? Icons.history_outlined : item.icon,
-            color: context.colors.primary,
-          ),
-        ),
-        title: Text(
-          item.title,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(fontWeight: AppFontWeight.strong),
-        ),
-        subtitle: Text(
-          item.subtitle,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-        ),
-        trailing: Icon(
-          Icons.chevron_right_outlined,
-          color: context.colors.primary,
-        ),
-      ),
-      const Divider(height: 1),
-    ],
-  );
 }

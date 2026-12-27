@@ -24,3 +24,23 @@ bool matchesSearch(String haystack, String query) {
   final text = foldVietnamese(haystack);
   return terms.every(text.contains);
 }
+
+/// Các đoạn (đầu, cuối) trong [text] khớp [query], không phân biệt dấu: có cả cụm thì lấy cụm,
+/// không thì từng từ đứng riêng ("huyết áp cao" khớp "huyết áp").
+List<(int, int)> searchMatches(String text, String query) {
+  final folded = foldVietnamese(text);
+  final phrase = foldVietnamese(query.trim());
+  // Chữ hiếm có thể đổi độ dài khi viết thường: thà không tô còn hơn tô lệch.
+  if (phrase.length < 2 || folded.length != text.length) return const [];
+  final words = phrase
+      .split(RegExp('[^a-z0-9]+'))
+      .where((word) => word.length > 1)
+      .join('|');
+  if (!folded.contains(phrase) && words.isEmpty) return const [];
+  final pattern = folded.contains(phrase)
+      ? RegExp(RegExp.escape(phrase))
+      : RegExp('\\b(?:$words)(?:[^a-z0-9]+(?:$words))*\\b');
+  return [
+    for (final match in pattern.allMatches(folded)) (match.start, match.end),
+  ];
+}

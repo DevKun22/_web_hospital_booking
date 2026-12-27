@@ -83,7 +83,8 @@ test("mọi từ phải khớp trước; không có thì lấy mục khớp nhi�
   const exact = (await http.request("/api/v1/search?q=" + encodeURIComponent("da liễu"))).body.data;
   assert.deepEqual([exact.near, exact.items[0].id], [false, skin.id]);
   // Chỉ trùng một từ trong nhiều từ thì chưa đủ gần.
-  assert.deepEqual(await search("tim xe may cu"), []);
+  const none = (await http.request("/api/v1/search?q=" + encodeURIComponent("tim xe may cu"))).body.data;
+  assert.deepEqual([none.near, none.items], [false, []]);
 });
 
 test("khớp trọn từ thắng khớp nửa từ, hỏi bác sĩ nam nữ không đoán bừa, loại đông không che loại khác", async () => {

@@ -355,6 +355,14 @@ void main() {
                   'title': 'BS. Nguyễn Văn An',
                   'url': '/bac-si/an',
                   'departmentName': 'Tim mạch',
+                  'price': 310000,
+                },
+                {
+                  'id': 'article-1',
+                  'type': 'article',
+                  'title': 'Phòng tăng huyết áp',
+                  'description': 'Ăn nhạt',
+                  'url': '/kien-thuc/phong-tang-huyet-ap',
                 },
                 {
                   'id': 'package-1',
@@ -370,7 +378,8 @@ void main() {
                   'url': '/hoi-dap',
                 },
               ],
-              'totals': {'doctor': 9, 'package': 1, 'faq': 1},
+              'totals': {'doctor': 9, 'package': 1, 'article': 1, 'faq': 1},
+              'near': true,
             });
           }),
         ],
@@ -407,7 +416,20 @@ void main() {
       find.byKey(const ValueKey('home-search-result-/packages/tong-quat')),
       findsOneWidget,
     );
-    expect(find.text('Xem cả 9 bác sĩ'), findsOneWidget);
+    expect(find.text('Xem cả 9'), findsOneWidget);
+    expect(find.text('Bài viết'), findsOneWidget);
+    expect(
+      find.byKey(
+        const ValueKey('home-search-result-/articles/phong-tang-huyet-ap'),
+      ),
+      findsOneWidget,
+    );
+    expect(find.text('310.000 đ'), findsOneWidget);
+    expect(
+      find.text('Không có mục khớp đủ, đây là các mục gần nhất.'),
+      findsOneWidget,
+    );
+    expect(find.text('Hỏi Kun về “nguyen van an”'), findsOneWidget);
     expect(find.text('Hỏi'), findsNothing);
 
     await tester.enterText(find.byKey(const Key('home-search-field')), 'zzzz');

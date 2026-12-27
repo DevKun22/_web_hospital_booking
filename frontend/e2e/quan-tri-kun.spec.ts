@@ -150,9 +150,15 @@ test("người dùng chê câu trả lời thì chọn được lý do, bấm l�
   await dislike.click();
   await expect(dislike).toHaveAttribute("aria-pressed", "false");
   await expect(dialog.getByRole("button", { name: "Thiếu thông tin" })).toHaveCount(0);
+  // Khen thì hai nút nhường chỗ cho lời cảm ơn, không bỏ hay đổi được nữa.
+  await dialog.getByRole("button", { name: "Câu trả lời hữu ích" }).click();
+  await expect(dialog.getByText("Cảm ơn Quý khách.")).toBeVisible();
+  await expect(dialog.getByRole("button", { name: /^Câu trả lời (hữu ích|chưa đúng)$/ })).toHaveCount(0);
+  await shot(page, "kun-10-da-khen");
   expect(sent).toEqual([
     { sessionId: "s1", messageId: "m1", value: "NOT_HELPFUL" },
     { sessionId: "s1", messageId: "m1", value: "NOT_HELPFUL", reason: "MISSING_INFO" },
     { sessionId: "s1", messageId: "m1", value: null },
+    { sessionId: "s1", messageId: "m1", value: "HELPFUL" },
   ]);
 });

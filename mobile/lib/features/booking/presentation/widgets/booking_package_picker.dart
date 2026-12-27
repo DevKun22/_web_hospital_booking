@@ -14,7 +14,7 @@ Future<void> showBookingPackagePicker(
   required int pageSize,
   required ValueChanged<String> onSelected,
   String? selectedId,
-}) => showBookingPickerSheet(
+}) => showBookingPicker(
   context,
   (sheetContext, scrollController) => _PackagePicker(
     packages: packages,
