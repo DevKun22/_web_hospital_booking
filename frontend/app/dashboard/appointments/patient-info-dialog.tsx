@@ -6,6 +6,7 @@ import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { apiRequest } from "@/lib/api";
 import { getVietnamYesterdayDateInput } from "@/lib/date";
 import { insuranceCodeError } from "@/lib/health-insurance";
+import { changedFields, citizenIdError, cleanCitizenId, LIMIT, MIN_BIRTH_DATE, personNameError } from "@/lib/person-fields";
 import type { Appointment } from "@/lib/types";
 import { buildPatientInfoForm, buildPatientInfoPayload, type PatientInfoForm } from "./appointment-model";
 
@@ -26,8 +27,13 @@ export function PatientInfoDialog({
   onError: (message: string) => void;
   invalidate: () => Promise<void>;
 }) {
-  const [form, setForm] = useState<PatientInfoForm>(() => buildPatientInfoForm(appointment));
+  const [initial] = useState<PatientInfoForm>(() => buildPatientInfoForm(appointment));
+  const [form, setForm] = useState<PatientInfoForm>(initial);
   const [busy, setBusy] = useState(false);
+
+  // Ô chưa đổi thì không bắt sửa, để dữ liệu cũ không chặn việc lưu ô khác.
+  const nameError = form.patientName === initial.patientName ? "" : personNameError(form.patientName);
+  const cccdError = form.cccd === initial.cccd ? "" : citizenIdError(form.cccd);
 
   const setField = <K extends keyof PatientInfoForm>(key: K, value: PatientInfoForm[K]) => {
     setForm((current) => {
@@ -46,13 +52,17 @@ export function PatientInfoDialog({
       onError(insuranceCodeError(form.healthInsuranceCode));
       return;
     }
+    if (nameError || cccdError) {
+      onError(nameError || cccdError);
+      return;
+    }
     setBusy(true);
     onError("");
     onNotice("");
     try {
       const updated = await apiRequest<Appointment>(`/dashboard/appointments/${appointment.id}/patient-info`, {
         method: "PATCH",
-        body: buildPatientInfoPayload(form),
+        body: changedFields(buildPatientInfoPayload(form), buildPatientInfoPayload(initial), ["hasBHYT", "healthInsuranceCode", "registeredHospital"]),
       });
       onSaved(updated);
       onNotice("Đã cập nhật thông tin tiếp nhận");
@@ -84,8 +94,8 @@ export function PatientInfoDialog({
       }
     >
       <form id="pi-form" onSubmit={submit} aria-label="Thông tin tiếp nhận" className="ds-dialog__form">
-        <DsField label="Họ tên người khám" htmlFor="pi-name" required>
-          <DsInput id="pi-name" value={form.patientName} required onChange={(event) => setField("patientName", event.target.value)} />
+        <DsField label="Họ tên người khám" htmlFor="pi-name" required error={nameError}>
+          <DsInput id="pi-name" maxLength={LIMIT.name} aria-invalid={nameError ? true : undefined} value={form.patientName} required onChange={(event) => setField("patientName", event.target.value)} />
         </DsField>
         <div className="ds-grid-fields">
           <DsField label="Email" htmlFor="pi-email">
@@ -100,14 +110,14 @@ export function PatientInfoDialog({
             </DsSelect>
           </DsField>
           <DsField label="Ngày sinh" htmlFor="pi-dob">
-            <VietnamDateInput value={form.dateOfBirth} max={getVietnamYesterdayDateInput()} ariaLabel="Ngày sinh người khám" onChange={(value) => setField("dateOfBirth", value)} className="ds-input" />
+            <VietnamDateInput min={MIN_BIRTH_DATE} value={form.dateOfBirth} max={getVietnamYesterdayDateInput()} ariaLabel="Ngày sinh người khám" onChange={(value) => setField("dateOfBirth", value)} className="ds-input" />
           </DsField>
-          <DsField label="Căn cước công dân" htmlFor="pi-cccd">
-            <DsInput id="pi-cccd" value={form.cccd} onChange={(event) => setField("cccd", event.target.value)} />
+          <DsField label="Căn cước công dân" htmlFor="pi-cccd" error={cccdError}>
+            <DsInput id="pi-cccd" inputMode="numeric" aria-invalid={cccdError ? true : undefined} value={form.cccd} onChange={(event) => setField("cccd", cleanCitizenId(event.target.value))} />
           </DsField>
         </div>
         <DsField label="Địa chỉ" htmlFor="pi-address">
-          <DsInput id="pi-address" value={form.address} onChange={(event) => setField("address", event.target.value)} />
+          <DsInput id="pi-address" maxLength={LIMIT.address} value={form.address} onChange={(event) => setField("address", event.target.value)} />
         </DsField>
         <label className="ds-check" style={{ cursor: "pointer" }}>
           <input type="checkbox" checked={form.hasBHYT} onChange={(event) => setField("hasBHYT", event.target.checked)} style={{ marginTop: 3 }} />
@@ -119,21 +129,21 @@ export function PatientInfoDialog({
         {form.hasBHYT ? (
           <div className="ds-grid-fields">
             <DsField label="Mã thẻ BHYT" htmlFor="pi-bhyt" required>
-              <DsInput id="pi-bhyt" value={form.healthInsuranceCode} required onChange={(event) => setField("healthInsuranceCode", event.target.value)} />
+              <DsInput id="pi-bhyt" maxLength={50} value={form.healthInsuranceCode} required onChange={(event) => setField("healthInsuranceCode", event.target.value)} />
             </DsField>
             <DsField label="Nơi đăng ký khám chữa bệnh" htmlFor="pi-hospital">
-              <DsInput id="pi-hospital" value={form.registeredHospital} onChange={(event) => setField("registeredHospital", event.target.value)} />
+              <DsInput id="pi-hospital" maxLength={LIMIT.hospital} value={form.registeredHospital} onChange={(event) => setField("registeredHospital", event.target.value)} />
             </DsField>
           </div>
         ) : null}
         <DsField label="Dị ứng" htmlFor="pi-allergies">
-          <DsTextarea id="pi-allergies" rows={2} value={form.allergies} onChange={(event) => setField("allergies", event.target.value)} />
+          <DsTextarea id="pi-allergies" maxLength={LIMIT.allergies} rows={2} value={form.allergies} onChange={(event) => setField("allergies", event.target.value)} />
         </DsField>
         <DsField label="Tiền sử bệnh" htmlFor="pi-history">
-          <DsTextarea id="pi-history" rows={2} value={form.medicalHistory} onChange={(event) => setField("medicalHistory", event.target.value)} />
+          <DsTextarea id="pi-history" maxLength={LIMIT.clinical} rows={2} value={form.medicalHistory} onChange={(event) => setField("medicalHistory", event.target.value)} />
         </DsField>
         <DsField label="Tiền sử gia đình" htmlFor="pi-family">
-          <DsTextarea id="pi-family" rows={2} value={form.familyHistory} onChange={(event) => setField("familyHistory", event.target.value)} />
+          <DsTextarea id="pi-family" maxLength={LIMIT.clinical} rows={2} value={form.familyHistory} onChange={(event) => setField("familyHistory", event.target.value)} />
         </DsField>
       </form>
     </DsDialog>

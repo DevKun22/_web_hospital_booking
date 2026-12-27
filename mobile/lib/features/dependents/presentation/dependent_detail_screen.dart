@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
@@ -23,7 +24,6 @@ String _genderLabel(String? value) => switch (value) {
   _ => '',
 };
 
-final _phonePattern = RegExp(r'^(0|\+84)[0-9]{9,10}$');
 final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
 /// Hồ sơ người thân dạng xem: chạm một dòng để sửa riêng dòng đó; cuối trang có nút ngừng quản lý.
@@ -140,10 +140,9 @@ class DependentDetailScreen extends ConsumerWidget {
                       title: 'Họ và tên',
                       current: person.fullName,
                       capitalization: TextCapitalization.words,
-                      maxLength: 120,
+                      maxLength: FieldLimit.name,
                       allowEmpty: false,
-                      validator: (value) =>
-                          value.length < 2 ? 'Họ tên tối thiểu 2 ký tự.' : null,
+                      validator: personNameError,
                     ),
                   ),
                 ),
@@ -214,9 +213,7 @@ class DependentDetailScreen extends ConsumerWidget {
                       current: person.phone,
                       keyboardType: TextInputType.phone,
                       maxLength: 12,
-                      validator: (value) => _phonePattern.hasMatch(value)
-                          ? null
-                          : 'Số điện thoại không hợp lệ.',
+                      validator: phoneError,
                     ),
                   ),
                 ),
@@ -254,10 +251,8 @@ class DependentDetailScreen extends ConsumerWidget {
                       current: person.cccd,
                       keyboardType: TextInputType.number,
                       formatters: [FilteringTextInputFormatter.digitsOnly],
-                      maxLength: 20,
-                      validator: (value) => value.length < 9
-                          ? 'CCCD phải có từ 9 đến 20 chữ số.'
-                          : null,
+                      maxLength: 12,
+                      validator: citizenIdError,
                     ),
                   ),
                 ),
@@ -272,7 +267,7 @@ class DependentDetailScreen extends ConsumerWidget {
                       title: 'Địa chỉ',
                       current: person.address,
                       capitalization: TextCapitalization.sentences,
-                      maxLength: 300,
+                      maxLength: FieldLimit.address,
                       maxLines: 3,
                     ),
                   ),
@@ -343,7 +338,7 @@ class DependentDetailScreen extends ConsumerWidget {
                         title: 'Nơi đăng ký khám ban đầu',
                         current: person.registeredHospital,
                         capitalization: TextCapitalization.sentences,
-                        maxLength: 200,
+                        maxLength: FieldLimit.hospital,
                         extra: {
                           'hasBHYT': true,
                           'healthInsuranceCode': person.healthInsuranceCode,

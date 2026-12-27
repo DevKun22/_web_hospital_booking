@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
@@ -31,8 +32,6 @@ Future<bool> saveProfileFields(
   );
   return saved;
 }
-
-final _phonePattern = RegExp(r'^(0|\+84)[0-9]{9,10}$');
 
 /// Các hành động sửa một dòng của hồ sơ cá nhân; mỗi hàm mở bảng sửa phù hợp rồi lưu riêng trường đó.
 class ProfileEdits {
@@ -90,10 +89,9 @@ class ProfileEdits {
     label: 'Họ và tên',
     current: profile.fullName,
     capitalization: TextCapitalization.words,
-    maxLength: 120,
+    maxLength: FieldLimit.name,
     allowEmpty: false,
-    validator: (value) =>
-        value.length < 2 ? 'Họ và tên phải có ít nhất 2 ký tự.' : null,
+    validator: personNameError,
   );
 
   Future<void> phone() => _text(
@@ -104,9 +102,7 @@ class ProfileEdits {
     current: profile.phone,
     keyboardType: TextInputType.phone,
     maxLength: 12,
-    validator: (value) => _phonePattern.hasMatch(value)
-        ? null
-        : 'Số điện thoại không đúng định dạng.',
+    validator: phoneError,
   );
 
   Future<void> cccd() => _text(
@@ -116,9 +112,8 @@ class ProfileEdits {
     current: profile.cccd,
     keyboardType: TextInputType.number,
     formatters: [FilteringTextInputFormatter.digitsOnly],
-    maxLength: 20,
-    validator: (value) =>
-        value.length < 9 ? 'CCCD phải có từ 9 đến 20 chữ số.' : null,
+    maxLength: 12,
+    validator: citizenIdError,
   );
 
   Future<void> address() => _text(
@@ -127,7 +122,7 @@ class ProfileEdits {
     label: 'Địa chỉ',
     current: profile.address,
     capitalization: TextCapitalization.sentences,
-    maxLength: 300,
+    maxLength: FieldLimit.address,
     maxLines: 3,
   );
 
@@ -175,15 +170,16 @@ class ProfileEdits {
   }
 
   Future<void> height() =>
-      _decimal('height', 'Chiều cao (cm)', profile.height, 300);
+      _decimal('height', 'Chiều cao (cm)', profile.height, 30, 250);
 
   Future<void> weight() =>
-      _decimal('weight', 'Cân nặng (kg)', profile.weight, 500);
+      _decimal('weight', 'Cân nặng (kg)', profile.weight, 1, 300);
 
   Future<void> _decimal(
     String field,
     String label,
     double? current,
+    double min,
     double max,
   ) async {
     final result = await showTextEditSheet(
@@ -201,8 +197,8 @@ class ProfileEdits {
       ],
       validator: (value) {
         final number = double.tryParse(value.replaceAll(',', '.'));
-        return number == null || number <= 0 || number > max
-            ? 'Giá trị không hợp lệ.'
+        return number == null || number < min || number > max
+            ? 'Nhập từ ${min.toInt()} đến ${max.toInt()}.'
             : null;
       },
     );
@@ -230,7 +226,9 @@ class ProfileEdits {
     label: title,
     current: current,
     capitalization: TextCapitalization.sentences,
-    maxLength: field == 'allergies' ? 2000 : 5000,
+    maxLength: field == 'allergies'
+        ? FieldLimit.allergies
+        : FieldLimit.clinical,
     maxLines: 6,
     consentText: profile.hasHealthConsent
         ? null

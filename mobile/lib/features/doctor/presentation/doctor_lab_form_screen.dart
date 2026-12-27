@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:dio/dio.dart' show CancelToken;
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -218,6 +220,8 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
                 TextFormField(
                   key: const Key('lab-name'),
                   controller: _name,
+                  maxLength: FieldLimit.title,
+                  buildCounter: nearLimitCounter,
                   textCapitalization: TextCapitalization.sentences,
                   decoration: const InputDecoration(
                     labelText: 'Tên xét nghiệm',
@@ -235,6 +239,8 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
                       child: TextFormField(
                         key: const Key('lab-value'),
                         controller: _value,
+                        maxLength: FieldLimit.reason,
+                        buildCounter: nearLimitCounter,
                         decoration: const InputDecoration(labelText: 'Kết quả'),
                       ),
                     ),
@@ -244,6 +250,8 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
                       child: TextFormField(
                         key: const Key('lab-unit'),
                         controller: _unit,
+                        maxLength: 50,
+                        buildCounter: nearLimitCounter,
                         decoration: const InputDecoration(labelText: 'Đơn vị'),
                       ),
                     ),
@@ -253,6 +261,8 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
                 TextFormField(
                   key: const Key('lab-range'),
                   controller: _range,
+                  maxLength: FieldLimit.title,
+                  buildCounter: nearLimitCounter,
                   decoration: const InputDecoration(
                     labelText: 'Khoảng tham chiếu',
                   ),
@@ -261,6 +271,8 @@ class _DoctorLabFormScreenState extends ConsumerState<DoctorLabFormScreen> {
                 TextFormField(
                   key: const Key('lab-conclusion'),
                   controller: _conclusion,
+                  maxLength: FieldLimit.note,
+                  buildCounter: nearLimitCounter,
                   minLines: 2,
                   maxLines: 5,
                   textCapitalization: TextCapitalization.sentences,

@@ -143,6 +143,23 @@ async function guestToDialog(page: Page) {
   await expect(dialog(page).getByRole("heading", { name: "Kiểm tra trước khi nhận mã" })).toBeVisible();
 }
 
+test("tên và CCCD vô nghĩa: báo tại ô, chưa mở bước nhận mã", async ({ page }) => {
+  await control(page, { createMode: "ok-guest" });
+  await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
+  await reachDetails(page);
+  await page.getByLabel("Họ và tên").fill("q".repeat(80));
+  await expect(page.getByLabel("Họ và tên")).toHaveValue("q".repeat(60));
+  await page.getByLabel("Email").fill("khach.thu@example.test");
+  await page.getByLabel("Số điện thoại").fill("0000000000");
+  await page.getByRole("button", { name: /Hồ sơ y tế và BHYT/ }).click();
+  await page.getByLabel("CCCD").fill("000000000000000");
+  await page.getByRole("button", { name: "Xem lại và nhận mã" }).click();
+  await expect(page.getByText("Còn 3 mục cần sửa")).toBeVisible();
+  for (const field of ["Họ và tên", "Số điện thoại", "CCCD"]) await expect(page.getByLabel(field)).toHaveAttribute("aria-invalid", "true");
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/nhap-dat-lich.png`, fullPage: true });
+  await expect(dialog(page)).toHaveCount(0);
+});
+
 async function guestToOtp(page: Page) {
   await guestToDialog(page);
   await dialog(page).locator("#booking-terms").check();

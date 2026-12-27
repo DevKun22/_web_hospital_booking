@@ -1,31 +1,33 @@
 import { z } from "zod";
+import { LIMIT, MAX_ITEM_QUANTITY, optionalText, requiredText } from "./fields.js";
 
 const prescriptionItemSchema = z.object({
-  medicineId: z.string().uuid("Ma thuoc khong hop le").nullable().optional(),
+  medicineId: z.string().uuid("Mã thuốc không hợp lệ").nullable().optional(),
   // Bác sĩ đánh dấu thuốc người khám tự mua ngoài (không trừ kho, không tính tiền), kể cả thuốc có trong danh mục kho.
   buyOutside: z.boolean().optional(),
-  medicineName: z.string().trim().min(2, "Ten thuoc toi thieu 2 ky tu"),
-  dosage: z.string().trim().nullable().optional(),
-  frequency: z.string().trim().nullable().optional(),
-  duration: z.string().trim().nullable().optional(),
+  medicineName: requiredText("Tên thuốc", 2, LIMIT.title),
+  dosage: optionalText("Liều dùng", LIMIT.short),
+  frequency: optionalText("Cách dùng", LIMIT.title),
+  duration: optionalText("Thời gian dùng", LIMIT.short),
   quantity: z
     .number()
     .int()
-    .positive("So luong phai lon hon 0")
+    .positive("Số lượng phải lớn hơn 0")
+    .max(MAX_ITEM_QUANTITY, "Số lượng tối đa 1.000 cho mỗi dòng thuốc.")
     .nullable()
     .optional(),
-  unit: z.string().trim().nullable().optional(),
-  instruction: z.string().trim().nullable().optional(),
+  unit: optionalText("Đơn vị", 30),
+  instruction: optionalText("Hướng dẫn thêm", LIMIT.reason),
   sortOrder: z.number().int().min(0).optional(),
 });
 
 export const createPrescriptionSchema = z.object({
-  note: z.string().trim().nullable().optional(),
-  items: z.array(prescriptionItemSchema).optional().default([]),
+  note: optionalText("Ghi chú đơn", LIMIT.note),
+  items: z.array(prescriptionItemSchema).max(50, "Đơn thuốc tối đa 50 dòng").optional().default([]),
 });
 
 export const updatePrescriptionSchema = z.object({
-  note: z.string().trim().nullable().optional(),
+  note: optionalText("Ghi chú đơn", LIMIT.note),
 });
 
 export const createPrescriptionItemSchema = prescriptionItemSchema;

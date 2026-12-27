@@ -1,16 +1,14 @@
 import { insuranceCodeError } from "@/lib/health-insurance";
+import { citizenIdError, MIN_BIRTH_DATE, personNameError, phoneError } from "@/lib/person-fields";
 import { hasHealthDeclaration, type BookingDraft, type BookingSelection } from "@/features/booking/model";
 
-const PHONE_PATTERN = /^(0|\+84)[0-9]{9,10}$/;
 const EMAIL_PATTERN = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
 
-export const isValidPhone = (value: string) => PHONE_PATTERN.test(value.trim());
-
-// Chỉ giữ chữ số (và dấu + đầu), tối đa 11 hoặc 12 ký tự.
+// Chỉ giữ chữ số (và dấu + đầu), tối đa 10 số hoặc +84 và 9 số.
 export const sanitizePhoneInput = (value: string) => {
   const trimmed = value.trim();
   const keepPlus = trimmed.startsWith("+") ? "+" : "";
-  return `${keepPlus}${trimmed.replace(/\D/g, "")}`.slice(0, keepPlus ? 12 : 11);
+  return `${keepPlus}${trimmed.replace(/\D/g, "")}`.slice(0, keepPlus ? 12 : 10);
 };
 
 // Mỗi hàm trả về thông báo lỗi tiếng Việt, hoặc chuỗi rỗng khi hợp lệ.
@@ -30,20 +28,24 @@ export const validateSchedule = (draft: BookingDraft, today: string) => {
 };
 
 // Các ô ở bước thông tin có kiểm tra riêng; mỗi ô trả thông báo gắn đúng tại ô đó.
-export type DetailField = "patientName" | "patientEmail" | "patientPhone" | "dateOfBirth" | "healthInsuranceCode" | "healthConsent";
+export type DetailField = "patientName" | "patientEmail" | "patientPhone" | "dateOfBirth" | "cccd" | "healthInsuranceCode" | "healthConsent";
 export type DetailErrors = Partial<Record<DetailField, string>>;
 
 export const validateDetailFields = (draft: BookingDraft, today: string): DetailErrors => {
   const errors: DetailErrors = {};
-  if (draft.patientName.trim().length < 2) errors.patientName = "Nhập họ tên người khám, tối thiểu 2 ký tự.";
+  const nameError = personNameError(draft.patientName);
+  if (nameError) errors.patientName = nameError;
   // Email là định danh của người khám: nhận mã OTP và dùng để đăng nhập xem lại lịch hẹn.
   const email = draft.patientEmail.trim();
   if (!email) errors.patientEmail = "Nhập email để nhận mã OTP và xem lại lịch hẹn.";
   else if (!EMAIL_PATTERN.test(email)) errors.patientEmail = "Email chưa đúng định dạng.";
   const phone = draft.patientPhone.trim();
   if (!phone) errors.patientPhone = "Nhập số điện thoại để cơ sở khám liên hệ.";
-  else if (!isValidPhone(phone)) errors.patientPhone = "Số điện thoại bắt đầu bằng 0 hoặc +84 và có 10 hoặc 11 số.";
+  else if (phoneError(phone)) errors.patientPhone = phoneError(phone);
   if (draft.dateOfBirth && draft.dateOfBirth >= today) errors.dateOfBirth = "Ngày sinh phải trước ngày hôm nay.";
+  else if (draft.dateOfBirth && draft.dateOfBirth < MIN_BIRTH_DATE) errors.dateOfBirth = "Ngày sinh phải từ năm 1900 trở đi.";
+  const cccdError = citizenIdError(draft.cccd);
+  if (cccdError) errors.cccd = cccdError;
   const insuranceError = draft.hasBHYT ? insuranceCodeError(draft.healthInsuranceCode) : "";
   if (insuranceError) errors.healthInsuranceCode = insuranceError;
   if (hasHealthDeclaration(draft) && !draft.healthConsent) {

@@ -331,7 +331,7 @@ export function PrescriptionEditor({
 
         <label className="ds-rx__notewrap">
           <span>Lời dặn cho đơn</span>
-          <DsTextarea aria-label="Ghi chú đơn" rows={2} value={note} disabled={!editable} onChange={(event) => setNoteDraft(event.target.value)} onBlur={() => (dirtyNote ? void saveNote() : undefined)} />
+          <DsTextarea aria-label="Ghi chú đơn" maxLength={1000} rows={2} value={note} disabled={!editable} onChange={(event) => setNoteDraft(event.target.value)} onBlur={() => (dirtyNote ? void saveNote() : undefined)} />
         </label>
         {editable ? (
           <p className="ds-hint" style={{ margin: 0 }}>

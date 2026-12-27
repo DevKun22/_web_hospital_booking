@@ -3,6 +3,7 @@
 import { FormEvent, useState } from "react";
 import { DsButton, DsField, DsInput, DsTextarea } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
+import { LIMIT } from "@/lib/person-fields";
 import type { LabResult } from "@/lib/types";
 import { MedicalFileField, MedicalFileViewer, type MedicalFileRef } from "./medical-file";
 import { buildLabPayload, emptyLabForm, toLabForm, type LabForm } from "./record-model";
@@ -150,21 +151,21 @@ export function LabResultsCard({
       {open ? (
         <form className="ds-card__body" onSubmit={save} style={{ borderTop: "1px solid var(--ds-line)" }} aria-label={editing ? "Sửa kết quả" : "Thêm kết quả"}>
           <DsField label="Tên xét nghiệm" htmlFor="lab-name" required>
-            <DsInput id="lab-name" value={form.testName} required onChange={(event) => patch({ testName: event.target.value })} />
+            <DsInput id="lab-name" maxLength={LIMIT.title} value={form.testName} required onChange={(event) => patch({ testName: event.target.value })} />
           </DsField>
           <div className="ds-grid-fields">
             <DsField label="Giá trị" htmlFor="lab-value">
-              <DsInput id="lab-value" value={form.resultValue} onChange={(event) => patch({ resultValue: event.target.value })} />
+              <DsInput id="lab-value" maxLength={LIMIT.reason} value={form.resultValue} onChange={(event) => patch({ resultValue: event.target.value })} />
             </DsField>
             <DsField label="Đơn vị" htmlFor="lab-unit">
-              <DsInput id="lab-unit" value={form.unit} onChange={(event) => patch({ unit: event.target.value })} />
+              <DsInput id="lab-unit" maxLength={50} value={form.unit} onChange={(event) => patch({ unit: event.target.value })} />
             </DsField>
             <DsField label="Khoảng tham chiếu" htmlFor="lab-ref">
-              <DsInput id="lab-ref" value={form.referenceRange} onChange={(event) => patch({ referenceRange: event.target.value })} />
+              <DsInput id="lab-ref" maxLength={LIMIT.title} value={form.referenceRange} onChange={(event) => patch({ referenceRange: event.target.value })} />
             </DsField>
           </div>
           <DsField label="Kết luận" htmlFor="lab-conclusion">
-            <DsTextarea id="lab-conclusion" rows={2} value={form.conclusion} onChange={(event) => patch({ conclusion: event.target.value })} />
+            <DsTextarea id="lab-conclusion" maxLength={LIMIT.note} rows={2} value={form.conclusion} onChange={(event) => patch({ conclusion: event.target.value })} />
           </DsField>
           <MedicalFileField
             inputId="lab-file"

@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
@@ -194,12 +195,10 @@ class _DependentWizardScreenState extends ConsumerState<DependentWizardScreen> {
         controller: _name,
         autofocus: true,
         textCapitalization: TextCapitalization.words,
-        maxLength: 120,
+        maxLength: FieldLimit.name,
         buildCounter: nearLimitCounter,
         decoration: const InputDecoration(labelText: 'Họ và tên *'),
-        validator: (value) => (value?.trim().length ?? 0) < 2
-            ? 'Họ tên tối thiểu 2 ký tự.'
-            : null,
+        validator: personNameError,
       ),
     ),
     const SizedBox(height: AppSpacing.sm),

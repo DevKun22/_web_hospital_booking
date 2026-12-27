@@ -22,6 +22,7 @@ import {
   useConfirm,
 } from "@/components/ds";
 import { apiRequest, uploadImages } from "@/lib/api";
+import { LIMIT } from "@/lib/person-fields";
 import { useAuth } from "@/lib/auth";
 import { useDashboardDepartments } from "@/lib/dashboard-departments-query";
 import { can } from "@/lib/permissions";
@@ -342,7 +343,7 @@ export default function DepartmentsPage() {
     >
       <form onSubmit={handleSubmit} className="ds-form-2col" aria-label={editing ? "Cập nhật chuyên khoa" : "Tạo chuyên khoa"}>
         <DsField label="Tên chuyên khoa" htmlFor="dep-name" required>
-          <DsInput id="dep-name" value={form.name} required onChange={(event) => handleNameChange(event.target.value)} />
+          <DsInput id="dep-name" maxLength={LIMIT.title} value={form.name} required onChange={(event) => handleNameChange(event.target.value)} />
         </DsField>
         <DsField label="Đường dẫn" htmlFor="dep-slug" hint="Tự sinh từ tên nhưng có thể chỉnh tay">
           <DsInput
@@ -355,7 +356,7 @@ export default function DepartmentsPage() {
           />
         </DsField>
         <DsField label="Mô tả" htmlFor="dep-desc">
-          <DsTextarea id="dep-desc" rows={3} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
+          <DsTextarea id="dep-desc" maxLength={LIMIT.description} rows={3} value={form.description} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
         </DsField>
         <SectionsEditor id="dep-sections" values={form.sections} onChange={(sections) => setForm((current) => ({ ...current, sections }))} />
         <DsField label="Người duyệt nội dung chuyên môn" htmlFor="dep-reviewer" hint="Tên hiển thị công khai kèm học hàm, học vị. Để trống nếu chưa có người duyệt.">
@@ -365,7 +366,7 @@ export default function DepartmentsPage() {
           <DsTextarea id="dep-keywords" rows={3} placeholder="ngứa da, nổi mẩn, phát ban" value={form.symptomKeywords} onChange={(event) => setForm((current) => ({ ...current, symptomKeywords: event.target.value }))} />
         </DsField>
         <DsField label="Mô tả định hướng" htmlFor="dep-triage">
-          <DsTextarea id="dep-triage" rows={2} placeholder="Tiếp nhận các vấn đề về da, tóc, móng..." value={form.triageDescription} onChange={(event) => setForm((current) => ({ ...current, triageDescription: event.target.value }))} />
+          <DsTextarea id="dep-triage" maxLength={LIMIT.reason} rows={2} placeholder="Tiếp nhận các vấn đề về da, tóc, móng..." value={form.triageDescription} onChange={(event) => setForm((current) => ({ ...current, triageDescription: event.target.value }))} />
         </DsField>
 
         <div className="ds-card">

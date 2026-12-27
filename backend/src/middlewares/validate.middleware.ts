@@ -14,7 +14,8 @@ export const validate =
       return res.status(400).json({
         success: false,
         code: "VALIDATION_ERROR",
-        message: "Dữ liệu không hợp lệ",
+        // Chỉ sai một ô thì nói luôn sai gì, để nơi chỉ hiện câu chung cũng đủ rõ.
+        message: errors.length === 1 ? errors[0].message : "Dữ liệu không hợp lệ",
         requestId: req.requestId,
         errors,
       });

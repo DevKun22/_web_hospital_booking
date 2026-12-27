@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
@@ -240,6 +242,8 @@ class _FormState extends ConsumerState<_Form> {
         child: TextField(
           key: key,
           controller: controller,
+          maxLength: FieldLimit.clinical,
+          buildCounter: nearLimitCounter,
           onChanged: _changed,
           minLines: 3,
           maxLines: 8,

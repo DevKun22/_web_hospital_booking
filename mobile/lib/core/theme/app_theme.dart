@@ -121,6 +121,8 @@ abstract final class AppTheme {
         ),
       ),
       inputDecorationTheme: InputDecorationTheme(
+        // Câu báo lỗi hiện đủ, không cắt còn một dòng.
+        errorMaxLines: 4,
         filled: true,
         fillColor: c.surfaceMuted,
         hintStyle: TextStyle(color: c.muted),

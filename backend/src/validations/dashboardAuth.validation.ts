@@ -1,16 +1,16 @@
 import { z } from "zod";
 
 export const dashboardLoginSchema = z.object({
-  email: z.string().trim().toLowerCase().email("Email khong hop le"),
-  password: z.string().min(6, "Mat khau toi thieu 6 ky tu"),
+  email: z.string().trim().toLowerCase().email("Email không hợp lệ"),
+  password: z.string().min(6, "Mật khẩu tối thiểu 6 ký tự"),
 });
 
 export const dashboardVerifyOtpSchema = z.object({
-  challengeId: z.string().uuid("Challenge khong hop le"),
+  challengeId: z.string().uuid("Phiên xác thực không hợp lệ"),
   otp: z
     .string()
-    .length(6, "OTP phai co 6 so")
-    .regex(/^[0-9]+$/, "OTP chi duoc chua so"),
+    .length(6, "Mã OTP gồm đúng 6 số")
+    .regex(/^[0-9]+$/, "Mã OTP chỉ gồm chữ số"),
 });
 
 // Thông tin thiết bị của ứng dụng di động, ghi vào phiên để quản trị nhận ra và thu hồi đúng thiết bị.

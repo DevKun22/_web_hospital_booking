@@ -2,10 +2,10 @@ import { z } from "zod";
 
 const timeSchema = z
   .string()
-  .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Thoi gian phai co dinh dang HH:mm");
+  .regex(/^([01]\d|2[0-3]):([0-5]\d)$/, "Thời gian phải có dạng HH:mm");
 
 export const createDoctorScheduleSchema = z.object({
-  doctorId: z.string().uuid("Bac si khong hop le"),
+  doctorId: z.string().uuid("Bác sĩ không hợp lệ"),
   dayOfWeek: z.number().int().min(0).max(6),
   startTime: timeSchema,
   endTime: timeSchema,

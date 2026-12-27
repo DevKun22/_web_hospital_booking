@@ -1,3 +1,5 @@
+import { MAX_ITEM_QUANTITY } from "./person-fields";
+
 // Cách dùng thuốc trong đơn: gợi ý nhanh, tự tính số lượng, câu hướng dẫn xem trước và kiểm tra từng ô.
 // Dữ liệu gửi máy chủ vẫn là các chuỗi cũ (liều dùng "1 viên", tần suất "2 lần/ngày", thời gian "7 ngày") nên không đổi cơ sở dữ liệu.
 // Gợi ý chỉ mang tính tham khảo chung; liều và thời gian do bác sĩ quyết định.
@@ -136,6 +138,7 @@ export function validateDosing(form: DosingForm, options: { quantity: string; bu
   }
   const quantity = parseNumber(options.quantity);
   if (!options.buyOutside && !(quantity >= 1)) errors.quantity = "Thuốc lấy từ kho cần có số lượng để phát hành đơn.";
+  if (quantity > MAX_ITEM_QUANTITY) errors.quantity = "Số lượng tối đa 1.000 cho mỗi dòng thuốc.";
   const auto = autoQuantity(form);
   if (quantity >= 1 && auto !== null && quantity < auto) errors.quantityWarning = `Số lượng ít hơn lượng cần dùng (${auto}). Kiểm tra lại nếu chưa cố ý.`;
   if (unitsDiffer(form)) errors.quantityWarning = `Kho cấp thuốc này theo ${form.stockUnit}, liều đang ghi theo ${form.unit.trim()}. Kiểm tra đơn vị liều và tự nhập số ${form.stockUnit} cần cấp.`;

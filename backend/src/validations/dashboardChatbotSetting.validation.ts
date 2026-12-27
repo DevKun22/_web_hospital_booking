@@ -5,18 +5,18 @@ export const updateDashboardChatbotSettingsSchema = z.object({
   aiEnabled: z.boolean().optional(),
   fallbackEnabled: z.boolean().optional(),
   faqEnabled: z.boolean().optional(),
-  model: z.string().trim().min(1, "Model khong duoc de trong").optional(),
+  model: z.string().trim().min(1, "Vui lòng nhập tên mô hình").optional(),
   maxSuggestedActions: z
     .number()
-    .int("So action phai la so nguyen")
-    .min(1, "Toi thieu 1 action")
-    .max(6, "Toi da 6 action")
+    .int("Số nút gợi ý phải là số nguyên")
+    .min(1, "Tối thiểu 1 nút gợi ý")
+    .max(6, "Tối đa 6 nút gợi ý")
     .optional(),
   sessionExpiresDays: z
     .number()
-    .int("So ngay het han phai la so nguyen")
-    .min(1, "Toi thieu 1 ngay")
-    .max(30, "Toi da 30 ngay")
+    .int("Số ngày hết hạn phải là số nguyên")
+    .min(1, "Tối thiểu 1 ngày")
+    .max(30, "Tối đa 30 ngày")
     .optional(),
 });
 

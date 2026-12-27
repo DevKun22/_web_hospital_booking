@@ -6,12 +6,14 @@ import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { HealthSection } from "@/features/booking/components/health-section";
 import { Field, INPUT_CLASS, StepFrame } from "@/features/booking/components/step-frame";
 import { sanitizePhoneInput, validateDetailFields, type DetailField } from "@/features/booking/validation";
+import { LIMIT } from "@/lib/person-fields";
 
 const FIELD_LABELS: Record<DetailField, string> = {
   patientName: "Họ và tên",
   patientEmail: "Email",
   patientPhone: "Số điện thoại",
   dateOfBirth: "Ngày sinh",
+  cccd: "Số CCCD",
   healthInsuranceCode: "Mã thẻ BHYT",
   healthConsent: "Đồng ý lưu thông tin sức khỏe",
 };
@@ -122,7 +124,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
         ) : null}
 
         <Field label="Họ và tên" required fieldId="patientName" error={errorOf("patientName")} success={successOf("patientName", draft.patientName)}>
-          <input value={draft.patientName} readOnly={Boolean(dependent)} onChange={(event) => set({ patientName: event.target.value })} onBlur={touch("patientName")} className={INPUT_CLASS} autoComplete="name" />
+          <input value={draft.patientName} maxLength={LIMIT.name} readOnly={Boolean(dependent)} onChange={(event) => set({ patientName: event.target.value })} onBlur={touch("patientName")} className={INPUT_CLASS} autoComplete="name" />
         </Field>
 
         <Field label="Email" required fieldId="patientEmail" hint={flow.skipsOtp ? "Email cũng dùng để đăng nhập xem lại lịch hẹn." : "Mã OTP gửi tới email này. Email cũng dùng để đăng nhập xem lại lịch hẹn."} error={errorOf("patientEmail")} success={successOf("patientEmail", draft.patientEmail)}>
@@ -134,7 +136,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
           </p>
         )}
 
-        <Field label="Số điện thoại" required fieldId="patientPhone" hint="Để cơ sở khám liên hệ khi cần. Bắt đầu bằng 0 hoặc +84." error={errorOf("patientPhone")} success={successOf("patientPhone", draft.patientPhone)}>
+        <Field label="Số điện thoại" required fieldId="patientPhone" hint="Để cơ sở khám liên hệ khi cần. Gồm 10 số." error={errorOf("patientPhone")} success={successOf("patientPhone", draft.patientPhone)}>
           <input
             value={draft.patientPhone}
             onChange={(event) => set({ patientPhone: sanitizePhoneInput(event.target.value) })}
@@ -147,7 +149,7 @@ export function DetailsStep({ flow }: { flow: BookingFlow }) {
         </Field>
 
         <Field label="Lý do khám" hint="Không bắt buộc. Giúp bác sĩ chuẩn bị trước.">
-          <textarea value={draft.reason} onChange={(event) => set({ reason: event.target.value })} rows={3} className={`${INPUT_CLASS} py-2.5`} />
+          <textarea value={draft.reason} maxLength={LIMIT.reason} onChange={(event) => set({ reason: event.target.value })} rows={3} className={`${INPUT_CLASS} py-2.5`} />
         </Field>
       </StepFrame>
 

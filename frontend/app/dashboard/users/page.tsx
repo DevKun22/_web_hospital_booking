@@ -20,6 +20,7 @@ import {
   type DsColumn,
   useActionToast,
 } from "@/components/ds";
+import { LIMIT, personNameError, phoneError, staffPasswordError } from "@/lib/person-fields";
 import { apiRequest, uploadImages } from "@/lib/api";
 import { useAuth } from "@/lib/auth";
 import { useDashboardUsers } from "@/lib/dashboard-users-query";
@@ -240,8 +241,8 @@ export default function UsersPage() {
     event.preventDefault();
     if (!target || !canUse) return;
 
-    if (newPassword.length < 6) {
-      setError("Mật khẩu tối thiểu 6 ký tự");
+    if (staffPasswordError(newPassword)) {
+      setError(staffPasswordError(newPassword));
       return;
     }
     if (newPassword !== confirmPassword) {
@@ -390,6 +391,9 @@ export default function UsersPage() {
     </DsPanel>
   );
 
+  const nameError = personNameError(form.fullName);
+  const phoneProblem = form.phone.trim() ? phoneError(form.phone) : "";
+
   const passwordPane =
     pane?.kind === "password" && target ? (
       <DsEditDialog size="md" title={`Đổi mật khẩu · ${target.fullName}`} onClose={closePane}>
@@ -397,7 +401,7 @@ export default function UsersPage() {
           <DsNotice tone="info">
             Thiết lập mật khẩu tạm cho {target.fullName}. Người này phải tự đổi mật khẩu khi đăng nhập lại, mọi phiên đang mở sẽ bị đăng xuất và thao tác được ghi vào nhật ký truy cập.
           </DsNotice>
-          <DsField label="Mật khẩu mới" htmlFor="pw-new" required hint="Tối thiểu 6 ký tự">
+          <DsField label="Mật khẩu mới" htmlFor="pw-new" required hint="Từ 8 đến 72 ký tự">
             <DsInput id="pw-new" type="password" autoComplete="new-password" value={newPassword} required onChange={(event) => setNewPassword(event.target.value)} />
           </DsField>
           <DsField label="Xác nhận mật khẩu" htmlFor="pw-confirm" required>
@@ -406,7 +410,7 @@ export default function UsersPage() {
           {confirmPassword && newPassword !== confirmPassword ? <DsNotice tone="warn">Xác nhận mật khẩu chưa khớp.</DsNotice> : null}
           <div className="ds-form-actions">
             <DsButton onClick={() => setPane({ kind: "edit", id: target.id })}>Quay lại</DsButton>
-            <DsButton type="submit" variant="primary" disabled={newPassword.length < 6 || newPassword !== confirmPassword}>
+            <DsButton type="submit" variant="primary" disabled={Boolean(staffPasswordError(newPassword)) || newPassword !== confirmPassword}>
               Cập nhật mật khẩu
             </DsButton>
           </div>
@@ -422,15 +426,15 @@ export default function UsersPage() {
         onClose={closePane}
       >
         <form onSubmit={saveUser} style={{ display: "grid", gap: 12 }} aria-label={target ? "Cập nhật nhân sự" : "Tạo tài khoản"}>
-          <DsField label="Họ tên" htmlFor="us-name" required>
-            <DsInput id="us-name" value={form.fullName} required onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))} />
+          <DsField label="Họ tên" htmlFor="us-name" required error={form.fullName ? nameError : ""}>
+            <DsInput id="us-name" maxLength={LIMIT.name} value={form.fullName} required onChange={(event) => setForm((current) => ({ ...current, fullName: event.target.value }))} />
           </DsField>
           <div className="ds-grid-fields">
             <DsField label="Email đăng nhập" htmlFor="us-email" required hint="Dùng để đăng nhập và nhận mã OTP">
               <DsInput id="us-email" type="email" value={form.email} placeholder="email@example.com" required onChange={(event) => setForm((current) => ({ ...current, email: event.target.value }))} />
             </DsField>
-            <DsField label="Số điện thoại" htmlFor="us-phone" hint="Không bắt buộc, chỉ để liên hệ">
-              <DsInput id="us-phone" value={form.phone} placeholder="0901234567" onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} />
+            <DsField label="Số điện thoại" htmlFor="us-phone" hint="Không bắt buộc, chỉ để liên hệ" error={phoneProblem}>
+              <DsInput id="us-phone" inputMode="tel" maxLength={12} value={form.phone} placeholder="0901234567" onChange={(event) => setForm((current) => ({ ...current, phone: event.target.value }))} />
             </DsField>
             <DsField label="Vai trò" htmlFor="us-role" hint={isEditingSelf ? "Không đổi được vai trò của chính mình" : undefined}>
               <DsSelect id="us-role" value={form.role} disabled={isEditingSelf} onChange={(event) => setForm((current) => ({ ...current, role: event.target.value as DashboardRole }))}>
@@ -443,7 +447,7 @@ export default function UsersPage() {
             </DsField>
           </div>
           {!target ? (
-            <DsField label="Mật khẩu" htmlFor="us-password" required hint="Tối thiểu 6 ký tự">
+            <DsField label="Mật khẩu" htmlFor="us-password" required hint="Từ 8 đến 72 ký tự">
               <DsInput id="us-password" type="password" autoComplete="new-password" value={form.password} required onChange={(event) => setForm((current) => ({ ...current, password: event.target.value }))} />
             </DsField>
           ) : null}
@@ -526,7 +530,7 @@ export default function UsersPage() {
               </>
             ) : null}
             <DsButton onClick={closePane}>Đóng</DsButton>
-            <DsButton type="submit" variant="primary" disabled={saving || uploading || !form.fullName.trim() || !form.email.trim() || (!target && form.password.length < 6)}>
+            <DsButton type="submit" variant="primary" disabled={saving || uploading || Boolean(nameError) || Boolean(phoneProblem) || !form.email.trim() || (!target && Boolean(staffPasswordError(form.password)))}>
               {uploading ? "Đang tải ảnh..." : saving ? "Đang lưu..." : target ? "Lưu thay đổi" : "Tạo tài khoản"}
             </DsButton>
           </div>

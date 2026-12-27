@@ -1,6 +1,8 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/services.dart';
@@ -245,6 +247,8 @@ class _DoctorPrescriptionItemScreenState
                   TextFormField(
                     key: const Key('rx-name'),
                     controller: _name,
+                    maxLength: FieldLimit.title,
+                    buildCounter: nearLimitCounter,
                     readOnly: fromStock,
                     textCapitalization: TextCapitalization.sentences,
                     decoration: InputDecoration(
@@ -300,6 +304,8 @@ class _DoctorPrescriptionItemScreenState
                     TextFormField(
                       key: const Key('rx-unit'),
                       controller: _unit,
+                      maxLength: 30,
+                      buildCounter: nearLimitCounter,
                       onChanged: (_) => _recalculate(),
                       decoration: const InputDecoration(
                         labelText: 'Đơn vị liều',
@@ -358,6 +364,8 @@ class _DoctorPrescriptionItemScreenState
                     TextFormField(
                       key: const Key('rx-custom-text'),
                       controller: _customText,
+                      maxLength: FieldLimit.title,
+                      buildCounter: nearLimitCounter,
                       onChanged: (_) => _recalculate(),
                       decoration: const InputDecoration(
                         labelText: 'Cách dùng ghi tay',
@@ -421,8 +429,10 @@ class _DoctorPrescriptionItemScreenState
                             ? 'Thuốc lấy từ kho cần có số lượng.'
                             : null;
                       }
-                      return (int.tryParse(raw) ?? 0) <= 0
-                          ? 'Số lượng phải lớn hơn 0'
+                      final amount = int.tryParse(raw) ?? 0;
+                      if (amount <= 0) return 'Số lượng phải lớn hơn 0';
+                      return amount > maxItemQuantity
+                          ? 'Số lượng tối đa 1.000 cho mỗi dòng thuốc.'
                           : null;
                     },
                   ),
@@ -430,6 +440,8 @@ class _DoctorPrescriptionItemScreenState
                   TextFormField(
                     key: const Key('rx-instruction'),
                     controller: _instruction,
+                    maxLength: FieldLimit.reason,
+                    buildCounter: nearLimitCounter,
                     onChanged: (_) => setState(() {}),
                     minLines: 2,
                     maxLines: 4,

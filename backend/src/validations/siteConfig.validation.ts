@@ -18,9 +18,9 @@ const publicHref = z
 export const updateSiteSettingsSchema = z.object({
   hospitalName: optionalText(120),
   logo: optionalText(1000),
-  logoAssetId: z.string().uuid("Logo khong hop le").nullable().optional(),
+  logoAssetId: z.string().uuid("Logo không hợp lệ").nullable().optional(),
   favicon: optionalText(1000),
-  faviconAssetId: z.string().uuid("Favicon khong hop le").nullable().optional(),
+  faviconAssetId: z.string().uuid("Biểu tượng trang không hợp lệ").nullable().optional(),
   hotline: optionalText(50),
   emergencyHotline: optionalText(50),
   email: optionalText(120),
@@ -78,8 +78,8 @@ export const createBannerSchema = updateBannerSchema.required({ title: true, ima
 export const reorderBannersSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(200) });
 
 export const createPublicFAQSchema = z.object({
-  question: z.string("Cau hoi la bat buoc").trim().min(1, "Cau hoi la bat buoc").max(500),
-  answer: z.string("Cau tra loi la bat buoc").trim().min(1, "Cau tra loi la bat buoc").max(3000),
+  question: z.string("Vui lòng nhập câu hỏi").trim().min(1, "Vui lòng nhập câu hỏi").max(500),
+  answer: z.string("Vui lòng nhập câu trả lời").trim().min(1, "Vui lòng nhập câu trả lời").max(3000),
   category: optionalText(120),
   keywords: z
     .array(z.string().trim().min(1).max(80))

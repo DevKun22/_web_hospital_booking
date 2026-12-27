@@ -1,7 +1,7 @@
 import { z } from "zod";
+import { LIMIT, birthDateField, bloodTypeField, citizenIdField, heightField, optionalText, personNameField, phoneField, requiredText, weightField } from "./fields.js";
 import { insuranceCodeField } from "../utils/healthInsurance.js";
 
-const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
 const optionalDevice = {
   deviceId: z.string().trim().min(1).max(128).optional(),
   deviceName: z.string().trim().min(1).max(128).optional(),
@@ -40,23 +40,23 @@ export const patientPushTokenSchema = z.object({
 
 export const patientProfileUpdateSchema = z
   .object({
-    fullName: z.string().trim().min(2).max(120).optional(),
+    fullName: personNameField.optional(),
     // Số điện thoại liên hệ, không xác minh (định danh đăng nhập là email nên không đổi được qua hồ sơ).
-    phone: z.string().trim().regex(phoneRegex, "Số điện thoại không hợp lệ").nullable().optional(),
-    dateOfBirth: z.string().date().nullable().optional(),
+    phone: phoneField.nullable().optional(),
+    dateOfBirth: birthDateField,
     gender: z.enum(["MALE", "FEMALE", "OTHER"]).nullable().optional(),
-    cccd: z.string().trim().min(9).max(20).nullable().optional(),
-    address: z.string().trim().max(300).nullable().optional(),
+    cccd: citizenIdField,
+    address: optionalText("Địa chỉ", LIMIT.address),
     hasBHYT: z.boolean().optional(),
     healthInsuranceCode: insuranceCodeField,
-    registeredHospital: z.string().trim().max(200).nullable().optional(),
-    bloodType: z.string().trim().max(10).nullable().optional(),
-    height: z.number().positive().max(300).nullable().optional(),
-    weight: z.number().positive().max(500).nullable().optional(),
-    allergies: z.string().trim().max(2000).nullable().optional(),
-    medicalHistory: z.string().trim().max(5000).nullable().optional(),
-    familyHistory: z.string().trim().max(5000).nullable().optional(),
-    bloodPressure: z.string().trim().max(40).nullable().optional(),
+    registeredHospital: optionalText("Nơi đăng ký khám ban đầu", LIMIT.hospital),
+    bloodType: bloodTypeField,
+    height: heightField,
+    weight: weightField,
+    allergies: optionalText("Dị ứng", LIMIT.allergies),
+    medicalHistory: optionalText("Tiền sử bệnh", LIMIT.clinical),
+    familyHistory: optionalText("Tiền sử gia đình", LIMIT.clinical),
+    bloodPressure: optionalText("Huyết áp", 40),
     // Cần true khi gửi nội dung dị ứng, tiền sử bệnh hoặc tiền sử gia đình lần đầu.
     healthConsent: z.boolean().optional(),
   })
@@ -65,29 +65,29 @@ export const patientProfileUpdateSchema = z
   });
 
 export const patientCancelAppointmentSchema = z.object({
-  reason: z.string().trim().min(3).max(500),
+  reason: requiredText("Lý do hủy", 3, LIMIT.reason),
 });
 
 export const patientRescheduleAppointmentSchema = z.object({
   timeSlotId: z.string().uuid("Khung giờ không hợp lệ"),
-  reason: z.string().trim().max(500).optional(),
+  reason: z.string().trim().max(LIMIT.reason, "Lý do đổi lịch tối đa 500 ký tự.").optional(),
 });
 
 const dependentFields = {
-  fullName: z.string().trim().min(2).max(120),
+  fullName: personNameField,
   relationship: z.enum(["CHILD", "SPOUSE", "PARENT", "SIBLING", "OTHER"]),
-  phone: z.string().trim().regex(phoneRegex, "Số điện thoại không hợp lệ").nullable().optional(),
+  phone: phoneField.nullable().optional(),
   email: z.string().trim().email("Email không hợp lệ").nullable().optional(),
-  dateOfBirth: z.string().date().nullable().optional(),
+  dateOfBirth: birthDateField,
   gender: z.enum(["MALE", "FEMALE", "OTHER"]).nullable().optional(),
-  cccd: z.string().trim().min(9).max(20).nullable().optional(),
-  address: z.string().trim().max(300).nullable().optional(),
+  cccd: citizenIdField,
+  address: optionalText("Địa chỉ", LIMIT.address),
   hasBHYT: z.boolean().optional(),
   healthInsuranceCode: insuranceCodeField,
-  registeredHospital: z.string().trim().max(200).nullable().optional(),
-  allergies: z.string().trim().max(2000).nullable().optional(),
-  medicalHistory: z.string().trim().max(5000).nullable().optional(),
-  familyHistory: z.string().trim().max(5000).nullable().optional(),
+  registeredHospital: optionalText("Nơi đăng ký khám ban đầu", LIMIT.hospital),
+  allergies: optionalText("Dị ứng", LIMIT.allergies),
+  medicalHistory: optionalText("Tiền sử bệnh", LIMIT.clinical),
+  familyHistory: optionalText("Tiền sử gia đình", LIMIT.clinical),
 };
 
 const validateDependentInsurance = (

@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/booking_patient_form_model.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
@@ -251,6 +253,8 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
               const SizedBox(height: AppSpacing.lg),
               TextFormField(
                 controller: _form.reason,
+                maxLength: FieldLimit.reason,
+                buildCounter: nearLimitCounter,
                 minLines: 2,
                 maxLines: 4,
                 decoration: const InputDecoration(

@@ -8,6 +8,7 @@ import { hasHealthDeclaration, type BookingDraft } from "@/features/booking/mode
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { getVietnamYesterdayDateInput } from "@/lib/date";
+import { cleanCitizenId, LIMIT, MIN_BIRTH_DATE } from "@/lib/person-fields";
 
 const INPUT = "ui-field mt-1.5 w-full px-3 py-2.5 text-base sm:text-sm";
 const LABEL = "text-sm font-semibold text-[var(--public-ink)]";
@@ -21,6 +22,8 @@ type TextFieldProps = {
   wide?: boolean;
   fieldId?: string;
   error?: string;
+  maxLength?: number;
+  numeric?: boolean;
 };
 
 const INVALID = "!border-[var(--public-danger)]";
@@ -35,13 +38,15 @@ function FieldError({ id, message }: { id: string; message?: string }) {
   );
 }
 
-function TextField({ label, value, onChange, onBlur, rows, wide, fieldId, error }: TextFieldProps) {
+function TextField({ label, value, onChange, onBlur, rows, wide, fieldId, error, maxLength, numeric }: TextFieldProps) {
   const messageId = fieldId ? `${fieldId}-message` : undefined;
   const common = {
     id: fieldId,
     value,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
     onBlur,
+    maxLength,
+    inputMode: numeric ? ("numeric" as const) : undefined,
     "aria-invalid": error ? true : undefined,
     "aria-describedby": error ? messageId : undefined,
     className: `${INPUT} ${error ? INVALID : ""}`,
@@ -63,7 +68,7 @@ export function HealthSection({ flow }: { flow: BookingFlow }) {
   const errors = validateDetailFields(draft, todayInVietnam());
   const errorOf = (key: DetailField) => (touched.includes(key) || submitAttempts > 0 ? errors[key] : undefined);
   const touch = (key: DetailField) => () => flow.dispatch({ type: "field_touched", field: key });
-  const hasVisibleError = submitAttempts > 0 && Boolean(errors.dateOfBirth || errors.healthInsuranceCode || errors.healthConsent);
+  const hasVisibleError = submitAttempts > 0 && Boolean(errors.dateOfBirth || errors.cccd || errors.healthInsuranceCode || errors.healthConsent);
   const expanded = open || hasVisibleError;
   const set = (patch: Partial<BookingDraft>) => flow.dispatch({ type: "draft_changed", patch });
   const declared = hasHealthDeclaration(draft);
@@ -100,11 +105,11 @@ export function HealthSection({ flow }: { flow: BookingFlow }) {
           </label>
           <div>
             <span className={LABEL}>Ngày sinh</span>
-            <VietnamDateInput max={getVietnamYesterdayDateInput()} value={draft.dateOfBirth} onChange={(value) => { set({ dateOfBirth: value }); touch("dateOfBirth")(); }} ariaLabel="Ngày sinh" className={`${INPUT} ${errorOf("dateOfBirth") ? INVALID : ""}`} />
+            <VietnamDateInput min={MIN_BIRTH_DATE} max={getVietnamYesterdayDateInput()} value={draft.dateOfBirth} onChange={(value) => { set({ dateOfBirth: value }); touch("dateOfBirth")(); }} ariaLabel="Ngày sinh" className={`${INPUT} ${errorOf("dateOfBirth") ? INVALID : ""}`} />
             <FieldError id="dateOfBirth-message" message={errorOf("dateOfBirth")} />
           </div>
-          <TextField label="CCCD" value={draft.cccd} onChange={(cccd) => set({ cccd })} />
-          <TextField label="Địa chỉ" value={draft.address} onChange={(address) => set({ address })} />
+          <TextField label="CCCD" fieldId="cccd" numeric value={draft.cccd} onChange={(cccd) => set({ cccd: cleanCitizenId(cccd) })} onBlur={touch("cccd")} error={errorOf("cccd")} />
+          <TextField label="Địa chỉ" maxLength={LIMIT.address} value={draft.address} onChange={(address) => set({ address })} />
 
           <label className="flex items-center gap-2 rounded-md border border-[var(--public-border)] px-3 py-2 text-sm text-[var(--public-text-soft)]">
             <input type="checkbox" checked={draft.hasBHYT} onChange={(event) => set({ hasBHYT: event.target.checked })} />
@@ -112,14 +117,14 @@ export function HealthSection({ flow }: { flow: BookingFlow }) {
           </label>
           {draft.hasBHYT ? (
             <>
-              <TextField label="Mã thẻ BHYT" fieldId="healthInsuranceCode" value={draft.healthInsuranceCode} onChange={(healthInsuranceCode) => set({ healthInsuranceCode })} onBlur={touch("healthInsuranceCode")} error={errorOf("healthInsuranceCode")} />
-              <TextField label="Nơi đăng ký khám chữa bệnh ban đầu" value={draft.registeredHospital} onChange={(registeredHospital) => set({ registeredHospital })} wide />
+              <TextField label="Mã thẻ BHYT" fieldId="healthInsuranceCode" maxLength={50} value={draft.healthInsuranceCode} onChange={(healthInsuranceCode) => set({ healthInsuranceCode })} onBlur={touch("healthInsuranceCode")} error={errorOf("healthInsuranceCode")} />
+              <TextField label="Nơi đăng ký khám chữa bệnh ban đầu" maxLength={LIMIT.hospital} value={draft.registeredHospital} onChange={(registeredHospital) => set({ registeredHospital })} wide />
             </>
           ) : null}
 
-          <TextField label="Dị ứng" value={draft.allergies} onChange={(allergies) => set({ allergies })} rows={2} wide />
-          <TextField label="Tiền sử bệnh" value={draft.medicalHistory} onChange={(medicalHistory) => set({ medicalHistory })} rows={2} wide />
-          <TextField label="Tiền sử gia đình" value={draft.familyHistory} onChange={(familyHistory) => set({ familyHistory })} rows={2} wide />
+          <TextField label="Dị ứng" maxLength={LIMIT.allergies} value={draft.allergies} onChange={(allergies) => set({ allergies })} rows={2} wide />
+          <TextField label="Tiền sử bệnh" maxLength={LIMIT.clinical} value={draft.medicalHistory} onChange={(medicalHistory) => set({ medicalHistory })} rows={2} wide />
+          <TextField label="Tiền sử gia đình" maxLength={LIMIT.clinical} value={draft.familyHistory} onChange={(familyHistory) => set({ familyHistory })} rows={2} wide />
 
           {declared ? (
             <div className="md:col-span-2">

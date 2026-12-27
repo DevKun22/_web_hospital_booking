@@ -1,19 +1,20 @@
 import { z } from "zod";
+import { LIMIT, optionalText, requiredText } from "./fields.js";
 import { withoutSignature } from "../utils/privateFileUrl.js";
 import { isAllowedMedicalFileUrl } from "../services/secureMedicalFile.service.js";
 
 const medicalFileUrl = z
   .string()
   .trim()
-  .url("File ket qua phai la URL hop le")
-  .refine(isAllowedMedicalFileUrl, "File ket qua phai duoc tai len tu he thong (nguon luu tru cho phep)")
+  .url("Đường dẫn tệp kết quả không hợp lệ")
+  .refine(isAllowedMedicalFileUrl, "Tệp kết quả phải được tải lên từ hệ thống")
   .transform(withoutSignature);
 
 export const updateMedicalRecordSchema = z.object({
-  symptoms: z.string().trim().nullable().optional(),
-  diagnosis: z.string().trim().nullable().optional(),
-  treatment: z.string().trim().nullable().optional(),
-  doctorNotes: z.string().trim().nullable().optional(),
+  symptoms: optionalText("Triệu chứng", LIMIT.clinical),
+  diagnosis: optionalText("Chẩn đoán", LIMIT.clinical),
+  treatment: optionalText("Hướng điều trị", LIMIT.clinical),
+  doctorNotes: optionalText("Ghi chú của bác sĩ", LIMIT.clinical),
   resultPdfUrl: medicalFileUrl.nullable().optional(),
   // Nội dung các ô ngay trước khi người dùng sửa, để máy chủ biết ô đó có vừa bị nơi khác đổi hay không.
   previous: z
@@ -29,11 +30,11 @@ export const updateMedicalRecordSchema = z.object({
 });
 
 export const createLabResultSchema = z.object({
-  testName: z.string().trim().min(2, "Ten xet nghiem toi thieu 2 ky tu"),
-  resultValue: z.string().trim().nullable().optional(),
-  unit: z.string().trim().nullable().optional(),
-  referenceRange: z.string().trim().nullable().optional(),
-  conclusion: z.string().trim().nullable().optional(),
+  testName: requiredText("Tên xét nghiệm", 2, LIMIT.title),
+  resultValue: optionalText("Kết quả", LIMIT.reason),
+  unit: optionalText("Đơn vị", 50),
+  referenceRange: optionalText("Khoảng tham chiếu", LIMIT.title),
+  conclusion: optionalText("Kết luận", LIMIT.note),
   fileUrl: medicalFileUrl.nullable().optional(),
 });
 

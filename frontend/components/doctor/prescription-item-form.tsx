@@ -160,7 +160,7 @@ export function PrescriptionItemRow({
         <span>Mỗi lần</span>
         <span className="ds-rx__pair">
           <DsInput autoFocus={!saved} aria-label={`Mỗi lần dùng, ${name}`} inputMode="decimal" value={form.dosing.dose} placeholder={form.dosing.doseRaw} onChange={(event) => setDosing({ dose: event.target.value.replace(/[^\d.,]/g, "") })} />
-          <DsInput aria-label={`Đơn vị liều, ${name}`} value={form.dosing.unit} placeholder="viên" onChange={(event) => setDosing({ unit: event.target.value })} />
+          <DsInput aria-label={`Đơn vị liều, ${name}`} maxLength={30} value={form.dosing.unit} placeholder="viên" onChange={(event) => setDosing({ unit: event.target.value })} />
         </span>
       </label>
       <label className="ds-rx__cell">
@@ -190,7 +190,7 @@ export function PrescriptionItemRow({
 
       {form.dosing.freqId === CUSTOM_FREQUENCY ? (
         <div className="ds-rx__extra">
-          <DsInput aria-label={`Cách dùng ghi tay, ${name}`} placeholder="Ví dụ: sáng 1 viên, tối 2 viên" value={form.dosing.customFreq} onChange={(event) => setDosing({ customFreq: event.target.value })} />
+          <DsInput aria-label={`Cách dùng ghi tay, ${name}`} maxLength={200} placeholder="Ví dụ: sáng 1 viên, tối 2 viên" value={form.dosing.customFreq} onChange={(event) => setDosing({ customFreq: event.target.value })} />
           <DsInput aria-label={`Tổng số lượng dùng mỗi ngày, ${name}`} inputMode="decimal" placeholder="Tổng/ngày" value={form.dosing.customPerDay} onChange={(event) => setDosing({ customPerDay: event.target.value.replace(/[^\d.,]/g, "") })} style={{ flex: "0 0 110px" }} />
         </div>
       ) : null}
@@ -210,7 +210,7 @@ export function PrescriptionItemRow({
       </div>
       {detailOpen ? (
         <div className="ds-rx__extra">
-          <DsInput aria-label={`Hướng dẫn thêm, ${name}`} placeholder="Ví dụ: uống sau ăn" value={form.instruction} onChange={(event) => setField("instruction", event.target.value)} />
+          <DsInput aria-label={`Hướng dẫn thêm, ${name}`} maxLength={500} placeholder="Ví dụ: uống sau ăn" value={form.instruction} onChange={(event) => setField("instruction", event.target.value)} />
         </div>
       ) : null}
       {problem ? <small className="ds-rx__error" role="alert">{problem}</small> : null}

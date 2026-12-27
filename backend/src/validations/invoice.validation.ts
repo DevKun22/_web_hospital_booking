@@ -18,24 +18,24 @@ const invoiceInsuranceFields = {
   bhytDiscount: z
     .number()
     .int()
-    .min(0, "Giam tru BHYT khong duoc am")
+    .min(0, "Giảm trừ BHYT không được âm")
     .optional(),
   insuranceEligibleAmount: z
     .number()
     .int()
-    .min(0, "So tien du dieu kien BHYT khong duoc am")
+    .min(0, "Số tiền đủ điều kiện BHYT không được âm")
     .optional(),
   insuranceCoverageRate: z
     .number()
     .int()
-    .min(0, "Ty le huong BHYT khong duoc am")
-    .max(100, "Ty le huong BHYT khong duoc vuot qua 100")
+    .min(0, "Tỷ lệ hưởng BHYT không được âm")
+    .max(100, "Tỷ lệ hưởng BHYT tối đa 100")
     .optional(),
   insuranceRouteType: z.enum(insuranceRouteTypes).nullable().optional(),
   insuranceNote: z
     .string()
     .trim()
-    .max(500, "Ghi chu BHYT khong duoc vuot qua 500 ky tu")
+    .max(500, "Ghi chú BHYT tối đa 500 ký tự")
     .nullable()
     .optional(),
 };
@@ -50,9 +50,9 @@ export const updateInvoiceSchema = z.object({
 
 export const payInvoiceSchema = z.object({
   paymentMethod: z
-    .string("Phuong thuc thanh toan la bat buoc")
+    .string("Vui lòng chọn phương thức thanh toán")
     .trim()
-    .min(1, "Phuong thuc thanh toan la bat buoc")
+    .min(1, "Vui lòng chọn phương thức thanh toán")
     .refine(
       (value) =>
         manualPaymentMethods.includes(
@@ -60,27 +60,27 @@ export const payInvoiceSchema = z.object({
         ),
       {
         message:
-          "Phuong thuc thanh toan thu cong khong hop le. Gia tri hop le: CASH, CARD, BANK_TRANSFER, OTHER. VNPAY phai di qua API /api/v1/me/invoices/:id/payments.",
+          "Phương thức thanh toán không hợp lệ. Thu tại quầy nhận tiền mặt, thẻ, chuyển khoản hoặc cách khác; VNPAY do người khám tự thanh toán.",
       },
     ),
   paymentReference: z
     .string()
     .trim()
-    .max(100, "Ma tham chieu khong duoc vuot qua 100 ky tu")
+    .max(100, "Mã tham chiếu tối đa 100 ký tự")
     .nullable()
     .optional(),
 });
 
 export const refundInvoiceSchema = z.object({
   refundReason: z
-    .string("Ly do hoan tien la bat buoc")
+    .string("Vui lòng nhập lý do hoàn tiền")
     .trim()
-    .min(5, "Ly do hoan tien phai co it nhat 5 ky tu")
-    .max(500, "Ly do hoan tien khong duoc vuot qua 500 ky tu"),
+    .min(5, "Lý do hoàn tiền cần ít nhất 5 ký tự")
+    .max(500, "Lý do hoàn tiền tối đa 500 ký tự"),
   refundReference: z
     .string()
     .trim()
-    .max(100, "Ma tham chieu hoan tien khong duoc vuot qua 100 ky tu")
+    .max(100, "Mã tham chiếu hoàn tiền tối đa 100 ký tự")
     .nullable()
     .optional(),
 });
