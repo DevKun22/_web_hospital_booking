@@ -513,6 +513,7 @@ export const refundVnpayTransaction = async (
   }
   // Mã khác 00 được ký hợp lệ nhưng không thuộc danh sách từ chối đã biết (ví dụ 99 lỗi
   // hệ thống, hoặc 94 "yêu cầu trùng": VNPAY thấy một yêu cầu tương tự vừa gửi nên yêu cầu trước có thể đã được xử lý) thì chưa chắc đã hoàn hay chưa: coi là chưa xác nhận.
+  if (responseCode === "94") throw unverified("mã 94: VNPAY báo giao dịch này đã có yêu cầu hoàn trước đó");
   if (!REFUND_REJECT_MESSAGES[responseCode]) {
     throw unverified(`mã ${responseCode || "không rõ"}`);
   }

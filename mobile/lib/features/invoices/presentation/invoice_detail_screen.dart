@@ -126,8 +126,20 @@ class _DetailContent extends StatelessWidget {
       AppSpacing.xxl,
     ),
     children: [
+      if (invoice.refundInProgress case final refund?) ...[
+        InvoiceRefundNotice(
+          title: 'Đang xử lý hoàn ${formatVnd(refund.amount)}',
+          message: refund.note,
+          sentAt: refund.requestedAt,
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
       if (invoice.refundPending > 0) ...[
-        InvoiceRefundNotice(invoice: invoice),
+        InvoiceRefundNotice(
+          title: 'Nhận lại ${formatVnd(invoice.refundPending)}',
+          message:
+              'Đến quầy thu ngân và đọc mã hóa đơn ${invoice.invoiceCode}.',
+        ),
         const SizedBox(height: AppSpacing.md),
       ],
       for (final supplement in invoice.supplements)

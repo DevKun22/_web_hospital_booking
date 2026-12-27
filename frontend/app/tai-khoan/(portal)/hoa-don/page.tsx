@@ -113,6 +113,7 @@ export default function PatientInvoicesPage() {
                         <span className={`shrink-0 whitespace-nowrap rounded-md px-2 py-0.5 text-xs font-semibold ${status.style}`}>{atCounter > 0 ? "Trả tại quầy" : status.label}</span>
                       </span>
                       {invoice.refundPending ? <span className="block text-right text-xs font-semibold text-[var(--public-success)]">Chờ hoàn {formatMoney(invoice.refundPending)}</span> : null}
+                      {invoice.refundInProgress ? <span className="block text-right text-xs font-semibold text-[var(--public-success)]">Đang xử lý hoàn {formatMoney(invoice.refundInProgress.amount)}</span> : null}
                     </Link>
                     {invoiceNeedsCode(invoice) ? <div className="px-4 pb-3.5 pt-2"><VisitCodeButton visit={invoice.appointment} counter="cashier" /></div> : null}
                   </li>

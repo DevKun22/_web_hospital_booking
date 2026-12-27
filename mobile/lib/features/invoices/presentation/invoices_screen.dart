@@ -359,10 +359,18 @@ class _InvoiceCard extends StatelessWidget {
         ),
       ),
       extra:
-          invoice.bhytDiscount > 0 || invoice.isDue || invoice.refundPending > 0
+          invoice.bhytDiscount > 0 ||
+              invoice.isDue ||
+              invoice.refundPending > 0 ||
+              invoice.refundInProgress != null
           ? Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
+                if (invoice.refundInProgress case final refund?)
+                  Text(
+                    'Đang xử lý hoàn ${formatVnd(refund.amount)}',
+                    style: text.labelLarge?.copyWith(color: colors.success),
+                  ),
                 if (invoice.refundPending > 0)
                   Text(
                     'Chờ hoàn ${formatVnd(invoice.refundPending)}',

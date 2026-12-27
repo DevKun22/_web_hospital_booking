@@ -141,6 +141,8 @@ export type PatientInvoice = {
   supplementDue?: number;
   // Tiền thuốc không được cấp: đang chờ cơ sở khám hoàn, đã hoàn.
   refundPending?: number;
+  /** Yêu cầu hoàn toàn bộ đã gửi VNPay, chưa có kết quả. */
+  refundInProgress?: { amount: number; requestedAt: string | null; note: string } | null;
   refunded?: number;
   refundLines?: Array<{ id: string; description: string; amount: number; reason: "CANCELLED" | "OUTSIDE" | "OUT_OF_STOCK" | null; refundedAt: string | null }>;
   supplements?: Array<{ id: string; supplementCode: string; amount: number; status: string; paidAt: string | null; items: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number }> }>;

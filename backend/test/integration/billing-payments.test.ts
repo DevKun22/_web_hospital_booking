@@ -1108,7 +1108,7 @@ test("VNPay refund API refunds a VNPAY-paid invoice once and records it", async 
 });
 
 test("a refund VNPay is still processing leaves the invoice paid, tells no patient and is confirmed later", async () => {
-  const { invoice, appointment } = await createVnpayPaidInvoice("VNPAY-REFUND-PROCESSING");
+  const { invoice, appointment, authorization } = await createVnpayPaidInvoice("VNPAY-REFUND-PROCESSING");
   const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
   const refundNotices = () => prisma.notification.count({ where: { userId: appointment.patientId, type: "PAYMENT_REFUNDED" } });
 
@@ -1122,6 +1122,17 @@ test("a refund VNPay is still processing leaves the invoice paid, tells no patie
     },
   );
   assert.equal(await refundNotices(), 0);
+
+  // Quầy thấy trong "Chờ hoàn tiền", người khám thấy đang xử lý hoàn; mã yêu cầu không lộ ra.
+  const queue = await http.request("/api/v1/dashboard/invoices?refundPending=true", { headers: dashboardHeaders(adminCookie) });
+  assert.deepEqual(queue.body.data.items.map((item: { id: string; refundInProgress: { amount: number } }) => [item.id, item.refundInProgress.amount]), [[invoice.id, 300000]]);
+  const mine = await http.request(`/api/v1/me/invoices/${invoice.id}`, { headers: { authorization } });
+  assert.equal(mine.body.data.refundInProgress.amount, 300000);
+  assert.ok(mine.body.data.refundInProgress.requestedAt);
+  assert.match(mine.body.data.refundInProgress.note, /đang chờ kết quả/);
+  assert.ok(!JSON.stringify(mine.body).includes("refundRequestId"));
+  assert.match(JSON.stringify(mine.body.data.related.links), /đang hoàn qua VNPay/);
+
   assert.equal(
     await prisma.notification.count({ where: { userId: fixture.adminUser.id, entityId: invoice.id, title: { contains: "đang xử lý hoàn tiền" } } }),
     1,
@@ -1134,6 +1145,31 @@ test("a refund VNPay is still processing leaves the invoice paid, tells no patie
   });
   assert.equal(confirmed.body.data.status, "REFUNDED");
   assert.equal(await refundNotices(), 1);
+});
+
+test("a refund the VNPay portal did not carry out can be released, but not right after sending", async () => {
+  const { invoice, authorization } = await createVnpayPaidInvoice("VNPAY-REFUND-RELEASE");
+  const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
+  const release = () => dashboardCall("DELETE", `/api/v1/dashboard/invoices/${invoice.id}/refund/vnpay`, adminCookie);
+  assert.equal((await release()).status, 409);
+
+  // Mã 94: VNPay báo đã có yêu cầu trước đó, nên chưa coi là bị từ chối.
+  await withStubbedVnpayRefund(
+    (body) => buildVnpayRefundResponse({ transactionCode: String(body.vnp_TxnRef), amount: 300000, responseCode: "94" }),
+    async () => {
+      const sent = await callVnpayRefund(invoice.id, adminCookie);
+      assert.equal(sent.body.code, "VNPAY_REFUND_UNVERIFIED");
+      assert.match(sent.body.message, /đã có yêu cầu hoàn trước đó/);
+    },
+  );
+  assert.equal((await release()).body.code, "REFUND_PENDING_VERIFICATION");
+
+  await prisma.invoice.update({ where: { id: invoice.id }, data: { refundAttemptedAt: new Date(Date.now() - 10 * 60_000) } });
+  const released = await release();
+  assert.equal(released.status, 200, JSON.stringify(released.body));
+  assert.equal(released.body.data.refundInProgress, null);
+  assert.equal((await http.request(`/api/v1/me/invoices/${invoice.id}`, { headers: { authorization } })).body.data.refundInProgress, null);
+  assert.equal(await prisma.auditLog.count({ where: { action: "INVOICE_REFUND_RELEASED", targetId: invoice.id } }), 1);
 });
 
 test("VNPay refund API frees the invoice after a definite rejection", async () => {

@@ -4,6 +4,7 @@ import { useState } from "react";
 import { useQuery } from "@tanstack/react-query";
 import { DsButton, DsDialog, DsField, DsInput, DsNotice, DsSelect } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
+import { formatVietnamDateTime } from "@/lib/date";
 import { formatCurrency } from "@/lib/format";
 import { liveQuery } from "@/lib/live-query";
 import type { Invoice } from "@/lib/types";
@@ -16,7 +17,7 @@ type RefundableMedicine = {
 };
 
 type What = "MEDICINE" | "ALL";
-type How = "NET" | "CASH" | "PORTAL" | "AUTO";
+type How = "NET" | "CASH" | "PORTAL" | "AUTO" | "RELEASE";
 
 const lineReason = { OUTSIDE: "người khám tự mua", OUT_OF_STOCK: "kho hết hàng", CANCELLED: "đơn đã huỷ" } as const;
 const fullReasons = ["Không được khám", "Thu nhầm", "Thu trùng", "Lý do khác"];
@@ -74,18 +75,20 @@ export function RefundDialog({
   const alreadyReturned = invoice.items.reduce((sum, line) => sum + (line.refundedAt ? line.amount : 0), 0);
   const fullTotal = invoice.finalAmount - alreadyReturned + paidSupplement;
 
+  // Đã gửi yêu cầu cho VNPay: chỉ còn ghi kết quả xem trên cổng, không mở thêm cách trả tiền nào để khỏi trả hai lần.
+  const waiting = invoice.refundInProgress ?? null;
   const isVnpay = invoice.paymentMethod === "VNPAY";
   const canNet = canCollect && medicineTotal > 0 && unpaid >= medicineTotal;
   const canAuto = isVnpay && !invoice.refundedAmount;
-  const what: What = pickedWhat ?? (medicineTotal > 0 ? "MEDICINE" : "ALL");
-  const allowed: How[] = what === "MEDICINE" ? [...(canNet ? (["NET"] as const) : []), "CASH", ...(isVnpay ? (["PORTAL"] as const) : [])] : ["CASH", ...(isVnpay ? (["PORTAL"] as const) : []), ...(canAuto ? (["AUTO"] as const) : [])];
+  const what: What = waiting ? "ALL" : pickedWhat ?? (medicineTotal > 0 ? "MEDICINE" : "ALL");
+  const allowed: How[] = waiting ? ["PORTAL", "RELEASE"] : what === "MEDICINE" ? [...(canNet ? (["NET"] as const) : []), "CASH", ...(isVnpay ? (["PORTAL"] as const) : [])] : ["CASH", ...(isVnpay ? (["PORTAL"] as const) : []), ...(canAuto ? (["AUTO"] as const) : [])];
   const how: How = pickedHow && allowed.includes(pickedHow) ? pickedHow : allowed[0];
-  const locked = what === "ALL" && unpaid > 0;
+  const locked = !waiting && what === "ALL" && unpaid > 0;
 
   const amount = what === "MEDICINE" ? medicineTotal : fullTotal;
   const collect = unpaid - medicineTotal;
   // Tiền đã thu qua VNPay thì phải có chứng từ hoàn, trừ khi bù trừ (không trả tiền ra) hoặc VNPay tự trả mã về.
-  const needsReference = isVnpay && how !== "NET" && how !== "AUTO" && (what === "ALL" || lines.some((line) => line.source === "MAIN"));
+  const needsReference = isVnpay && how !== "NET" && how !== "AUTO" && how !== "RELEASE" && (what === "ALL" || lines.some((line) => line.source === "MAIN"));
 
   const reset = () => {
     setConfirmedText("");
@@ -102,7 +105,9 @@ export function RefundDialog({
   };
 
   const confirmText =
-    how === "NET"
+    how === "RELEASE"
+      ? "Cổng VNPay cho biết yêu cầu này không được hoàn."
+      : how === "NET"
       ? collect > 0
         ? `Đã thu đủ ${formatCurrency(collect)} tiền chênh lệch từ người khám.`
         : "Đã giải thích với người khám: hai khoản bằng nhau, không thu thêm."
@@ -111,7 +116,9 @@ export function RefundDialog({
         : `Đã trả ${formatCurrency(amount)} cho người khám.`;
   const confirmed = confirmedText === confirmText;
   const submitLabel =
-    how === "NET"
+    how === "RELEASE"
+      ? "Gỡ yêu cầu hoàn"
+      : how === "NET"
       ? collect > 0
         ? `Bù trừ và thu ${formatCurrency(collect)}`
         : "Bù trừ, không thu thêm"
@@ -120,6 +127,7 @@ export function RefundDialog({
         : `Ghi nhận đã hoàn ${formatCurrency(amount)}`;
 
   const validate = () => {
+    if (how === "RELEASE") return confirmed ? "" : "Đánh dấu xác nhận trước khi gỡ.";
     if (what === "ALL" && !reasonType) return "Chọn lý do hoàn toàn bộ.";
     if (what === "ALL" && reasonType === "Lý do khác" && note.trim().length < 5) return "Nhập lý do, ít nhất 5 ký tự.";
     if (needsReference && reference.trim().length < 3) return "Nhập mã hoàn tiền (số phiếu chi, mã chuyển khoản hoặc mã hoàn VNPay).";
@@ -137,7 +145,9 @@ export function RefundDialog({
     const base = `/dashboard/invoices/${invoice.id}`;
     const refundReason = [reasonType === "Lý do khác" ? "" : reasonType, note.trim()].filter(Boolean).join(": ");
     try {
-      if (what === "MEDICINE") {
+      if (how === "RELEASE") {
+        await onDone(await apiRequest<Invoice>(`${base}/refund/vnpay`, { method: "DELETE" }), "Đã gỡ yêu cầu hoàn. Có thể hoàn lại bằng cách khác.");
+      } else if (what === "MEDICINE") {
         if (how === "NET") {
           await apiRequest(`${base}/medicine-refund/offset`, { method: "POST", body: { expectedCollect: collect } });
         } else {
@@ -181,6 +191,12 @@ export function RefundDialog({
       {query.isError ? <DsNotice tone="bad">Không tải được các khoản cần hoàn. Đóng hộp thoại rồi mở lại.</DsNotice> : null}
       {query.data ? (
         <div style={{ display: "grid", gap: 8 }}>
+          {waiting ? (
+            <DsNotice tone="warn">
+              Đã gửi yêu cầu hoàn {formatCurrency(waiting.amount)} tới VNPay{waiting.requestedAt ? ` lúc ${formatVietnamDateTime(waiting.requestedAt)}` : ""}. Xem kết quả trên cổng VNPay rồi ghi lại ở đây.
+            </DsNotice>
+          ) : (
+          <>
           <h4 style={heading}>1. Hoàn khoản nào?</h4>
           <Choice
             name="refund-what"
@@ -200,10 +216,12 @@ export function RefundDialog({
             amount={fullTotal}
             onSelect={() => chooseWhat("ALL")}
           />
+          </>
+          )}
 
           {locked ? null : (
             <>
-              {what === "ALL" ? (
+              {what === "ALL" && how !== "RELEASE" ? (
                 <DsField label="Lý do hoàn toàn bộ" htmlFor="refund-reason-type" required>
                   <DsSelect id="refund-reason-type" value={reasonType} onChange={(event) => { setReasonType(event.target.value); setProblem(""); }}>
                     <option value="">Chọn lý do</option>
@@ -214,30 +232,33 @@ export function RefundDialog({
                 </DsField>
               ) : null}
 
-              <h4 style={heading}>2. Trả lại {formatCurrency(amount)} bằng cách nào?</h4>
+              <h4 style={heading}>{waiting ? "Cổng VNPay báo gì?" : `2. Trả lại ${formatCurrency(amount)} bằng cách nào?`}</h4>
               {allowed.includes("NET") ? (
                 <Choice name="refund-how" checked={how === "NET"} title="Bù trừ tại quầy" note={`Người khám đang nợ ${formatCurrency(unpaid)}, chỉ cần đưa thêm ${formatCurrency(collect)} tiền mặt.`} onSelect={() => chooseHow("NET")} />
               ) : null}
-              <Choice name="refund-how" checked={how === "CASH"} title="Tiền mặt hoặc chuyển khoản" onSelect={() => chooseHow("CASH")} />
+              {allowed.includes("CASH") ? <Choice name="refund-how" checked={how === "CASH"} title="Tiền mặt hoặc chuyển khoản" onSelect={() => chooseHow("CASH")} /> : null}
               {allowed.includes("PORTAL") ? (
-                <Choice name="refund-how" checked={how === "PORTAL"} title="Đã hoàn trên cổng VNPay" note="Làm trên cổng VNPay trước, rồi nhập mã hoàn." onSelect={() => chooseHow("PORTAL")} />
+                <Choice name="refund-how" checked={how === "PORTAL"} title={waiting ? "Đã hoàn xong" : "Đã hoàn trên cổng VNPay"} note={waiting ? "Nhập mã hoàn trên cổng để ghi sổ và báo người khám." : "Làm trên cổng VNPay trước, rồi nhập mã hoàn."} onSelect={() => chooseHow("PORTAL")} />
+              ) : null}
+              {allowed.includes("RELEASE") ? (
+                <Choice name="refund-how" checked={how === "RELEASE"} title="Không hoàn được" note="Gỡ yêu cầu này để hoàn lại bằng cách khác." onSelect={() => chooseHow("RELEASE")} />
               ) : null}
               {allowed.includes("AUTO") ? (
                 <Choice name="refund-how" checked={how === "AUTO"} title="Hoàn tự động qua VNPay" note={paidSupplement > 0 ? `VNPay chỉ trả ${formatCurrency(invoice.finalAmount)}. Trả thêm ${formatCurrency(paidSupplement)} tiền thuốc bổ sung tại quầy.` : "Hệ thống gửi yêu cầu hoàn tới VNPay."} onSelect={() => chooseHow("AUTO")} />
               ) : null}
 
-              {how !== "NET" && how !== "AUTO" ? (
+              {how !== "NET" && how !== "AUTO" && how !== "RELEASE" ? (
                 <DsField label="Mã hoàn tiền" htmlFor="refund-reference" required={needsReference} hint="Số phiếu chi, mã chuyển khoản hoặc mã hoàn VNPay">
                   <DsInput id="refund-reference" value={reference} maxLength={100} onChange={(event) => { setReference(event.target.value); setProblem(""); }} />
                 </DsField>
               ) : null}
-              {how !== "NET" ? (
+              {how !== "NET" && how !== "RELEASE" ? (
                 <DsField label={what === "ALL" && reasonType === "Lý do khác" ? "Lý do" : "Ghi chú (không bắt buộc)"} htmlFor="refund-note" required={what === "ALL" && reasonType === "Lý do khác"}>
                   <DsInput id="refund-note" value={note} maxLength={300} onChange={(event) => { setNote(event.target.value); setProblem(""); }} />
                 </DsField>
               ) : null}
 
-              <h4 style={heading}>3. Xác nhận</h4>
+              <h4 style={heading}>{waiting ? "Xác nhận" : "3. Xác nhận"}</h4>
               <label style={{ display: "flex", gap: 10, alignItems: "flex-start" }}>
                 <input type="checkbox" checked={confirmed} onChange={(event) => { setConfirmedText(event.target.checked ? confirmText : ""); setProblem(""); }} style={{ marginTop: 3 }} />
                 <span>{confirmText}</span>

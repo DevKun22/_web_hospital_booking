@@ -7,7 +7,7 @@ import { normalizeOptionalString } from "../utils/text.js";
 import AuditLogService from "./auditLog.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
 import StaffNotificationService from "./staffNotification.service.js";
-import { invoiceSelect } from "./invoice.shared.js";
+import { invoiceSelect, withRefundInProgress } from "./invoice.shared.js";
 import { refundVnpayTransaction } from "./paymentProviders/index.js";
 
 // Hoàn tiền toàn phần của hóa đơn (ghi nhận thủ công hoặc qua API VNPAY). Hoàn tiền thuốc một phần nằm ở
@@ -28,7 +28,31 @@ const assertNoUnpaidSupplement = async (tx: Prisma.TransactionClient, invoiceId:
   );
 };
 
+// Yêu cầu vừa gửi có thể còn đang chờ VNPAY trả lời, nên chưa cho gỡ.
+const REFUND_RELEASE_AFTER_MS = 5 * 60_000;
+
 class InvoiceRefundService {
+  /** Cổng VNPAY cho biết yêu cầu đã gửi không được hoàn: gỡ trạng thái đang chờ để hoàn lại cách khác. */
+  async releaseVnpayRequest(id: string, actor: { userId: string; role: string }, ipAddress?: string) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Invoice" WHERE "id" = ${id} FOR UPDATE`);
+      const invoice = await tx.invoice.findUnique({ where: { id }, select: { status: true, refundRequestId: true, refundAttemptedAt: true } });
+      if (!invoice) throw new AppError("Không tìm thấy hóa đơn", 404);
+      if (invoice.status !== "PAID" || !invoice.refundRequestId) {
+        throw new AppError("Hóa đơn không có yêu cầu hoàn nào đang chờ VNPay", 409, "INVOICE_STATE_CONFLICT");
+      }
+      if (invoice.refundAttemptedAt && Date.now() - invoice.refundAttemptedAt.getTime() < REFUND_RELEASE_AFTER_MS) {
+        throw new AppError("Yêu cầu vừa được gửi. Hãy đợi 5 phút rồi xem lại trên cổng VNPay.", 409, "REFUND_PENDING_VERIFICATION");
+      }
+      await tx.invoice.update({ where: { id }, data: { refundRequestId: null, refundAttemptedAt: null } });
+      await AuditLogService.record(
+        { actor, action: "INVOICE_REFUND_RELEASED", targetType: "INVOICE", targetId: id, ipAddress, meta: { requestId: invoice.refundRequestId } },
+        tx,
+      );
+      return withRefundInProgress(await tx.invoice.findUniqueOrThrow({ where: { id }, select: invoiceSelect }));
+    });
+  }
+
   // Hoàn tiền toàn phần qua API VNPAY rồi ghi nhận vào hóa đơn. Hoàn tiền không đảo ngược
   // được nên: (1) mã yêu cầu được lưu và commit TRƯỚC khi gọi VNPAY để một hóa đơn không
   // bao giờ gửi hai yêu cầu; (2) chỉ xóa mã đó khi VNPAY từ chối rõ ràng bằng phản hồi đã
@@ -185,7 +209,7 @@ class InvoiceRefundService {
         "VNPay đang xử lý hoàn tiền",
         `VNPay đã nhận yêu cầu hoàn tiền${result.refundTransactionNo ? `, mã hoàn ${result.refundTransactionNo}` : ""}. Khi cổng VNPay báo đã hoàn xong, hãy ghi nhận bằng cách "Đã hoàn trên cổng VNPay".`,
       );
-      return prisma.invoice.findUniqueOrThrow({ where: { id }, select: invoiceSelect });
+      return withRefundInProgress(await prisma.invoice.findUniqueOrThrow({ where: { id }, select: invoiceSelect }));
     }
 
     return this.refund(
