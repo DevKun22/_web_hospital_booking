@@ -14,11 +14,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import dynamic from "next/dynamic";
 import { MobileSheet } from "@/components/public/mobile-sheet";
 import { ServiceNavInline, ServiceNavProgress, useServiceNav } from "@/components/public/public-sub-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { HeaderAccount, MobileAccountRow } from "@/components/public/header-account";
+import { lazyOverlay } from "@/lib/lazy-overlay";
 import { loadOptionalPatientSession, PATIENT_APPOINTMENTS_PATH, patientSessionQueryKey } from "@/lib/patient-session-client";
 import { openPublicChatbot } from "@/lib/public-ui-events";
 import { handleSamePageClick } from "@/lib/scroll-top";
@@ -60,10 +60,8 @@ function PrimaryNavLink({ item, pathname, suppressHome = false }: { item: { href
 }
 
 // Hai khung ít khi dùng nên không nằm trong mã tải đầu trang; tải trước lúc trang rảnh để mở không bị chờ.
-const loadHeaderSearch = () => import("@/components/public/header-search");
-const loadLoginDialog = () => import("@/components/patient/patient-login-dialog").then((module) => module.PatientLoginDialog);
-const HeaderSearch = dynamic(loadHeaderSearch, { ssr: false });
-const PatientLoginDialog = dynamic(loadLoginDialog, { ssr: false });
+const HeaderSearch = lazyOverlay(() => import("@/components/public/header-search").then((module) => module.default));
+const PatientLoginDialog = lazyOverlay(() => import("@/components/patient/patient-login-dialog").then((module) => module.PatientLoginDialog));
 
 /** Kính lúp xoay thành dấu đóng khi khung tìm kiếm mở. */
 /** Nút đổi giao diện sáng/tối cho thanh phụ nền xanh (nút dùng chung có nền sáng nên không hợp ở đây). */
@@ -131,8 +129,8 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
 
   useEffect(() => {
     const preload = () => {
-      void loadHeaderSearch();
-      void loadLoginDialog();
+      void HeaderSearch.preload();
+      void PatientLoginDialog.preload();
     };
     const hasIdle = "requestIdleCallback" in window;
     const handle = hasIdle ? window.requestIdleCallback(preload, { timeout: 6000 }) : window.setTimeout(preload, 4000);
@@ -210,7 +208,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
             <button
               type="button"
               onClick={() => (searchOpen ? closeSearch() : openSearch())}
-              onPointerEnter={() => void loadHeaderSearch()}
+              onPointerEnter={() => void HeaderSearch.preload()}
               aria-label="Tìm bác sĩ, chuyên khoa, gói khám"
               aria-expanded={searchOpen}
               aria-controls="public-header-search"
@@ -231,7 +229,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
             <button
               type="button"
               onClick={() => (searchOpen ? closeSearch() : openSearch())}
-              onPointerEnter={() => void loadHeaderSearch()}
+              onPointerEnter={() => void HeaderSearch.preload()}
               aria-label="Tìm bác sĩ, chuyên khoa, gói khám"
               aria-expanded={searchOpen}
               aria-controls="public-header-search"

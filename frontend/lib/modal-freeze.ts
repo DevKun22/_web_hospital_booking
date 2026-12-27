@@ -6,7 +6,7 @@ let locked = 0;
 
 export const isModalOpen = () => typeof document !== "undefined" && document.documentElement.classList.contains(MODAL_OPEN_CLASS);
 
-/** Đánh dấu trang để CSS dừng hiệu ứng và mã hẹn giờ biết mà đứng yên. Trả về hàm gỡ. */
+/** Đánh dấu trang để CSS dừng hiệu ứng nền và mã hẹn giờ biết mà đứng yên. Trả về hàm gỡ. */
 export function freezeBackground() {
   frozen += 1;
   document.documentElement.classList.add(MODAL_OPEN_CLASS);

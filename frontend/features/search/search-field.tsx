@@ -1,6 +1,6 @@
 "use client";
 
-import { Search, X } from "lucide-react";
+import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { forwardRef, useId, type FocusEvent } from "react";
 import { rememberSearch } from "@/features/search/recent-searches";
@@ -13,7 +13,7 @@ type SearchFieldProps = {
   className: string;
 };
 
-// Ô nhập từ khóa: Enter mở trang kết quả đầy đủ, nút xóa trả con trỏ về ô.
+// Ô nhập từ khóa: Enter mở trang kết quả đầy đủ, nút "Xóa" trả con trỏ về ô. Dùng chữ thay dấu X vì cạnh đó khung tìm còn dấu X để đóng.
 export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(function SearchField({ value, onChange, onDone, onFocus, className }, ref) {
   const router = useRouter();
   const id = useId();
@@ -34,7 +34,7 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
           onDone();
           router.push(`/tim-kiem?q=${encodeURIComponent(value.trim())}`);
         }}
-        placeholder="Tìm bác sĩ, chuyên khoa, gói khám"
+        placeholder="Bác sĩ, khoa, gói khám"
         autoComplete="off"
         enterKeyHint="search"
         role="searchbox"
@@ -47,10 +47,10 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
             onChange("");
             event.currentTarget.parentElement?.querySelector("input")?.focus();
           }}
-          className="absolute right-1.5 top-1/2 inline-flex h-9 w-9 -translate-y-1/2 items-center justify-center rounded-lg text-[var(--public-muted)] hover:bg-[var(--public-primary-soft)]"
+          className="absolute right-1.5 top-1/2 inline-flex h-11 -translate-y-1/2 items-center justify-center rounded-lg px-3 text-sm font-semibold text-[var(--public-primary)] hover:bg-[var(--public-primary-soft)]"
           aria-label="Xóa từ khóa tìm kiếm"
         >
-          <X className="h-4 w-4" aria-hidden="true" />
+          Xóa
         </button>
       ) : null}
     </div>
