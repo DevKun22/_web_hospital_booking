@@ -1,16 +1,17 @@
 import { z } from "zod";
+import { LIMIT, optionalText, requiredText } from "./fields.js";
 import { sectionsSchema } from "./catalogContent.validation.js";
 
 export const createDepartmentSchema = z.object({
-  name: z.string().trim().min(2, "Ten chuyen khoa toi thieu 2 ky tu"),
-  slug: z.string().trim().min(2, "Slug toi thieu 2 ky tu").optional(),
-  description: z.string().trim().nullable().optional(),
+  name: requiredText("Tên chuyên khoa", 2, LIMIT.title),
+  slug: z.string().trim().min(2, "Đường dẫn cần ít nhất 2 ký tự").optional(),
+  description: optionalText("Mô tả", LIMIT.description),
   sections: sectionsSchema.optional(),
   contentReviewerName: z.string().trim().max(160).nullable().optional(),
   image: z
     .string()
     .trim()
-    .url("Image phai la URL hop le")
+    .url("Đường dẫn ảnh không hợp lệ")
     .nullable()
     .optional(),
   imageAssetId: z.string().uuid("Ảnh không hợp lệ").optional(),
@@ -21,24 +22,21 @@ export const createDepartmentSchema = z.object({
 });
 
 export const updateDepartmentSchema = z.object({
-  name: z
-    .string()
-    .trim()
-    .min(2, "Ten chuyen khoa toi thieu 2 ky tu")
+  name: requiredText("Tên chuyên khoa", 2, LIMIT.title)
     .optional(),
   slug: z
     .string()
     .trim()
-    .min(2, "Slug toi thieu 2 ky tu")
+    .min(2, "Đường dẫn cần ít nhất 2 ký tự")
     .nullable()
     .optional(),
-  description: z.string().trim().nullable().optional(),
+  description: optionalText("Mô tả", LIMIT.description),
   sections: sectionsSchema.optional(),
   contentReviewerName: z.string().trim().max(160).nullable().optional(),
   image: z
     .string()
     .trim()
-    .url("Image phai la URL hop le")
+    .url("Đường dẫn ảnh không hợp lệ")
     .nullable()
     .optional(),
   imageAssetId: z.string().uuid("Ảnh không hợp lệ").nullable().optional(),

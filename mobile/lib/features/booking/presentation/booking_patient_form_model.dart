@@ -145,21 +145,23 @@ class BookingPatientFormModel {
     _edited.clear();
   }
 
-  BookingPatientDraft toDraft({String? dependentProfileId}) =>
-      BookingPatientDraft(
-        dependentProfileId: dependentProfileId,
-        patientName: name.text,
-        patientPhone: phone.text,
-        patientEmail: email.text,
-        reason: reason.text,
-        gender: gender,
-        dateOfBirth: dateOfBirth.text,
-        cccd: cccd.text,
-        address: address.text,
-        hasBhyt: hasBhyt,
-        healthInsuranceCode: insuranceCode.text,
-        registeredHospital: registeredHospital.text,
-      );
+  BookingPatientDraft toDraft({
+    String? dependentProfileId,
+  }) => BookingPatientDraft(
+    dependentProfileId: dependentProfileId,
+    patientName: name.text,
+    patientPhone: phone.text,
+    patientEmail: email.text,
+    reason: reason.text,
+    gender: gender,
+    dateOfBirth: dateOfBirth.text,
+    // Người thân: máy chủ lấy số CCCD từ hồ sơ người thân, không nhận ở đây.
+    cccd: dependentProfileId == null ? cccd.text : '',
+    address: address.text,
+    hasBhyt: hasBhyt,
+    healthInsuranceCode: insuranceCode.text,
+    registeredHospital: registeredHospital.text,
+  );
 
   void dispose() {
     for (final controller in [

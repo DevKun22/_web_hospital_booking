@@ -106,7 +106,30 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(saved, isEmpty);
-      expect(find.text('Số điện thoại không đúng định dạng.'), findsOneWidget);
+      expect(
+        find.textContaining('Số điện thoại di động gồm 10 số'),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('CCCD toàn số 0 bị từ chối, đủ 12 số thì lưu', (tester) async {
+      final saved = <Map<String, Object?>>[];
+      await _open(tester, const ProfilePersonalScreen(), _profile(), saved);
+
+      await _tapRow(tester, 'row-cccd');
+      final field = find.byKey(const ValueKey('edit-sheet-field'));
+      await tester.enterText(field, '000000000000000');
+      await tester.tap(find.byKey(const ValueKey('edit-sheet-save')));
+      await tester.pumpAndSettle();
+      expect(saved, isEmpty);
+      expect(find.textContaining('Số CCCD gồm đúng 12 số'), findsOneWidget);
+
+      await tester.enterText(field, '079215000001');
+      await tester.tap(find.byKey(const ValueKey('edit-sheet-save')));
+      await tester.pumpAndSettle();
+      expect(saved, [
+        {'cccd': '079215000001'},
+      ]);
     });
 
     testWidgets('clearing an optional field sends null', (tester) async {

@@ -71,7 +71,7 @@ void main() {
     await tester.enterText(find.byType(TextFormField), 'A');
     await tester.tap(next);
     await tester.pumpAndSettle();
-    expect(find.text('Họ tên tối thiểu 2 ký tự.'), findsOneWidget);
+    expect(find.text('Họ tên cần ít nhất 2 ký tự.'), findsOneWidget);
 
     await tester.enterText(find.byType(TextFormField), 'Nguyễn Bé An');
     await tester.tap(next);

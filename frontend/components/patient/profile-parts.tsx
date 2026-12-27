@@ -7,6 +7,7 @@ import { AlertCircle, CheckCircle2, ChevronDown, Loader2, Plus, User, UsersRound
 import { useMutationToast } from "@/components/patient/patient-toast";
 import { useCreateDependent, usePatientProfile } from "@/features/portal/hooks";
 import { DEPENDENT_RELATIONSHIPS } from "@/features/booking/model";
+import { LIMIT, personNameError } from "@/lib/person-fields";
 
 export const FIELD_CLASS = "mt-1.5 min-h-11 w-full rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)] px-3 text-sm outline-none focus:border-[var(--public-primary)]";
 export const READONLY_CLASS = `${FIELD_CLASS} bg-[var(--public-surface-muted)] text-[var(--public-text-soft)]`;
@@ -27,7 +28,8 @@ export function PersonSwitcher({ selected }: { selected: "self" | string }) {
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    if (form.fullName.trim().length < 2) return setError("Nhập họ tên người thân, tối thiểu 2 ký tự.");
+    const nameError = personNameError(form.fullName);
+    if (nameError) return setError(nameError);
     if (!form.confirmed) return setError("Xác nhận bạn có quyền quản lý hồ sơ của người này.");
     setError("");
     create.mutate(
@@ -78,7 +80,7 @@ export function PersonSwitcher({ selected }: { selected: "self" | string }) {
           <div className="grid gap-4 sm:grid-cols-2">
             <label className="text-sm font-semibold">
               Họ và tên
-              <input value={form.fullName} onChange={(event) => setForm({ ...form, fullName: event.target.value })} className={FIELD_CLASS} autoComplete="off" />
+              <input value={form.fullName} maxLength={LIMIT.name} onChange={(event) => setForm({ ...form, fullName: event.target.value })} className={FIELD_CLASS} autoComplete="off" />
             </label>
             <label className="text-sm font-semibold">
               Mối quan hệ

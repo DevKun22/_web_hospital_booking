@@ -1,4 +1,5 @@
 export 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_patient_submit_section.dart';
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -56,6 +57,8 @@ class BookingPatientContactFields extends StatelessWidget {
       children: [
         TextFormField(
           controller: name,
+          maxLength: isRelative ? null : FieldLimit.name,
+          buildCounter: nearLimitCounter,
           readOnly: isRelative,
           textInputAction: TextInputAction.next,
           autofillHints: const [AutofillHints.name],
@@ -63,9 +66,7 @@ class BookingPatientContactFields extends StatelessWidget {
             labelText: 'Họ và tên *',
             prefixIcon: Icon(Icons.person_outline_outlined),
           ),
-          validator: (value) => (value?.trim().length ?? 0) < 2
-              ? 'Họ tên tối thiểu 2 ký tự.'
-              : null,
+          validator: isRelative ? null : personNameError,
         ),
         const SizedBox(height: AppSpacing.sm),
         TextFormField(
@@ -90,10 +91,7 @@ class BookingPatientContactFields extends StatelessWidget {
                   )
                 : null,
           ),
-          validator: (value) =>
-              RegExp(r'^(0|\+84)[0-9]{9,10}$').hasMatch(value?.trim() ?? '')
-              ? null
-              : 'Số điện thoại không hợp lệ.',
+          validator: phoneError,
         ),
         const SizedBox(height: AppSpacing.sm),
         TextFormField(
@@ -214,6 +212,10 @@ class BookingPatientExtraSection extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         TextFormField(
           controller: cccd,
+          maxLength: isRelative ? null : 12,
+          buildCounter: nearLimitCounter,
+          autovalidateMode: AutovalidateMode.onUnfocus,
+          validator: isRelative ? null : citizenIdError,
           readOnly: isRelative,
           keyboardType: TextInputType.number,
           decoration: const InputDecoration(
@@ -224,6 +226,8 @@ class BookingPatientExtraSection extends StatelessWidget {
         const SizedBox(height: AppSpacing.md),
         TextFormField(
           controller: address,
+          maxLength: FieldLimit.address,
+          buildCounter: nearLimitCounter,
           readOnly: isRelative,
           decoration: const InputDecoration(
             labelText: 'Địa chỉ',
@@ -256,6 +260,8 @@ class BookingPatientExtraSection extends StatelessWidget {
           const SizedBox(height: AppSpacing.sm),
           TextFormField(
             controller: registeredHospital,
+            maxLength: FieldLimit.hospital,
+            buildCounter: nearLimitCounter,
             readOnly: isRelative,
             decoration: const InputDecoration(
               labelText: 'Nơi đăng ký khám ban đầu',

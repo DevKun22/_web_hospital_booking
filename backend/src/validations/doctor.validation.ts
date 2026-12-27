@@ -1,29 +1,30 @@
 import { z } from "zod";
+import { LIMIT, moneyField, optionalText } from "./fields.js";
 import { doctorProfileContentFields } from "./catalogContent.validation.js";
 
 export const createDoctorProfileSchema = z.object({
-  userId: z.string().uuid("User khong hop le"),
-  departmentId: z.string().uuid("Chuyen khoa khong hop le"),
-  title: z.string().trim().nullable().optional(),
+  userId: z.string().uuid("Tài khoản không hợp lệ"),
+  departmentId: z.string().uuid("Chuyên khoa không hợp lệ"),
+  title: optionalText("Học hàm, học vị", LIMIT.short),
   ...doctorProfileContentFields,
-  specialization: z.string().trim().nullable().optional(),
-  experience: z.number().int().min(0, "Kinh nghiem khong hop le").optional(),
-  consultationFee: z.number().int().min(0, "Phi kham khong hop le").optional(),
+  specialization: optionalText("Chuyên môn", LIMIT.title),
+  experience: z.number().int().min(0, "Số năm kinh nghiệm không hợp lệ").max(70, "Số năm kinh nghiệm tối đa 70").optional(),
+  consultationFee: moneyField("Phí khám").optional(),
   isAvailable: z.boolean().optional(),
 });
 
 export const updateDoctorProfileSchema = z.object({
-  departmentId: z.string().uuid("Chuyen khoa khong hop le").optional(),
-  title: z.string().trim().nullable().optional(),
+  departmentId: z.string().uuid("Chuyên khoa không hợp lệ").optional(),
+  title: optionalText("Học hàm, học vị", LIMIT.short),
   ...doctorProfileContentFields,
-  specialization: z.string().trim().nullable().optional(),
+  specialization: optionalText("Chuyên môn", LIMIT.title),
   experience: z
     .number()
     .int()
-    .min(0, "Kinh nghiem khong hop le")
+    .min(0, "Số năm kinh nghiệm không hợp lệ").max(70, "Số năm kinh nghiệm tối đa 70")
     .nullable()
     .optional(),
-  consultationFee: z.number().int().min(0, "Phi kham khong hop le").optional(),
+  consultationFee: moneyField("Phí khám").optional(),
   isAvailable: z.boolean().optional(),
 });
 

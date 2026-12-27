@@ -40,8 +40,8 @@ describe("validation", () => {
   });
 
   it("kiểm tra thông tin người khám", () => {
-    assert.equal(validateDetails({ ...readyDraft(), patientName: "A" }, TODAY), "Nhập họ tên người khám, tối thiểu 2 ký tự.");
-    assert.equal(validateDetails({ ...readyDraft(), patientPhone: "123" }, TODAY), "Số điện thoại bắt đầu bằng 0 hoặc +84 và có 10 hoặc 11 số.");
+    assert.equal(validateDetails({ ...readyDraft(), patientName: "A" }, TODAY), "Họ tên cần ít nhất 2 ký tự.");
+    assert.equal(validateDetails({ ...readyDraft(), patientPhone: "123" }, TODAY), "Số điện thoại di động gồm 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.");
     assert.equal(validateDetails({ ...readyDraft(), patientPhone: "" }, TODAY), "Nhập số điện thoại để cơ sở khám liên hệ.");
     assert.equal(validateDetails({ ...readyDraft(), patientPhone: "+84901234567" }, TODAY), "");
     assert.equal(validateDetails({ ...readyDraft(), patientEmail: "sai" }, TODAY), "Email chưa đúng định dạng.");
@@ -69,7 +69,7 @@ describe("validation", () => {
   it("làm sạch số điện thoại", () => {
     assert.equal(sanitizePhoneInput(" 0901-234 567 "), "0901234567");
     assert.equal(sanitizePhoneInput("+84 901 234 567 99"), "+84901234567");
-    assert.equal(sanitizePhoneInput("09012345678901"), "09012345678");
+    assert.equal(sanitizePhoneInput("09012345678901"), "0901234567");
   });
 });
 

@@ -23,6 +23,7 @@ import {
 } from "@/components/ds";
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { apiRequest } from "@/lib/api";
+import { LIMIT } from "@/lib/person-fields";
 import { useAuth } from "@/lib/auth";
 import {
   useDashboardMedicalRecord,
@@ -525,6 +526,7 @@ export default function MedicalRecordsPage() {
                 <DsTextarea
                   id={`rf-${field.key}`}
                   rows={2}
+                  maxLength={LIMIT.clinical}
                   value={recordForm[field.key]}
                   disabled={!canEdit}
                   onChange={(event) => setRecordForm((current) => ({ ...current, [field.key]: event.target.value }))}

@@ -69,7 +69,8 @@ export const parseDateOnly = (date: string) => {
 
   const parsedDate = new Date(`${date}T00:00:00.000Z`);
 
-  if (Number.isNaN(parsedDate.getTime())) {
+  // 31/02 không được tự đổi thành 02/03 hay 03/03.
+  if (Number.isNaN(parsedDate.getTime()) || toDateOnly(parsedDate) !== date) {
     throw new AppError("Ngày không hợp lệ", 400);
   }
 

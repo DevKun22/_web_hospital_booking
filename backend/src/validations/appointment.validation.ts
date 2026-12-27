@@ -1,33 +1,33 @@
 import { z } from "zod";
+import { LIMIT, birthDateField, citizenIdField, optionalText, personNameField, phoneField, requiredText } from "./fields.js";
 import { INSURANCE_CODE_MESSAGE, insuranceCodeField, isInsuranceCode, normalizeInsuranceCode } from "../utils/healthInsurance.js";
 
-const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
-const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngay phai co dinh dang YYYY-MM-DD");
+const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày phải có dạng YYYY-MM-DD");
 
 export const createAppointmentSchema = z.object({
   dependentProfileId: z.string().uuid("Hồ sơ người thân không hợp lệ").nullable().optional(),
-  packageId: z.string().uuid("Goi kham khong hop le").nullable().optional(),
-  departmentId: z.string().uuid("Chuyen khoa khong hop le"),
-  doctorId: z.string().uuid("Bac si khong hop le"),
-  timeSlotId: z.string().uuid("Khung gio khong hop le"),
+  packageId: z.string().uuid("Gói khám không hợp lệ").nullable().optional(),
+  departmentId: z.string().uuid("Chuyên khoa không hợp lệ"),
+  doctorId: z.string().uuid("Bác sĩ không hợp lệ"),
+  timeSlotId: z.string().uuid("Khung giờ không hợp lệ"),
 
-  patientName: z.string().trim().min(2, "Ho ten toi thieu 2 ky tu"),
-  patientPhone: z.string().regex(phoneRegex, "So dien thoai khong hop le"),
+  patientName: personNameField,
+  patientPhone: phoneField,
   // Email là định danh của người đặt lịch và nơi nhận OTP xác nhận; số điện thoại chỉ để cơ sở khám liên hệ.
-  patientEmail: z.string().trim().toLowerCase().email("Email khong hop le"),
-  reason: z.string().trim().nullable().optional(),
+  patientEmail: z.string().trim().toLowerCase().email("Email không hợp lệ"),
+  reason: optionalText("Lý do khám", LIMIT.reason),
 
   gender: z.enum(["MALE", "FEMALE", "OTHER"]).nullable().optional(),
-  dateOfBirth: dateOnlySchema.nullable().optional(),
-  cccd: z.string().trim().nullable().optional(),
-  address: z.string().trim().nullable().optional(),
+  dateOfBirth: birthDateField,
+  cccd: citizenIdField,
+  address: optionalText("Địa chỉ", LIMIT.address),
 
   hasBHYT: z.boolean().optional(),
   healthInsuranceCode: insuranceCodeField,
-  registeredHospital: z.string().trim().nullable().optional(),
-  allergies: z.string().trim().nullable().optional(),
-  medicalHistory: z.string().trim().nullable().optional(),
-  familyHistory: z.string().trim().nullable().optional(),
+  registeredHospital: optionalText("Nơi đăng ký khám ban đầu", LIMIT.hospital),
+  allergies: optionalText("Dị ứng", LIMIT.allergies),
+  medicalHistory: optionalText("Tiền sử bệnh", LIMIT.clinical),
+  familyHistory: optionalText("Tiền sử gia đình", LIMIT.clinical),
   // Đồng ý cho bệnh viện lưu và xử lý thông tin sức khỏe; bắt buộc khi có khai báo
   // dị ứng/tiền sử (kiểm tra ở AppointmentService).
   healthConsent: z.boolean().optional(),
@@ -39,14 +39,14 @@ export const createAppointmentSchema = z.object({
     ctx.addIssue({
       code: "custom",
       path: ["healthInsuranceCode"],
-      message: "Ma the BHYT la bat buoc khi nguoi kham co BHYT",
+      message: "Vui lòng nhập mã thẻ khi người khám có BHYT",
     });
   }
 });
 
 // issueSession: client muốn nhận luôn phiên đăng nhập người khám (web qua proxy cookie, mobile lưu token) để khỏi nhập OTP lần hai.
 export const verifyAppointmentOtpSchema = z.object({
-  otp: z.string().length(6, "OTP phai co 6 so").regex(/^[0-9]+$/, "OTP chi duoc chua so"),
+  otp: z.string().length(6, "Mã OTP gồm đúng 6 số").regex(/^[0-9]+$/, "Mã OTP chỉ gồm chữ số"),
   issueSession: z.boolean().optional(),
   deviceId: z.string().trim().min(1).max(128).optional(),
   deviceName: z.string().trim().min(1).max(128).optional(),
@@ -55,16 +55,16 @@ export const verifyAppointmentOtpSchema = z.object({
 });
 
 export const abandonPendingAppointmentSchema = z.object({
-  holdReleaseToken: z.string().trim().min(32, "Quyen huy giu lich khong hop le"),
+  holdReleaseToken: z.string().trim().min(32, "Quyền hủy giữ lịch không hợp lệ"),
 });
 
 export const cancelAppointmentSchema = z.object({
-  reason: z.string().trim().min(2, "Ly do huy toi thieu 2 ky tu"),
+  reason: requiredText("Lý do hủy", 2, LIMIT.reason),
 });
 
 export const rescheduleAppointmentSchema = z.object({
-  timeSlotId: z.string().uuid("Khung gio khong hop le"),
-  reason: z.string().trim().min(2, "Ly do doi lich toi thieu 2 ky tu"),
+  timeSlotId: z.string().uuid("Khung giờ không hợp lệ"),
+  reason: requiredText("Lý do đổi lịch", 2, LIMIT.reason),
 });
 
 export const checkInsuranceSchema = z.discriminatedUnion("accepted", [
@@ -80,24 +80,24 @@ export const checkInsuranceSchema = z.discriminatedUnion("accepted", [
 ]);
 
 export const updateAppointmentPatientInfoSchema = z.object({
-  patientName: z.string().trim().min(2, "Ho ten toi thieu 2 ky tu").optional(),
-  patientEmail: z.string().trim().email("Email khong hop le").nullable().optional(),
+  patientName: personNameField.optional(),
+  patientEmail: z.string().trim().email("Email không hợp lệ").nullable().optional(),
   gender: z.enum(["MALE", "FEMALE", "OTHER"]).nullable().optional(),
-  dateOfBirth: dateOnlySchema.nullable().optional(),
-  cccd: z.string().trim().nullable().optional(),
-  address: z.string().trim().nullable().optional(),
+  dateOfBirth: birthDateField,
+  cccd: citizenIdField,
+  address: optionalText("Địa chỉ", LIMIT.address),
   hasBHYT: z.boolean().optional(),
   healthInsuranceCode: insuranceCodeField,
-  registeredHospital: z.string().trim().nullable().optional(),
-  allergies: z.string().trim().nullable().optional(),
-  medicalHistory: z.string().trim().nullable().optional(),
-  familyHistory: z.string().trim().nullable().optional(),
+  registeredHospital: optionalText("Nơi đăng ký khám ban đầu", LIMIT.hospital),
+  allergies: optionalText("Dị ứng", LIMIT.allergies),
+  medicalHistory: optionalText("Tiền sử bệnh", LIMIT.clinical),
+  familyHistory: optionalText("Tiền sử gia đình", LIMIT.clinical),
 }).superRefine((value, ctx) => {
   if (value.hasBHYT === true && !value.healthInsuranceCode?.trim()) {
     ctx.addIssue({
       code: "custom",
       path: ["healthInsuranceCode"],
-      message: "Ma the BHYT la bat buoc khi nguoi kham co BHYT",
+      message: "Vui lòng nhập mã thẻ khi người khám có BHYT",
     });
   }
 });

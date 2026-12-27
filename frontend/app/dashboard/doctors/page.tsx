@@ -24,6 +24,7 @@ import {
   useConfirm,
 } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
+import { LIMIT } from "@/lib/person-fields";
 import { useAuth } from "@/lib/auth";
 import { useDashboardDepartments } from "@/lib/dashboard-departments-query";
 import { useDashboardDoctors, useDashboardDoctorUsers } from "@/lib/dashboard-doctors-query";
@@ -430,20 +431,20 @@ export default function DoctorsPage() {
         </DsField>
         <div className="ds-grid-fields">
           <DsField label="Học hàm / chức danh" htmlFor="dr-title">
-            <DsInput id="dr-title" value={form.title} placeholder="BS.CKII" disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
+            <DsInput id="dr-title" maxLength={LIMIT.short} value={form.title} placeholder="BS.CKII" disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, title: event.target.value }))} />
           </DsField>
           <DsField label="Năm kinh nghiệm" htmlFor="dr-exp">
-            <DsInput id="dr-exp" inputMode="numeric" value={form.experience} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, experience: event.target.value.replace(/\D/g, "") }))} />
+            <DsInput id="dr-exp" maxLength={2} inputMode="numeric" value={form.experience} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, experience: event.target.value.replace(/\D/g, "") }))} />
           </DsField>
         </div>
         <DsField label="Chuyên môn" htmlFor="dr-spec">
-          <DsInput id="dr-spec" value={form.specialization} placeholder="Tim mạch, nội tổng quát..." disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, specialization: event.target.value }))} />
+          <DsInput id="dr-spec" maxLength={LIMIT.title} value={form.specialization} placeholder="Tim mạch, nội tổng quát..." disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, specialization: event.target.value }))} />
         </DsField>
         <DsField label="Phí khám" htmlFor="dr-fee" hint={form.consultationFee ? `Tương đương ${formatCurrency(Number(form.consultationFee))}` : "Ví dụ: 150.000"}>
-          <DsInput id="dr-fee" inputMode="numeric" value={formatMoneyInput(form.consultationFee)} placeholder="150.000" disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, consultationFee: parseMoneyInput(event.target.value) }))} />
+          <DsInput id="dr-fee" maxLength={13} inputMode="numeric" value={formatMoneyInput(form.consultationFee)} placeholder="150.000" disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, consultationFee: parseMoneyInput(event.target.value) }))} />
         </DsField>
         <DsField label="Giới thiệu" htmlFor="dr-bio">
-          <DsTextarea id="dr-bio" rows={4} value={form.bio} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, bio: event.target.value }))} />
+          <DsTextarea id="dr-bio" maxLength={4000} rows={4} value={form.bio} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, bio: event.target.value }))} />
         </DsField>
         <DsField label="Tâm niệm nghề nghiệp" htmlFor="dr-motto" hint="Một câu do bác sĩ chọn. Lưu ở đây là hiển thị ngay, không qua bước duyệt.">
           <DsInput id="dr-motto" maxLength={300} value={form.motto} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, motto: event.target.value }))} />

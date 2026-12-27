@@ -4,14 +4,14 @@ const providers = ["VNPAY"] as const;
 
 export const createPaymentTransactionSchema = z.object({
   provider: z
-    .string("Nha cung cap thanh toan la bat buoc")
+    .string("Vui lòng chọn nhà cung cấp thanh toán")
     .trim()
-    .min(1, "Nha cung cap thanh toan la bat buoc")
+    .min(1, "Vui lòng chọn nhà cung cấp thanh toán")
     .refine(
       (value) => providers.includes(value as (typeof providers)[number]),
       {
         message:
-          "Nha cung cap thanh toan khong hop le. Gia tri hop le: VNPAY",
+          "Nhà cung cấp thanh toán không hợp lệ. Giá trị hợp lệ: VNPAY",
       },
     ),
 });

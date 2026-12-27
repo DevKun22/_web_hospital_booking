@@ -24,6 +24,7 @@ import {
   useConfirm,
 } from "@/components/ds";
 import { apiRequest, uploadImages } from "@/lib/api";
+import { LIMIT } from "@/lib/person-fields";
 import { useAuth } from "@/lib/auth";
 import { useDashboardDepartments } from "@/lib/dashboard-departments-query";
 import { useDashboardPackages } from "@/lib/dashboard-packages-query";
@@ -402,7 +403,7 @@ export default function PackagesPage() {
         </div>
         <div className="ds-card__body">
           <DsField label="Tên gói khám" htmlFor="pk-name" required>
-            <DsInput id="pk-name" value={form.name} required disabled={!canWrite} onChange={(event) => handleNameChange(event.target.value)} />
+            <DsInput id="pk-name" maxLength={LIMIT.title} value={form.name} required disabled={!canWrite} onChange={(event) => handleNameChange(event.target.value)} />
           </DsField>
           <div className="ds-grid-fields">
             <DsField label="Đường dẫn" htmlFor="pk-slug" hint="Tự sinh theo tên gói">
@@ -427,23 +428,23 @@ export default function PackagesPage() {
               </DsSelect>
             </DsField>
             <DsField label="Giá nền khi chưa có hạng mục" htmlFor="pk-base">
-              <DsInput id="pk-base" inputMode="numeric" value={formatMoneyInput(form.basePrice)} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, basePrice: parseMoneyInput(event.target.value) }))} />
+              <DsInput id="pk-base" maxLength={13} inputMode="numeric" value={formatMoneyInput(form.basePrice)} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, basePrice: parseMoneyInput(event.target.value) }))} />
             </DsField>
             <DsField label="Phí dịch vụ" htmlFor="pk-fee">
-              <DsInput id="pk-fee" inputMode="numeric" value={formatMoneyInput(form.serviceFee)} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, serviceFee: parseMoneyInput(event.target.value) }))} />
+              <DsInput id="pk-fee" maxLength={13} inputMode="numeric" value={formatMoneyInput(form.serviceFee)} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, serviceFee: parseMoneyInput(event.target.value) }))} />
             </DsField>
           </div>
           <p className="ds-hint" style={{ margin: 0 }}>
             Khi gói có hạng mục “Đã bao gồm”, hệ thống tự lấy tổng giá hạng mục để tính giá gói. Giá nền chỉ dùng khi chưa có hạng mục.
           </p>
           <DsField label="Tóm tắt" htmlFor="pk-summary">
-            <DsInput id="pk-summary" value={form.summary} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, summary: event.target.value }))} />
+            <DsInput id="pk-summary" maxLength={LIMIT.reason} value={form.summary} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, summary: event.target.value }))} />
           </DsField>
           <DsField label="Mô tả" htmlFor="pk-desc">
-            <DsTextarea id="pk-desc" rows={3} value={form.description} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
+            <DsTextarea id="pk-desc" maxLength={LIMIT.description} rows={3} value={form.description} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, description: event.target.value }))} />
           </DsField>
           <DsField label="Ghi chú" htmlFor="pk-note">
-            <DsTextarea id="pk-note" rows={2} value={form.note} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))} />
+            <DsTextarea id="pk-note" maxLength={LIMIT.note} rows={2} value={form.note} disabled={!canWrite} onChange={(event) => setForm((current) => ({ ...current, note: event.target.value }))} />
           </DsField>
           <StringListEditor id="pk-audience" label="Đối tượng nên làm" hint="Mỗi dòng một nhóm người khám nên chọn gói này." values={form.audience} onChange={(audience) => setForm((current) => ({ ...current, audience }))} placeholder="Người trên 40 tuổi" addLabel="Thêm đối tượng" itemLabel="đối tượng" disabled={!canWrite} />
           <DsField label="Thời gian có kết quả" htmlFor="pk-result">
@@ -566,14 +567,14 @@ export default function PackagesPage() {
         {itemOpen && canWrite ? (
           <form className="ds-card__body" onSubmit={handleItemSubmit} style={{ borderTop: "1px solid var(--ds-line)" }} aria-label={editingItem ? "Sửa hạng mục" : "Thêm hạng mục"}>
             <DsField label="Tên hạng mục" htmlFor="it-name" required>
-              <DsInput id="it-name" value={itemForm.name} required onChange={(event) => setItemForm((current) => ({ ...current, name: event.target.value }))} />
+              <DsInput id="it-name" maxLength={LIMIT.title} value={itemForm.name} required onChange={(event) => setItemForm((current) => ({ ...current, name: event.target.value }))} />
             </DsField>
             <DsField label="Mô tả" htmlFor="it-desc">
-              <DsTextarea id="it-desc" rows={2} value={itemForm.description} onChange={(event) => setItemForm((current) => ({ ...current, description: event.target.value }))} />
+              <DsTextarea id="it-desc" maxLength={LIMIT.description} rows={2} value={itemForm.description} onChange={(event) => setItemForm((current) => ({ ...current, description: event.target.value }))} />
             </DsField>
             <div className="ds-grid-fields">
               <DsField label="Giá" htmlFor="it-price">
-                <DsInput id="it-price" inputMode="numeric" value={formatMoneyInput(itemForm.price)} onChange={(event) => setItemForm((current) => ({ ...current, price: parseMoneyInput(event.target.value) }))} />
+                <DsInput id="it-price" maxLength={13} inputMode="numeric" value={formatMoneyInput(itemForm.price)} onChange={(event) => setItemForm((current) => ({ ...current, price: parseMoneyInput(event.target.value) }))} />
               </DsField>
               <DsField label="Thứ tự" htmlFor="it-order">
                 <DsInput id="it-order" inputMode="numeric" value={itemForm.order} onChange={(event) => setItemForm((current) => ({ ...current, order: event.target.value.replace(/\D/g, "") }))} />

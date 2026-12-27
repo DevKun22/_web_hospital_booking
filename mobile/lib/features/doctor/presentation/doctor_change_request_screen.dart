@@ -2,6 +2,8 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/errors/api_exception.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
@@ -277,6 +279,8 @@ class _DoctorChangeRequestScreenState
               TextField(
                 key: const Key('change-reason'),
                 controller: _reason,
+                maxLength: FieldLimit.reason,
+                buildCounter: nearLimitCounter,
                 maxLines: 3,
                 onChanged: (_) => setState(() {}),
                 decoration: const InputDecoration(

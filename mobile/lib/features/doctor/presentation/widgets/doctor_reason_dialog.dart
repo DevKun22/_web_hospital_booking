@@ -1,4 +1,6 @@
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
 
 /// Hộp thoại nhập lý do (khóa khung giờ, hủy lịch...): nút xác nhận chỉ bật khi đủ [minLength] ký tự.
 /// Trả về lý do đã cắt khoảng trắng, hoặc null khi bác sĩ bỏ qua.
@@ -58,6 +60,8 @@ class _ReasonDialogState extends State<_ReasonDialog> {
     content: TextField(
       key: const Key('reason-field'),
       controller: _controller,
+      maxLength: FieldLimit.reason,
+      buildCounter: nearLimitCounter,
       maxLines: 3,
       autofocus: true,
       onChanged: (_) => setState(() {}),
