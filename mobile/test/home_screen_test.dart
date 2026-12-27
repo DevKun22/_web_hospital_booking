@@ -123,7 +123,12 @@ class _LoadedHomeContentController extends HomeContentController {
   HomeContentState build() => HomeContentState(
     content: HomeContent(
       banners: const [
-        HomeBanner(id: 'banner-1', title: 'Chăm sóc từ trái tim'),
+        HomeBanner(
+          id: 'banner-1',
+          title: 'Chăm sóc từ trái tim',
+          linkUrl: '/goi-kham',
+          linkLabel: 'Xem gói khám',
+        ),
         HomeBanner(id: 'banner-2', title: 'Khám đúng lúc, an tâm hơn'),
       ],
       departments: const [
@@ -261,7 +266,7 @@ void main() {
     ]) {
       expect(find.byKey(Key(key)), findsOneWidget, reason: key);
     }
-    expect(find.byKey(const Key('home-hero-book')), findsOneWidget);
+    expect(find.text('Xem gói khám'), findsOneWidget);
   });
 
   testWidgets('authenticated home shows the unread notification badge', (

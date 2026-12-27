@@ -1121,7 +1121,6 @@ export type HomePageConfigValue = {
     doctors: HomePageSectionConfig;
     packages: HomePageSectionConfig;
     articles: HomePageSectionConfig;
-    partners: HomePageSectionConfig;
   };
 };
 
@@ -1129,21 +1128,27 @@ export type HomePageConfigRecord = Omit<SiteSettingsRecord, "value"> & {
   value: HomePageConfigValue;
 };
 
+/** Banner đang được chiếu ở trang chủ. `linkLabel` là chữ trên nút, máy chủ đặt theo nơi sẽ mở. */
 export type Banner = {
   id: string;
   title: string;
   subtitle: string | null;
   image: string;
-  mobileImage: string | null;
   linkUrl: string | null;
-  target: string | null;
-  position: string;
-  order: number;
+  linkLabel: string | null;
+};
+
+export type DashboardBanner = Omit<Banner, "linkLabel"> & {
   isActive: boolean;
   startAt: string | null;
   endAt: string | null;
-  createdAt: string;
-  updatedAt: string;
+  status: "LIVE" | "WAITING" | "SCHEDULED" | "EXPIRED" | "OFF";
+};
+
+export type DashboardBannerList = {
+  items: DashboardBanner[];
+  destinations: { path: string; label: string; action: string }[];
+  maxVisible: number;
 };
 
 export type PublicFAQ = {

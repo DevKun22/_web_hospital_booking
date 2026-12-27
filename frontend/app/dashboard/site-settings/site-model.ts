@@ -1,5 +1,6 @@
-import type { Banner, HomePageConfigValue, SiteSettingsValue } from "@/lib/types";
-import { toVietnamDateTimeInput } from "@/lib/date";
+import type { DashboardBanner, HomePageConfigValue, SiteSettingsValue } from "@/lib/types";
+import type { DsTone } from "@/components/ds";
+import { formatVietnamDate, fromVietnamDateTimeInput, toVietnamDateTimeInput } from "@/lib/date";
 
 // Cài đặt trang: kiểu biểu mẫu, giá trị mặc định và chuyển đổi dữ liệu tách khỏi trang.
 
@@ -19,13 +20,8 @@ export type BannerForm = {
   subtitle: string;
   image: string;
   imageAssetId: string;
-  mobileImage: string;
-  mobileImageAssetId: string;
   linkUrl: string;
-  target: string;
-  position: string;
-  order: string;
-  isActive: boolean;
+  /** Ngày dạng yyyy-mm-dd theo giờ Việt Nam; rỗng là không giới hạn. */
   startAt: string;
   endAt: string;
 };
@@ -33,7 +29,7 @@ export type BannerForm = {
 export const tabs: { id: TabKey; label: string }[] = [
   { id: "settings", label: "Thông tin trang" },
   { id: "home", label: "Bố cục trang chủ" },
-  { id: "banners", label: "Ảnh quảng bá" },
+  { id: "banners", label: "Banner" },
   { id: "faqs", label: "Câu hỏi thường gặp" },
 ];
 
@@ -54,19 +50,17 @@ export const emptyHomePageForm: HomePageConfigValue = {
     doctors: { enabled: true, eyebrow: "Bác sĩ", title: "Bác sĩ đang nhận lịch", description: "Chọn một giờ để đặt ngay.", limit: 3 },
     packages: { enabled: true, eyebrow: "Gói khám", title: "Gói khám", description: "Chi phí và hạng mục hiển thị trước khi đặt.", limit: 3 },
     articles: { enabled: true, eyebrow: "Kiến thức", title: "Kiến thức sức khỏe", description: "Thông tin hữu ích để chủ động chăm sóc bản thân.", limit: 4 },
-    partners: { enabled: true, eyebrow: "Mạng lưới đồng hành", title: "Kết nối hệ sinh thái chăm sóc sức khỏe", description: "Các đơn vị hợp tác đã được xác thực và công bố.", limit: 12 },
   },
 };
 
 export const configurableHomeSections: Array<{
-  key: "departments" | "doctors" | "packages" | "articles" | "partners";
+  key: "departments" | "doctors" | "packages" | "articles";
   label: string;
 }> = [
   { key: "departments", label: "Chuyên khoa" },
   { key: "doctors", label: "Bác sĩ" },
   { key: "packages", label: "Gói khám" },
   { key: "articles", label: "Bài viết" },
-  { key: "partners", label: "Đối tác" },
 ];
 
 export const emptySiteForm: SiteForm = {
@@ -88,26 +82,22 @@ export const emptySiteForm: SiteForm = {
   tiktok: "",
 };
 
-export const emptyBannerForm: BannerForm = {
-  title: "",
-  subtitle: "",
-  image: "",
-  imageAssetId: "",
-  mobileImage: "",
-  mobileImageAssetId: "",
-  linkUrl: "",
-  target: "_self",
-  position: "HOME_HERO",
-  order: "0",
-  isActive: true,
-  startAt: "",
-  endAt: "",
+export const emptyBannerForm: BannerForm = { title: "", subtitle: "", image: "", imageAssetId: "", linkUrl: "", startAt: "", endAt: "" };
+
+export const bannerStatusDisplay: Record<DashboardBanner["status"], { label: string; tone: DsTone }> = {
+  LIVE: { label: "Đang hiện", tone: "good" },
+  WAITING: { label: "Chờ chỗ trống", tone: "info" },
+  SCHEDULED: { label: "Chưa tới ngày", tone: "warn" },
+  EXPIRED: { label: "Hết hạn", tone: "neutral" },
+  OFF: { label: "Đang tắt", tone: "neutral" },
 };
 
-export const positionLabels: Record<string, string> = {
-  HOME_HERO: "Ảnh lớn đầu trang chủ",
-  HOME_PARTNER: "Dải đối tác",
+/** Khoảng ngày hiện của banner, ví dụ "từ 05/01/2027 đến hết 29/04/2027". */
+export const bannerPeriod = ({ startAt, endAt }: Pick<DashboardBanner, "startAt" | "endAt">) => {
+  if (!startAt && !endAt) return "hiện mãi";
+  return [startAt ? `từ ${formatVietnamDate(startAt)}` : "", endAt ? `đến hết ${formatVietnamDate(endAt)}` : ""].filter(Boolean).join(" ");
 };
+
 export const toNullable = (value: string) => value.trim() || null;
 
 export const toSiteForm = (settings?: SiteSettingsValue): SiteForm => {
@@ -134,18 +124,22 @@ export const toSiteForm = (settings?: SiteSettingsValue): SiteForm => {
   };
 };
 
-export const toBannerForm = (banner: Banner): BannerForm => ({
+export const toBannerForm = (banner: DashboardBanner): BannerForm => ({
   title: banner.title,
   subtitle: banner.subtitle || "",
   image: banner.image,
   imageAssetId: "",
-  mobileImage: banner.mobileImage || "",
-  mobileImageAssetId: "",
   linkUrl: banner.linkUrl || "",
-  target: banner.target || "_self",
-  position: banner.position,
-  order: String(banner.order),
-  isActive: banner.isActive,
-  startAt: toVietnamDateTimeInput(banner.startAt),
-  endAt: toVietnamDateTimeInput(banner.endAt),
+  startAt: toVietnamDateTimeInput(banner.startAt).slice(0, 10),
+  endAt: toVietnamDateTimeInput(banner.endAt).slice(0, 10),
+});
+
+/** Ngày bắt đầu tính từ 00:00, ngày kết thúc tính hết ngày đó, đều theo giờ Việt Nam. */
+export const toBannerBody = (form: BannerForm) => ({
+  title: form.title.trim(),
+  subtitle: toNullable(form.subtitle),
+  imageAssetId: form.imageAssetId || undefined,
+  linkUrl: form.linkUrl || null,
+  startAt: form.startAt ? fromVietnamDateTimeInput(`${form.startAt}T00:00`) : null,
+  endAt: form.endAt ? fromVietnamDateTimeInput(`${form.endAt}T23:59`) : null,
 });

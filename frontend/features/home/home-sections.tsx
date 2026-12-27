@@ -1,9 +1,8 @@
 import Link from "next/link";
 import { ChevronRight } from "lucide-react";
 import { safeHref } from "@/lib/safe-href";
-import { SmartImage } from "@/components/ui/smart-image";
 import { Band, SectionTitle } from "@/features/home/home-parts";
-import type { Banner, HomePageConfigValue, HomePageSectionConfig, PublicFAQ } from "@/lib/types";
+import type { HomePageConfigValue, PublicFAQ } from "@/lib/types";
 export { DoctorsSection } from "./home-doctors";
 import { isAnnouncementActive } from "@/lib/home-announcement";
 
@@ -49,29 +48,5 @@ export function SupportSection({ faqs }: { faqs: PublicFAQ[] }) {
         </div>
       </div>
     </Band>
-  );
-}
-
-export function Partners({ banners, config }: { banners: Banner[]; config?: HomePageSectionConfig }) {
-  if (!banners.length) return null;
-  return (
-    <section aria-label={config?.title || "Đối tác"} className="bg-[var(--public-canvas)]">
-      <div className="ui-container py-6 sm:py-8">
-        <h2 className="text-sm font-semibold text-[var(--public-muted)]">{config?.title || "Đơn vị phối hợp"}</h2>
-        <ul className="mt-3 flex items-center gap-x-8 gap-y-4 max-sm:-mx-4 max-sm:overflow-x-auto max-sm:px-4 sm:flex-wrap">
-          {banners.map((banner) => (
-            <li key={banner.id}>
-              {banner.linkUrl ? (
-                <a href={safeHref(banner.linkUrl, "#")} target="_blank" rel="noopener noreferrer" aria-label={banner.title}>
-                  <SmartImage src={banner.image} alt={banner.title} className="h-9 w-auto max-w-32 object-contain opacity-80 grayscale hover:opacity-100 hover:grayscale-0" loading="lazy" />
-                </a>
-              ) : (
-                <SmartImage src={banner.image} alt={banner.title} className="h-9 w-auto max-w-32 object-contain opacity-80 grayscale" loading="lazy" />
-              )}
-            </li>
-          ))}
-        </ul>
-      </div>
-    </section>
   );
 }

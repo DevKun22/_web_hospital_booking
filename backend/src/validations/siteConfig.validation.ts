@@ -1,3 +1,4 @@
+import { BANNER_DESTINATIONS } from "../services/banner.service.js";
 import { LIST_PAGE_SIZE } from "../services/homePageConfig.service.js";
 import { z } from "zod";
 
@@ -13,7 +14,6 @@ const publicHref = z
       /^https:\/\//i.test(value),
     "Đường dẫn phải là đường dẫn nội bộ hoặc URL HTTPS",
   );
-const optionalPublicHref = z.union([publicHref, z.null()]).optional();
 
 export const updateSiteSettingsSchema = z.object({
   hospitalName: optionalText(120),
@@ -58,35 +58,24 @@ export const updateHomePageConfigSchema = z.object({
       doctors: homeSectionSchema.optional(),
       packages: homeSectionSchema.optional(),
       articles: homeSectionSchema.optional(),
-      partners: homeSectionSchema.optional(),
     })
     .optional(),
 });
 
-const bannerBaseSchema = z.object({
-  title: z.string("Tieu de banner la bat buoc").trim().min(1, "Tieu de banner la bat buoc").max(160),
-  subtitle: optionalText(500),
-  image: optionalText(1000),
-  imageAssetId: z.string().uuid("Anh banner khong hop le").optional(),
-  mobileImage: optionalText(1000),
-  mobileImageAssetId: z.string().uuid("Anh mobile banner khong hop le").nullable().optional(),
-  linkUrl: optionalPublicHref,
-  target: z.enum(["_self", "_blank"]).nullable().optional(),
-  position: z
-    .enum(["HOME_HERO", "HOME_PARTNER", "HOME_PROMO", "HOME_DEPARTMENT", "FOOTER"])
-    .default("HOME_HERO"),
-  order: z.number().int().min(0).default(0),
-  isActive: z.boolean().default(true),
+// Mọi trường đều không có giá trị mặc định: PATCH chỉ đổi đúng trường được gửi lên.
+export const updateBannerSchema = z.object({
+  title: z.string("Vui lòng nhập tiêu đề").trim().min(1, "Vui lòng nhập tiêu đề").max(60, "Tiêu đề tối đa 60 chữ cái").optional(),
+  subtitle: z.string().trim().max(120, "Mô tả tối đa 120 chữ cái").nullable().optional(),
+  imageAssetId: z.string().uuid("Ảnh banner không hợp lệ").optional(),
+  linkUrl: z.enum(BANNER_DESTINATIONS.map((item) => item.path), "Trang được mở không hợp lệ").nullable().optional(),
+  isActive: z.boolean().optional(),
   startAt: z.string().datetime().nullable().optional(),
   endAt: z.string().datetime().nullable().optional(),
 });
 
-export const createBannerSchema = bannerBaseSchema.refine((value) => Boolean(value.image || value.imageAssetId), {
-  path: ["imageAssetId"],
-  message: "Can truyen image hoac imageAssetId",
-});
+export const createBannerSchema = updateBannerSchema.required({ title: true, imageAssetId: true });
 
-export const updateBannerSchema = bannerBaseSchema.partial();
+export const reorderBannersSchema = z.object({ ids: z.array(z.string().uuid()).min(1).max(200) });
 
 export const createPublicFAQSchema = z.object({
   question: z.string("Cau hoi la bat buoc").trim().min(1, "Cau hoi la bat buoc").max(500),

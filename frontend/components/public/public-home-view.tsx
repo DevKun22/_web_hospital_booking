@@ -12,7 +12,7 @@ import { HomeArticles } from "@/features/home/home-articles";
 import { HomeHero } from "@/features/home/home-hero";
 import { DepartmentsSection } from "@/features/home/home-departments";
 import { PackagesSection } from "@/features/home/home-packages";
-import { DoctorsSection, Partners, SupportSection } from "@/features/home/home-sections";
+import { DoctorsSection, SupportSection } from "@/features/home/home-sections";
 import { HomeProcess } from "@/components/public/home-process";
 import type { PublicArticleList } from "@/lib/types";
 import type { PublicHomeData } from "./public-home-types";
@@ -52,7 +52,6 @@ export function PublicHomeView({ data, loading, error, articles }: PublicHomeVie
   }
   if (on(sections?.articles) && articles?.items?.length) blocks.push({ key: "articles", top: CANVAS, bottom: CANVAS, node: <HomeArticles articles={articles.items.slice(0, limit(sections?.articles?.limit, 4))} categories={articles.categories} config={sections?.articles} /> });
   if (data.faqs.length) blocks.push({ key: "faq", top: SURFACE, bottom: SURFACE, node: <SupportSection faqs={data.faqs} /> });
-  if (on(sections?.partners) && data.partnerBanners.length) blocks.push({ key: "partners", top: CANVAS, bottom: CANVAS, node: <Partners banners={data.partnerBanners} config={sections?.partners} /> });
 
   return (
     <main id="main-content" tabIndex={-1} className="public-site public-has-bottom-nav min-h-screen bg-[var(--public-surface)] text-[var(--public-ink)]">

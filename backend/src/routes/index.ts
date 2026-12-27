@@ -1,6 +1,6 @@
 import { Router } from "express";
 import appointmentRouter from "./appointment.route.js";
-import { dashboardBannerRouter, publicBannerRouter } from "./banner.route.js";
+import { dashboardBannerRouter } from "./banner.route.js";
 import chatbotRouter from "./chatbot.route.js";
 import departmentRouter from "./department.route.js";
 import dashboardAppointmentRouter from "./dashboardAppointment.route.js";
@@ -104,7 +104,6 @@ router.use("/dashboard/packages", packageRouter);
 router.use("/dashboard/prescriptions", prescriptionRouter);
 router.use("/departments", publicDepartmentRouter);
 router.use("/public", publicBootstrapRouter);
-router.use("/banners", publicBannerRouter);
 router.use("/doctors", publicDoctorRouter);
 router.use("/faqs", publicFAQRouter);
 router.use("/articles", publicArticleRouter);

@@ -15,16 +15,10 @@ const bootstrap = (overrides: Partial<PublicBootstrap> = {}): PublicBootstrap =>
 });
 
 describe("public bootstrap", () => {
-  it("tách biểu ngữ theo vị trí và chịu được danh sách biểu ngữ rỗng", () => {
-    const banners = [
-      { id: "1", position: "HOME_HERO" },
-      { id: "2", position: "HOME_PARTNER" },
-      { id: "3", position: "HOME_HERO" },
-      { id: "4", position: "HOME_PROMO" },
-    ] as never;
+  it("giữ thứ tự banner máy chủ trả và chịu được danh sách rỗng", () => {
+    const banners = [{ id: "1" }, { id: "3" }] as never;
     const data = toPublicHomeData(bootstrap({ banners }));
     assert.deepEqual(data.heroBanners.map((item) => item.id), ["1", "3"]);
-    assert.deepEqual(data.partnerBanners.map((item) => item.id), ["2"]);
     assert.deepEqual(toPublicHomeData(bootstrap({ banners: null })).heroBanners, []);
   });
 

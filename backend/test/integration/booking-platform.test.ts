@@ -17,7 +17,6 @@ test("readiness checks the dedicated PostgreSQL database", async () => {
 
 test("v1 is the only API namespace for public content", async () => {
   const endpoints = [
-    "banners",
     "departments",
     "doctors",
     "packages",

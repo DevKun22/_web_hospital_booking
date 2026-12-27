@@ -80,3 +80,9 @@ describe("khung giờ đã qua", () => {
     assert.equal(isVietnamSlotStartInPast("2026-11-11", "08:00"), false);
   });
 });
+
+it("ngày kèm giờ được đổi sang giờ Việt Nam, ngày không giờ giữ nguyên", () => {
+  assert.equal(formatVietnamDate("2027-04-28T17:00:00.000Z"), "29/04/2027");
+  assert.equal(formatVietnamDate("1990-01-01T00:00:00.000Z"), "01/01/1990");
+  assert.equal(formatVietnamDate("2027-04-29"), "29/04/2027");
+});

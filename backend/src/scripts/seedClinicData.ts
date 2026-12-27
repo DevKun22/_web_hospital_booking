@@ -450,9 +450,8 @@ async function seedSiteContent() {
 
   await prisma.banner.createMany({
     data: [
-      { title: "Đặt lịch khám chủ động", subtitle: "Chọn chuyên khoa, bác sĩ và khung giờ phù hợp chỉ trong vài bước.", image: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1600&q=80", linkUrl: "/chuyen-khoa", target: "_self", position: "HOME_HERO", order: 1, isActive: true },
-      { title: "Gói khám sức khỏe tổng quát", subtitle: "Tầm soát định kỳ với chi phí minh bạch.", image: "https://images.unsplash.com/photo-1505751172876-fa1923c5c528?auto=format&fit=crop&w=1600&q=80", linkUrl: "/goi-kham", target: "_self", position: "HOME_HERO", order: 2, isActive: true },
-      { title: "Cần tư vấn trước khi đến khám?", subtitle: "Xem hướng dẫn đặt lịch hoặc hỏi trợ lý ảo.", image: "https://images.unsplash.com/photo-1551076805-e1869033e561?auto=format&fit=crop&w=1600&q=80", linkUrl: "/huong-dan/dat-lich", target: "_self", position: "HOME_PROMO", order: 1, isActive: true },
+      { title: "Đặt lịch khám chủ động", subtitle: "Chọn chuyên khoa, bác sĩ và khung giờ phù hợp chỉ trong vài bước.", image: "https://images.unsplash.com/photo-1576091160550-2173dba999ef?auto=format&fit=crop&w=1600&q=80", linkUrl: "/dat-lich", order: 1, isActive: true },
+      { title: "Gói khám sức khỏe tổng quát", subtitle: "Tầm soát định kỳ với chi phí minh bạch.", image: "https://images.unsplash.com/photo-1505751172876-fa1923c5c528?auto=format&fit=crop&w=1600&q=80", linkUrl: "/goi-kham", order: 2, isActive: true },
     ],
   });
 }

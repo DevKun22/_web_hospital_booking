@@ -44,12 +44,12 @@ test("kết quả cận lâm sàng dùng tệp đã gắn nơi khác: báo lỗi
   assert.equal(edited.status, 200, JSON.stringify(edited.body));
 });
 
-test("banner đổi hai ảnh mà một ảnh đang dùng nơi khác: không đổi ảnh nào", async () => {
-  const banner = await BannerService.create({ title: "Banner thử", image: "https://example.test/cu.jpg" });
-  const free = await createAsset("banners");
+test("banner đổi sang ảnh đang dùng nơi khác: báo lỗi, giữ nguyên tiêu đề và ảnh cũ", async () => {
+  const old = await createAsset("banners");
+  const banner = await BannerService.create({ title: "Banner thử", imageAssetId: old.id });
   const taken = await createAsset("banners", { ownerType: "BANNER", ownerId: "banner-khac" });
-  await assert.rejects(BannerService.update(banner.id, { title: "Tên mới", imageAssetId: free.id, mobileImageAssetId: taken.id }), /đã được sử dụng/);
+  await assert.rejects(BannerService.update(banner.id, { title: "Tên mới", imageAssetId: taken.id }), /đã được sử dụng/);
   assert.equal((await prisma.banner.findUniqueOrThrow({ where: { id: banner.id } })).title, "Banner thử");
-  assert.equal((await prisma.mediaAsset.findUniqueOrThrow({ where: { id: free.id } })).isUsed, false);
+  assert.equal((await prisma.mediaAsset.findUniqueOrThrow({ where: { id: old.id } })).ownerId, banner.id);
   await prisma.banner.delete({ where: { id: banner.id } });
 });

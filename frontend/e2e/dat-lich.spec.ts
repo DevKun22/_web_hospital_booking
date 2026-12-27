@@ -378,7 +378,7 @@ test("trang chủ: tiêu đề và mô tả bên trái đổi cùng banner, tiê
   const second = page.getByText("Banner thử hai", { exact: true });
   await expect(first).toBeVisible();
   await expect(second).toBeHidden();
-  await expect(page.getByRole("link", { name: "Xem chi tiết" })).toHaveAttribute("href", "/goi-kham");
+  await expect(page.getByRole("link", { name: "Xem gói khám", exact: true })).toHaveAttribute("href", "/goi-kham");
   await page.getByRole("button", { name: "Slide 2" }).click();
   await expect(second).toBeVisible();
   await expect(first).toBeHidden();

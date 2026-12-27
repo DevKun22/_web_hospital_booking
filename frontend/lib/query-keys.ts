@@ -2,14 +2,11 @@ export const queryKeys = {
   // Không truyền view: khóa tiền tố, dùng để làm mới mọi bản dữ liệu công khai sau khi quản trị sửa nội dung.
   publicBootstrap: (view?: "featured" | "full") => (view ? (["public", "bootstrap", view] as const) : (["public", "bootstrap"] as const)),
   publicSiteSettings: ["public", "site-settings"] as const,
-  publicBanners: (filters?: { position?: string }) =>
-    ["public", "banners", filters || {}] as const,
   publicFAQs: (filters?: { category?: string }) =>
     ["public", "faqs", filters || {}] as const,
   dashboardSiteSettings: ["dashboard", "site-settings"] as const,
   dashboardHomePageConfig: ["dashboard", "homepage-config"] as const,
-  dashboardBanners: (filters?: { position?: string; isActive?: string }) =>
-    ["dashboard", "banners", filters || {}] as const,
+  dashboardBanners: ["dashboard", "banners"] as const,
   dashboardFAQs: (filters?: { category?: string; isActive?: string }) =>
     ["dashboard", "faqs", filters || {}] as const,
   dashboardDepartments: (filters?: {

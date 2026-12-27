@@ -11,7 +11,7 @@ import { HomeLayoutTab } from "./home-layout-tab";
 import { SiteInfoTab } from "./site-info-tab";
 import { tabs, type TabKey } from "./site-model";
 
-// Cài đặt trang người dùng: bốn nhóm (thông tin công khai, bố cục trang chủ, ảnh quảng bá, hỏi đáp). Mỗi nhóm tự giữ biểu mẫu và truy vấn của mình;
+// Cài đặt trang người dùng: bốn nhóm (thông tin công khai, bố cục trang chủ, banner, hỏi đáp). Mỗi nhóm tự giữ biểu mẫu và truy vấn của mình;
 // hai nhóm biểu mẫu luôn được gắn (chỉ ẩn) để chỉnh sửa chưa lưu không mất khi đổi nhóm, hai nhóm danh sách được gắn khi mở.
 
 export default function SiteSettingsPage() {
@@ -38,7 +38,7 @@ export default function SiteSettingsPage() {
 
   return (
     <>
-      <DsPageHeader title="Cài đặt trang" description="Thông tin công khai, bố cục trang chủ, ảnh quảng bá và câu hỏi thường gặp trên trang người dùng." />
+      <DsPageHeader title="Cài đặt trang" description="Thông tin công khai, bố cục trang chủ, banner và câu hỏi thường gặp trên trang người dùng." />
       <div style={{ display: "grid", gap: 12, marginBottom: 16 }}>
         <DsTabs label="Các nhóm cài đặt trang" items={tabs} value={activeTab} onChange={(id) => setActiveTab(id as TabKey)} />
       </div>
