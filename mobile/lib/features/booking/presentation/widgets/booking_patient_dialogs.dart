@@ -1,71 +1,9 @@
-import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:go_router/go_router.dart';
-import 'package:hospital_booking_mobile/features/dependents/domain/dependent_profile.dart';
 
-/// Hộp thoại và bảng chọn của bước nhập thông tin người khám.
-Future<bool> showNoDependentDialog(
-  BuildContext context,
-) => showAppConfirmDialog(
-  context,
-  title: 'Chưa có hồ sơ người thân',
-  message:
-      'Hãy tạo hồ sơ trước để hệ thống liên kết đúng lịch khám và dữ liệu y tế.',
-  confirmLabel: 'Thêm hồ sơ',
-  cancelLabel: 'Để sau',
-);
-
-Future<DependentProfile?> showDependentPicker(
-  BuildContext context, {
-  required List<DependentProfile> items,
-  required String? selectedId,
-}) => showAppSheet<DependentProfile>(
-  context: context,
-  useSafeArea: true,
-  builder: (sheetContext) => ListView(
-    shrinkWrap: true,
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      0,
-      AppSpacing.md,
-      AppSpacing.xl,
-    ),
-    children: [
-      Text(
-        'Chọn người đến khám',
-        style: Theme.of(
-          sheetContext,
-        ).textTheme.titleLarge?.copyWith(fontWeight: AppFontWeight.strong),
-      ),
-      const SizedBox(height: AppSpacing.xs),
-      for (final dependent in items)
-        ListTile(
-          leading: const CircleAvatar(
-            child: Icon(Icons.person_outline_outlined),
-          ),
-          title: Text(dependent.fullName),
-          subtitle: Text(dependent.relationship.label),
-          trailing: dependent.id == selectedId
-              ? const Icon(Icons.check_circle_outlined)
-              : const Icon(Icons.chevron_right_outlined),
-          onTap: () => Navigator.pop(sheetContext, dependent),
-        ),
-      const Divider(),
-      ListTile(
-        leading: const Icon(Icons.manage_accounts_outlined),
-        title: const Text('Quản lý hồ sơ người thân'),
-        trailing: const Icon(Icons.open_in_new_outlined),
-        onTap: () {
-          Navigator.pop(sheetContext);
-          context.push('/dependents');
-        },
-      ),
-    ],
-  ),
-);
-
+/// Vì sao đặt cho người thân thì cần đăng nhập.
 Future<void> showRelativeLoginNotice(
   BuildContext context,
 ) => showAppSheet<void>(

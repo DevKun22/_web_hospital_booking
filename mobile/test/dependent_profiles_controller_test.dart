@@ -23,7 +23,51 @@ class _GatedRepository extends DependentProfilesRepository {
       createGate.future;
 }
 
+class _SlowRepository extends DependentProfilesRepository {
+  _SlowRepository() : super(Dio());
+
+  int calls = 0;
+
+  @override
+  Future<List<DependentProfile>> list() async {
+    calls += 1;
+    await Future<void>.delayed(const Duration(milliseconds: 5));
+    return const [
+      DependentProfile(
+        id: 'd1',
+        fullName: 'Người thân thử',
+        relationship: DependentRelationship.child,
+        hasBhyt: false,
+      ),
+    ];
+  }
+}
+
 void main() {
+  test(
+    'lần đầu gọi tải: chờ xong là có danh sách, không gửi hai yêu cầu',
+    () async {
+      final repository = _SlowRepository();
+      final container = ProviderContainer(
+        overrides: [
+          fakeAuthOverride,
+          dependentProfilesRepositoryProvider.overrideWithValue(repository),
+        ],
+      );
+      addTearDown(container.dispose);
+      (container.read(authControllerProvider.notifier) as FakeAuthController)
+          .signInAs('owner-a');
+
+      await container.read(dependentProfilesControllerProvider.notifier).load();
+
+      expect(
+        container.read(dependentProfilesControllerProvider).items,
+        hasLength(1),
+      );
+      expect(repository.calls, 1);
+    },
+  );
+
   test(
     'hồ sơ người thân lưu xong sau khi đổi tài khoản không chen vào danh sách người mới',
     () async {
