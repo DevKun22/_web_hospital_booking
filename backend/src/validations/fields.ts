@@ -1,6 +1,16 @@
 import { z } from "zod";
 import { getVietnamNowParts } from "../utils/time.js";
 
+// Câu mặc định khi một quy tắc không tự ghi câu báo lỗi; thiếu nó thì thư viện trả câu tiếng Anh.
+z.config({
+  customError: (issue) =>
+    issue.input === undefined || issue.input === null || issue.input === ""
+      ? "Thiếu thông tin bắt buộc."
+      : issue.code === "unrecognized_keys"
+        ? "Có thông tin không được phép gửi."
+        : "Thông tin chưa đúng định dạng.",
+});
+
 // Quy tắc nhập liệu dùng chung. Web (frontend/lib/person-fields.ts) và app (core/formatters/person_fields.dart)
 // giữ cùng giới hạn và cùng câu báo lỗi; đổi ở đây thì đổi cả hai nơi đó.
 

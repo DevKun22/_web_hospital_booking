@@ -6,7 +6,7 @@ const parseTimeToMinutes = (time: string) => {
   const match = time.match(timeRegex);
 
   if (!match) {
-    throw new AppError("Thoi gian phai co dinh dang HH:mm", 400);
+    throw new AppError("Giờ phải có dạng HH:mm, ví dụ 08:30.", 400);
   }
 
   return Number(match[1]) * 60 + Number(match[2]);
@@ -26,7 +26,7 @@ export const validateTimeRange = (startTime: string, endTime: string) => {
   const end = parseTimeToMinutes(endTime);
 
   if (start >= end) {
-    throw new AppError("Gio bat dau phai nho hon gio ket thuc", 400);
+    throw new AppError("Giờ bắt đầu phải sớm hơn giờ kết thúc.", 400);
   }
 
   return { start, end };
@@ -38,7 +38,7 @@ export const buildTimeSlots = (
   slotDuration: number,
 ) => {
   if (slotDuration <= 0) {
-    throw new AppError("Thoi luong slot khong hop le", 400);
+    throw new AppError("Thời lượng mỗi lượt khám không hợp lệ.", 400);
   }
 
   const { start, end } = validateTimeRange(startTime, endTime);
@@ -56,7 +56,7 @@ export const buildTimeSlots = (
   }
 
   if (!slots.length) {
-    throw new AppError("Khoang thoi gian khong du de tao slot", 400);
+    throw new AppError("Khoảng thời gian quá ngắn, không đủ cho một lượt khám.", 400);
   }
 
   return slots;

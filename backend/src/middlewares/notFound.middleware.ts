@@ -4,7 +4,7 @@ export const notFound = (req: Request, res: Response) => {
   res.status(404).json({
     success: false,
     code: "ROUTE_NOT_FOUND",
-    message: `Route ${req.originalUrl} not found`,
+    message: "Không tìm thấy đường dẫn này.",
     requestId: req.requestId,
     errors: [],
   });
