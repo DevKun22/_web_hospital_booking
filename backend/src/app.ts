@@ -11,6 +11,7 @@ import {
 import { responseCompression } from "./middlewares/responseCompression.middleware.js";
 
 import routes from "./routes/index.js";
+import { AppError } from "./utils/appError.js";
 import { notFound } from "./middlewares/notFound.middleware.js";
 import { errorMiddleware } from "./middlewares/error.middleware.js";
 import { rejectNullBytes, refuseNullByteValue } from "./middlewares/nullByte.middleware.js";
@@ -71,13 +72,7 @@ export const createApp = (options: CreateAppOptions = {}) => {
         return;
       }
 
-      const error = new Error(
-        "Nguồn truy cập không được CORS cho phép",
-      ) as Error & {
-        statusCode?: number;
-      };
-      error.statusCode = 403;
-      callback(error);
+      callback(new AppError("Nguồn truy cập không được CORS cho phép", 403));
     },
   };
 

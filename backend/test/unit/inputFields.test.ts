@@ -47,3 +47,17 @@ test("đặt lịch, đơn thuốc, gói khám và nhân sự đều có giới 
   const long = optionalText("Địa chỉ", 300).safeParse("a".repeat(301));
   assert.equal(long.error?.issues[0].message, "Địa chỉ tối đa 300 ký tự.");
 });
+
+test("quy tắc không tự ghi câu báo lỗi vẫn trả câu tiếng Việt", () => {
+  const messages = (schema: { safeParse(value: unknown): { error?: { issues: { path: PropertyKey[]; message: string }[] } } }, value: unknown) =>
+    Object.fromEntries((schema.safeParse(value).error?.issues ?? []).map((issue) => [issue.path.join("."), issue.message]));
+  const empty = messages(createAppointmentSchema, {});
+  assert.equal(empty.doctorId, "Thiếu thông tin bắt buộc.");
+  assert.equal(empty.patientName, "Vui lòng nhập họ tên.");
+  assert.equal(messages(createAppointmentSchema, { doctorId: 5 }).doctorId, "Thông tin chưa đúng định dạng.");
+  for (const schema of [createAppointmentSchema, createPrescriptionItemSchema, createPackageSchema, createDashboardUserSchema]) {
+    for (const value of [undefined, {}, 5]) {
+      for (const message of Object.values(messages(schema, value))) assert.doesNotMatch(message, /Invalid|expected|received/i);
+    }
+  }
+});

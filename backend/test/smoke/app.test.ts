@@ -238,9 +238,24 @@ test("unknown routes preserve the error envelope", async () => {
   assert.equal(response.status, 404);
   assert.equal(response.body.success, false);
   assert.equal(response.body.code, "ROUTE_NOT_FOUND");
-  assert.equal(response.body.message, "Route /api/v1/phase-0-not-found not found");
+  assert.equal(response.body.message, "Không tìm thấy đường dẫn này.");
   assert.equal(typeof response.body.requestId, "string");
   assert.deepEqual(response.body.errors, []);
+});
+
+test("thân yêu cầu hỏng hoặc quá lớn: báo bằng tiếng Việt, không lộ câu của thư viện", async () => {
+  for (const [body, status, message] of [
+    ["{hỏng", 400, "Yêu cầu gửi lên không đúng định dạng."],
+    [JSON.stringify({ note: "a".repeat(3_000_000) }), 413, "Nội dung gửi lên quá lớn."],
+  ] as const) {
+    const response = await fetch(`${http.baseUrl}/api/v1/appointments`, {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body,
+    });
+    assert.equal(response.status, status);
+    assert.equal(((await response.json()) as { message: string }).message, message);
+  }
 });
 
 test("only /api/v1 is mounted and validation keeps its envelope", async () => {
