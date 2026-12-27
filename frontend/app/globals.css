@@ -1711,7 +1711,9 @@ button:disabled {
 @keyframes blob-float { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(4%, 7%, 0) scale(1.12); } }
 @keyframes wave-drift { to { transform: translate3d(-50%, 0, 0); } }
 .hero-blob { position: absolute; border-radius: 9999px; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), transparent); animation: blob-float 18s ease-in-out infinite; }
-/* Khung phủ đang mở: bỏ lớp làm mờ của thanh đầu trang vì vẽ lại tốn nhất (hiệu ứng nền dừng ở lib/modal-freeze). */
+/* Khung phủ đang mở (xem lib/modal-freeze): dừng các hiệu ứng nền chạy mãi và bỏ lớp làm mờ của thanh đầu trang.
+   Thêm hiệu ứng nền mới thì ghi tên vào đây; không dùng luật cho mọi phần tử vì trình duyệt phải tính lại kiểu cả trang ngay lúc khung hiện ra. */
+html.public-modal-open :is(.hero-blob, .hero-progress, .hero-wave--a, .hero-wave--b, .hero-wave-top--a, .hero-wave-top--b, .proc-node, .proc-flow-x, .proc-flow-y, .kun-launcher .kun__spark) { animation-play-state: paused !important; }
 html.public-modal-open .public-site > header { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* Nền chìm theo banner: mỗi ảnh một lớp, lớp đang chiếu hiện dần và phóng rất chậm; lớp phủ màu thương hiệu giữ chữ trắng đủ tương phản. */

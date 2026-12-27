@@ -29,7 +29,9 @@ test("popup đăng nhập trên máy tính: nền dừng, trang đứng yên, Es
   await expect(dialog.getByLabel("Email")).toBeFocused();
   await expect(dialog).toHaveCSS("opacity", "1");
   expect(await pageState(page)).toEqual({ ...before, frozen: true, locked: true });
-  expect(await movingBehind(page)).toBe(0);
+  // Nút Kun hiện sau cũng phải đứng yên; hiệu ứng xuất hiện một lần thì đợi nó chạy hết.
+  await page.waitForTimeout(1500);
+  await expect.poll(() => movingBehind(page)).toBe(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(await pageState(page)).toEqual(before);
