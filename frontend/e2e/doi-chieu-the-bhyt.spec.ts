@@ -75,3 +75,16 @@ test("lập hóa đơn: thẻ chưa đối chiếu thì không có ô giảm tr�
   await expect(dialog.getByLabel("Mức hưởng")).toHaveValue("95");
   await expect(dialog.getByText("Mã thẻ ghi 95%")).toBeVisible();
 });
+
+test("ghi không đến khám: chỉ khi đã tới giờ hẹn và chưa tiếp nhận", async ({ page }) => {
+  const state = await mock(page);
+  const day = (offset: number) => `${new Date(Date.now() + offset * 86_400_000).toISOString().slice(0, 10)}T00:00:00.000Z`;
+  const noShow = page.getByRole("button", { name: "Không đến khám" });
+  for (const [status, offset, shown] of [["CONFIRMED", 2, false], ["CONFIRMED", -2, true], ["CHECKED_IN", -2, false]] as const) {
+    state.current = { ...state.current, status, appointmentDate: day(offset) };
+    await page.goto("/dashboard/appointments");
+    await page.getByText("Người Khám Thử").first().click();
+    await expect(page.getByRole("button", { name: "Hủy lịch" })).toBeVisible();
+    await expect(noShow).toHaveCount(shown ? 1 : 0);
+  }
+});

@@ -481,21 +481,22 @@ test("competing transitions produce exactly one committed state", async () => {
     bookingCode: "PHASE0-TRANSITION-RACE",
   });
   const doctorCookie = await authCookie(fixture.doctorOneUser.id, "DOCTOR");
-  const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
   const endpoint = `/api/v1/dashboard/appointments/${appointment.id}`;
 
-  const [start, noShow] = await Promise.all([
+  // Bác sĩ không hủy được ca đang khám, nên bắt đầu khám và hủy lịch chỉ một việc thành công.
+  const [start, cancelled] = await Promise.all([
     http.request(`${endpoint}/start`, {
       method: "PATCH",
       headers: dashboardHeaders(doctorCookie),
     }),
-    http.request(`${endpoint}/no-show`, {
+    http.request(`${endpoint}/cancel`, {
       method: "PATCH",
-      headers: dashboardHeaders(adminCookie),
+      headers: dashboardHeaders(doctorCookie),
+      body: { reason: "Người khám không khám nữa" },
     }),
   ]);
 
-  const responses = [start, noShow].sort((left, right) =>
+  const responses = [start, cancelled].sort((left, right) =>
     left.status - right.status,
   );
   assert.equal(responses[0].status, 200);
@@ -510,9 +511,9 @@ test("competing transitions produce exactly one committed state", async () => {
     },
   });
   const storedLogs = await appointmentLogs.findMany({
-    where: { appointmentId: appointment.id, action: { in: ["IN_PROGRESS", "NO_SHOW"] } },
+    where: { appointmentId: appointment.id, action: { in: ["IN_PROGRESS", "CANCELLED_BY_DOCTOR"] } },
   });
-  assert.ok(stored.status === "IN_PROGRESS" || stored.status === "NO_SHOW");
+  assert.ok(stored.status === "IN_PROGRESS" || stored.status === "CANCELLED_BY_DOCTOR");
   assert.equal(
     stored.timeSlotId,
     stored.status === "IN_PROGRESS" ? fixture.slotTwo.id : null,

@@ -8,6 +8,9 @@ const at = (date: string, time: string) => new Date(`${date.slice(0, 10)}T${time
 export const appointmentStart = (item: Timed) => at(item.appointmentDate, item.startTime);
 export const appointmentEnd = (item: Timed) => at(item.appointmentDate, item.endTime || item.startTime);
 
+/** Đã tới giờ hẹn. Chưa tới giờ thì chưa thể ghi "Không đến khám"; máy chủ cũng chặn như vậy. */
+export const hasAppointmentStarted = (item: Timed, now = new Date()) => now >= appointmentStart(item);
+
 type Lasting = { status: string; activeUntil?: string | null };
 
 /** Quá giờ mà chưa được ghi nhận. Mốc `activeUntil` do máy chủ tính một lần cho web, app và Kun; ở đây chỉ so với giờ hiện tại. */
