@@ -1,5 +1,17 @@
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
-import 'package:hospital_booking_mobile/features/home/domain/home_search_history_entry.dart';
+
+/// Loại kết quả theo thứ tự hiện, cùng tên gọi và thứ tự với web. [apiType] là tên máy chủ dùng.
+enum HomeSearchKind {
+  department('department', 'Chuyên khoa'),
+  doctor('doctor', 'Bác sĩ'),
+  medicalPackage('package', 'Gói khám'),
+  article('article', 'Bài viết');
+
+  const HomeSearchKind(this.apiType, this.label);
+
+  final String apiType;
+  final String label;
+}
 
 /// Một dòng kết quả tìm ở trang chủ, chỉ gồm loại nội dung mà app có màn để mở.
 class HomeSearchHit {
@@ -17,14 +29,14 @@ class HomeSearchHit {
     final id = Uri.encodeComponent(json['id']?.toString() ?? '');
     final slug = Uri.parse(json['url']?.toString() ?? '').pathSegments;
     final target = switch (json['type']) {
-      'department' => (HomeSearchHistoryKind.department, '/departments/$id'),
-      'doctor' => (HomeSearchHistoryKind.doctor, '/doctors/$id'),
+      'department' => (HomeSearchKind.department, '/departments/$id'),
+      'doctor' => (HomeSearchKind.doctor, '/doctors/$id'),
       'package' when slug.length > 1 => (
-        HomeSearchHistoryKind.medicalPackage,
+        HomeSearchKind.medicalPackage,
         '/packages/${Uri.encodeComponent(slug.last)}',
       ),
       'article' when slug.length > 1 => (
-        HomeSearchHistoryKind.article,
+        HomeSearchKind.article,
         '/articles/${Uri.encodeComponent(slug.last)}',
       ),
       _ => null,
@@ -41,11 +53,16 @@ class HomeSearchHit {
   }
 
   final String title;
-  final HomeSearchHistoryKind kind;
+  final HomeSearchKind kind;
   final String location;
   final String? description;
   final String? departmentName;
   final int? price;
+
+  /// Bác sĩ cần biết khám khoa nào, đoạn giới thiệu dài không giúp chọn; loại khác dùng mô tả ngắn.
+  String get detail =>
+      (kind == HomeSearchKind.doctor ? departmentName : description)?.trim() ??
+      '';
 }
 
 class HomeSearchResults {
@@ -66,10 +83,8 @@ class HomeSearchResults {
             ?HomeSearchHit.fromJson(Map<String, dynamic>.from(item)),
       ],
       totals: {
-        HomeSearchHistoryKind.department: jsonInt(totals['department']),
-        HomeSearchHistoryKind.doctor: jsonInt(totals['doctor']),
-        HomeSearchHistoryKind.medicalPackage: jsonInt(totals['package']),
-        HomeSearchHistoryKind.article: jsonInt(totals['article']),
+        for (final kind in HomeSearchKind.values)
+          kind: jsonInt(totals[kind.apiType]),
       },
       near: json['near'] == true,
     );
@@ -78,7 +93,7 @@ class HomeSearchResults {
   final List<HomeSearchHit> hits;
 
   /// Tổng số mục khớp trên máy chủ, kể cả phần chưa hiện.
-  final Map<HomeSearchHistoryKind, int> totals;
+  final Map<HomeSearchKind, int> totals;
 
   /// Không mục nào chứa đủ mọi từ, đây là các mục khớp nhiều từ nhất.
   final bool near;
@@ -86,6 +101,16 @@ class HomeSearchResults {
   static const _few = 3;
 
   /// Kết quả ít hoặc chưa khớp đủ thì mời hỏi Kun tiếp, cùng quy tắc với web.
-  bool get offerKun =>
-      near || totals.values.fold(0, (sum, total) => sum + total) <= _few;
+  bool get offerKun => near || totalOf(null) <= _few;
+
+  /// Số kết quả của một loại, null là tất cả.
+  int totalOf(HomeSearchKind? kind) => kind == null
+      ? totals.values.fold(0, (sum, total) => sum + total)
+      : totals[kind] ?? 0;
+
+  /// Kết quả xếp theo thứ tự loại, trong mỗi loại giữ thứ tự của máy chủ.
+  List<HomeSearchHit> get inOrder => [
+    for (final kind in HomeSearchKind.values)
+      ...hits.where((hit) => hit.kind == kind),
+  ];
 }

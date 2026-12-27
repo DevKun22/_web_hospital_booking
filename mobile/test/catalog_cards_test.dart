@@ -62,6 +62,7 @@ void main() {
     expect(entityInitials('Gói khám tổng quát cơ bản'), 'TQ');
     expect(entityInitials('Chuyên khoa Da liễu'), 'DL');
     expect(entityInitials('Nhi'), 'N');
+    expect(entityInitials('TS.BS Bùi Thu Lan'), 'BT');
     expect(entityInitials('Khoa'), 'K');
     expect(entityInitials('   '), '?');
   });

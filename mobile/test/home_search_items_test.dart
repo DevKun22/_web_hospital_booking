@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/formatters/search_text.dart';
-import 'package:hospital_booking_mobile/features/home/domain/home_search_history_entry.dart';
+import 'package:hospital_booking_mobile/features/home/domain/home_search_result.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_search_items.dart';
 
 void main() {
@@ -30,21 +30,27 @@ void main() {
           child: Scaffold(
             body: ListView(
               children: [
-                HomeSearchGroupHeader(
-                  title: 'Gói khám',
-                  total: 12,
-                  onSeeAll: () {},
+                HomeSearchKindChips(
+                  results: const HomeSearchResults(
+                    hits: [],
+                    totals: {
+                      HomeSearchKind.doctor: 12,
+                      HomeSearchKind.medicalPackage: 3,
+                    },
+                  ),
+                  selected: HomeSearchKind.doctor,
+                  onChanged: (_) {},
                 ),
-                HomeSearchItemTile(
-                  item: const HomeSearchItem(
+                HomeSearchHitTile(
+                  hit: const HomeSearchHit(
                     title: 'Gói khám sức khỏe tổng quát nâng cao cho gia đình',
-                    subtitle: 'Kiểm tra toàn diện nhiều hạng mục',
-                    kind: HomeSearchHistoryKind.medicalPackage,
+                    description: 'Kiểm tra toàn diện nhiều hạng mục',
+                    kind: HomeSearchKind.medicalPackage,
                     location: '/packages/a',
                     price: 12550000,
                   ),
                   query: 'gói khám',
-                  onTap: (_) {},
+                  onTap: () {},
                 ),
                 HomeSearchAskKun(
                   query: 'khám tổng quát giá bao nhiêu',
@@ -57,5 +63,7 @@ void main() {
       ),
     );
     expect(tester.takeException(), isNull);
+    expect(find.text('Tất cả 15'), findsOneWidget);
+    expect(find.text('Chuyên khoa 0'), findsNothing);
   });
 }

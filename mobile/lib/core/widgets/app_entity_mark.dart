@@ -3,7 +3,7 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 
-/// Từ chung đứng đầu tên khoa, gói ("Khoa", "Gói khám"...) không mang nghĩa nên bỏ khi lấy chữ viết tắt.
+/// Từ chung đứng đầu tên khoa, gói ("Khoa", "Gói khám"...) và học hàm của bác sĩ ("TS.BS") không mang nghĩa nên bỏ khi lấy chữ viết tắt.
 const _genericWords = {'khoa', 'chuyên', 'gói', 'khám', 'dịch', 'vụ'};
 
 /// Hai chữ đầu của tên khoa hoặc gói sau khi bỏ từ chung: "Khoa Tim mạch" → "TM", "Gói khám tổng quát" → "TQ".
@@ -14,7 +14,10 @@ String entityInitials(String name) {
       .where((word) => word.isNotEmpty)
       .toList();
   final meaningful = words
-      .skipWhile((word) => _genericWords.contains(word.toLowerCase()))
+      .skipWhile(
+        (word) =>
+            word.contains('.') || _genericWords.contains(word.toLowerCase()),
+      )
       .toList();
   final source = meaningful.isEmpty ? words : meaningful;
   if (source.isEmpty) return '?';

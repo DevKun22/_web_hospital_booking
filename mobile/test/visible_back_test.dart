@@ -19,8 +19,7 @@ const _rootTabs = {
   'auth_gate.dart',
 };
 
-/// Bảng tìm kiếm tự vẽ khung và đã có nút đóng riêng.
-const _ownSheets = {'app_sheet.dart', 'home_search_sheet.dart'};
+const _ownSheets = {'app_sheet.dart'};
 
 void main() {
   final sources = Directory('lib')

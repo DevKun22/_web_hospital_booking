@@ -18,7 +18,6 @@ import 'package:hospital_booking_mobile/features/home/application/home_search_pr
 import 'package:hospital_booking_mobile/features/home/domain/home_search_result.dart';
 import 'package:hospital_booking_mobile/features/home/data/home_search_history_store.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_content.dart';
-import 'package:hospital_booking_mobile/features/home/domain/home_search_history_entry.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/home_screen.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_department_grid.dart';
 import 'package:hospital_booking_mobile/features/notifications/application/notifications_controller.dart';
@@ -348,8 +347,8 @@ void main() {
             _LoadedHomeContentController.new,
           ),
           homeSearchProvider.overrideWith((ref, query) async {
-            asked.add(query);
-            if (query != 'nguyen van an') {
+            if (query.$2 == null) asked.add(query.$1);
+            if (query.$1 != 'nguyen van an') {
               return const HomeSearchResults(hits: [], totals: {});
             }
             return HomeSearchResults.fromJson({
@@ -394,7 +393,7 @@ void main() {
 
     await tester.tap(find.byKey(const Key('home-search-button')));
     await tester.pumpAndSettle();
-    expect(find.text('Tìm dịch vụ chăm sóc'), findsOneWidget);
+    expect(find.byKey(const Key('home-search-back')), findsOneWidget);
 
     await tester.enterText(
       find.byKey(const Key('home-search-field')),
@@ -421,8 +420,9 @@ void main() {
       find.byKey(const ValueKey('home-search-result-/packages/tong-quat')),
       findsOneWidget,
     );
-    expect(find.text('Xem cả 9'), findsOneWidget);
-    expect(find.text('Bài viết'), findsOneWidget);
+    expect(find.text('Tất cả 11'), findsOneWidget);
+    expect(find.text('Bài viết 1'), findsOneWidget);
+    expect(find.text('Bác sĩ · Tim mạch'), findsOneWidget);
     expect(
       find.byKey(
         const ValueKey('home-search-result-/articles/phong-tang-huyet-ap'),
@@ -437,6 +437,14 @@ void main() {
     expect(find.text('Hỏi Kun về “nguyen van an”'), findsOneWidget);
     expect(find.text('Hỏi'), findsNothing);
 
+    await tester.tap(find.text('Bác sĩ 9'));
+    await tester.pumpAndSettle();
+    expect(
+      find.byKey(const ValueKey('home-search-result-/packages/tong-quat')),
+      findsNothing,
+    );
+    expect(find.text('Xem tất cả 9 kết quả'), findsOneWidget);
+
     await tester.enterText(find.byKey(const Key('home-search-field')), 'zzzz');
     await tester.pumpAndSettle(const Duration(milliseconds: 400));
     expect(find.text('Không tìm thấy “zzzz”'), findsOneWidget);
@@ -444,29 +452,18 @@ void main() {
 
     await tester.tap(find.byKey(const Key('home-search-clear')));
     await tester.pumpAndSettle();
-    expect(
-      find.byKey(
-        const ValueKey('home-search-result-/departments/department-1'),
-      ),
-      findsOneWidget,
-    );
+    expect(find.text('Chuyên khoa'), findsWidgets);
+    expect(find.byType(ActionChip), findsWidgets);
   });
 
-  testWidgets('home search shows and clears device-only recent items', (
+  testWidgets('home search shows recent keywords and removes one', (
     tester,
   ) async {
     tester.view.physicalSize = const Size(800, 1800);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
-    final history = MemoryHomeSearchHistoryStore(const [
-      HomeSearchHistoryEntry(
-        title: 'Nhi khoa gần đây',
-        subtitle: 'Chuyên khoa',
-        location: '/departments/old-department',
-        kind: HomeSearchHistoryKind.department,
-      ),
-    ]);
+    final history = MemoryHomeSearchHistoryStore(['da liễu', 'nhi']);
 
     await tester.pumpWidget(
       ProviderScope(
@@ -484,13 +481,15 @@ void main() {
     await tester.tap(find.byKey(const Key('home-search-button')));
     await tester.pumpAndSettle();
     expect(find.text('Tìm gần đây'), findsOneWidget);
-    expect(find.text('Nhi khoa gần đây'), findsOneWidget);
-    expect(find.text('Gợi ý dịch vụ'), findsOneWidget);
-
-    await tester.tap(find.byKey(const Key('home-search-clear-recent')));
+    await tester.tap(find.byTooltip('Xóa “da liễu” khỏi tìm gần đây'));
     await tester.pumpAndSettle();
-    expect(find.text('Nhi khoa gần đây'), findsNothing);
-    expect(await history.read(), isEmpty);
+    expect(find.text('da liễu'), findsNothing);
+    expect(find.text('nhi'), findsOneWidget);
+    expect(await history.read(), ['nhi']);
+
+    await tester.tap(find.byKey(const Key('home-search-back')));
+    await tester.pumpAndSettle();
+    expect(find.byKey(const Key('home-search-field')), findsNothing);
   });
 
   testWidgets('hero banners auto play and update their indicator', (
