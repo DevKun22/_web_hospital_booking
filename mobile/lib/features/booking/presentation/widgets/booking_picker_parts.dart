@@ -6,13 +6,16 @@ import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_show_more.dart';
 
 /// Danh sách dài mở kín màn hình: màn đặt lịch phía sau không phải vẽ lại theo từng nhịp cuộn.
+/// Hiện ngay, không hiệu ứng chuyển màn: vừa trượt vừa dựng danh sách thì máy yếu bị khựng.
 Future<void> showBookingPicker(
   BuildContext context,
   Widget Function(BuildContext, ScrollController) builder,
 ) => Navigator.of(context, rootNavigator: true).push<void>(
-  MaterialPageRoute(
+  PageRouteBuilder(
     fullscreenDialog: true,
-    builder: (_) => _BookingPickerPage(builder: builder),
+    transitionDuration: Duration.zero,
+    reverseTransitionDuration: Duration.zero,
+    pageBuilder: (_, _, _) => _BookingPickerPage(builder: builder),
   ),
 );
 
