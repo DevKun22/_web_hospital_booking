@@ -34,15 +34,6 @@ class DoctorUser {
   final Set<String> permissions;
 
   bool can(String permission) => permissions.contains(permission);
-
-  DoctorUser withPermissions(Set<String> value) => DoctorUser(
-    id: id,
-    fullName: fullName,
-    email: email,
-    avatar: avatar,
-    mustChangePassword: mustChangePassword,
-    permissions: value,
-  );
 }
 
 Set<String> _permissions(Object? raw) {

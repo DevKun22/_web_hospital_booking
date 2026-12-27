@@ -127,11 +127,6 @@ export const queryKeys = {
     page?: number;
     limit?: number;
   }) => ["public", "departments", "catalog", filters || {}] as const,
-  publicDoctors: (filters?: {
-    search?: string;
-    departmentId?: string;
-    departmentSlug?: string;
-  }) => ["public", "doctors", filters || {}] as const,
   publicDoctorCatalog: (filters?: {
     search?: string;
     departmentId?: string;
@@ -141,8 +136,6 @@ export const queryKeys = {
     page?: number;
     limit?: number;
   }) => ["public", "doctors", "catalog", filters || {}] as const,
-  publicPackages: (filters?: { search?: string; isPopular?: boolean }) =>
-    ["public", "packages", filters || {}] as const,
   publicPackageCatalog: (filters?: {
     search?: string;
     departmentId?: string;

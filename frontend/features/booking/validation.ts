@@ -54,6 +54,4 @@ export const validateDetailFields = (draft: BookingDraft, today: string): Detail
   return errors;
 };
 
-export const validateDetails = (draft: BookingDraft, today: string) => Object.values(validateDetailFields(draft, today))[0] ?? "";
-
 export const validateOtp = (otp: string) => (/^[0-9]{6}$/.test(otp) ? "" : "Mã OTP gồm đúng 6 chữ số.");

@@ -20,7 +20,7 @@ import { preferredScrollBehavior } from "@/lib/scroll-top";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { usePublicChatbotSettings } from "@/lib/public-chatbot-query";
 import { usePublicSiteSettings } from "@/lib/public-bootstrap-client";
-import { PUBLIC_CHATBOT_CLOSE_EVENT, PUBLIC_CHATBOT_OPEN_EVENT, setPublicFloatingPanelVisibility, takePendingChatbotOpen } from "@/lib/public-ui-events";
+import { PUBLIC_CHATBOT_OPEN_EVENT, setPublicFloatingPanelVisibility, takePendingChatbotOpen } from "@/lib/public-ui-events";
 import { useModalFreeze } from "@/lib/modal-freeze";
 
 // Trợ lý ảo Kun trên website công khai: nút nổi và khung trò chuyện. Logic ở use-chatbot, từng phần giao diện ở các tệp cùng thư mục.
@@ -76,13 +76,11 @@ export function ChatbotWidget() {
       if (pending) openChat(pending.start);
     }, 0);
     window.addEventListener(PUBLIC_CHATBOT_OPEN_EVENT, onOpen);
-    window.addEventListener(PUBLIC_CHATBOT_CLOSE_EVENT, close);
     return () => {
       window.clearTimeout(replay);
       window.removeEventListener(PUBLIC_CHATBOT_OPEN_EVENT, onOpen);
-      window.removeEventListener(PUBLIC_CHATBOT_CLOSE_EVENT, close);
     };
-  }, [close, openChat]);
+  }, [openChat]);
 
   useEffect(() => {
     if (!open || !pendingStart || !online || !ready || sending) return;

@@ -13,18 +13,15 @@ import 'package:hospital_booking_mobile/core/network/api_guard.dart';
 class AuthRepository {
   AuthRepository({
     required Dio authDio,
-    required Dio authenticatedDio,
     required TokenStorage tokenStorage,
     required SessionRefreshCoordinator refreshCoordinator,
     Duration logoutRequestTimeout = const Duration(seconds: 3),
   }) : _authDio = authDio,
-       _authenticatedDio = authenticatedDio,
        _tokenStorage = tokenStorage,
        _refreshCoordinator = refreshCoordinator,
        _logoutRequestTimeout = logoutRequestTimeout;
 
   final Dio _authDio;
-  final Dio _authenticatedDio;
   final TokenStorage _tokenStorage;
   final SessionRefreshCoordinator _refreshCoordinator;
   final Duration _logoutRequestTimeout;
@@ -105,11 +102,5 @@ class AuthRepository {
     } finally {
       await _refreshCoordinator.clear();
     }
-  }
-
-  Future<void> verifyAuthenticatedConnection() async {
-    return guardApi(() async {
-      await _authenticatedDio.get<dynamic>('/me');
-    });
   }
 }

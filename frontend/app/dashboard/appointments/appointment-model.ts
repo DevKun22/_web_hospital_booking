@@ -26,21 +26,6 @@ export type PatientInfoForm = {
   familyHistory: string;
 };
 
-export const emptyPatientInfoForm: PatientInfoForm = {
-  patientName: "",
-  patientEmail: "",
-  gender: "",
-  dateOfBirth: "",
-  cccd: "",
-  address: "",
-  hasBHYT: false,
-  healthInsuranceCode: "",
-  registeredHospital: "",
-  allergies: "",
-  medicalHistory: "",
-  familyHistory: "",
-};
-
 export const toDateInputValue = (value: string | null) => (value ? value.slice(0, 10) : "");
 
 export const buildPatientInfoForm = (appointment: Appointment): PatientInfoForm => ({

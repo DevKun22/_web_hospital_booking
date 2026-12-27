@@ -6,7 +6,6 @@ import { bookingReducer } from "@/features/booking/reducer";
 import {
   sanitizePhoneInput,
   validateDetailFields,
-  validateDetails,
   validateOtp,
   validateSchedule,
   validateService,
@@ -23,6 +22,8 @@ const readyDraft = () => ({
   patientPhone: "0901234567",
   patientEmail: "a@example.com",
 });
+/** Lỗi đầu tiên của bước thông tin, theo thứ tự ô trên màn. */
+const validateDetails = (draft: Parameters<typeof validateDetailFields>[0], today: string) => Object.values(validateDetailFields(draft, today))[0] ?? "";
 const readySelection = { departmentId: "d1", doctorId: "dr1", packageId: "", dependentId: "", serviceMode: "DOCTOR_ONLY" as const };
 
 describe("validation", () => {

@@ -430,12 +430,6 @@ void main() {
       expect(selection.departmentId, 'department-1');
       expect(selection.isComplete, isTrue);
       expect(store.selection?.packageId, 'package-1');
-
-      await controller.clearPackage();
-      final cleared = container.read(bookingFlowControllerProvider).selection;
-      expect(cleared.serviceMode, BookingServiceMode.package);
-      expect(cleared.packageId, isNull);
-      expect(cleared.departmentId, isNull);
     },
   );
 

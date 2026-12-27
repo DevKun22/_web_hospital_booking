@@ -443,32 +443,6 @@ export type PublicAppointmentInvoice = {
   paymentTransactions: PublicInvoicePaymentTransaction[];
 };
 
-export type PaymentTransaction = PublicInvoicePaymentTransaction & {
-  providerOrderId: string | null;
-  rawResponse: unknown;
-  invoice: {
-    id: string;
-    invoiceCode: string;
-    barcode: string;
-    totalAmount: number;
-    bhytDiscount: number;
-    finalAmount: number;
-    insuranceEligibleAmount: number;
-    insuranceCoverageRate: number;
-    insuranceRouteType: InsuranceRouteType | null;
-    insuranceNote: string | null;
-    status: InvoiceStatus;
-    paymentMethod: PaymentMethod | null;
-    paidAt: string | null;
-    appointment: {
-      id: string;
-      bookingCode: string;
-      patientName: string;
-      patientPhone: string;
-    };
-  };
-};
-
 export type Invoice = {
   id: string;
   invoiceCode: string;
