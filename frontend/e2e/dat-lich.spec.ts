@@ -201,8 +201,8 @@ test("đang nhập mã: Back và Esc hỏi lại, tải lại trang mở lại �
 test("người khám đổi giờ từ chi tiết lịch hẹn rồi mở lịch mới", async ({ page }) => {
   await signIn(page);
   await page.goto("/tai-khoan/lich-hen/44444444-4444-4444-8444-444444444444#doi-lich");
-  const reschedule = page.getByRole("region", { name: "Đổi giờ khám" });
-  await expect(reschedule).toContainText("Còn 2 lượt đổi lịch");
+  const reschedule = page.getByRole("region", { name: "Việc có thể làm" });
+  await expect(reschedule).toContainText("Còn 2 lượt đổi");
   await reschedule.getByRole("button", { name: "Đổi lịch", exact: true }).click();
   const box = dialog(page);
   await box.getByRole("button", { name: /còn \d+ giờ trống/ }).first().click();
@@ -218,7 +218,7 @@ test("người khám đổi giờ từ chi tiết lịch hẹn rồi mở lịch
   await expect(box).toContainText("BKE2E0010");
   await box.getByRole("link", { name: "Xem lịch mới" }).click();
   await expect(page).toHaveURL(/55555555-5555-4555-8555-555555555555/, { timeout: 45_000 });
-  await expect(page.getByRole("heading", { name: "#BKE2E0010" })).toBeVisible();
+  await expect(page.getByText("Mã BKE2E0010")).toBeVisible();
   await expect(page.getByRole("dialog")).toHaveCount(0);
 });
 

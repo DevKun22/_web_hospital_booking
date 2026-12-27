@@ -236,6 +236,7 @@ function portalAppointment(id) {
     patientName: user.fullName,
     finalAmount: 250000,
     cancelDeadline: `${dayFromNow(2)}T00:00:00.000Z`,
+    guide: { phase: "WAITING", message: "Còn 3 ngày. Đưa mã khám khi đến quầy tiếp nhận.", action: { kind: "VISIT_CODE", label: "Mã khám", targetId: null }, progress: null, preparation: [] },
     reschedule: { remaining: moved ? 1 : 2, limit: 2, deadline: `${dayFromNow(2)}T00:00:00.000Z` },
     doctor: { id: doctor.id, title: null, specialization: null, user: { fullName: doctor.user.fullName, avatar: null } },
     department: { name: doctor.department.name, slug: null },
