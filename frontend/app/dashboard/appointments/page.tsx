@@ -24,6 +24,7 @@ import {
   DsNotice,
 } from "@/components/ds";
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
+import { hasAppointmentStarted } from "@/lib/appointment-time";
 import { appointmentStatusLabel, appointmentStatusTone } from "@/lib/appointment-status";
 import { apiRequest } from "@/lib/api";
 import { useOpenFromLink } from "@/lib/use-open-from-link";
@@ -504,7 +505,7 @@ export default function AppointmentsPage() {
               Đổi lịch
             </DsButton>
           ) : null}
-          {canStaffActions && ["CONFIRMED", "CHECKED_IN"].includes(selected.status) ? (
+          {canStaffActions && selected.status === "CONFIRMED" && hasAppointmentStarted(selected) ? (
             <DsButton loading={busy} onClick={() => void runAction(selected, "/no-show", "Đã ghi nhận không đến khám")}>
               Không đến khám
             </DsButton>

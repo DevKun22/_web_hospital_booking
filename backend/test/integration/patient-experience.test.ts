@@ -806,10 +806,17 @@ test("no-show cancels reminders and creates a patient notification", async () =>
     publishedAt: null,
   });
 
-  await AppointmentService.markNoShow(appointment.id, {
-    userId: fixture.adminUser.id,
-    role: "ADMIN",
-  });
+  const admin = { userId: fixture.adminUser.id, role: "ADMIN" as const };
+  const statusNow = async () => (await prisma.appointment.findUniqueOrThrow({ where: { id: appointment.id } })).status;
+  // Chưa tới giờ hẹn thì chưa thể nói là không đến.
+  await assert.rejects(AppointmentService.markNoShow(appointment.id, admin), { code: "APPOINTMENT_NOT_STARTED" });
+  // Đã tiếp nhận nghĩa là đã đến, dù quá giờ cũng không ghi ngược lại.
+  await moveAppointmentStart(appointment.id, -45 * 60 * 1000);
+  await prisma.appointment.update({ where: { id: appointment.id }, data: { status: "CHECKED_IN" } });
+  await assert.rejects(AppointmentService.markNoShow(appointment.id, admin), { code: "APPOINTMENT_ALREADY_ARRIVED" });
+  assert.equal(await statusNow(), "CHECKED_IN");
+  await prisma.appointment.update({ where: { id: appointment.id }, data: { status: "CONFIRMED" } });
+  await AppointmentService.markNoShow(appointment.id, admin);
 
   const notifications = await prisma.notification.findMany({
     where: { userId: appointment.patientId },

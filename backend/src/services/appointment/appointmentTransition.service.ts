@@ -399,12 +399,23 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
     return transition.appointment;
   }
 
+  // Chỉ ghi "không đến" khi đã tới giờ hẹn và người khám chưa được tiếp nhận.
   async markNoShow(id: string, actor?: Actor, note = "Người khám không đến") {
     const transition = await prisma.$transaction(async (tx) => {
+      const current = await tx.appointment.findFirst({
+        where: this.getActorScopedAppointmentWhere(id, actor),
+        select: { status: true, appointmentDate: true, startTime: true },
+      });
+      if (current?.status === "CHECKED_IN" || current?.status === "IN_PROGRESS") {
+        throw new AppError("Người khám đã được tiếp nhận nên không ghi là không đến. Nếu không khám nữa, hãy hủy lịch và ghi lý do.", 409, "APPOINTMENT_ALREADY_ARRIVED");
+      }
+      if (current?.status === "CONFIRMED" && this.getAppointmentStartAt(current.appointmentDate, current.startTime) > new Date()) {
+        throw new AppError("Chưa tới giờ hẹn nên chưa thể ghi là không đến.", 409, "APPOINTMENT_NOT_STARTED");
+      }
       await this.claimAppointmentTransition(tx, {
         id,
         actor,
-        expectedStatuses: ["CONFIRMED", "CHECKED_IN"],
+        expectedStatuses: ["CONFIRMED"],
         nextStatus: "NO_SHOW",
       });
 

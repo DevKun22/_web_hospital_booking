@@ -50,7 +50,8 @@ export class AppointmentLifecycleUseCases extends AppointmentServiceSupport {
           );
           return "MARKED" as const;
         } catch (error) {
-          if (error instanceof AppError && error.code === "APPOINTMENT_STATE_CONFLICT") {
+          // Lịch vừa được tiếp nhận hoặc đổi trạng thái trong lúc quét thì bỏ qua.
+          if (error instanceof AppError && ["APPOINTMENT_STATE_CONFLICT", "APPOINTMENT_ALREADY_ARRIVED"].includes(error.code ?? "")) {
             return "NOOP" as const;
           }
           throw error;
