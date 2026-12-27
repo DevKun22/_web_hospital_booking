@@ -1,24 +1,37 @@
 "use client";
 
-import { History, X } from "lucide-react";
-import { useState } from "react";
-import { ChipRow, FilterChip } from "@/components/public/catalog-parts";
-import { forgetSearch, readRecentSearches } from "@/features/search/recent-searches";
+import { Building2, ChevronRight, History, MessageCircle, X } from "lucide-react";
+import Link from "next/link";
+import { useState, type ReactNode } from "react";
+import { clearSearches, forgetSearch, readRecentSearches } from "@/features/search/recent-searches";
 import { SEARCH_ROW } from "@/features/search/result-row";
-import { usePublicDepartments } from "@/lib/public-lists-query";
+import { askKun } from "@/features/search/search-results";
+import { usePublicDepartmentCatalog } from "@/lib/public-lists-query";
 
 const DEPARTMENTS = 6;
-const HEADING = "px-3 pb-1 pt-3 text-sm font-semibold text-[var(--public-muted)]";
+const ACTION = "inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-medium text-[var(--public-primary)] hover:underline";
 
-// Khi chưa gõ: từ khóa vừa tìm và các chuyên khoa đang có thật, bấm là điền vào ô tìm.
-export function SearchStart({ onPick }: { onPick: (keyword: string) => void }) {
+function Heading({ title, children }: { title: string; children: ReactNode }) {
+  return (
+    <div className="flex items-center justify-between pl-3">
+      <h3 className="text-sm font-semibold text-[var(--public-muted)]">{title}</h3>
+      {children}
+    </div>
+  );
+}
+
+// Khi chưa gõ: từ khóa vừa tìm (bấm là tìm lại), chuyên khoa đang có (bấm là mở) và lối hỏi Kun.
+export function SearchStart({ onPick, onDone }: { onPick: (keyword: string) => void; onDone: () => void }) {
   const [recent, setRecent] = useState(readRecentSearches);
-  const departments = (usePublicDepartments().data ?? []).slice(0, DEPARTMENTS);
+  // Cùng thứ tự với trang Chuyên khoa: khoa có nhiều bác sĩ nhận lịch đứng trước.
+  const departments = usePublicDepartmentCatalog({ limit: DEPARTMENTS }).data?.items ?? [];
   return (
     <div className="p-2">
       {recent.length ? (
         <section aria-label="Tìm gần đây">
-          <h3 className={HEADING}>Tìm gần đây</h3>
+          <Heading title="Tìm gần đây">
+            <button type="button" onClick={() => setRecent(clearSearches())} className={ACTION}>Xóa hết</button>
+          </Heading>
           <ul>
             {recent.map((item) => (
               <li key={item} className="flex items-center">
@@ -35,16 +48,27 @@ export function SearchStart({ onPick }: { onPick: (keyword: string) => void }) {
         </section>
       ) : null}
       {departments.length ? (
-        <section aria-label="Chuyên khoa" className="overflow-hidden pb-2">
-          <h3 className={HEADING}>Chuyên khoa</h3>
-          <div className="px-3">
-            <ChipRow label="Chuyên khoa">
-              {departments.map((item) => <FilterChip key={item.id} onClick={() => onPick(item.name)}>{item.name}</FilterChip>)}
-            </ChipRow>
-          </div>
+        <section aria-label="Chuyên khoa" className="pb-2">
+          <Heading title="Chuyên khoa">
+            <Link prefetch={false} href="/chuyen-khoa" onClick={onDone} className={ACTION}>Xem tất cả</Link>
+          </Heading>
+          <ul className="grid grid-cols-2 gap-2 px-3 sm:grid-cols-3">
+            {departments.map((item) => (
+              <li key={item.id}>
+                <Link prefetch={false} href={`/chuyen-khoa/${item.slug}`} onClick={onDone} data-search-option className={`${SEARCH_ROW} h-full border border-[var(--public-border)] !gap-2 font-medium`}>
+                  <Building2 className="h-4 w-4 shrink-0 text-[var(--public-primary)]" aria-hidden="true" />
+                  <span className="min-w-0">{item.name}</span>
+                </Link>
+              </li>
+            ))}
+          </ul>
         </section>
       ) : null}
-      {!recent.length && !departments.length ? <p className="px-3 py-4 text-sm text-[var(--public-muted)]">Nhập tên bác sĩ, chuyên khoa hoặc gói khám.</p> : null}
+      <button type="button" data-search-option onClick={() => askKun("", onDone)} className={`${SEARCH_ROW} mt-1 bg-[var(--public-primary-soft)] font-medium`}>
+        <MessageCircle className="h-5 w-5 shrink-0 text-[var(--public-primary)]" aria-hidden="true" />
+        <span className="min-w-0 flex-1">Chưa biết khám khoa nào? Hỏi Kun</span>
+        <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
+      </button>
     </div>
   );
 }

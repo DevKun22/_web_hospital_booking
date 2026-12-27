@@ -106,14 +106,13 @@ export function CatalogStatusLinks({ status, chips, resetHref }: { status: strin
 }
 
 // Chip lọc nhanh: bo tròn, chip đang chọn tô nhạt; dùng chung cho các trang danh mục, hỏi đáp và tìm kiếm.
-/** Không truyền `selected` là chip gợi ý: bấm để dùng, không phải bật tắt. */
-export function FilterChip({ selected, onClick, children }: { selected?: boolean; onClick: () => void; children: ReactNode }) {
+export function FilterChip({ selected, onClick, children }: { selected: boolean; onClick: () => void; children: ReactNode }) {
   return (
     <button
       type="button"
       aria-pressed={selected}
       onClick={onClick}
-      className={chipClass(selected ?? false)}
+      className={chipClass(selected)}
     >
       {children}
     </button>

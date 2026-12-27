@@ -40,16 +40,15 @@ function SearchDialog({ top, onClose }: { top: number; onClose: () => void }) {
               className="h-12 w-full rounded-lg border-0 bg-transparent pl-12 pr-12 text-base text-[var(--public-ink)] outline-none placeholder:text-[var(--public-muted)]"
             />
           </div>
-          <button type="button" onClick={onClose} aria-label="Đóng tìm kiếm" className="inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-2 text-xs font-semibold text-[var(--public-muted)] hover:bg-[var(--public-surface-muted)]">
-            <X className="h-5 w-5 sm:hidden" aria-hidden="true" />
-            <kbd className="rounded border border-[var(--public-border)] px-1.5 py-0.5 font-sans max-sm:hidden">Esc</kbd>
+          <button type="button" onClick={onClose} aria-label="Đóng tìm kiếm" className="inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-2 text-[var(--public-muted)] hover:bg-[var(--public-surface-muted)]">
+            <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
         <div className="min-h-0 flex-1 overflow-y-auto">
           {keyword.trim().length >= 2 ? (
             <SearchResults keyword={keyword} onDone={onClose} />
           ) : (
-            <SearchStart onPick={(value) => { setKeyword(value); inputRef.current?.focus(); }} />
+            <SearchStart onPick={(value) => { setKeyword(value); inputRef.current?.focus(); }} onDone={onClose} />
           )}
         </div>
       </div>

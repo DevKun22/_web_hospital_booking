@@ -66,14 +66,6 @@ const HeaderSearch = dynamic(loadHeaderSearch, { ssr: false });
 const PatientLoginDialog = dynamic(loadLoginDialog, { ssr: false });
 
 /** Kính lúp xoay thành dấu đóng khi khung tìm kiếm mở. */
-function SearchToggleIcon({ open }: { open: boolean }) {
-  return (
-    <span className={`inline-flex transition-transform duration-300 motion-reduce:transition-none ${open ? "rotate-90" : ""}`}>
-      {open ? <X className="h-5 w-5" aria-hidden="true" /> : <Search className="h-5 w-5" aria-hidden="true" />}
-    </span>
-  );
-}
-
 /** Nút đổi giao diện sáng/tối cho thanh phụ nền xanh (nút dùng chung có nền sáng nên không hợp ở đây). */
 function TopBarThemeButton() {
   const { theme, toggleTheme } = useTheme();
@@ -219,12 +211,12 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
               type="button"
               onClick={() => (searchOpen ? closeSearch() : openSearch())}
               onPointerEnter={() => void loadHeaderSearch()}
-              aria-label={searchOpen ? "Đóng ô tìm kiếm" : "Tìm bác sĩ, chuyên khoa, gói khám"}
+              aria-label="Tìm bác sĩ, chuyên khoa, gói khám"
               aria-expanded={searchOpen}
               aria-controls="public-header-search"
               className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--public-text-soft)] transition hover:bg-[var(--public-surface-muted)] hover:text-[var(--public-primary)]"
             >
-              <SearchToggleIcon open={searchOpen} />
+              <Search className="h-5 w-5" aria-hidden="true" />
             </button>
             <HeaderAccount user={patientSessionQuery.data} pending={patientSessionQuery.isPending} onLookup={onLookupClick} />
             <Link prefetch={false}
@@ -240,12 +232,12 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
               type="button"
               onClick={() => (searchOpen ? closeSearch() : openSearch())}
               onPointerEnter={() => void loadHeaderSearch()}
-              aria-label={searchOpen ? "Đóng ô tìm kiếm" : "Tìm bác sĩ, chuyên khoa, gói khám"}
+              aria-label="Tìm bác sĩ, chuyên khoa, gói khám"
               aria-expanded={searchOpen}
               aria-controls="public-header-search"
               className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--public-text-soft)] transition hover:bg-[var(--public-surface-muted)]"
             >
-              <SearchToggleIcon open={searchOpen} />
+              <Search className="h-5 w-5" aria-hidden="true" />
             </button>
             <button
               type="button"

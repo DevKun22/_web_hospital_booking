@@ -53,7 +53,7 @@ void main() {
                   onTap: () {},
                 ),
                 HomeSearchAskKun(
-                  query: 'khám tổng quát giá bao nhiêu',
+                  label: 'Hỏi Kun về “khám tổng quát giá bao nhiêu”',
                   onTap: () {},
                 ),
               ],

@@ -28,6 +28,12 @@ const write = (items: string[]) => {
 
 export const rememberSearch = (keyword: string) => write(withRecentSearch(readRecentSearches(), keyword));
 
+/** Xóa hết và trả về danh sách trống. */
+export const clearSearches = (): string[] => {
+  write([]);
+  return [];
+};
+
 /** Bỏ một từ khỏi danh sách và trả về phần còn lại. */
 export const forgetSearch = (keyword: string) => {
   const rest = readRecentSearches().filter((item) => item !== keyword);
