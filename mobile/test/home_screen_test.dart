@@ -520,7 +520,7 @@ void main() {
     expect(indicatorWidth(0), 24);
     expect(indicatorWidth(1), 8);
 
-    await tester.pump(const Duration(seconds: 6));
+    await tester.pump(const Duration(milliseconds: 6500));
     await tester.pump(const Duration(milliseconds: 500));
     expect(indicatorWidth(0), 8);
     expect(indicatorWidth(1), 24);

@@ -6,7 +6,7 @@ function PreviewCopy({ title, subtitle, action }: { title: string; subtitle: str
     <div style={{ minWidth: 0, display: "grid", gap: 4, alignContent: "center", justifyItems: "start" }}>
       <strong style={{ overflowWrap: "anywhere" }}>{title || "Tiêu đề"}</strong>
       {subtitle ? <span style={{ fontSize: 13, overflowWrap: "anywhere" }}>{subtitle}</span> : null}
-      {action ? <span style={{ marginTop: 4, padding: "4px 10px", borderRadius: 8, background: "#fff", color: "#07549c", fontSize: 13, fontWeight: 600 }}>{action}</span> : null}
+      {action ? <span style={{ marginTop: 4, padding: "4px 10px", borderRadius: 8, background: "#fff", color: "#07549c", fontSize: 13, fontWeight: 600 }}><span>{action}</span><span aria-hidden="true"> →</span></span> : null}
     </div>
   );
 }
@@ -24,9 +24,9 @@ export function BannerPreview({ title, subtitle, image, action }: { title: strin
         <div style={{ aspectRatio: "16 / 9", borderRadius: 8, overflow: "hidden", alignSelf: "center" }}>{picture("Ảnh xem trước trên web")}</div>
       </div>
       <span className="ds-hint">Trên app</span>
-      <div style={{ ...frame, maxWidth: 340, height: 168, display: "grid", gridTemplateColumns: "3fr 2fr" }}>
-        <div style={{ padding: 14, display: "grid" }}><PreviewCopy title={title} subtitle={subtitle} action={action} /></div>
-        <div style={{ minHeight: 0, overflow: "hidden" }}>{picture("Ảnh xem trước trên app")}</div>
+      <div style={{ ...frame, maxWidth: 340 }}>
+        <div style={{ aspectRatio: "16 / 9" }}>{picture("Ảnh xem trước trên app")}</div>
+        <div style={{ padding: 14 }}><PreviewCopy title={title} subtitle={subtitle} action={action} /></div>
       </div>
     </div>
   );

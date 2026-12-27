@@ -35,7 +35,7 @@ export function HomeHeroShowcase({ banners, headline, children, className }: { b
                   <p className="text-[1.75rem] font-semibold leading-tight text-white sm:text-4xl lg:text-[2.6rem] lg:leading-[1.15]">{banner.title}</p>
                   {banner.subtitle ? <p className="mt-3 line-clamp-3 max-w-xl text-base leading-7 text-white/90 sm:text-lg">{banner.subtitle}</p> : null}
                   {href && banner.linkLabel ? (
-                    <Link prefetch={false} href={href} tabIndex={index === active ? undefined : -1} className="group mt-4 inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-white underline-offset-4 hover:underline">
+                    <Link prefetch={false} href={href} tabIndex={index === active ? undefined : -1} className="group mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white px-4 text-base font-semibold text-[#07549c] transition-colors hover:bg-white/90">
                       {banner.linkLabel}
                       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
                     </Link>

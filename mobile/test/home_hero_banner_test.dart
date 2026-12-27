@@ -66,6 +66,24 @@ void main() {
     });
   }
 
+  testWidgets('bấm vào ảnh cũng mở trang; ảnh đủ khung 16:9', (tester) async {
+    await _pump(tester, const [
+      HomeBanner(
+        id: 'b',
+        title: 'Banner',
+        image: 'https://example.test/a.jpg',
+        linkUrl: '/goi-kham',
+        linkLabel: 'Xem gói khám',
+      ),
+    ]);
+    final image = tester.getSize(find.byType(Image));
+    expect(image.width, 360);
+    expect(image.width / image.height, closeTo(16 / 9, 0.01));
+    await tester.tapAt(tester.getCenter(find.byType(Image)));
+    await tester.pumpAndSettle();
+    expect(find.text('man packages'), findsOneWidget);
+  });
+
   testWidgets('banner không gắn trang: không có nút', (tester) async {
     await _pump(tester, const [HomeBanner(id: 'b', title: 'Chỉ thông báo')]);
     expect(find.byType(FilledButton), findsNothing);
@@ -77,7 +95,15 @@ void main() {
     expect(find.text('Đặt lịch'), findsOneWidget);
   });
 
-  for (final (width, scale) in [(320.0, 1.0), (360.0, 1.0), (360.0, 2.0)]) {
+  for (final (width, scale) in [
+    (320.0, 1.0),
+    (360.0, 1.0),
+    (360.0, 1.2),
+    (360.0, 1.3),
+    (360.0, 2.0),
+    (800.0, 1.0),
+    (800.0, 2.0),
+  ]) {
     testWidgets(
       'tiêu đề và mô tả dài nhất không tràn khung: rộng $width, chữ x$scale',
       (tester) async {
