@@ -93,7 +93,13 @@ for (const width of [390, 1280]) {
     // Con trỏ giữa một đoạn thì ảnh tách đoạn đó ra. Hoàn tác một lần là gỡ đúng ảnh vừa dán.
     await body.getByText("Đoạn kết bài").click();
     await page.keyboard.press("Home");
-    for (let i = 0; i < 5; i += 1) await page.keyboard.press("ArrowRight");
+    // Đợi con trỏ tới nơi sau mỗi phím: máy chậm nhận phím không kịp thì ảnh rơi sai chỗ.
+    const caret = () => page.evaluate(() => window.getSelection()?.anchorOffset);
+    await expect.poll(caret).toBe(0);
+    for (let i = 1; i <= 5; i += 1) {
+      await page.keyboard.press("ArrowRight", { delay: 40 });
+      await expect.poll(caret).toBe(i);
+    }
     await send(page, "paste", { image: "image/webp" });
     await expect(body.locator('img[src="https://res.cloudinary.com/demo/bai-2.png"]')).toBeAttached();
     expect((await order()).map((text) => text!.trim())).toEqual(["Đoạn mở bài", "[Người tập buổi sáng]", "Đoạn", "[]", "kết bài"]);
