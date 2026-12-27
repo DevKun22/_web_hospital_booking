@@ -7,7 +7,6 @@ import { SearchField } from "@/features/search/search-field";
 import { SearchResults } from "@/features/search/search-results";
 import { SearchStart } from "@/features/search/search-start";
 import { moveSearchFocus } from "@/features/search/use-option-keys";
-import { useModalFreeze } from "@/lib/modal-freeze";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 
 // Khung tìm kiếm: một ô nhập và kết quả. Chưa gõ thì gợi ý từ khóa vừa tìm và các chuyên khoa đang có.
@@ -16,7 +15,6 @@ function SearchDialog({ top, onClose }: { top: number; onClose: () => void }) {
   const panelRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
   useDialogA11y(true, panelRef, onClose);
-  useModalFreeze(true);
   // Đặt con trỏ vào ô nhập sau khi hộp thoại đã ghi nhớ nơi mở, để đóng lại thì tiêu điểm trở về đúng nút.
   useEffect(() => inputRef.current?.focus(), []);
 

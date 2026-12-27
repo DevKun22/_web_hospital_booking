@@ -1,5 +1,6 @@
 import type { Request, Response } from "express";
 import DashboardStatisticsService from "../services/dashboardStatistics.service.js";
+import { getWorkCounts } from "../services/workCount.service.js";
 import { AppError } from "../utils/appError.js";
 import type { Role } from "../../generated/prisma/enums.js";
 import { getVietnamNowParts } from "../utils/time.js";
@@ -18,6 +19,9 @@ const getActor = (req: Request) => {
 
   return { userId: req.user.userId, role: req.user.role as Role };
 };
+
+export const getWorkCountsHandler = async (req: Request, res: Response) =>
+  res.json({ success: true, data: await getWorkCounts(getActor(req)) });
 
 export const getDoctorWorkspaceHandler = async (
   req: Request,

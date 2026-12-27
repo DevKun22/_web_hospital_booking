@@ -35,44 +35,29 @@ class ScheduleReconciliationService {
       Math.max(options.batchSize || getSlotReconciliationBatchSize(), 1),
       1_000,
     );
-    const terminalStatuses = [...RELEASED_APPOINTMENT_STATUSES];
-    const deterministicCandidates = await prisma.doctorTimeSlot.findMany({
-      where: {
-        OR: [
-          { status: "BOOKED", appointment: { is: null } },
-          { status: { not: "BOOKED" }, appointment: { isNot: null } },
-          { appointment: { is: { status: { in: terminalStatuses } } } },
-        ],
-      },
-      select: { id: true },
-      orderBy: { updatedAt: "asc" },
-      take: batchSize,
-    });
-    const remaining = batchSize - deterministicCandidates.length;
-    const mismatchCandidates = remaining
-      ? await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
-          SELECT slot."id"
-          FROM "DoctorTimeSlot" AS slot
-          INNER JOIN "Appointment" AS appointment
-            ON appointment."timeSlotId" = slot."id"
-          WHERE (
-            appointment."doctorId" IS DISTINCT FROM slot."doctorId"
-            OR appointment."appointmentDate" IS DISTINCT FROM slot."date"
-            OR appointment."startTime" IS DISTINCT FROM slot."startTime"
-            OR appointment."endTime" IS DISTINCT FROM slot."endTime"
-          )
-          ORDER BY slot."updatedAt" ASC
-          LIMIT ${remaining}
-        `)
-      : [];
-    const candidateIds = [
-      ...new Set([
-        ...deterministicCandidates.map((candidate) => candidate.id),
-        ...mismatchCandidates.map((candidate) => candidate.id),
-      ]),
-    ].slice(0, batchSize);
+    // Việc nền chạy đều: tìm mọi loại sai lệch trong một lượt đọc, chi tiết từng loại xét ở dưới.
+    const candidates = await prisma.$queryRaw<Array<{ id: string }>>(Prisma.sql`
+      SELECT found."id" FROM (
+        SELECT slot."id", slot."updatedAt"
+        FROM "Appointment" AS appointment
+        INNER JOIN "DoctorTimeSlot" AS slot ON slot."id" = appointment."timeSlotId"
+        WHERE slot."status" <> 'BOOKED'
+          OR appointment."status"::text IN (${Prisma.join([...RELEASED_APPOINTMENT_STATUSES])})
+          OR appointment."doctorId" IS DISTINCT FROM slot."doctorId"
+          OR appointment."appointmentDate" IS DISTINCT FROM slot."date"
+          OR appointment."startTime" IS DISTINCT FROM slot."startTime"
+          OR appointment."endTime" IS DISTINCT FROM slot."endTime"
+        UNION ALL
+        SELECT slot."id", slot."updatedAt"
+        FROM "DoctorTimeSlot" AS slot
+        WHERE slot."status" = 'BOOKED'
+          AND NOT EXISTS (SELECT 1 FROM "Appointment" AS appointment WHERE appointment."timeSlotId" = slot."id")
+      ) AS found
+      ORDER BY found."updatedAt" ASC
+      LIMIT ${batchSize}
+    `);
     const slots = await prisma.doctorTimeSlot.findMany({
-      where: { id: { in: candidateIds } },
+      where: { id: { in: candidates.map((candidate) => candidate.id) } },
       select: {
         id: true,
         doctorId: true,

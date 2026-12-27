@@ -430,7 +430,7 @@ export const getReconciliationConcurrency = (
 
 export const getSlotReconciliationIntervalMs = (
   env: NodeJS.ProcessEnv = process.env,
-) => positiveInteger(env.SLOT_RECONCILIATION_INTERVAL_MS, 15 * 60_000);
+) => positiveInteger(env.SLOT_RECONCILIATION_INTERVAL_MS, 60 * 60_000);
 
 export const getSlotReconciliationBatchSize = (
   env: NodeJS.ProcessEnv = process.env,

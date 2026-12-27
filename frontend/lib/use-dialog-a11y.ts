@@ -1,11 +1,12 @@
 "use client";
 
 import { RefObject, useEffect, useRef } from "react";
+import { freezeBackground, lockPageScroll } from "@/lib/modal-freeze";
 
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), a[href], textarea:not([disabled]), select:not([disabled]), [tabindex]:not([tabindex="-1"])';
 
 /**
- * Hành vi chuẩn của hộp thoại khi đang mở: Esc để đóng, Tab quay vòng trong hộp, trả tiêu điểm về nơi mở, và khóa cuộn trang nền
+ * Hành vi chuẩn của hộp thoại khi đang mở: Esc để đóng, Tab quay vòng trong hộp, trả tiêu điểm về nơi mở, dừng hiệu ứng phía sau, và khóa cuộn trang nền
  * (mặc định chỉ trên điện thoại, nơi hộp phủ kín màn hình; `lockScroll: "always"` cho hộp thoại che cả trang).
  */
 export function useDialogA11y(open: boolean, ref: RefObject<HTMLElement | null>, onClose: () => void, { lockScroll = "mobile" }: { lockScroll?: "mobile" | "always" } = {}) {
@@ -18,8 +19,8 @@ export function useDialogA11y(open: boolean, ref: RefObject<HTMLElement | null>,
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const previousOverflow = document.body.style.overflow;
-    if (lockScroll === "always" || window.matchMedia("(max-width: 639px)").matches) document.body.style.overflow = "hidden";
+    const unfreeze = freezeBackground();
+    const unlock = lockScroll === "always" || window.matchMedia("(max-width: 639px)").matches ? lockPageScroll() : null;
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
@@ -43,7 +44,8 @@ export function useDialogA11y(open: boolean, ref: RefObject<HTMLElement | null>,
 
     document.addEventListener("keydown", onKeyDown);
     return () => {
-      document.body.style.overflow = previousOverflow;
+      unfreeze();
+      unlock?.();
       document.removeEventListener("keydown", onKeyDown);
       opener?.focus({ preventScroll: true });
     };

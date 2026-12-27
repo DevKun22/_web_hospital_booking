@@ -89,6 +89,7 @@ export const queryKeys = {
   dashboardPrescription: (id?: string) =>
     ["dashboard", "prescriptions", id || ""] as const,
   dashboardInvoices: ["dashboard", "invoices"] as const,
+  dashboardWorkCounts: ["dashboard", "work-counts"] as const,
   dashboardInvoicesList: (filters?: {
     status?: string;
     paymentMethod?: string;
