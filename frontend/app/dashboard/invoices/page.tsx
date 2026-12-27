@@ -325,6 +325,9 @@ export default function InvoicesPage() {
           {row.refundPendingAmount ? (
             <div style={{ color: "var(--ds-bad)", fontSize: 12 }}>Chờ hoàn {formatCurrency(row.refundPendingAmount)}</div>
           ) : null}
+          {row.refundInProgress ? (
+            <div style={{ color: "var(--ds-bad)", fontSize: 12 }}>Chờ VNPay hoàn {formatCurrency(row.refundInProgress.amount)}</div>
+          ) : null}
           {row.paymentMethod ? (
             <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>
               {paymentLabel[row.paymentMethod] || row.paymentMethod}
@@ -422,7 +425,7 @@ export default function InvoicesPage() {
             : "Đổi bộ lọc để xem hóa đơn khác."
         }
         onRowClick={openDetail}
-        rowTone={(row) => (row.refundPendingAmount ? "bad" : row.amountDue ? "warn" : statusTone[row.status])}
+        rowTone={(row) => (row.refundPendingAmount || row.refundInProgress ? "bad" : row.amountDue ? "warn" : statusTone[row.status])}
       />
       <div className="ds-pager">
         <span>
@@ -513,7 +516,7 @@ export default function InvoicesPage() {
             loading={busy}
             onClick={() => startAction("refund", selected)}
           >
-            Hoàn tiền
+            {selected.refundInProgress ? "Ghi kết quả hoàn" : "Hoàn tiền"}
           </DsButton>
         ) : null}
         <PrintButton label="In hóa đơn" />
@@ -574,7 +577,7 @@ export default function InvoicesPage() {
         tiles={[
           { id: "CREATE", label: "Chờ lập hóa đơn", count: work.pendingInvoice, tone: "warn" },
           { id: "UNPAID", label: "Chưa thanh toán", count: work.unpaid, tone: "warn" },
-          { id: "REFUND", label: "Chờ hoàn tiền thuốc", count: work.refundPending, tone: "bad" },
+          { id: "REFUND", label: "Chờ hoàn tiền", count: work.refundPending, tone: "bad" },
           { id: "PAID", label: "Đã thanh toán", count: work.paid, tone: "good" },
         ]}
       />

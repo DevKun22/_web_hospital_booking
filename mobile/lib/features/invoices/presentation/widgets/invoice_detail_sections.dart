@@ -322,9 +322,18 @@ class InvoiceRefundState extends StatelessWidget {
 
 /// Số tiền được nhận lại và cách nhận, đặt trên đầu hóa đơn.
 class InvoiceRefundNotice extends StatelessWidget {
-  const InvoiceRefundNotice({super.key, required this.invoice});
+  const InvoiceRefundNotice({
+    super.key,
+    required this.title,
+    required this.message,
+    this.sentAt,
+  });
 
-  final PatientInvoice invoice;
+  final String title;
+  final String message;
+
+  /// Lúc gửi yêu cầu hoàn qua VNPay.
+  final DateTime? sentAt;
 
   @override
   Widget build(BuildContext context) {
@@ -340,15 +349,14 @@ class InvoiceRefundNotice extends StatelessWidget {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(
-            'Nhận lại ${formatVnd(invoice.refundPending)}',
-            style: text.titleMedium?.copyWith(color: colors.success),
-          ),
+          Text(title, style: text.titleMedium?.copyWith(color: colors.success)),
           const SizedBox(height: AppSpacing.xxs),
-          Text(
-            'Đến quầy thu ngân và đọc mã hóa đơn ${invoice.invoiceCode}.',
-            style: text.bodyMedium,
-          ),
+          Text(message, style: text.bodyMedium),
+          if (sentAt case final sent?)
+            Text(
+              'Gửi lúc ${formatDateTimeVi(sent)}',
+              style: text.bodySmall?.copyWith(color: colors.textSoft),
+            ),
         ],
       ),
     );

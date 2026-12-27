@@ -11,7 +11,7 @@ import PolicyService from "./policy.service.js";
 import PatientReschedule from "./appointment/patientReschedule.js";
 import { activeUntilOf } from "../utils/appointmentValidity.js";
 import { cancelDeadlineOf } from "../utils/cancelDeadline.js";
-import { findOngoingOnlinePayment } from "./invoice.shared.js";
+import { findOngoingOnlinePayment, withRefundInProgress } from "./invoice.shared.js";
 import InvoiceMedicineService from "./invoiceMedicine.service.js";
 import { describePrescriptions, PATIENT_VISIBLE_PRESCRIPTION, visitSummaryOf } from "./patientVisit.service.js";
 
@@ -122,6 +122,8 @@ const invoiceSelect = {
   paymentReference: true,
   paidAt: true,
   refundReason: true,
+  refundRequestId: true,
+  refundAttemptedAt: true,
   refundReference: true,
   refundedAt: true,
   createdAt: true,
@@ -186,7 +188,7 @@ const withSupplementDue = <T extends { status: InvoiceStatus; supplements: { sta
 
 // Tiền thuốc không được cấp của từng hóa đơn: đang chờ cơ sở khám hoàn và đã hoàn.
 type PricedLine = { description: string };
-const withRefunds = async <T extends { id: string; items: PricedLine[]; supplements: { items: PricedLine[] }[] }>(invoices: T[]) => {
+const withRefunds = async <T extends Parameters<typeof withRefundInProgress>[0] & { id: string; items: PricedLine[]; supplements: { items: PricedLine[] }[] }>(invoices: T[]) => {
   const ids = invoices.map((invoice) => invoice.id);
   const select = { id: true, description: true, amount: true, refundedAt: true } as const;
   const [pending, mainDone, supplementDone] = await Promise.all([
@@ -201,7 +203,7 @@ const withRefunds = async <T extends { id: string; items: PricedLine[]; suppleme
     const sum = (lines: { amount: number }[]) => lines.reduce((total, line) => total + line.amount, 0);
     const named = <L extends { description: string }>(line: L) => ({ ...line, description: withoutRepeatedStrength(line.description) });
     return {
-      ...invoice,
+      ...withRefundInProgress(invoice),
       items: invoice.items.map(named),
       supplements: invoice.supplements.map((supplement) => ({ ...supplement, items: supplement.items.map(named) })),
       refundPending: sum(waiting),

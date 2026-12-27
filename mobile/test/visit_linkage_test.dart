@@ -193,6 +193,7 @@ Future<void> _pump(
   Widget screen, {
   double scale = 1,
   Size size = const Size(400, 3200),
+  PatientInvoice? invoice,
 }) async {
   await tester.binding.setSurfaceSize(size);
   addTearDown(() => tester.binding.setSurfaceSize(null));
@@ -214,7 +215,9 @@ Future<void> _pump(
         authControllerProvider.overrideWith(_Authenticated.new),
         prescriptionsRepositoryProvider.overrideWithValue(_Prescriptions()),
         appointmentsRepositoryProvider.overrideWithValue(_Appointments()),
-        invoiceDetailProvider.overrideWith((ref, id) async => _invoice),
+        invoiceDetailProvider.overrideWith(
+          (ref, id) async => invoice ?? _invoice,
+        ),
       ],
       child: MaterialApp.router(
         routerConfig: router,
@@ -231,6 +234,35 @@ Future<void> _pump(
 }
 
 void main() {
+  testWidgets(
+    'hóa đơn đang chờ VNPay hoàn: nói số tiền, tình trạng và lúc gửi',
+    (tester) async {
+      await _pump(
+        tester,
+        const InvoiceDetailScreen(invoiceId: 'i1'),
+        scale: 1.6,
+        invoice: PatientInvoice.fromJson({
+          'id': 'i1',
+          'invoiceCode': 'INV-HOAN',
+          'status': 'PAID',
+          'paymentMethod': 'VNPAY',
+          'totalAmount': 378000,
+          'finalAmount': 378000,
+          'refundInProgress': {
+            'amount': 378000,
+            'requestedAt': '2026-12-21T03:00:00.000Z',
+            'note': 'Cơ sở khám đang chờ kết quả.',
+          },
+        }),
+      );
+      expect(find.textContaining('Đang xử lý hoàn 378.000'), findsOneWidget);
+      expect(find.text('Cơ sở khám đang chờ kết quả.'), findsOneWidget);
+      expect(find.textContaining('Gửi lúc'), findsOneWidget);
+      expect(find.textContaining('Đến quầy thu ngân'), findsNothing);
+      expect(tester.takeException(), isNull);
+    },
+  );
+
   testWidgets('đơn thuốc của cùng một lịch nằm chung một thẻ', (tester) async {
     await _pump(tester, const PrescriptionsScreen());
     final visit = find.byKey(const Key('prescription-visit-v1'));

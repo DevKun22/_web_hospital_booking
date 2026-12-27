@@ -12,7 +12,7 @@ import { logger } from "../observability/logger.js";
 import PharmacyQueueService from "./pharmacyQueue.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
 import StaffNotificationService from "./staffNotification.service.js";
-import { billableItemSelect, blockingOnlinePaymentWhere, invoiceSelect, type InvoiceActor, type PayInvoiceInput } from "./invoice.shared.js";
+import { billableItemSelect, blockingOnlinePaymentWhere, invoiceSelect, withRefundInProgress, type InvoiceActor, type PayInvoiceInput } from "./invoice.shared.js";
 
 // Tiền thuốc trên hóa đơn: đồng bộ từ đơn thuốc, hóa đơn bổ sung thu tại quầy, điều kiện cấp thuốc và hoàn tiền thuốc không
 // được cấp. Hóa đơn chính (lập, thu, hủy, hoàn tiền toàn phần) nằm ở invoice.service.ts.
@@ -359,12 +359,12 @@ class InvoiceMedicineService {
   ) {
     const [mainLines, supplementLines] = await Promise.all([
       client.invoiceItem.findMany({
-        where: { invoiceId: { in: invoiceIds }, type: "MEDICINE", prescriptionItemId: { not: null }, refundedAt: null, invoice: { status: "PAID" } },
+        where: { invoiceId: { in: invoiceIds }, type: "MEDICINE", prescriptionItemId: { not: null }, refundedAt: null, invoice: { status: "PAID", refundRequestId: null } },
         orderBy: { sortOrder: "asc" },
         select: { id: true, invoiceId: true, description: true, amount: true, prescriptionItemId: true },
       }),
       client.invoiceSupplementItem.findMany({
-        where: { refundedAt: null, supplement: { invoiceId: { in: invoiceIds }, status: "PAID", invoice: { status: "PAID" } } },
+        where: { refundedAt: null, supplement: { invoiceId: { in: invoiceIds }, status: "PAID", invoice: { status: "PAID", refundRequestId: null } } },
         orderBy: { createdAt: "asc" },
         select: { id: true, description: true, amount: true, prescriptionItemId: true, supplement: { select: { invoiceId: true } } },
       }),
@@ -389,21 +389,23 @@ class InvoiceMedicineService {
     });
   }
 
-  /** Mã các hóa đơn đang có tiền thuốc chờ hoàn (dùng cho ô việc cần làm và bộ lọc). */
+  /** Mã các hóa đơn còn tiền chờ hoàn: tiền thuốc không được cấp, hoặc yêu cầu gửi VNPay chưa có kết quả. */
   async invoiceIdsAwaitingRefund() {
     const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
       SELECT inv."id" FROM "Invoice" inv
       JOIN "InvoiceItem" l ON l."invoiceId" = inv."id" AND l."type" = 'MEDICINE' AND l."refundedAt" IS NULL
       JOIN "PrescriptionItem" pi ON pi."id" = l."prescriptionItemId"
       JOIN "Prescription" p ON p."id" = pi."prescriptionId"
-      WHERE inv."status" = 'PAID' AND (p."status" = 'CANCELLED' OR pi."fulfillmentStatus" IN ('OUTSIDE', 'OUT_OF_STOCK'))
+      WHERE inv."status" = 'PAID' AND inv."refundRequestId" IS NULL AND (p."status" = 'CANCELLED' OR pi."fulfillmentStatus" IN ('OUTSIDE', 'OUT_OF_STOCK'))
       UNION
       SELECT inv."id" FROM "Invoice" inv
       JOIN "InvoiceSupplement" s ON s."invoiceId" = inv."id" AND s."status" = 'PAID'
       JOIN "InvoiceSupplementItem" l ON l."supplementId" = s."id" AND l."refundedAt" IS NULL
       JOIN "PrescriptionItem" pi ON pi."id" = l."prescriptionItemId"
       JOIN "Prescription" p ON p."id" = pi."prescriptionId"
-      WHERE inv."status" = 'PAID' AND (p."status" = 'CANCELLED' OR pi."fulfillmentStatus" IN ('OUTSIDE', 'OUT_OF_STOCK'))
+      WHERE inv."status" = 'PAID' AND inv."refundRequestId" IS NULL AND (p."status" = 'CANCELLED' OR pi."fulfillmentStatus" IN ('OUTSIDE', 'OUT_OF_STOCK'))
+      UNION
+      SELECT "id" FROM "Invoice" WHERE "status" = 'PAID' AND "refundRequestId" IS NOT NULL
     `);
     return rows.map((row) => row.id);
   }
@@ -417,6 +419,8 @@ class InvoiceMedicineService {
       id: string;
       status: string;
       finalAmount: number;
+      refundRequestId: string | null;
+      refundAttemptedAt: Date | null;
       items: { id: string; prescriptionItemId: string | null }[];
       supplements: { amount: number; status: string; items: { id: string; prescriptionItemId: string }[] }[];
     },
@@ -444,7 +448,7 @@ class InvoiceMedicineService {
       };
     };
     return invoices.map((invoice) => ({
-      ...invoice,
+      ...withRefundInProgress(invoice),
       items: invoice.items.map(describe),
       supplements: invoice.supplements.map((supplement) => ({ ...supplement, items: supplement.items.map(describe) })),
       amountDue:
@@ -474,19 +478,25 @@ class InvoiceMedicineService {
       ? await Promise.all([
           prisma.invoiceItem.findMany({
             where: { prescriptionItemId: { in: ids } },
-            select: { prescriptionItemId: true, amount: true, refundedAt: true, invoice: { select: { status: true, invoiceCode: true } } },
+            select: { prescriptionItemId: true, amount: true, refundedAt: true, invoice: { select: { status: true, invoiceCode: true, refundRequestId: true } } },
           }),
           prisma.invoiceSupplementItem.findMany({
             // Quầy chỉ thu hóa đơn bổ sung khi hóa đơn chính đã thanh toán: khoản chưa thu của hóa đơn đã hoàn không còn phải trả.
             where: { prescriptionItemId: { in: ids }, supplement: { OR: [{ status: { not: "UNPAID" } }, { invoice: { status: "PAID" } }] } },
-            select: { prescriptionItemId: true, amount: true, refundedAt: true, supplement: { select: { status: true, supplementCode: true } } },
+            select: { prescriptionItemId: true, amount: true, refundedAt: true, supplement: { select: { status: true, supplementCode: true, invoiceId: true } } },
           }),
         ])
       : [[], []];
+    const supplementInvoiceIds = [...new Set(supplementLines.filter((line) => line.supplement.status === "PAID" && !line.refundedAt).map((line) => line.supplement.invoiceId))];
+    const sentInvoices = new Set(
+      supplementInvoiceIds.length
+        ? (await prisma.invoice.findMany({ where: { id: { in: supplementInvoiceIds }, refundRequestId: { not: null } }, select: { id: true } })).map((invoice) => invoice.id)
+        : [],
+    );
     const lines = [
-      ...mainLines.map((line) => ({ ...line, code: line.invoice.invoiceCode, status: line.invoice.status as string, atCounter: false })),
+      ...mainLines.map((line) => ({ ...line, code: line.invoice.invoiceCode, status: line.invoice.status as string, atCounter: false, refundSent: Boolean(line.invoice.refundRequestId) })),
       // Hóa đơn bổ sung chỉ thu tại quầy.
-      ...supplementLines.map((line) => ({ ...line, code: line.supplement.supplementCode, status: line.supplement.status as string, atCounter: true })),
+      ...supplementLines.map((line) => ({ ...line, code: line.supplement.supplementCode, status: line.supplement.status as string, atCounter: true, refundSent: sentInvoices.has(line.supplement.invoiceId) })),
     ];
     for (const line of lines) {
       const item = line.prescriptionItemId ? owner.get(line.prescriptionItemId) : undefined;
@@ -500,7 +510,7 @@ class InvoiceMedicineService {
       } else if (line.status === "PAID") {
         result.collected += line.amount;
         const notDelivered = item.prescription.status === "CANCELLED" || item.fulfillmentStatus === "OUTSIDE" || item.fulfillmentStatus === "OUT_OF_STOCK";
-        if (notDelivered) result.refundPending += line.amount;
+        if (notDelivered && !line.refundSent) result.refundPending += line.amount;
       }
     }
     return results;

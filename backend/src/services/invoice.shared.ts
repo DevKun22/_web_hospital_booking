@@ -77,6 +77,24 @@ export const billableItemSelect = {
   medicine: { select: { unitPrice: true } },
 } as const;
 
+type RefundRequestFields = { status: string; finalAmount: number; refundRequestId: string | null; refundAttemptedAt: Date | null };
+
+/**
+ * Yêu cầu hoàn toàn bộ đã gửi VNPay nhưng chưa có kết quả cuối. Quầy, người khám và trợ lý Kun đều đọc từ đây, không
+ * thấy mã yêu cầu. Đang ở trạng thái này thì không hoàn tiền thuốc riêng, tránh trả hai lần.
+ */
+export const withRefundInProgress = <T extends RefundRequestFields>({ refundRequestId, refundAttemptedAt, ...invoice }: T) => ({
+  ...invoice,
+  refundInProgress:
+    invoice.status === "PAID" && refundRequestId
+      ? {
+          amount: invoice.finalAmount,
+          requestedAt: refundAttemptedAt,
+          note: "Yêu cầu hoàn tiền đã gửi qua VNPay, cơ sở khám đang chờ kết quả. Hoàn xong, bạn sẽ nhận được thông báo.",
+        }
+      : null,
+});
+
 export const invoiceSelect = {
   id: true,
   invoiceCode: true,
@@ -96,6 +114,8 @@ export const invoiceSelect = {
   refundReference: true,
   refundedAt: true,
   refundedAmount: true,
+  refundRequestId: true,
+  refundAttemptedAt: true,
   createdAt: true,
   updatedAt: true,
   items: {

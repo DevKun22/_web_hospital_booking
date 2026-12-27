@@ -45,6 +45,7 @@ const actionLabels: Record<string, string> = {
   INVOICE_REFUNDED: "Hoàn tiền hóa đơn",
   INVOICE_REFUND_UNVERIFIED: "Hoàn tiền VNPay chưa xác nhận kết quả",
   INVOICE_REFUND_PROCESSING: "VNPay đang xử lý hoàn tiền",
+  INVOICE_REFUND_RELEASED: "Gỡ yêu cầu hoàn VNPay chưa thành công",
   FAQ_APPROVED: "Duyệt câu hỏi đáp",
   FAQ_RESTORED: "Dùng lại bản cũ của câu hỏi đáp",
   DATA_EXPORTED: "Xuất báo cáo CSV",

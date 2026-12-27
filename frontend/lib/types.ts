@@ -495,6 +495,8 @@ export type Invoice = {
   amountDue?: number;
   /** Tiền thuốc đã thu đang chờ hoàn. */
   refundPendingAmount?: number;
+  /** Yêu cầu hoàn toàn bộ đã gửi VNPay, chưa có kết quả. */
+  refundInProgress?: { amount: number; requestedAt: string | null; note: string } | null;
   items: InvoiceItem[];
   // Hóa đơn bổ sung tiền thuốc (đơn phát hành sau khi hóa đơn chính đã thanh toán), thu tại quầy.
   supplements?: Array<{

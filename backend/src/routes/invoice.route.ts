@@ -11,6 +11,7 @@ import {
   recordMedicineRefundHandler,
   refundInvoiceHandler,
   refundInvoiceViaVnpayHandler,
+  releaseVnpayRefundHandler,
   updateInvoiceHandler,
 } from "../controllers/invoice.controller.js";
 import { exportInvoicesHandler } from "../controllers/dataExport.controller.js";
@@ -76,6 +77,11 @@ router.post(
   requirePermission("invoice.refund"),
   validate(refundInvoiceViaVnpaySchema),
   refundInvoiceViaVnpayHandler,
+);
+router.delete(
+  "/:id/refund/vnpay",
+  requirePermission("invoice.refund"),
+  releaseVnpayRefundHandler,
 );
 
 // Hoàn một phần tiền thuốc không được cấp: xem các dòng chờ hoàn và ghi nhận đã hoàn.

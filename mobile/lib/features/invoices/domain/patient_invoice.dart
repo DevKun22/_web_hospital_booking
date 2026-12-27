@@ -216,6 +216,7 @@ class PatientInvoice {
     this.supplementDue = 0,
     this.supplements = const [],
     this.refundPending = 0,
+    this.refundInProgress,
     this.refundLines = const [],
     this.onlinePayment,
   });
@@ -250,6 +251,9 @@ class PatientInvoice {
                 .toList(growable: false)
           : const [],
       refundPending: jsonInt(json['refundPending']),
+      refundInProgress: json['refundInProgress'] is Map
+          ? PatientRefundInProgress.fromJson(jsonMap(json['refundInProgress']))
+          : null,
       refundLines: json['refundLines'] is List
           ? (json['refundLines'] as List<dynamic>)
                 .whereType<Map>()
@@ -328,6 +332,9 @@ class PatientInvoice {
 
   /// Tiền cơ sở khám đang phải hoàn lại cho người khám.
   final int refundPending;
+
+  /// Yêu cầu hoàn toàn bộ đã gửi VNPay, chưa có kết quả; null là không có.
+  final PatientRefundInProgress? refundInProgress;
   final List<PatientInvoiceRefundLine> refundLines;
 
   int get refunded => refundLines
@@ -360,3 +367,24 @@ class PatientInvoice {
 }
 
 typedef InvoicePage = PatientListPage<PatientInvoice>;
+
+class PatientRefundInProgress {
+  const PatientRefundInProgress({
+    required this.amount,
+    required this.note,
+    this.requestedAt,
+  });
+
+  factory PatientRefundInProgress.fromJson(Map<String, dynamic> json) =>
+      PatientRefundInProgress(
+        amount: jsonInt(json['amount']),
+        note: jsonText(json['note']),
+        requestedAt: jsonDateTime(json['requestedAt']),
+      );
+
+  final int amount;
+
+  /// Câu giải thích do máy chủ soạn, web và app dùng chung.
+  final String note;
+  final DateTime? requestedAt;
+}

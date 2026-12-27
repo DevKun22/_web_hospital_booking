@@ -58,7 +58,7 @@ export const visitSummaryOf = async (patientId: string, appointmentId: string) =
     prisma.appointment.findFirstOrThrow({ where: { id: appointmentId, patientId }, select: { appointmentDate: true, startTime: true } }),
     prisma.invoice.findFirst({
       where: { appointmentId, patientId },
-      select: { id: true, invoiceCode: true, status: true, finalAmount: true, supplements: { where: { status: "UNPAID" }, select: { amount: true } } },
+      select: { id: true, invoiceCode: true, status: true, finalAmount: true, refundRequestId: true, supplements: { where: { status: "UNPAID" }, select: { amount: true } } },
     }),
     prisma.medicalRecord.findFirst({ where: { appointmentId, patientId, status: "PUBLISHED" }, select: { id: true } }),
     prisma.prescription.findMany({
@@ -112,7 +112,7 @@ export const visitSummaryOf = async (patientId: string, appointmentId: string) =
       kind: "invoice",
       id: invoice.id,
       label: `Hóa đơn ${money(invoice.finalAmount)}`,
-      note: [INVOICE_NOTES[invoice.status] ?? "", extra > 0 ? `trả thêm ${money(extra)} tại quầy` : "", refund > 0 ? `chờ hoàn ${money(refund)}` : ""].filter(Boolean).join(" · "),
+      note: [INVOICE_NOTES[invoice.status] ?? "", extra > 0 ? `trả thêm ${money(extra)} tại quầy` : "", refund > 0 ? `chờ hoàn ${money(refund)}` : "", invoice.status === "PAID" && invoice.refundRequestId ? "đang hoàn qua VNPay" : ""].filter(Boolean).join(" · "),
     });
   }
   return { appointmentId, invoiceId: invoice?.id ?? null, invoiceStatus: invoice?.status ?? null, recordId: record?.id ?? null, todos, links };

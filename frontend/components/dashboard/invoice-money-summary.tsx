@@ -13,7 +13,7 @@ export function InvoiceMoneySummary({ invoice }: { invoice: Invoice }) {
   const tiles = [
     { id: "collected", label: "Đã thu", value: collected, tone: "good" },
     { id: "due", label: "Còn phải thu", value: due, tone: "warn" },
-    { id: "refund", label: "Chờ hoàn", value: refund, tone: "bad" },
+    { id: "refund", label: invoice.refundInProgress ? "Chờ VNPay hoàn" : "Chờ hoàn", value: invoice.refundInProgress?.amount ?? refund, tone: "bad" },
   ];
 
   return (

@@ -175,6 +175,11 @@ export const refundInvoiceViaVnpayHandler = async (
   });
 };
 
+export const releaseVnpayRefundHandler = async (req: Request, res: Response) => {
+  const invoice = await InvoiceRefundService.releaseVnpayRequest(getRequiredPathParam(req.params.id), { userId: req.user!.userId, role: req.user!.role }, getClientIp(req));
+  return res.json({ success: true, message: "Đã gỡ yêu cầu hoàn chưa thành công", data: invoice });
+};
+
 // Các dòng tiền thuốc đang chờ hoàn của hóa đơn đã thanh toán.
 export const listRefundableMedicineHandler = async (
   req: Request,

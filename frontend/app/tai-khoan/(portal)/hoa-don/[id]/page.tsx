@@ -79,6 +79,13 @@ export default function InvoiceDetailPage() {
         <ArrowLeft className="h-4 w-4" aria-hidden="true" /> Quay lại hóa đơn
       </Link>
 
+      {invoice.refundInProgress ? (
+        <section className="rounded-xl border-2 border-[var(--public-success)] bg-[var(--public-surface)] p-5" aria-label="Đang hoàn tiền">
+          <h2 className="text-lg font-bold text-[var(--public-success)]">Đang xử lý hoàn {formatMoney(invoice.refundInProgress.amount)}</h2>
+          <p className="mt-1 text-sm">{invoice.refundInProgress.note}</p>
+          {invoice.refundInProgress.requestedAt ? <p className="mt-1 text-sm text-[var(--public-muted)]">Gửi lúc {formatShortDateTime(invoice.refundInProgress.requestedAt)}</p> : null}
+        </section>
+      ) : null}
       {pending ? (
         <section className="rounded-xl border-2 border-[var(--public-success)] bg-[var(--public-surface)] p-5" aria-label="Tiền chờ hoàn">
           <h2 className="text-lg font-bold text-[var(--public-success)]">Nhận lại {formatMoney(pending)}</h2>
