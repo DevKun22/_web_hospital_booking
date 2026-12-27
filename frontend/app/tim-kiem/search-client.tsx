@@ -101,7 +101,7 @@ export default function SearchClient() {
 
   return (
     <main className="min-h-screen bg-[var(--public-canvas)] text-[var(--public-ink)]">
-      <CatalogHeader brand current="Tìm kiếm" title="Tìm kiếm" description="Chuyên khoa, bác sĩ, gói khám và câu hỏi thường gặp.">
+      <CatalogHeader brand current="Tìm kiếm" title="Tìm kiếm" description="Chuyên khoa, bác sĩ, gói khám, hỏi đáp và bài viết.">
         <div className="space-y-3">
           <form role="search" onSubmit={(event) => event.preventDefault()} className="max-w-xl">
             <label className="relative block">
