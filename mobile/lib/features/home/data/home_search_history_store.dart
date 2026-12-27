@@ -1,82 +1,75 @@
-import 'dart:convert';
-
-import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
-import 'package:hospital_booking_mobile/features/home/domain/home_search_history_entry.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+/// Các từ khóa vừa tìm, chỉ lưu trên máy: mới nhất đứng đầu, tối đa năm từ (cùng quy tắc với web).
 abstract interface class HomeSearchHistoryStore {
-  Future<List<HomeSearchHistoryEntry>> read();
-  Future<void> remember(HomeSearchHistoryEntry entry);
+  Future<List<String>> read();
+  Future<void> remember(String keyword);
+  Future<void> forget(String keyword);
   Future<void> clear();
+}
+
+const _maxItems = 5;
+
+/// Đưa từ khóa lên đầu, bỏ bản trùng không phân biệt hoa thường; từ dưới hai chữ thì không lưu.
+List<String> _withKeyword(List<String> current, String keyword) {
+  final value = keyword.trim();
+  if (value.length < 2) return current;
+  return [
+    value,
+    ...current.where((item) => item.toLowerCase() != value.toLowerCase()),
+  ].take(_maxItems).toList();
 }
 
 class SharedHomeSearchHistoryStore implements HomeSearchHistoryStore {
   SharedHomeSearchHistoryStore({SharedPreferencesAsync? preferences})
     : _preferences = preferences ?? SharedPreferencesAsync();
 
-  static const _storageKey = 'home_search_history_v1';
-  static const _maxItems = 5;
+  static const _storageKey = 'home_search_keywords';
+
+  /// Bản trước lưu các mục đã mở; dọn khỏi máy ở lần đọc đầu.
+  static const _oldKey = 'home_search_history_v1';
   final SharedPreferencesAsync _preferences;
 
   @override
-  Future<List<HomeSearchHistoryEntry>> read() async {
-    final encoded = await _preferences.getStringList(_storageKey) ?? const [];
-    return encoded
-        .map(_decode)
-        .whereType<HomeSearchHistoryEntry>()
-        .where((item) => item.isValid)
-        .take(_maxItems)
-        .toList(growable: false);
+  Future<List<String>> read() async {
+    await _preferences.remove(_oldKey);
+    return await _preferences.getStringList(_storageKey) ?? const [];
   }
 
   @override
-  Future<void> remember(HomeSearchHistoryEntry entry) async {
-    if (!entry.isValid) return;
-    final current = await read();
-    final updated = <HomeSearchHistoryEntry>[
-      entry,
-      ...current.where((item) => item.location != entry.location),
-    ].take(_maxItems);
-    await _preferences.setStringList(
-      _storageKey,
-      updated.map((item) => jsonEncode(item.toJson())).toList(growable: false),
-    );
-  }
+  Future<void> remember(String keyword) async =>
+      _write(_withKeyword(await read(), keyword));
 
   @override
-  Future<void> clear() => _preferences.remove(_storageKey);
+  Future<void> forget(String keyword) async =>
+      _write((await read()).where((item) => item != keyword).toList());
 
-  HomeSearchHistoryEntry? _decode(String value) {
-    try {
-      final json = jsonDecode(value);
-      if (json is! Map) return null;
-      return HomeSearchHistoryEntry.fromJson(Map<String, dynamic>.from(json));
-    } catch (error) {
-      logSwallowedError('home_search_history_store', error);
-      return null;
-    }
+  @override
+  Future<void> clear() async {
+    await _preferences.remove(_oldKey);
+    await _preferences.remove(_storageKey);
   }
+
+  Future<void> _write(List<String> items) =>
+      _preferences.setStringList(_storageKey, items);
 }
 
 class MemoryHomeSearchHistoryStore implements HomeSearchHistoryStore {
-  MemoryHomeSearchHistoryStore([
-    Iterable<HomeSearchHistoryEntry> initial = const [],
-  ]) : entries = initial.take(5).toList();
+  MemoryHomeSearchHistoryStore([this.entries = const []]);
 
-  final List<HomeSearchHistoryEntry> entries;
+  List<String> entries;
 
   @override
-  Future<List<HomeSearchHistoryEntry>> read() async =>
-      List.unmodifiable(entries);
+  Future<List<String>> read() async => entries;
 
   @override
-  Future<void> remember(HomeSearchHistoryEntry entry) async {
-    if (!entry.isValid) return;
-    entries.removeWhere((item) => item.location == entry.location);
-    entries.insert(0, entry);
-    if (entries.length > 5) entries.removeRange(5, entries.length);
-  }
+  Future<void> remember(String keyword) async =>
+      entries = _withKeyword(entries, keyword);
 
   @override
-  Future<void> clear() async => entries.clear();
+  Future<void> forget(String keyword) async =>
+      entries = entries.where((item) => item != keyword).toList();
+
+  @override
+  Future<void> clear() async => entries = const [];
 }

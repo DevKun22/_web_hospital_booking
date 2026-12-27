@@ -18,13 +18,18 @@ class HomeRepository {
 
   Future<HomeContent?> readCached() => _cache.read();
 
-  Future<HomeSearchResults> search(String query) => guardApi(() async {
-    final response = await _dio.get<dynamic>(
-      '/search',
-      queryParameters: {'q': query, 'limit': 30},
-    );
-    return HomeSearchResults.fromJson(requireDataMap(response.data));
-  });
+  Future<HomeSearchResults> search(String query, {HomeSearchKind? kind}) =>
+      guardApi(() async {
+        final response = await _dio.get<dynamic>(
+          '/search',
+          queryParameters: {
+            'q': query,
+            'limit': 30,
+            'type': kind?.apiType ?? 'all',
+          },
+        );
+        return HomeSearchResults.fromJson(requireDataMap(response.data));
+      });
 
   Future<HomeFetchResult> fetchAndCache({HomeContent? fallback}) async {
     try {

@@ -30,7 +30,7 @@ import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_
 import 'package:hospital_booking_mobile/core/widgets/kun_floating_button.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_quick_links.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_refund_card.dart';
-import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_search_sheet.dart';
+import 'package:hospital_booking_mobile/features/home/presentation/home_search_screen.dart';
 import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_setup_prompts.dart';
 import 'package:hospital_booking_mobile/features/notifications/application/notifications_controller.dart';
 
@@ -110,8 +110,8 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? ref.read(homeContentControllerProvider.notifier).refresh
         : () => showHomeSearch(
             context,
-            content,
-            ref.read(homeSearchHistoryStoreProvider),
+            departments: [for (final item in content.departments) item.name],
+            history: ref.read(homeSearchHistoryStoreProvider),
           );
     void openAsk() => unawaited(context.push<void>('/chatbot'));
     final openNotifications = isOfflineBrowsing

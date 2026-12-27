@@ -142,7 +142,7 @@ const server = http.createServer(async (req, res) => {
     if (route === "/search") {
       const q = (url.searchParams.get("q") || "").toLowerCase();
       const items = bootstrap.data.departments.filter((item) => item.name.toLowerCase().includes(q)).map((item) => ({ id: item.id, type: "department", title: item.name, url: `/chuyen-khoa/${item.slug}`, source: "postgres" }));
-      return reply(200, { success: true, data: { items, source: "postgres" } });
+      return reply(200, { success: true, data: { items, totals: items.length ? { department: items.length } : {}, near: false, source: "postgres" } });
     }
     if (route === "/facilities") return reply(200, facilities);
     const doctorDetail = route.match(/^\/doctors\/([^/]+)$/);

@@ -2,163 +2,109 @@ import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/formatters/search_text.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
-import 'package:hospital_booking_mobile/features/home/domain/home_search_history_entry.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_search_result.dart';
 
-String homeSearchKindLabel(HomeSearchHistoryKind kind) => switch (kind) {
-  HomeSearchHistoryKind.department => 'Chuyên khoa',
-  HomeSearchHistoryKind.doctor => 'Bác sĩ',
-  HomeSearchHistoryKind.medicalPackage => 'Gói khám',
-  HomeSearchHistoryKind.article => 'Bài viết',
+IconData _iconOf(HomeSearchKind kind) => switch (kind) {
+  HomeSearchKind.department => Icons.local_hospital_outlined,
+  HomeSearchKind.doctor => Icons.person_search_outlined,
+  HomeSearchKind.medicalPackage => Icons.health_and_safety_outlined,
+  HomeSearchKind.article => Icons.article_outlined,
 };
 
-IconData _iconOf(HomeSearchHistoryKind kind) => switch (kind) {
-  HomeSearchHistoryKind.department => Icons.local_hospital_outlined,
-  HomeSearchHistoryKind.doctor => Icons.person_search_outlined,
-  HomeSearchHistoryKind.medicalPackage => Icons.health_and_safety_outlined,
-  HomeSearchHistoryKind.article => Icons.article_outlined,
-};
-
-/// Một dòng ở màn tìm: kết quả, gợi ý hoặc mục vừa tìm.
-class HomeSearchItem {
-  const HomeSearchItem({
-    required this.title,
-    required this.subtitle,
-    required this.kind,
-    required this.location,
-    this.price,
-  });
-
-  factory HomeSearchItem.fromHistory(HomeSearchHistoryEntry entry) =>
-      HomeSearchItem(
-        title: entry.title,
-        subtitle: entry.subtitle,
-        kind: entry.kind,
-        location: entry.location,
-      );
-
-  factory HomeSearchItem.fromHit(HomeSearchHit hit) => HomeSearchItem(
-    title: hit.title,
-    subtitle:
-        (hit.kind == HomeSearchHistoryKind.doctor
-                ? hit.departmentName
-                : hit.description)
-            ?.trim() ??
-        '',
-    kind: hit.kind,
-    location: hit.location,
-    price: hit.price,
-  );
-
-  final String title;
-  final String subtitle;
-  final HomeSearchHistoryKind kind;
-  final String location;
-  final int? price;
-
-  HomeSearchHistoryEntry toHistoryEntry() => HomeSearchHistoryEntry(
-    title: title,
-    subtitle: subtitle.isEmpty ? homeSearchKindLabel(kind) : subtitle,
-    location: location,
-    kind: kind,
-  );
-}
-
-class HomeSearchGroupHeader extends StatelessWidget {
-  const HomeSearchGroupHeader({
+/// Hàng lọc theo loại kèm số kết quả; loại không có kết quả thì không hiện.
+class HomeSearchKindChips extends StatelessWidget {
+  const HomeSearchKindChips({
     super.key,
-    required this.title,
-    required this.total,
-    this.onSeeAll,
+    required this.results,
+    required this.selected,
+    required this.onChanged,
   });
 
-  final String title;
-  final int total;
-  final VoidCallback? onSeeAll;
+  final HomeSearchResults results;
+  final HomeSearchKind? selected;
+  final ValueChanged<HomeSearchKind?> onChanged;
 
   @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: AppSpacing.xxl),
+  Widget build(BuildContext context) => SingleChildScrollView(
+    scrollDirection: Axis.horizontal,
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.xs,
+    ),
     child: Row(
+      spacing: AppSpacing.xs,
       children: [
-        Expanded(
-          child: Text(
-            title,
-            style: Theme.of(context).textTheme.titleSmall?.copyWith(
-              color: context.colors.ink,
-              fontWeight: AppFontWeight.strong,
-            ),
+        for (final kind in [
+          null,
+          ...HomeSearchKind.values.where((kind) => results.totalOf(kind) > 0),
+        ])
+          AppFilterChip(
+            label: '${kind?.label ?? 'Tất cả'} ${results.totalOf(kind)}',
+            selected: selected == kind,
+            onTap: () => onChanged(kind),
           ),
-        ),
-        if (onSeeAll != null)
-          TextButton(onPressed: onSeeAll, child: Text('Xem cả $total')),
       ],
     ),
   );
 }
 
-class HomeSearchItemTile extends StatelessWidget {
-  const HomeSearchItemTile({
+/// Một dòng kết quả: dấu nhận diện, tên, loại kèm khoa hoặc mô tả ngắn, giá nằm dưới.
+class HomeSearchHitTile extends StatelessWidget {
+  const HomeSearchHitTile({
     super.key,
-    required this.item,
+    required this.hit,
+    required this.query,
     required this.onTap,
-    this.query = '',
-    this.isRecent = false,
   });
 
-  final HomeSearchItem item;
-  final ValueChanged<HomeSearchItem> onTap;
+  final HomeSearchHit hit;
   final String query;
-  final bool isRecent;
+  final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) => Column(
-    children: [
-      ListTile(
-        key: ValueKey(
-          '${isRecent ? 'home-search-recent' : 'home-search-result'}-${item.location}',
-        ),
-        contentPadding: const EdgeInsets.symmetric(
-          horizontal: AppSpacing.xxs,
-          vertical: AppSpacing.xxs,
-        ),
-        onTap: () => onTap(item),
-        leading: Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            color: context.colors.primarySoft,
-            borderRadius: BorderRadius.circular(AppRadius.md),
-          ),
-          child: Icon(
-            isRecent ? Icons.history_outlined : _iconOf(item.kind),
-            color: context.colors.primary,
-          ),
-        ),
-        title: HighlightedText(
-          item.title,
-          query: query,
-          style: const TextStyle(fontWeight: AppFontWeight.strong),
-        ),
-        subtitle: item.subtitle.isEmpty
-            ? null
-            : HighlightedText(item.subtitle, query: query),
-        trailing: item.price == null
-            ? Icon(Icons.chevron_right_outlined, color: context.colors.primary)
-            : Text(
-                formatVnd(item.price!),
-                style: Theme.of(
-                  context,
-                ).textTheme.labelLarge?.copyWith(color: context.colors.primary),
-              ),
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    final detail = hit.detail;
+    return ListTile(
+      key: ValueKey('home-search-result-${hit.location}'),
+      onTap: onTap,
+      leading: hit.kind == HomeSearchKind.doctor
+          ? AppEntityMark(name: hit.title, size: AppTileSize.md, circle: true)
+          : CircleAvatar(
+              radius: AppTileSize.md.box / 2,
+              backgroundColor: colors.primarySoft,
+              child: Icon(_iconOf(hit.kind), color: colors.primary),
+            ),
+      title: HighlightedText(
+        hit.title,
+        query: query,
+        maxLines: 2,
+        style: text.titleSmall?.copyWith(color: colors.ink),
       ),
-      const Divider(height: 1),
-    ],
-  );
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          HighlightedText(
+            [hit.kind.label, if (detail.isNotEmpty) detail].join(' · '),
+            query: query,
+            style: text.bodySmall?.copyWith(color: colors.muted),
+          ),
+          if (hit.price != null && hit.price! > 0)
+            Text(
+              formatVnd(hit.price!),
+              style: text.labelLarge?.copyWith(color: colors.primaryDark),
+            ),
+        ],
+      ),
+    );
+  }
 }
 
-/// Kết quả ít hoặc chưa khớp đủ: hỏi Kun bằng đúng câu vừa gõ.
+/// Dòng mời hỏi Kun bằng đúng câu vừa gõ.
 class HomeSearchAskKun extends StatelessWidget {
   const HomeSearchAskKun({super.key, required this.query, required this.onTap});
 
@@ -167,7 +113,10 @@ class HomeSearchAskKun extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(top: AppSpacing.md),
+    padding: const EdgeInsets.symmetric(
+      horizontal: AppSpacing.md,
+      vertical: AppSpacing.xs,
+    ),
     child: ListTile(
       key: const Key('home-search-ask-kun'),
       tileColor: context.colors.primarySoft,
@@ -187,24 +136,27 @@ class HomeSearchAskKun extends StatelessWidget {
   );
 }
 
-/// Một dòng chữ có tô nổi phần khớp từ đang tìm, không phân biệt dấu.
+/// Chữ có tô nổi phần khớp từ đang tìm, không phân biệt dấu.
 class HighlightedText extends StatelessWidget {
   const HighlightedText(
     this.text, {
     super.key,
     required this.query,
     this.style,
+    this.maxLines = 1,
   });
 
   final String text;
   final String query;
   final TextStyle? style;
+  final int maxLines;
 
   @override
   Widget build(BuildContext context) {
     final mark = TextStyle(
-      color: context.colors.warning,
-      backgroundColor: context.colors.warningContainer,
+      color: context.colors.care,
+      backgroundColor: context.colors.careSoft,
+      fontWeight: AppFontWeight.strong,
     );
     var cursor = 0;
     final spans = <TextSpan>[];
@@ -217,7 +169,7 @@ class HighlightedText extends StatelessWidget {
     spans.add(TextSpan(text: text.substring(cursor)));
     return Text.rich(
       TextSpan(children: spans),
-      maxLines: 1,
+      maxLines: maxLines,
       overflow: TextOverflow.ellipsis,
       style: style,
     );
