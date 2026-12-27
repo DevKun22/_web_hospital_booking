@@ -9,9 +9,9 @@ test("dashboard-statistics: thống kê lịch hẹn đếm đúng tổng, hoàn
   await prisma.appointment.update({ where: { id: confirmed.id }, data: { status: "CANCELLED_BY_ADMIN" } });
 
   const day = fixture.appointmentDate;
-  const response = await dashboardCall("GET", `/api/v1/dashboard/statistics/appointments?from=${day}&to=${day}`, admin);
+  const response = await dashboardCall("GET", `/api/v1/dashboard/statistics/workspace?from=${day}&to=${day}`, admin);
   assert.equal(response.status, 200);
-  const data = response.body.data;
+  const data = response.body.data.appointments;
   assert.equal(data.metrics.total, 2);
   assert.deepEqual(data.daily, [{ date: day, total: 2, completed: 1, cancelled: 1 }]);
   const byStatus = Object.fromEntries((data.byStatus as { value: string; count: number }[]).map((row) => [row.value, row.count]));

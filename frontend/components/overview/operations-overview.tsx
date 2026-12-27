@@ -24,7 +24,7 @@ import {
 } from "@/components/ds";
 import { ExportCsvButton } from "@/components/dashboard/export-csv-button";
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
-import { useDashboardStatistics } from "@/lib/dashboard-overview-query";
+import { useDashboardStatistics, type DashboardStatisticsData } from "@/lib/dashboard-overview-query";
 import { appointmentStatusLabel, appointmentStatusTone } from "@/lib/appointment-status";
 import { formatVietnamDate, getVietnamDateInput } from "@/lib/date";
 import type { PaymentMethod } from "@/lib/types";
@@ -68,6 +68,20 @@ const monthRange = () => {
   const last = new Date(year, month, 0).getDate();
   return { from: `${year}-${String(month).padStart(2, "0")}-01`, to: `${year}-${String(month).padStart(2, "0")}-${String(last).padStart(2, "0")}` };
 };
+
+type Metrics = DashboardStatisticsData["overview"]["metrics"];
+const STATS: { label: string; value: (metrics: Metrics) => string; note?: (metrics: Metrics) => string }[] = [
+  { label: "Tổng lịch hẹn", value: (m) => formatNumber(m.totalAppointments) },
+  { label: "Hoàn tất", value: (m) => formatNumber(m.completedAppointments), note: (m) => `${percent(m.completedAppointments, m.totalAppointments)} tổng lịch` },
+  { label: "Hủy hoặc vắng", value: (m) => formatNumber(m.cancelledAppointments), note: (m) => `${percent(m.cancelledAppointments, m.totalAppointments)} tổng lịch` },
+  { label: "Người khám mới", value: (m) => formatNumber(m.newPatients) },
+  { label: "Đã thu", value: (m) => formatCurrency(m.collectedAmount) },
+  { label: "Doanh thu thuần", value: (m) => formatCurrency(m.netAmount), note: (m) => `Đã hoàn ${formatCurrency(m.refundedAmount)}` },
+];
+
+// Chỗ trống có đúng chiều cao một dòng chữ của nơi đặt nó.
+const Pending = () => <span className="ds-skel" style={{ display: "inline-block", width: 72, height: "0.7em" }} aria-hidden="true" />;
+const ChartPending = () => <span className="ds-skel" style={{ height: 260 }} aria-hidden="true" />;
 
 const axisTick = { fill: "var(--ds-muted)", fontSize: 12 };
 const tooltipStyle = {
@@ -216,18 +230,16 @@ export function OperationsOverview() {
         </section>
 
         <DsPanel title="Trong kỳ">
-          {metrics ? (
-            <dl className="ds-stats">
-              <div><dt>Tổng lịch hẹn</dt><dd className="ds-num">{formatNumber(metrics.totalAppointments)}</dd></div>
-              <div><dt>Hoàn tất</dt><dd className="ds-num">{formatNumber(metrics.completedAppointments)}</dd><small>{percent(metrics.completedAppointments, metrics.totalAppointments)} tổng lịch</small></div>
-              <div><dt>Hủy hoặc vắng</dt><dd className="ds-num">{formatNumber(metrics.cancelledAppointments)}</dd><small>{percent(metrics.cancelledAppointments, metrics.totalAppointments)} tổng lịch</small></div>
-              <div><dt>Người khám mới</dt><dd className="ds-num">{formatNumber(metrics.newPatients)}</dd></div>
-              <div><dt>Đã thu</dt><dd className="ds-num">{formatCurrency(metrics.collectedAmount)}</dd></div>
-              <div><dt>Doanh thu thuần</dt><dd className="ds-num">{formatCurrency(metrics.netAmount)}</dd><small>Đã hoàn {formatCurrency(metrics.refundedAmount)}</small></div>
-            </dl>
-          ) : (
-            <span className="ds-skel" style={{ width: "100%", height: 48 }} />
-          )}
+          {/* Khung giữ nguyên lúc đang tải, chỉ thay số, để các phần bên dưới không bị đẩy xuống. */}
+          <dl className="ds-stats">
+            {STATS.map((item) => (
+              <div key={item.label}>
+                <dt>{item.label}</dt>
+                <dd className="ds-num">{metrics ? item.value(metrics) : <Pending />}</dd>
+                {item.note ? <small>{metrics ? item.note(metrics) : <Pending />}</small> : null}
+              </div>
+            ))}
+          </dl>
         </DsPanel>
 
         <div className="ds-grid2">
@@ -235,7 +247,7 @@ export function OperationsOverview() {
             title="Lịch hẹn theo ngày"
             actions={<Link href="/dashboard/appointments" className="ds-link">Mở lịch hẹn</Link>}
           >
-            {hasAppointmentChart ? (
+            {query.isLoading ? <ChartPending /> : hasAppointmentChart ? (
               <div style={{ height: 260 }}>
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={appointmentDaily}>
@@ -268,7 +280,7 @@ export function OperationsOverview() {
               />
             }
           >
-            {hasRevenueChart ? (
+            {query.isLoading ? <ChartPending /> : hasRevenueChart ? (
               <div style={{ height: 260 }}>
                 <ResponsiveContainer width="100%" height="100%" minWidth={0}>
                   <BarChart data={revenueDaily}>

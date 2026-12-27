@@ -43,6 +43,14 @@ class AppointmentService {
     return this.dashboard.dashboardList(...args);
   }
 
+  dashboardDay(...args: Parameters<AppointmentService["dashboard"]["dashboardDay"]>) {
+    return this.dashboard.dashboardDay(...args);
+  }
+
+  countOverdue(...args: Parameters<AppointmentService["dashboard"]["countOverdue"]>) {
+    return this.dashboard.countOverdue(...args);
+  }
+
   dashboardGetById(
     ...args: Parameters<AppointmentService["dashboard"]["dashboardGetById"]>
   ) {

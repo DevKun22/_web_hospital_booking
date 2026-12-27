@@ -160,6 +160,8 @@
   color: var(--ds-muted);
   font-size: 14px;
 }
+/* Vùng đang tải chiếm sẵn chỗ, để phần bên dưới không bị đẩy đi khi dữ liệu về. */
+.ds .ds-loading--page { min-height: 80vh; }
 .ds .ds-loading--inline { justify-content: flex-start; padding: 6px 0; font-size: 13px; }
 .ds .ds-progress {
   position: fixed;
@@ -352,7 +354,7 @@
 }
 .ds .ds-tab:hover { color: var(--ds-ink); }
 .ds .ds-tab[aria-selected="true"] { color: var(--ds-ink); font-weight: 600; border-bottom-color: var(--ds-accent); }
-.ds .ds-tab__count { font: 500 11px/1 var(--ds-mono); background: var(--ds-sunken); color: var(--ds-muted); border-radius: 999px; padding: 3px 7px; }
+.ds .ds-tab__count { font: 500 11px/1 var(--ds-mono); background: var(--ds-sunken); color: var(--ds-muted); border-radius: 999px; padding: 3px 7px; margin-block: -3px; }
 
 /* ---- Bảng ---- */
 .ds .ds-table-wrap { overflow-x: auto; }
@@ -502,6 +504,8 @@
 .ds .ds-grid-fields { display: grid; grid-template-columns: repeat(auto-fit, minmax(130px, 1fr)); gap: 10px; }
 .ds .ds-savebar { position: sticky; bottom: 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; padding: 14px 20px; border-top: 1px solid var(--ds-line); background: var(--ds-surface); border-radius: 0 0 var(--ds-radius) var(--ds-radius); }
 .ds .ds-savebar__msg { flex: 1; color: var(--ds-muted); font-size: 13px; }
+/* Chưa có dữ liệu thì chưa có trang để chuyển: hiện thanh chuyển trang sau, khỏi nhảy chỗ khi bảng đầy lên. */
+.ds .ds-table-wrap[aria-busy="true"] ~ .ds-pager, .ds .ds-loading ~ .ds-pager { visibility: hidden; }
 .ds .ds-pager { display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 14px 18px; border-top: 1px solid var(--ds-line); color: var(--ds-muted); font-size: 14px; flex-wrap: wrap; }
 .ds .ds-pane__body--flush { padding: 0; gap: 0; overflow-y: auto; min-height: 0; display: flex; flex-direction: column; }
 

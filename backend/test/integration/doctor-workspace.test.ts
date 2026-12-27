@@ -29,7 +29,30 @@ test("bác sĩ thấy đúng nhóm lịch sắp tới, quá giờ và số đế
 
   const workspace = await dashboardCall("GET", `/api/v1/dashboard/statistics/doctor-workspace?date=${toDateOnly(getVietnamToday())}`, cookie);
   assert.equal(workspace.status, 200);
-  assert.deepEqual(workspace.body.data.counts, { checkedIn: 0, inProgress: 1, overdue: 2, draftRecords: 0, unfinished: 0 });
+  assert.deepEqual(workspace.body.data.counts, { overdue: 2, draftRecords: 0, unfinished: 0, freeSlots: 0 });
+});
+
+test("màn làm việc: lịch trong ngày đủ của riêng bác sĩ, lịch hủy ở cuối, giờ trống không tính giờ đã qua", async () => {
+  const cookie = await authCookie(fixture.doctorOneUser.id, "DOCTOR");
+  const at = async (code: string, phone: string, status: AppointmentStatus, startTime: string) => {
+    const item = await storeOn(1, status, phone, code);
+    return prisma.appointment.update({ where: { id: item.id }, data: { startTime } });
+  };
+  await at("DW-D1", "0911200021", "CANCELLED_BY_PATIENT", "08:00");
+  await at("DW-D2", "0911200022", "CONFIRMED", "10:00");
+  await at("DW-D3", "0911200023", "CHECKED_IN", "09:00");
+  const other = await at("DW-D4", "0911200024", "CONFIRMED", "09:30");
+  await prisma.appointment.update({ where: { id: other.id }, data: { doctorId: fixture.doctorTwo.id } });
+  await prisma.doctorTimeSlot.deleteMany({ where: { doctorId: fixture.doctorOne.id } });
+  const slot = (days: number, startTime: string, status: "AVAILABLE" | "LOCKED" = "AVAILABLE") => ({ doctorId: fixture.doctorOne.id, date: dayFromToday(days), startTime, endTime: "23:59", status });
+  await prisma.doctorTimeSlot.createMany({ data: [slot(1, "08:00"), slot(1, "09:00"), slot(1, "10:00", "LOCKED"), slot(-1, "08:00")] });
+
+  const workspace = async (days: number) =>
+    (await dashboardCall("GET", `/api/v1/dashboard/statistics/doctor-workspace?date=${toDateOnly(dayFromToday(days))}`, cookie)).body.data;
+  const tomorrow = await workspace(1);
+  assert.deepEqual((tomorrow.todayAppointments as { bookingCode: string }[]).map((item) => item.bookingCode), ["DW-D3", "DW-D2", "DW-D1"]);
+  assert.equal(tomorrow.counts.freeSlots, 2);
+  assert.equal((await workspace(-1)).counts.freeSlots, 0);
 });
 
 test("ca còn dở: chỉ tính ca đã khám xong còn thiếu kết luận hoặc còn đơn nháp", async () => {

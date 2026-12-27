@@ -128,6 +128,15 @@ class DoctorTimeSlotService {
     };
   }
 
+  /** Số giờ còn đặt được trong ngày của chính bác sĩ, không tính giờ đã qua. */
+  async countFree(date: string, actor: Actor) {
+    const slots = await prisma.doctorTimeSlot.findMany({
+      where: { date: parseDateOnly(date), status: "AVAILABLE", ...(actor.role === "DOCTOR" ? { doctor: { userId: actor.userId } } : {}) },
+      select: { date: true, startTime: true },
+    });
+    return slots.filter((slot) => !isSlotStartInPastVietnamTime(slot.date, slot.startTime)).length;
+  }
+
   async getById(id: string, actor: Actor) {
     const where: Prisma.DoctorTimeSlotWhereInput = {
       id,

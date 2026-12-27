@@ -44,7 +44,7 @@ async function mockDoctor(page: Page) {
       return reply({ id: "u1", fullName: "Trần Hồng Vy", role: "DOCTOR", phone: null, email: null, avatar: null, permissions: ["appointment.view", "appointment.exam_start", "appointment.exam_finish", "record.view", "record.edit", "prescription.write", "prescription.view"] });
     }
     if (path === "/dashboard/statistics/doctor-workspace") {
-      return reply({ todayAppointments: visits, unfinishedRecords: records.slice(0, 2), todaySlots: [{ id: "s1", status: "AVAILABLE", isPast: true }, { id: "s2", status: "AVAILABLE", isPast: false }], counts: { checkedIn: 1, inProgress: 0, overdue: 0, draftRecords: 27, unfinished: 6 } });
+      return reply({ todayAppointments: visits, unfinishedRecords: records.slice(0, 2), counts: { overdue: 0, draftRecords: 27, unfinished: 6, freeSlots: 1 } });
     }
     if (path === "/dashboard/medical-records") {
       listQueries.push(url.search);

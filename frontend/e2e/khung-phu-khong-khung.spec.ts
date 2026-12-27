@@ -44,3 +44,31 @@ test("menu trên điện thoại cũng dừng nền, mở xong đóng lại thì
   await expect(sheet).toBeHidden();
   expect(await pageState(page)).toMatchObject({ frozen: false, locked: false });
 });
+
+test("khung tìm kiếm trên máy tính: lăn chuột thì trang phía sau đứng yên, nền tối vẫn sát thanh đầu trang", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.route("**/api/nguoi-kham/phien", (route) => route.fulfill({ json: { success: true, data: null } }));
+  await page.goto("/");
+  await expect(page.locator('header a[aria-haspopup="dialog"]')).toBeVisible();
+  const before = await pageState(page);
+  await page.locator("header").getByRole("button", { name: /^Tìm bác sĩ/ }).first().click();
+  const dialog = page.getByRole("dialog", { name: "Tìm kiếm" });
+  await expect(dialog).toBeVisible();
+  const gap = () =>
+    page.evaluate(() => {
+      const backdrop = document.getElementById("public-header-search")!.previousElementSibling!;
+      return Math.round(backdrop.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom);
+    });
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
+  // Lăn chuột cả ở nền tối lẫn trong khung.
+  for (const [x, y] of [[60, 700], [720, 300]]) {
+    await page.mouse.move(x, y);
+    await page.mouse.wheel(0, 700);
+  }
+  await page.waitForTimeout(300);
+  expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
+  expect(await pageState(page)).toEqual({ ...before, frozen: true, locked: true });
+  await page.keyboard.press("Escape");
+  expect(await pageState(page)).toEqual(before);
+});

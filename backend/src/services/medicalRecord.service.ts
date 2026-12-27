@@ -250,6 +250,30 @@ class MedicalRecordService {
     };
   }
 
+  /** Hồ sơ còn dở cho màn làm việc của bác sĩ: vài hồ sơ mới nhất với đúng phần màn hình cần, và các con số. */
+  async unfinishedSummary(actor: Actor, take: number) {
+    const unfinished = this.withActorScope(unfinishedRecordWhere, actor);
+    const [records, total, drafts] = await prisma.$transaction([
+      prisma.medicalRecord.findMany({
+        where: unfinished,
+        select: {
+          id: true,
+          diagnosis: true,
+          treatment: true,
+          appointment: { select: { bookingCode: true, appointmentDate: true, patientName: true } },
+          prescriptions: { select: { status: true } },
+        },
+        orderBy: { createdAt: "desc" },
+        take,
+      }),
+      prisma.medicalRecord.count({ where: unfinished }),
+      prisma.medicalRecord.count({ where: this.withActorScope({ status: "DRAFT" }, actor) }),
+    ]);
+    const viewer = await loadViewerPermissions(actor.role);
+    const items = records.map((record) => ({ id: record.id, appointment: record.appointment, gaps: redactMedicalRecord(record, viewer).gaps }));
+    return { items, total, drafts };
+  }
+
   async getById(id: string, actor: Actor) {
     const record = await prisma.medicalRecord.findFirst({
       where: this.withActorScope({ id }, actor),
