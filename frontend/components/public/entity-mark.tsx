@@ -1,10 +1,10 @@
-// Từ chung đứng đầu tên khoa, gói ("Khoa", "Gói khám"...) không mang nghĩa nên bỏ khi lấy chữ viết tắt.
+// Từ chung đứng đầu tên khoa, gói ("Khoa", "Gói khám"...) và học hàm của bác sĩ ("TS.BS") không mang nghĩa nên bỏ khi lấy chữ viết tắt.
 const GENERIC_WORDS = new Set(["khoa", "chuyên", "gói", "khám", "dịch", "vụ"]);
 
 /** Hai chữ đầu của tên sau khi bỏ từ chung: "Khoa Tim mạch" → "TM", "Gói khám tổng quát" → "TQ". Khớp với app mobile. */
 export function entityInitials(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean);
-  const firstMeaningful = words.findIndex((word) => !GENERIC_WORDS.has(word.toLocaleLowerCase("vi")));
+  const firstMeaningful = words.findIndex((word) => !word.includes(".") && !GENERIC_WORDS.has(word.toLocaleLowerCase("vi")));
   const source = firstMeaningful === -1 ? words : words.slice(firstMeaningful);
   if (!source.length) return "?";
   return source

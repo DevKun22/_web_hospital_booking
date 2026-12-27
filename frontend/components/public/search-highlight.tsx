@@ -24,7 +24,7 @@ const buildNormalizedIndex = (value: string) => {
 export function HighlightText({
   text,
   query,
-  className = "rounded bg-[var(--public-warning-soft)] px-0.5 font-semibold text-[var(--public-warning)]",
+  className = "rounded bg-[color-mix(in_srgb,var(--dk-teal)_18%,transparent)] px-0.5 font-semibold text-[var(--public-care-mint)]",
 }: {
   text: string;
   query: string;

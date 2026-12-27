@@ -25,18 +25,22 @@ test("máy tính: giữ kết quả cũ khi gõ tiếp, xem cả danh sách, nh�
   await field.fill("tâm");
   const first = page.getByRole("link", { name: /BS\. Tâm 1/ });
   await expect(first).toBeVisible();
-  await expect(page.getByRole("link", { name: "Xem cả 11 kết quả bác sĩ" })).toHaveAttribute("href", /type=doctor/);
+  await page.getByRole("button", { name: "Bác sĩ 11" }).click();
+  await expect(page.getByRole("link", { name: "Xem tất cả 11 kết quả" })).toHaveAttribute("href", /type=doctor/);
+  await expect(first).toContainText("T1");
   await field.fill("tâm chậm");
   await page.waitForTimeout(700);
   await expect(first).toBeVisible();
   release();
   await field.fill("tâm");
-  await page.getByRole("link", { name: "Xem cả 11 kết quả bác sĩ" }).click();
+  await page.getByRole("link", { name: "Xem tất cả 11 kết quả" }).click();
   await page.waitForURL(/tim-kiem/);
-  await expect(page.getByText("Bác sĩ (11)")).toBeVisible();
+  await expect(page.locator("main").getByRole("button", { name: "Bác sĩ 11" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/");
   await field.click();
   await expect(page.getByRole("region", { name: "Tìm gần đây" }).getByRole("button", { name: "tâm", exact: true })).toBeVisible();
+  await page.getByRole("button", { name: "Xóa “tâm” khỏi tìm gần đây" }).click();
+  await expect(page.getByRole("region", { name: "Tìm gần đây" })).toBeHidden();
 });
 
 test("điện thoại: chạm ô tìm lớn mở khung tìm toàn màn hình, không thấy thì hỏi Kun", async ({ page }, info) => {
@@ -51,6 +55,7 @@ test("điện thoại: chạm ô tìm lớn mở khung tìm toàn màn hình, kh
   await expect(input).toBeFocused();
   await page.screenshot({ path: info.outputPath("tim-chua-go.png") });
   await input.fill("zzzz");
+  await expect(panel.getByText("Không tìm thấy “zzzz”")).toBeVisible();
   await expect(panel.getByRole("button", { name: /Kun/ })).toBeVisible();
   await page.screenshot({ path: info.outputPath("tim-khong-thay.png") });
 });
@@ -109,7 +114,7 @@ test("trang kết quả: tìm từ mới ở thanh đầu trang thì kết quả
   await input.fill("huyết áp cao");
   await input.press("Enter");
   await expect(main.getByRole("link", { name: /Phòng tăng huyết áp/ })).toBeVisible();
-  await expect(main.getByRole("heading", { name: "Bài viết · 1" })).toBeVisible();
+  await expect(main.getByRole("button", { name: "Bài viết 1" })).toBeVisible();
   await expect(main.getByText("Không có mục khớp đủ, đây là các mục gần nhất.")).toBeVisible();
   await expect(main.locator("mark, strong, em").filter({ hasText: /^huyết áp$/i }).first()).toBeVisible();
   await expect(main.getByRole("button", { name: "Hỏi Kun về “huyết áp cao”" })).toBeVisible();
