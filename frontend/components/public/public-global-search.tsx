@@ -59,7 +59,7 @@ export function PublicGlobalSearch() {
           {hasQuery ? (
             <SearchResults keyword={keyword} onDone={done} />
           ) : (
-            <SearchStart onPick={(value) => { setKeyword(value); setOpen(true); }} />
+            <SearchStart onPick={(value) => { setKeyword(value); setOpen(true); }} onDone={done} />
           )}
         </div>
       ) : null}

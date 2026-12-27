@@ -104,11 +104,11 @@ class HomeSearchHitTile extends StatelessWidget {
   }
 }
 
-/// Dòng mời hỏi Kun bằng đúng câu vừa gõ.
+/// Dòng mời hỏi Kun.
 class HomeSearchAskKun extends StatelessWidget {
-  const HomeSearchAskKun({super.key, required this.query, required this.onTap});
+  const HomeSearchAskKun({super.key, required this.label, required this.onTap});
 
-  final String query;
+  final String label;
   final VoidCallback onTap;
 
   @override
@@ -126,7 +126,7 @@ class HomeSearchAskKun extends StatelessWidget {
       onTap: onTap,
       leading: Icon(Icons.auto_awesome_outlined, color: context.colors.primary),
       title: Text(
-        'Hỏi Kun về “$query”',
+        label,
         style: TextStyle(
           color: context.colors.primary,
           fontWeight: AppFontWeight.strong,

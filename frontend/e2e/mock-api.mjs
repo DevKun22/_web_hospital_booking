@@ -136,6 +136,7 @@ const server = http.createServer(async (req, res) => {
     if (route === "/public/bootstrap") return reply(200, bootstrap);
     if (route === "/site-settings") return reply(200, siteSettings);
     if (route === "/departments") return reply(200, { success: true, data: bootstrap.data.departments });
+    if (route === "/departments/catalog") return reply(200, { success: true, data: { items: bootstrap.data.departments, pagination: { page: 1, limit: 12, total: bootstrap.data.departments.length, totalPages: 1 } } });
     if (route === "/doctors/catalog")
       // Mỗi bác sĩ có một giờ gần nhất ngày mai, để thẻ có nút đặt lịch như dữ liệu thật.
       return reply(200, { success: true, data: { items: bootstrap.data.doctors.map((doctor) => ({ ...doctor, todayAvailableSlots: [], nextAvailableSlot: { id: "slot-0800", date: `${dayFromNow(1)}T00:00:00.000Z`, startTime: "08:00" } })), pagination: { page: 1, limit: 12, total: bootstrap.data.doctors.length, totalPages: 1 } } });

@@ -39,6 +39,7 @@ test("máy tính: giữ kết quả cũ khi gõ tiếp, xem cả danh sách, nh�
   await page.goto("/");
   await field.click();
   await expect(page.getByRole("region", { name: "Tìm gần đây" }).getByRole("button", { name: "tâm", exact: true })).toBeVisible();
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/khung-moi.png` });
   await page.getByRole("button", { name: "Xóa “tâm” khỏi tìm gần đây" }).click();
   await expect(page.getByRole("region", { name: "Tìm gần đây" })).toBeHidden();
 });

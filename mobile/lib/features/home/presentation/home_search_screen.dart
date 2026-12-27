@@ -14,7 +14,7 @@ import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_
 /// Mở màn tìm kiếm phủ cả thanh dưới; chọn một mục thì đóng màn tìm rồi mở mục đó.
 void showHomeSearch(
   BuildContext context, {
-  required List<String> departments,
+  required List<({String id, String name})> departments,
   required HomeSearchHistoryStore history,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -42,8 +42,8 @@ class HomeSearchScreen extends ConsumerStatefulWidget {
     required this.onSelected,
   });
 
-  /// Tên các chuyên khoa đang có, bấm là điền vào ô tìm.
-  final List<String> departments;
+  /// Các chuyên khoa đang có theo thứ tự ở trang chủ, bấm là mở.
+  final List<({String id, String name})> departments;
   final HomeSearchHistoryStore history;
   final ValueChanged<String> onSelected;
 
@@ -188,7 +188,7 @@ class _HomeSearchScreenState extends ConsumerState<HomeSearchScreen> {
             textInputAction: TextInputAction.search,
             onChanged: _onChanged,
             decoration: InputDecoration(
-              hintText: 'Tên bác sĩ, chuyên khoa, gói khám',
+              hintText: 'Bác sĩ, khoa, gói khám',
               prefixIcon: const Icon(Icons.search_outlined),
               suffixIcon: _field.text.isEmpty
                   ? null
@@ -236,25 +236,35 @@ class _HomeSearchScreenState extends ConsumerState<HomeSearchScreen> {
     );
   }
 
-  Widget _heading(String text) => Padding(
-    padding: const EdgeInsets.fromLTRB(
-      AppSpacing.md,
-      AppSpacing.md,
-      AppSpacing.md,
-      AppSpacing.xxs,
-    ),
-    child: Text(
-      text,
-      style: Theme.of(context).textTheme.titleSmall?.copyWith(
-        color: context.colors.muted,
-        fontWeight: AppFontWeight.strong,
-      ),
+  Widget _heading(String text, Widget action) => Padding(
+    padding: const EdgeInsets.only(left: AppSpacing.md, right: AppSpacing.xs),
+    child: Row(
+      children: [
+        Expanded(
+          child: Text(
+            text,
+            style: Theme.of(context).textTheme.titleSmall?.copyWith(
+              color: context.colors.muted,
+              fontWeight: AppFontWeight.strong,
+            ),
+          ),
+        ),
+        action,
+      ],
     ),
   );
 
-  /// Khi chưa gõ: từ khóa vừa tìm và các chuyên khoa.
+  /// Khi chưa gõ: từ khóa vừa tìm, các chuyên khoa và lối hỏi Kun, cùng cách sắp xếp với web.
   List<Widget> _start(BuildContext context) => [
-    if (_recent.isNotEmpty) _heading('Tìm gần đây'),
+    if (_recent.isNotEmpty)
+      _heading(
+        'Tìm gần đây',
+        TextButton(
+          key: const Key('home-search-clear-recent'),
+          onPressed: () => _updateRecent(widget.history.clear),
+          child: const Text('Xóa hết'),
+        ),
+      ),
     for (final keyword in _recent)
       ListTile(
         key: ValueKey('home-search-recent-$keyword'),
@@ -272,18 +282,33 @@ class _HomeSearchScreenState extends ConsumerState<HomeSearchScreen> {
         onTap: () => _pick(keyword),
       ),
     if (widget.departments.isNotEmpty) ...[
-      _heading('Chuyên khoa'),
+      _heading(
+        'Chuyên khoa',
+        TextButton(
+          onPressed: () => widget.onSelected('/departments'),
+          child: const Text('Xem tất cả'),
+        ),
+      ),
       Padding(
         padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
         child: Wrap(
           spacing: AppSpacing.xs,
           children: [
-            for (final name in widget.departments.take(_departments))
-              ActionChip(label: Text(name), onPressed: () => _pick(name)),
+            for (final item in widget.departments.take(_departments))
+              ActionChip(
+                label: Text(item.name),
+                onPressed: () => widget.onSelected(
+                  '/departments/${Uri.encodeComponent(item.id)}',
+                ),
+              ),
           ],
         ),
       ),
     ],
+    HomeSearchAskKun(
+      label: 'Chưa biết khám khoa nào? Hỏi Kun',
+      onTap: () => widget.onSelected('/chatbot'),
+    ),
   ];
 
   List<Widget> _results(BuildContext context, {required bool waiting}) {
@@ -323,7 +348,7 @@ class _HomeSearchScreenState extends ConsumerState<HomeSearchScreen> {
       ],
       ?_seeAll(total: total, shown: hits.length, found: found.length),
       if (!waiting && data.offerKun)
-        HomeSearchAskKun(query: _query, onTap: _askKun),
+        HomeSearchAskKun(label: 'Hỏi Kun về “$_query”', onTap: _askKun),
     ];
   }
 
@@ -372,7 +397,7 @@ class _HomeSearchScreenState extends ConsumerState<HomeSearchScreen> {
         ],
       ),
     ),
-    HomeSearchAskKun(query: _query, onTap: _askKun),
+    HomeSearchAskKun(label: 'Hỏi Kun về “$_query”', onTap: _askKun),
     Padding(
       padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
       child: ListTile(
