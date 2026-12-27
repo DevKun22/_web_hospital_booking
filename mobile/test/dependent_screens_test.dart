@@ -1,10 +1,12 @@
+import 'package:hospital_booking_mobile/core/formatters/person_health.dart';
+import 'package:hospital_booking_mobile/features/dependents/presentation/dependents_screen.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/features/dependents/application/dependent_profiles_controller.dart';
 import 'package:hospital_booking_mobile/features/dependents/domain/dependent_profile.dart';
 import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_detail_screen.dart';
-import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_wizard_screen.dart';
+import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_add_screen.dart';
 
 const _child = DependentProfile(
   id: 'd1',
@@ -53,45 +55,53 @@ Future<void> _pump(
 }
 
 void main() {
-  testWidgets('wizard: cần chọn quan hệ, nhập tên và tick xác nhận mới lưu', (
+  testWidgets('thêm người thân: một phiếu, thiếu gì báo ngay, đủ mới lưu', (
     tester,
   ) async {
     final created = <DependentProfileDraft>[];
-    await _pump(tester, const DependentWizardScreen(), _Recorder(created, []));
+    await _pump(tester, const DependentAddScreen(), _Recorder(created, []));
+    final save = find.byKey(const ValueKey('dependent-save'));
 
-    // Chưa chọn quan hệ thì nút Tiếp tục bị khóa.
-    final next = find.byKey(const ValueKey('wizard-next'));
-    expect(tester.widget<FilledButton>(next).onPressed, isNull);
-    await tester.tap(find.text('Con'));
-    await tester.pumpAndSettle();
-    await tester.tap(next);
-    await tester.pumpAndSettle();
-
-    // Tên quá ngắn bị chặn.
-    await tester.enterText(find.byType(TextFormField), 'A');
-    await tester.tap(next);
-    await tester.pumpAndSettle();
-    expect(find.text('Họ tên cần ít nhất 2 ký tự.'), findsOneWidget);
-
-    await tester.enterText(find.byType(TextFormField), 'Nguyễn Bé An');
-    await tester.tap(next);
-    await tester.pumpAndSettle();
-
-    // Chưa tick xác nhận thì không lưu.
-    await tester.tap(next);
+    await tester.tap(save);
     await tester.pumpAndSettle();
     expect(created, isEmpty);
-    expect(find.text('Cần xác nhận quyền quản lý hồ sơ này.'), findsOneWidget);
+    expect(find.text('Chọn mối quan hệ.'), findsOneWidget);
+    expect(find.text('Họ tên cần ít nhất 2 ký tự.'), findsOneWidget);
+    expect(find.text('Cần xác nhận quyền này để lưu.'), findsOneWidget);
 
-    await tester.tap(find.byKey(const ValueKey('dependent-consent')));
+    await tester.tap(find.text('Con'));
+    await tester.enterText(find.byType(TextFormField), 'Nguyễn Bé An');
+    await tester.ensureVisible(find.text('Nữ'));
+    await tester.tap(find.text('Nữ'));
+    final consent = find.byKey(const ValueKey('dependent-consent'));
+    await tester.ensureVisible(consent);
+    await tester.tap(consent);
     await tester.pumpAndSettle();
-    await tester.tap(next);
+    await tester.tap(save);
     await tester.pumpAndSettle();
 
     expect(created, hasLength(1));
     expect(created.single.fullName, 'Nguyễn Bé An');
     expect(created.single.relationship, DependentRelationship.child);
+    expect(created.single.gender, 'FEMALE');
     expect(created.single.consentConfirmed, isTrue);
+  });
+
+  test('hồ sơ người thân nêu tuổi và đúng mục còn thiếu', () {
+    expect(_child.missingInfo, ['ngày sinh', 'giới tính']);
+    expect(_child.hasHealthConsent, isFalse);
+    final today = DateTime(2026, 12, 27);
+    expect(ageLabel('2019-12-28', today: today), '6 tuổi');
+    expect(ageLabel('2019-12-27', today: today), '7 tuổi');
+    expect(ageLabel('2026-02-01', today: today), 'Dưới 1 tuổi');
+    expect(ageLabel(null), isNull);
+  });
+
+  testWidgets('danh sách nêu mục còn thiếu và cho đặt lịch', (tester) async {
+    await _pump(tester, const DependentsScreen(), _Recorder([], []));
+    expect(find.text('Thiếu ngày sinh, giới tính'), findsOneWidget);
+    expect(find.text('Đặt lịch'), findsOneWidget);
+    expect(find.text('Bổ sung'), findsOneWidget);
   });
 
   testWidgets('chi tiết: chạm một dòng chỉ gửi đúng trường vừa sửa', (
@@ -119,7 +129,7 @@ void main() {
     ]);
   });
 
-  testWidgets('chi tiết: bật BHYT phải kèm mã thẻ trong cùng yêu cầu', (
+  testWidgets('chi tiết: thêm thẻ BHYT gửi mã trong cùng một lần lưu', (
     tester,
   ) async {
     final updated = <Map<String, Object?>>[];
@@ -128,24 +138,31 @@ void main() {
       const DependentDetailScreen(dependentId: 'd1'),
       _Recorder([], updated),
     );
+    expect(find.text('Còn thiếu ngày sinh, giới tính'), findsOneWidget);
 
-    final toggle = find.byKey(const ValueKey('switch-bhyt'));
+    final add = find.byKey(const ValueKey('insurance-edit'));
     await tester.scrollUntilVisible(
-      toggle,
+      add,
       300,
       scrollable: find.byType(Scrollable).first,
     );
-    await tester.tap(toggle);
+    await tester.ensureVisible(add);
+    await tester.pumpAndSettle();
+    await tester.tap(add);
     await tester.pumpAndSettle();
     await tester.enterText(
-      find.byKey(const ValueKey('edit-sheet-field')),
+      find.byKey(const ValueKey('insurance-code')),
       'DN4797912345678',
     );
     await tester.tap(find.byKey(const ValueKey('edit-sheet-save')));
     await tester.pumpAndSettle();
 
     expect(updated, [
-      {'hasBHYT': true, 'healthInsuranceCode': 'DN4797912345678'},
+      {
+        'hasBHYT': true,
+        'healthInsuranceCode': 'DN4797912345678',
+        'registeredHospital': null,
+      },
     ]);
   });
 }

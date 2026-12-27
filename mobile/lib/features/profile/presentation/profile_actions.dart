@@ -1,5 +1,4 @@
 import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
-import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:flutter/services.dart';
@@ -47,7 +46,6 @@ class ProfileEdits {
     required String label,
     String? current,
     String? description,
-    String? hint,
     TextInputType keyboardType = TextInputType.text,
     TextCapitalization capitalization = TextCapitalization.none,
     List<TextInputFormatter>? formatters,
@@ -55,8 +53,6 @@ class ProfileEdits {
     int maxLines = 1,
     bool allowEmpty = true,
     String? Function(String)? validator,
-    String? consentText,
-    Map<String, Object?> extra = const {},
   }) async {
     final result = await showTextEditSheet(
       context,
@@ -64,7 +60,6 @@ class ProfileEdits {
       label: label,
       description: description,
       initial: current,
-      hint: hint,
       keyboardType: keyboardType,
       capitalization: capitalization,
       inputFormatters: formatters,
@@ -73,13 +68,10 @@ class ProfileEdits {
       maxLines: maxLines,
       allowEmpty: allowEmpty,
       validator: validator,
-      consentText: consentText,
     );
     if (result == null || !context.mounted) return;
     await saveProfileFields(context, ref, {
       field: result.text.isEmpty ? null : result.text,
-      ...extra,
-      if (result.consented) 'healthConsent': true,
     });
   }
 
@@ -149,111 +141,4 @@ class ProfileEdits {
     if (pick == null || !context.mounted) return;
     await saveProfileFields(context, ref, {'gender': pick.value?.apiValue});
   }
-
-  Future<void> bloodType() async {
-    const groups = ['A+', 'A-', 'B+', 'B-', 'AB+', 'AB-', 'O+', 'O-'];
-    final current = profile.bloodType;
-    final pick = await showOptionSheet<String>(
-      context,
-      title: 'Nhóm máu',
-      // Giá trị cũ ngoài danh sách chuẩn vẫn hiện để không mất khi chọn lại.
-      options: [
-        if (current != null && !groups.contains(current)) current,
-        ...groups,
-      ],
-      labelOf: (item) => item,
-      selected: current,
-      allowClear: true,
-    );
-    if (pick == null || !context.mounted) return;
-    await saveProfileFields(context, ref, {'bloodType': pick.value});
-  }
-
-  Future<void> height() =>
-      _decimal('height', 'Chiều cao (cm)', profile.height, 30, 250);
-
-  Future<void> weight() =>
-      _decimal('weight', 'Cân nặng (kg)', profile.weight, 1, 300);
-
-  Future<void> _decimal(
-    String field,
-    String label,
-    double? current,
-    double min,
-    double max,
-  ) async {
-    final result = await showTextEditSheet(
-      context,
-      title: label,
-      label: label,
-      initial: current == null
-          ? null
-          : (current == current.roundToDouble()
-                ? current.toInt().toString()
-                : current.toString()),
-      keyboardType: const TextInputType.numberWithOptions(decimal: true),
-      inputFormatters: [
-        FilteringTextInputFormatter.allow(RegExp(r'^\d{0,3}([.,]\d{0,2})?')),
-      ],
-      validator: (value) {
-        final number = double.tryParse(value.replaceAll(',', '.'));
-        return number == null || number < min || number > max
-            ? 'Nhập từ ${min.toInt()} đến ${max.toInt()}.'
-            : null;
-      },
-    );
-    if (result == null || !context.mounted) return;
-    await saveProfileFields(context, ref, {
-      field: result.text.isEmpty
-          ? null
-          : double.parse(result.text.replaceAll(',', '.')),
-    });
-  }
-
-  Future<void> bloodPressure() => _text(
-    field: 'bloodPressure',
-    title: 'Huyết áp',
-    label: 'Huyết áp',
-    current: profile.bloodPressure,
-    hint: 'Ví dụ: 120/80 mmHg',
-    maxLength: 40,
-  );
-
-  /// Dị ứng, tiền sử bệnh, tiền sử gia đình: dữ liệu nhạy cảm, lần đầu lưu cần người dùng đồng ý.
-  Future<void> healthText(String field, String title, String? current) => _text(
-    field: field,
-    title: title,
-    label: title,
-    current: current,
-    capitalization: TextCapitalization.sentences,
-    maxLength: field == 'allergies'
-        ? FieldLimit.allergies
-        : FieldLimit.clinical,
-    maxLines: 6,
-    consentText: profile.hasHealthConsent
-        ? null
-        : 'Tôi đồng ý cho cơ sở khám lưu thông tin sức khỏe này để phục vụ việc khám. '
-              'Tôi có thể xóa bất cứ lúc nào.',
-  );
-
-  Future<void> insuranceCode() => _text(
-    field: 'healthInsuranceCode',
-    title: 'Mã thẻ BHYT',
-    label: 'Mã thẻ BHYT',
-    current: profile.healthInsuranceCode,
-    description: insuranceCodeHint,
-    capitalization: TextCapitalization.characters,
-    maxLength: 50,
-    validator: insuranceCodeError,
-  );
-
-  Future<void> registeredHospital() => _text(
-    field: 'registeredHospital',
-    title: 'Nơi đăng ký khám ban đầu',
-    label: 'Nơi đăng ký',
-    current: profile.registeredHospital,
-    description: 'Ghi tên cơ sở như trên thẻ BHYT.',
-    capitalization: TextCapitalization.sentences,
-    maxLength: 200,
-  );
 }

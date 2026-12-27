@@ -7,9 +7,12 @@ import 'package:hospital_booking_mobile/features/booking/application/booking_flo
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 
 class BookingStickySummary extends StatelessWidget {
-  const BookingStickySummary({super.key, required this.state});
+  const BookingStickySummary({super.key, required this.state, this.onContinue});
 
   final BookingFlowState state;
+
+  /// Mặc định sang bước thông tin người khám.
+  final VoidCallback? onContinue;
 
   @override
   Widget build(BuildContext context) {
@@ -66,7 +69,7 @@ class BookingStickySummary extends StatelessWidget {
                   AppSize.primaryControlHeight,
                 ),
               ),
-              onPressed: () => context.push('/booking/patient'),
+              onPressed: onContinue ?? () => context.push('/booking/patient'),
               child: const Text('Tiếp tục'),
             ),
           ],

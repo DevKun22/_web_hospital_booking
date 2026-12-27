@@ -7,6 +7,7 @@ import { withoutRepeatedStrength } from "../utils/medicineName.js";
 import { parseDateOnly } from "../utils/time.js";
 import PatientAppointmentReadRepository from "../repositories/patientAppointmentRead.repository.js";
 import AppointmentService, { HEALTH_CONSENT_VERSION } from "./appointment.service.js";
+import { assertHealthConsent, insuranceDataOf } from "../utils/patientHealth.js";
 import PolicyService from "./policy.service.js";
 import PatientReschedule from "./appointment/patientReschedule.js";
 import { activeUntilOf } from "../utils/appointmentValidity.js";
@@ -302,15 +303,6 @@ class PatientPortalService {
       gender: input.gender as "MALE" | "FEMALE" | "OTHER" | null | undefined,
       cccd: input.cccd as string | null | undefined,
       address: input.address as string | null | undefined,
-      hasBHYT: input.hasBHYT as boolean | undefined,
-      healthInsuranceCode:
-        input.hasBHYT === false
-          ? null
-          : input.healthInsuranceCode as string | null | undefined,
-      registeredHospital:
-        input.hasBHYT === false
-          ? null
-          : input.registeredHospital as string | null | undefined,
       bloodType: input.bloodType as string | null | undefined,
       height: input.height as number | null | undefined,
       weight: input.weight as number | null | undefined,
@@ -319,12 +311,6 @@ class PatientPortalService {
       familyHistory: input.familyHistory as string | null | undefined,
       bloodPressure: input.bloodPressure as string | null | undefined,
     };
-
-    // Dị ứng, tiền sử bệnh và tiền sử gia đình là dữ liệu sức khỏe: nội dung MỚI hoặc THAY ĐỔI
-    // chỉ được lưu khi người dùng đồng ý rõ ràng. Giữ nguyên nội dung đã có (app cũ gửi lại cả
-    // hồ sơ mỗi lần lưu), xóa nội dung, hoặc hồ sơ đã có bản ghi đồng ý đúng phiên bản hiện hành
-    // thì không đòi lại.
-    const healthFields = ["allergies", "medicalHistory", "familyHistory"] as const;
 
     try {
       await prisma.$transaction(async (tx) => {
@@ -341,34 +327,23 @@ class PatientPortalService {
             medicalHistory: true,
             familyHistory: true,
             healthConsentVersion: true,
+            hasBHYT: true,
+            healthInsuranceCode: true,
           },
         });
-        const sentText = (field: (typeof healthFields)[number]) => {
-          const value = input[field];
-          return typeof value === "string" ? value.trim() : "";
-        };
-        const sendsHealthData = healthFields.some((field) => sentText(field) !== "");
-        const changesHealthData = healthFields.some(
-          (field) => sentText(field) !== "" && sentText(field) !== (existing?.[field] ?? "").trim(),
-        );
-        const consentedBefore = existing?.healthConsentVersion === HEALTH_CONSENT_VERSION;
-        if (changesHealthData && input.healthConsent !== true && !consentedBefore) {
-          throw new AppError(
-            "Cần đồng ý cho phép cơ sở khám lưu thông tin sức khỏe trước khi cập nhật hồ sơ",
-            400,
-            "HEALTH_CONSENT_REQUIRED",
-          );
-        }
-        const consentData =
-          sendsHealthData && input.healthConsent === true
+        const data = {
+          ...profileData,
+          ...insuranceDataOf(input, existing),
+          ...(assertHealthConsent(input, existing && { ...existing, consentedVersion: existing.healthConsentVersion })
             ? { healthConsentAt: new Date(), healthConsentVersion: HEALTH_CONSENT_VERSION }
-            : undefined;
+            : {}),
+        };
 
         await tx.user.update({ where: { id: patientId }, data: userData });
         await tx.patientProfile.upsert({
           where: { userId: patientId },
-          update: { ...profileData, ...consentData },
-          create: { userId: patientId, ...profileData, ...consentData },
+          update: data,
+          create: { userId: patientId, ...data },
         });
       });
     } catch (error) {

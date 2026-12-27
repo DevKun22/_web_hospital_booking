@@ -66,3 +66,29 @@ test("mã thẻ BHYT sai hình thức bị chặn khi khai hồ sơ", async () =
   assert.equal((await save("dn4 010123456789")).status, 200);
   assert.equal((await prisma.patientProfile.findUniqueOrThrow({ where: { userId: user.id } })).healthInsuranceCode, "DN4010123456789");
 });
+
+test("hồ sơ bản thân và người thân: có thẻ phải có mã, nội dung sức khỏe mới phải có đồng ý một lần", async () => {
+  const user = await prisma.user.create({ data: { fullName: "Người khai hồ sơ", email: "khai-ho-so@example.com", phone: "0900000779", role: "PATIENT", isEmailVerified: true } });
+  const auth = await loginPatient(user.email!);
+  const headers = { authorization: `Bearer ${auth.accessToken}` };
+  const created = await http.request("/api/v1/me/dependents", { method: "POST", headers, body: { fullName: "Trần Bé Mẫu", relationship: "CHILD", gender: "FEMALE", consentConfirmed: true } });
+  assert.equal(created.status, 201, JSON.stringify(created.body));
+  assert.equal(created.body.data.consentVersion, "v1");
+
+  for (const path of ["/api/v1/me", `/api/v1/me/dependents/${created.body.data.id}`]) {
+    const save = (body: object) => http.request(path, { method: "PATCH", headers, body });
+    assert.equal((await save({ hasBHYT: true })).body.code, "INSURANCE_CODE_REQUIRED", path);
+    assert.equal((await save({ healthInsuranceCode: "DN4010123456789", registeredHospital: "Trạm y tế" })).status, 200, path);
+    assert.equal((await save({ healthInsuranceCode: null })).body.code, "INSURANCE_CODE_REQUIRED", path);
+    assert.equal((await save({ allergies: "Tôm" })).body.code, "HEALTH_CONSENT_REQUIRED", path);
+    assert.equal((await save({ allergies: "Tôm", healthConsent: true })).status, 200, path);
+    assert.equal((await save({ familyHistory: "Không có" })).status, 200, path);
+    assert.equal((await save({ hasBHYT: false })).status, 200, path);
+  }
+  const self = await prisma.patientProfile.findUniqueOrThrow({ where: { userId: user.id } });
+  const relative = await prisma.dependentProfile.findUniqueOrThrow({ where: { id: created.body.data.id } });
+  for (const row of [self, relative]) {
+    assert.deepEqual([row.hasBHYT, row.healthInsuranceCode, row.registeredHospital, row.allergies, row.familyHistory], [false, null, null, "Tôm", "Không có"]);
+  }
+  assert.equal(relative.consentVersion, "2026-11");
+});

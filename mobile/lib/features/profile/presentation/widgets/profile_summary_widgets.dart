@@ -93,11 +93,3 @@ class ProfileLoading extends StatelessWidget {
     ],
   );
 }
-
-/// Che giữa mã thẻ BHYT, chỉ để lại 3 ký tự đầu và cuối.
-String? maskInsuranceCode(String? value) {
-  final normalized = value?.trim();
-  if (normalized == null || normalized.isEmpty) return null;
-  if (normalized.length <= 6) return normalized;
-  return '${normalized.substring(0, 3)}•••${normalized.substring(normalized.length - 3)}';
-}

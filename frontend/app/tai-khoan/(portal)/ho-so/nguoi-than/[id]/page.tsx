@@ -1,18 +1,20 @@
 "use client";
 
-import { CheckedField, InsuranceCodeField } from "@/components/patient/checked-field";
-import { useState, type FormEvent } from "react";
+import { CheckedField } from "@/components/patient/checked-field";
+import { HealthSection, InsuranceSection } from "@/components/patient/health-parts";
+import { useRef, useState, type FormEvent } from "react";
 import { useParams, useRouter } from "next/navigation";
 import { Loader2 } from "lucide-react";
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { PatientEmptyState, PatientPageError, PatientPageHeader, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { useMutationToast } from "@/components/patient/patient-toast";
-import { FIELD_CLASS, FoldSection, FormSection, PersonSwitcher, SaveBar, StateBadge } from "@/components/patient/profile-parts";
+import { FIELD_CLASS, FormSection, PersonSwitcher, SaveBar } from "@/components/patient/profile-parts";
 import { DEPENDENT_RELATIONSHIPS } from "@/features/booking/model";
 import { useArchiveDependent, usePatientDependent, useUpdateDependent } from "@/features/portal/hooks";
 import type { PatientDependent } from "@/lib/patient-portal-types";
 import { getVietnamYesterdayDateInput } from "@/lib/date";
 import { changedFields, citizenIdError, cleanCitizenId, LIMIT, MIN_BIRTH_DATE, personNameError } from "@/lib/person-fields";
+import { changesHealth, HEALTH_CONSENT_VERSION, missingPersonInfo } from "@/lib/person-health";
 
 type Draft = {
   fullName: string; relationship: string; dateOfBirth: string; gender: string; cccd: string; address: string;
@@ -57,51 +59,51 @@ function DependentForm({ dependent }: { dependent: PatientDependent }) {
   const [initial] = useState(() => draftFromDependent(dependent));
   const [draft, setDraft] = useState<Draft>(initial);
   const [confirmArchive, setConfirmArchive] = useState(false);
+  const [healthConsent, setHealthConsent] = useState(false);
+  const personal = useRef<HTMLDivElement>(null);
   const update = useUpdateDependent(dependent.id);
   useMutationToast(update, { success: "Đã cập nhật hồ sơ người thân.", fallbackError: "Không thể cập nhật hồ sơ." });
   const archive = useArchiveDependent();
   useMutationToast(archive, { success: "Đã ngừng quản lý hồ sơ.", fallbackError: "Không thể ngừng quản lý hồ sơ." });
   const set = <K extends keyof Draft>(key: K, value: Draft[K]) => setDraft((current) => ({ ...current, [key]: value }));
   const dirty = JSON.stringify(draft) !== JSON.stringify(initial);
-  const hasHealth = Boolean(initial.allergies.trim() || initial.medicalHistory.trim() || initial.familyHistory.trim());
+  const needsConsent = dependent.consentVersion !== HEALTH_CONSENT_VERSION && changesHealth(draft, initial);
+  const missing = missingPersonInfo(draft);
+  const patch = (next: Partial<Draft>) => setDraft((current) => ({ ...current, ...next }));
+  const fillMissing = () => {
+    const field = personal.current?.querySelector<HTMLElement>(`[data-field="${missing[0]}"] :is(input, select)`);
+    field?.scrollIntoView({ block: "center" });
+    field?.focus();
+  };
 
   const submit = (event: FormEvent) => {
     event.preventDefault();
-    update.mutate(changedFields(dependentPayload(draft), dependentPayload(initial), ["hasBHYT", "healthInsuranceCode", "registeredHospital"]));
+    update.mutate({ ...changedFields(dependentPayload(draft), dependentPayload(initial)), ...(needsConsent && healthConsent ? { healthConsent: true } : {}) });
   };
 
   return (
     <div className="space-y-4">
+      {missing.length > 0 ? (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-[var(--public-primary-soft)] px-4 py-3 text-sm">
+          <span>Còn thiếu {missing.join(", ")}.</span>
+          <button type="button" onClick={fillMissing} className="min-h-11 font-semibold text-[var(--public-primary)] underline underline-offset-4">Bổ sung ngay</button>
+        </div>
+      ) : null}
       <form onSubmit={submit} className="space-y-4">
-        <FormSection title="Thông tin chung">
-          <div className="grid gap-4 sm:grid-cols-2">
+        <FormSection title="Cá nhân">
+          <div ref={personal} className="grid gap-4 sm:grid-cols-2">
             <CheckedField label="Họ và tên" required value={draft.fullName} saved={initial.fullName} maxLength={LIMIT.name} check={personNameError} onChange={(value) => set("fullName", value)} />
             <label className="text-sm font-semibold">Mối quan hệ<select className={FIELD_CLASS} value={draft.relationship} onChange={(e) => set("relationship", e.target.value)}>{Object.entries(DEPENDENT_RELATIONSHIPS).map(([value, label]) => <option key={value} value={value}>{label}</option>)}</select></label>
-            <label className="text-sm font-semibold">Ngày sinh<VietnamDateInput className={FIELD_CLASS} ariaLabel="Ngày sinh" value={draft.dateOfBirth} min={MIN_BIRTH_DATE} max={getVietnamYesterdayDateInput()} onChange={(value) => set("dateOfBirth", value)} /></label>
-            <label className="text-sm font-semibold">Giới tính<select className={FIELD_CLASS} value={draft.gender} onChange={(e) => set("gender", e.target.value)}><option value="">Chưa cập nhật</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select></label>
+            <label data-field="ngày sinh" className="text-sm font-semibold">Ngày sinh<VietnamDateInput className={FIELD_CLASS} ariaLabel="Ngày sinh" value={draft.dateOfBirth} min={MIN_BIRTH_DATE} max={getVietnamYesterdayDateInput()} onChange={(value) => set("dateOfBirth", value)} /></label>
+            <label data-field="giới tính" className="text-sm font-semibold">Giới tính<select className={FIELD_CLASS} value={draft.gender} onChange={(e) => set("gender", e.target.value)}><option value="">Chưa cập nhật</option><option value="MALE">Nam</option><option value="FEMALE">Nữ</option><option value="OTHER">Khác</option></select></label>
             <CheckedField label="CCCD/Định danh" value={draft.cccd} saved={initial.cccd} inputMode="numeric" check={citizenIdError} onChange={(value) => set("cccd", cleanCitizenId(value))} />
             <label className="text-sm font-semibold">Địa chỉ<input className={FIELD_CLASS} value={draft.address} onChange={(e) => set("address", e.target.value)} maxLength={LIMIT.address} /></label>
           </div>
           <p className="mt-3 text-xs text-[var(--public-muted)]">Email và số điện thoại lấy từ tài khoản của bạn khi đặt lịch.</p>
         </FormSection>
 
-        <FormSection title="Bảo hiểm y tế" badge={<StateBadge tone={draft.hasBHYT ? "ok" : "warn"}>{draft.hasBHYT ? "Có thẻ" : "Chưa có thẻ"}</StateBadge>}>
-          <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={draft.hasBHYT} onChange={(e) => set("hasBHYT", e.target.checked)} className="h-4 w-4" /> Người này có thẻ BHYT</label>
-          {draft.hasBHYT ? (
-            <div className="mt-3 grid gap-4 sm:grid-cols-2">
-              <InsuranceCodeField value={draft.healthInsuranceCode} onChange={(value) => set("healthInsuranceCode", value)} />
-              <label className="text-sm font-semibold">Nơi đăng ký khám ban đầu<input className={FIELD_CLASS} value={draft.registeredHospital} maxLength={LIMIT.hospital} onChange={(e) => set("registeredHospital", e.target.value)} /></label>
-            </div>
-          ) : null}
-        </FormSection>
-
-        <FoldSection title="Sức khỏe" hint="Dị ứng, tiền sử, tiền sử gia đình" badge={<StateBadge tone={hasHealth ? "ok" : "warn"}>{hasHealth ? "Đã lưu" : "Chưa có"}</StateBadge>}>
-          <div className="grid gap-4">
-            <label className="text-sm font-semibold">Dị ứng<textarea className={`${FIELD_CLASS} min-h-24 py-3`} value={draft.allergies} maxLength={LIMIT.allergies} onChange={(e) => set("allergies", e.target.value)} /></label>
-            <label className="text-sm font-semibold">Tiền sử sức khỏe<textarea className={`${FIELD_CLASS} min-h-24 py-3`} value={draft.medicalHistory} maxLength={LIMIT.clinical} onChange={(e) => set("medicalHistory", e.target.value)} /></label>
-            <label className="text-sm font-semibold">Tiền sử gia đình<textarea className={`${FIELD_CLASS} min-h-24 py-3`} value={draft.familyHistory} maxLength={LIMIT.clinical} onChange={(e) => set("familyHistory", e.target.value)} /></label>
-          </div>
-        </FoldSection>
+        <InsuranceSection value={draft} onChange={patch} />
+        <HealthSection value={draft} onChange={patch} needsConsent={needsConsent} consent={healthConsent} onConsent={setHealthConsent} />
 
         <SaveBar dirty={dirty} pending={update.isPending} />
       </form>

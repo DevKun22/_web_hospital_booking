@@ -4,6 +4,8 @@ import type {
 } from "../../generated/prisma/enums.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
+import { assertHealthConsent, insuranceDataOf } from "../utils/patientHealth.js";
+import { HEALTH_CONSENT_VERSION } from "./appointment/appointment.shared.js";
 import { parseDateOnly } from "../utils/time.js";
 
 type DependentInput = {
@@ -22,6 +24,7 @@ type DependentInput = {
   medicalHistory?: string | null;
   familyHistory?: string | null;
   consentConfirmed?: true;
+  healthConsent?: boolean;
 };
 
 const dependentSelect = {
@@ -79,20 +82,15 @@ const dataFromInput = (input: DependentInput) => {
     gender: input.gender,
     cccd: normalizeNullable(input.cccd),
     address: normalizeNullable(input.address),
-    hasBHYT: input.hasBHYT,
-    healthInsuranceCode:
-      input.hasBHYT === false
-        ? null
-        : normalizeNullable(input.healthInsuranceCode),
-    registeredHospital:
-      input.hasBHYT === false
-        ? null
-        : normalizeNullable(input.registeredHospital),
     allergies: normalizeNullable(input.allergies),
     medicalHistory: normalizeNullable(input.medicalHistory),
     familyHistory: normalizeNullable(input.familyHistory),
   };
 };
+
+// Người thân chỉ có một mốc đồng ý: "v1" là quyền quản lý hồ sơ, HEALTH_CONSENT_VERSION là đã đồng ý thêm việc lưu thông tin sức khỏe.
+const consentDataOf = (input: DependentInput, saved: Parameters<typeof assertHealthConsent>[1]) =>
+  assertHealthConsent(input, saved) ? { consentConfirmedAt: new Date(), consentVersion: HEALTH_CONSENT_VERSION } : {};
 
 const translateIdentityConflict = (error: unknown): never => {
   if ((error as { code?: string }).code === "P2002") {
@@ -137,7 +135,13 @@ class PatientDependentService {
       );
     }
 
-    const data = dataFromInput(input);
+    const data = {
+      ...dataFromInput(input),
+      ...insuranceDataOf(input, null),
+      consentConfirmedAt: new Date(),
+      consentVersion: "v1",
+      ...consentDataOf(input, null),
+    };
     const archived = data.cccd
       ? await prisma.dependentProfile.findFirst({
           where: { ownerId, cccd: data.cccd, isActive: false },
@@ -154,8 +158,6 @@ class PatientDependentService {
             fullName: input.fullName!.trim(),
             relationship: input.relationship!,
             isActive: true,
-            consentConfirmedAt: new Date(),
-            consentVersion: "v1",
           },
           select: dependentSelect,
         });
@@ -167,8 +169,6 @@ class PatientDependentService {
           ...data,
           fullName: input.fullName!.trim(),
           relationship: input.relationship!,
-          consentConfirmedAt: new Date(),
-          consentVersion: "v1",
         },
         select: dependentSelect,
       });
@@ -178,11 +178,16 @@ class PatientDependentService {
   }
 
   async update(ownerId: string, id: string, input: DependentInput) {
-    await this.getOwned(ownerId, id);
+    const saved = await this.getOwned(ownerId, id);
+    const data = {
+      ...dataFromInput(input),
+      ...insuranceDataOf(input, saved),
+      ...consentDataOf(input, { ...saved, consentedVersion: saved.consentVersion }),
+    };
     try {
       return await prisma.dependentProfile.update({
         where: { id },
-        data: dataFromInput(input),
+        data,
         select: dependentSelect,
       });
     } catch (error) {

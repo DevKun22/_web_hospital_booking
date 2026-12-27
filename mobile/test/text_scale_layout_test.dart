@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/core/formatters/person_health.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_health_profile.dart';
 import 'package:hospital_booking_mobile/features/security/application/app_lock_controller.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter/material.dart';
@@ -295,14 +297,17 @@ void main() {
                     ),
                   ],
                 ),
-                AppInfoCard(
-                  children: [
-                    AppInfoSwitchRow(
-                      title: 'Tôi có dùng bảo hiểm y tế để khám',
-                      value: true,
-                      onChanged: (_) {},
-                    ),
-                  ],
+                AppHealthProfile(
+                  hasBhyt: true,
+                  insuranceCode: 'DN4010123456789',
+                  registeredHospital:
+                      'Trung tâm y tế thành phố có tên rất dài để thử chữ lớn',
+                  valueOf: (field) => field == HealthField.allergies
+                      ? 'Penicillin, nổi mẩn toàn thân sau khi uống'
+                      : null,
+                  hasConsent: true,
+                  saving: false,
+                  onSave: (_) async {},
                 ),
                 AppChoiceChips<String>(
                   items: const [

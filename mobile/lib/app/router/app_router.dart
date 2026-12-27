@@ -18,7 +18,7 @@ import 'package:hospital_booking_mobile/features/chatbot/presentation/chatbot_sc
 import 'package:hospital_booking_mobile/features/catalog/presentation/doctor_list_screen.dart';
 import 'package:hospital_booking_mobile/features/catalog/presentation/package_list_screen.dart';
 import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_detail_screen.dart';
-import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_wizard_screen.dart';
+import 'package:hospital_booking_mobile/features/dependents/presentation/dependent_add_screen.dart';
 import 'package:hospital_booking_mobile/features/dependents/presentation/dependents_screen.dart';
 import 'package:hospital_booking_mobile/features/articles/presentation/article_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/articles/presentation/articles_screen.dart';
@@ -299,6 +299,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                       date: state.uri.queryParameters['date'],
                       timeSlotId: state.uri.queryParameters['timeSlotId'],
                       timePeriod: state.uri.queryParameters['timePeriod'],
+                      dependentId: state.uri.queryParameters['dependentId'],
                       browseSlots:
                           state.uri.queryParameters['browseSlots'] == '1',
                       continueKun:
@@ -407,7 +408,9 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/booking/patient',
-        builder: (_, _) => const BookingPatientScreen(),
+        builder: (_, state) => BookingPatientScreen(
+          dependentId: state.uri.queryParameters['dependentId'],
+        ),
       ),
       GoRoute(
         path: '/booking/verify',
@@ -567,7 +570,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
             path: 'new',
             builder: (_, _) => const AuthGate(
               title: 'hồ sơ người thân',
-              child: DependentWizardScreen(),
+              child: DependentAddScreen(),
             ),
           ),
           GoRoute(

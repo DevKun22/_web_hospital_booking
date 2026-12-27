@@ -3,23 +3,28 @@
 import { useState, type FormEvent, type ReactNode } from "react";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
-import { AlertCircle, CheckCircle2, ChevronDown, Loader2, Plus, User, UsersRound } from "lucide-react";
+import { AlertCircle, CheckCircle2, Loader2, Plus, User, UsersRound } from "lucide-react";
 import { useMutationToast } from "@/components/patient/patient-toast";
 import { useCreateDependent, usePatientProfile } from "@/features/portal/hooks";
 import { DEPENDENT_RELATIONSHIPS } from "@/features/booking/model";
-import { LIMIT, personNameError } from "@/lib/person-fields";
+import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
+import { getVietnamYesterdayDateInput } from "@/lib/date";
+import { LIMIT, MIN_BIRTH_DATE, personNameError } from "@/lib/person-fields";
+import { missingPersonInfo } from "@/lib/person-health";
 
 export const FIELD_CLASS = "mt-1.5 min-h-11 w-full rounded-lg border border-[var(--public-border)] bg-[var(--public-surface)] px-3 text-sm outline-none focus:border-[var(--public-primary)]";
 export const READONLY_CLASS = `${FIELD_CLASS} bg-[var(--public-surface-muted)] text-[var(--public-text-soft)]`;
 
 const CARD = "flex min-h-16 min-w-0 flex-1 basis-40 items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors";
 
+const EMPTY_PERSON = { fullName: "", relationship: "CHILD", dateOfBirth: "", gender: "", confirmed: false };
+
 // Thanh chọn người dùng chung cho trang Hồ sơ và trang từng người thân: đổi người là đổi trang.
 export function PersonSwitcher({ selected }: { selected: "self" | string }) {
   const router = useRouter();
   const query = usePatientProfile();
   const [adding, setAdding] = useState(false);
-  const [form, setForm] = useState({ fullName: "", relationship: "CHILD", confirmed: false });
+  const [form, setForm] = useState(EMPTY_PERSON);
   const [error, setError] = useState("");
   const create = useCreateDependent();
   useMutationToast(create, { success: "Đã thêm người thân.", fallbackError: "Không thể thêm người thân." });
@@ -33,12 +38,12 @@ export function PersonSwitcher({ selected }: { selected: "self" | string }) {
     if (!form.confirmed) return setError("Xác nhận bạn có quyền quản lý hồ sơ của người này.");
     setError("");
     create.mutate(
-      { fullName: form.fullName.trim(), relationship: form.relationship, dateOfBirth: null, gender: null, hasBHYT: false, consentConfirmed: true },
+      { fullName: form.fullName.trim(), relationship: form.relationship, dateOfBirth: form.dateOfBirth || null, gender: form.gender || null, hasBHYT: false, consentConfirmed: true },
       {
         onSuccess: (response) => {
           const created = (response as { data?: { id?: string } } | undefined)?.data;
           setAdding(false);
-          setForm({ fullName: "", relationship: "CHILD", confirmed: false });
+          setForm(EMPTY_PERSON);
           if (created?.id) router.push(`/tai-khoan/ho-so/nguoi-than/${created.id}`);
         },
       },
@@ -64,7 +69,7 @@ export function PersonSwitcher({ selected }: { selected: "self" | string }) {
               <span className="block truncate text-sm font-semibold">{item.fullName}</span>
               <span className="block truncate text-xs text-[var(--public-muted)]">
                 {DEPENDENT_RELATIONSHIPS[item.relationship] || item.relationship}
-                {item.dateOfBirth ? "" : " · thiếu ngày sinh"}
+                {" · "}{missingPersonInfo(item).length ? `Thiếu ${missingPersonInfo(item).length} mục` : "Đủ thông tin"}
               </span>
             </span>
           </Link>
@@ -90,11 +95,25 @@ export function PersonSwitcher({ selected }: { selected: "self" | string }) {
                 ))}
               </select>
             </label>
+            <label className="text-sm font-semibold">
+              Ngày sinh
+              <VietnamDateInput className={FIELD_CLASS} ariaLabel="Ngày sinh người thân" value={form.dateOfBirth} min={MIN_BIRTH_DATE} max={getVietnamYesterdayDateInput()} onChange={(dateOfBirth) => setForm({ ...form, dateOfBirth })} />
+            </label>
+            <label className="text-sm font-semibold">
+              Giới tính
+              <select value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })} className={FIELD_CLASS}>
+                <option value="">Chưa cập nhật</option>
+                <option value="MALE">Nam</option>
+                <option value="FEMALE">Nữ</option>
+                <option value="OTHER">Khác</option>
+              </select>
+            </label>
           </div>
           <label className="flex items-start gap-2 text-sm text-[var(--public-text-soft)]">
             <input type="checkbox" checked={form.confirmed} onChange={(event) => setForm({ ...form, confirmed: event.target.checked })} className="mt-1 h-4 w-4" />
-            Tôi xác nhận có quyền đặt lịch và quản lý hồ sơ khám cho người này.
+            Tôi có quyền cung cấp thông tin và đặt lịch cho người này.
           </label>
+          <p className="text-xs text-[var(--public-muted)]">Thẻ BHYT, dị ứng, CCCD thêm sau.</p>
           {error ? (
             <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-[var(--public-danger)]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
@@ -105,7 +124,7 @@ export function PersonSwitcher({ selected }: { selected: "self" | string }) {
             <button type="button" onClick={() => { setAdding(false); setError(""); }} className="public-button-secondary inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">Hủy</button>
             <button type="submit" disabled={create.isPending} className="public-button-primary inline-flex min-h-11 items-center gap-2 rounded-lg px-4 text-sm font-semibold disabled:opacity-70">
               {create.isPending ? <Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" /> : null}
-              Lưu và bổ sung thông tin
+              Lưu hồ sơ
             </button>
           </div>
         </form>
@@ -123,24 +142,6 @@ export function FormSection({ title, badge, children }: { title: string; badge?:
       </h2>
       <div className="mt-4">{children}</div>
     </section>
-  );
-}
-
-export function FoldSection({ title, hint, badge, children }: { title: string; hint: string; badge?: ReactNode; children: ReactNode }) {
-  return (
-    <details className="group rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-4 sm:p-5">
-      <summary className="flex cursor-pointer list-none items-center justify-between gap-3">
-        <span className="min-w-0">
-          <span className="block text-base font-bold">{title}</span>
-          <span className="block text-xs text-[var(--public-muted)]">{hint}</span>
-        </span>
-        <span className="flex shrink-0 items-center gap-2">
-          {badge}
-          <ChevronDown className="h-4 w-4 text-[var(--public-muted)] transition-transform group-open:rotate-180" aria-hidden="true" />
-        </span>
-      </summary>
-      <div className="mt-4">{children}</div>
-    </details>
   );
 }
 

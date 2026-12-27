@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
-import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
+import 'package:hospital_booking_mobile/core/formatters/person_health.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_health_profile.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
@@ -16,15 +17,6 @@ import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/birth_date_picker.dart';
 import 'package:hospital_booking_mobile/features/dependents/application/dependent_profiles_controller.dart';
 import 'package:hospital_booking_mobile/features/dependents/domain/dependent_profile.dart';
-
-String _genderLabel(String? value) => switch (value) {
-  'MALE' => 'Nam',
-  'FEMALE' => 'Nữ',
-  'OTHER' => 'Khác',
-  _ => '',
-};
-
-final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
 
 /// Hồ sơ người thân dạng xem: chạm một dòng để sửa riêng dòng đó; cuối trang có nút ngừng quản lý.
 class DependentDetailScreen extends ConsumerWidget {
@@ -81,7 +73,6 @@ class DependentDetailScreen extends ConsumerWidget {
       required String field,
       required String title,
       String? current,
-      String? description,
       TextInputType keyboardType = TextInputType.text,
       TextCapitalization capitalization = TextCapitalization.none,
       List<TextInputFormatter>? formatters,
@@ -89,13 +80,11 @@ class DependentDetailScreen extends ConsumerWidget {
       int maxLines = 1,
       bool allowEmpty = true,
       String? Function(String)? validator,
-      Map<String, Object?> extra = const {},
     }) async {
       final result = await showTextEditSheet(
         context,
         title: title,
         label: title,
-        description: description,
         initial: current,
         keyboardType: keyboardType,
         capitalization: capitalization,
@@ -107,7 +96,35 @@ class DependentDetailScreen extends ConsumerWidget {
         validator: validator,
       );
       if (result == null || !context.mounted) return;
-      await save({field: result.text.isEmpty ? null : result.text, ...extra});
+      await save({field: result.text.isEmpty ? null : result.text});
+    }
+
+    Future<void> pickDateOfBirth() async {
+      final picked = await showBirthDatePicker(
+        context,
+        initial: DateTime.tryParse(person.dateOfBirth ?? ''),
+      );
+      if (picked == null || !context.mounted) return;
+      await save({'dateOfBirth': formatApiDate(picked)});
+    }
+
+    Future<void> pickGender() async {
+      final pick = await showOptionSheet<String>(
+        context,
+        title: 'Giới tính',
+        options: const ['MALE', 'FEMALE', 'OTHER'],
+        labelOf: personGenderLabel,
+        selected: person.gender,
+        allowClear: true,
+      );
+      if (pick == null || !context.mounted) return;
+      await save({'gender': pick.value});
+    }
+
+    /// Hỏi lần lượt đúng những mục còn thiếu.
+    Future<void> fillMissing() async {
+      if (person.dateOfBirth == null) await pickDateOfBirth();
+      if (person.gender == null && context.mounted) await pickGender();
     }
 
     VoidCallback? tap(Future<void> Function() action) =>
@@ -127,8 +144,35 @@ class DependentDetailScreen extends ConsumerWidget {
             AppSpacing.xxl,
           ),
           children: [
+            if (person.missingInfo.isNotEmpty) ...[
+              const SizedBox(height: AppSpacing.xs),
+              AppInfoCard(
+                children: [
+                  Padding(
+                    padding: const EdgeInsets.fromLTRB(
+                      AppSpacing.md,
+                      AppSpacing.xs,
+                      AppSpacing.xs,
+                      AppSpacing.xs,
+                    ),
+                    child: Wrap(
+                      alignment: WrapAlignment.spaceBetween,
+                      crossAxisAlignment: WrapCrossAlignment.center,
+                      children: [
+                        Text('Còn thiếu ${person.missingInfo.join(', ')}'),
+                        TextButton(
+                          key: const ValueKey('fill-missing'),
+                          onPressed: tap(fillMissing),
+                          child: const Text('Bổ sung ngay'),
+                        ),
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+            ],
             AppInfoSection(
-              title: 'Cơ bản',
+              title: 'Cá nhân',
               children: [
                 AppInfoRow(
                   key: const ValueKey('row-fullName'),
@@ -169,76 +213,17 @@ class DependentDetailScreen extends ConsumerWidget {
                       ? null
                       : formatDateVi(person.dateOfBirth!),
                   addLabel: 'Thêm ngày sinh',
-                  onTap: tap(() async {
-                    final picked = await showBirthDatePicker(
-                      context,
-                      initial: DateTime.tryParse(person.dateOfBirth ?? ''),
-                    );
-                    if (picked == null || !context.mounted) return;
-                    await save({'dateOfBirth': formatApiDate(picked)});
-                  }),
+                  onTap: tap(pickDateOfBirth),
                 ),
                 AppInfoRow(
                   key: const ValueKey('row-gender'),
                   label: 'Giới tính',
-                  value: _genderLabel(person.gender),
+                  value: person.gender == null
+                      ? null
+                      : personGenderLabel(person.gender!),
                   addLabel: 'Thêm giới tính',
-                  onTap: tap(() async {
-                    final pick = await showOptionSheet<String>(
-                      context,
-                      title: 'Giới tính',
-                      options: const ['MALE', 'FEMALE', 'OTHER'],
-                      labelOf: _genderLabel,
-                      selected: person.gender,
-                      allowClear: true,
-                    );
-                    if (pick == null || !context.mounted) return;
-                    await save({'gender': pick.value});
-                  }),
+                  onTap: tap(pickGender),
                 ),
-              ],
-            ),
-            AppInfoSection(
-              title: 'Liên hệ riêng',
-              children: [
-                AppInfoRow(
-                  key: const ValueKey('row-phone'),
-                  label: 'Số điện thoại',
-                  value: person.phone,
-                  addLabel: 'Thêm số điện thoại',
-                  onTap: tap(
-                    () => text(
-                      field: 'phone',
-                      title: 'Số điện thoại riêng',
-                      current: person.phone,
-                      keyboardType: TextInputType.phone,
-                      maxLength: 12,
-                      validator: phoneError,
-                    ),
-                  ),
-                ),
-                AppInfoRow(
-                  key: const ValueKey('row-email'),
-                  label: 'Email',
-                  value: person.email,
-                  addLabel: 'Thêm email',
-                  onTap: tap(
-                    () => text(
-                      field: 'email',
-                      title: 'Email riêng',
-                      current: person.email,
-                      keyboardType: TextInputType.emailAddress,
-                      validator: (value) => _emailPattern.hasMatch(value)
-                          ? null
-                          : 'Email không hợp lệ.',
-                    ),
-                  ),
-                ),
-              ],
-            ),
-            AppInfoSection(
-              title: 'Giấy tờ và địa chỉ',
-              children: [
                 AppInfoRow(
                   key: const ValueKey('row-cccd'),
                   label: 'CCCD',
@@ -274,116 +259,18 @@ class DependentDetailScreen extends ConsumerWidget {
                 ),
               ],
             ),
-            const AppInfoSectionTitle('Bảo hiểm y tế'),
-            AppInfoCard(
-              children: [
-                AppInfoSwitchRow(
-                  key: const ValueKey('switch-bhyt'),
-                  title: 'Có thẻ BHYT',
-                  value: person.hasBhyt,
-                  onChanged: saving
-                      ? null
-                      : (value) async {
-                          if (!value) {
-                            await save({'hasBHYT': false});
-                            return;
-                          }
-                          // Máy chủ bắt buộc kèm mã thẻ khi bật BHYT cho người thân.
-                          final result = await showTextEditSheet(
-                            context,
-                            title: 'Mã thẻ BHYT',
-                            label: 'Mã thẻ BHYT',
-                            description: insuranceCodeHint,
-                            validator: insuranceCodeError,
-                            initial: person.healthInsuranceCode,
-                            capitalization: TextCapitalization.characters,
-                            maxLength: 50,
-                            allowEmpty: false,
-                          );
-                          if (result == null || !context.mounted) return;
-                          await save({
-                            'hasBHYT': true,
-                            'healthInsuranceCode': result.text,
-                          });
-                        },
-                ),
-                if (person.hasBhyt) ...[
-                  AppInfoRow(
-                    key: const ValueKey('row-insuranceCode'),
-                    label: 'Mã thẻ',
-                    value: person.healthInsuranceCode,
-                    addLabel: 'Thêm mã thẻ',
-                    onTap: tap(
-                      () => text(
-                        field: 'healthInsuranceCode',
-                        title: 'Mã thẻ BHYT',
-                        description: insuranceCodeHint,
-                        validator: insuranceCodeError,
-                        current: person.healthInsuranceCode,
-                        capitalization: TextCapitalization.characters,
-                        maxLength: 50,
-                        allowEmpty: false,
-                        extra: const {'hasBHYT': true},
-                      ),
-                    ),
-                  ),
-                  AppInfoRow(
-                    key: const ValueKey('row-registeredHospital'),
-                    label: 'Nơi đăng ký khám ban đầu',
-                    value: person.registeredHospital,
-                    addLabel: 'Thêm nơi đăng ký',
-                    onTap: tap(
-                      () => text(
-                        field: 'registeredHospital',
-                        title: 'Nơi đăng ký khám ban đầu',
-                        current: person.registeredHospital,
-                        capitalization: TextCapitalization.sentences,
-                        maxLength: FieldLimit.hospital,
-                        extra: {
-                          'hasBHYT': true,
-                          'healthInsuranceCode': person.healthInsuranceCode,
-                        },
-                      ),
-                    ),
-                  ),
-                ],
-              ],
-            ),
-            AppInfoSection(
-              title: 'Dị ứng và tiền sử',
-              children: [
-                for (final entry in [
-                  ('allergies', 'Dị ứng', person.allergies, 2000),
-                  (
-                    'medicalHistory',
-                    'Tiền sử bệnh',
-                    person.medicalHistory,
-                    5000,
-                  ),
-                  (
-                    'familyHistory',
-                    'Tiền sử gia đình',
-                    person.familyHistory,
-                    5000,
-                  ),
-                ])
-                  AppInfoRow(
-                    key: ValueKey('row-${entry.$1}'),
-                    label: entry.$2,
-                    value: entry.$3,
-                    addLabel: 'Thêm ${entry.$2.toLowerCase()}',
-                    onTap: tap(
-                      () => text(
-                        field: entry.$1,
-                        title: entry.$2,
-                        current: entry.$3,
-                        capitalization: TextCapitalization.sentences,
-                        maxLength: entry.$4,
-                        maxLines: 6,
-                      ),
-                    ),
-                  ),
-              ],
+            AppHealthProfile(
+              hasBhyt: person.hasBhyt,
+              insuranceCode: person.healthInsuranceCode,
+              registeredHospital: person.registeredHospital,
+              valueOf: (field) => switch (field) {
+                HealthField.allergies => person.allergies,
+                HealthField.medicalHistory => person.medicalHistory,
+                HealthField.familyHistory => person.familyHistory,
+              },
+              hasConsent: person.hasHealthConsent,
+              saving: saving,
+              onSave: save,
             ),
             const SizedBox(height: AppSpacing.lg),
             TextButton.icon(

@@ -10,7 +10,7 @@ import { getVietnamYesterdayDateInput } from "@/lib/date";
 import { LIMIT, personNameError, MIN_BIRTH_DATE } from "@/lib/person-fields";
 
 const CARD = "relative flex min-h-16 min-w-0 flex-1 basis-40 items-center gap-3 rounded-lg border px-3 py-2.5 text-left transition-colors";
-const EMPTY_FORM = { fullName: "", relationship: "CHILD", dateOfBirth: "", confirmed: false };
+const EMPTY_FORM = { fullName: "", relationship: "CHILD", dateOfBirth: "", gender: "", confirmed: false };
 
 // Chọn người khám khi đã đăng nhập: bản thân hoặc một người thân đã lưu; thêm nhanh người thân ngay tại chỗ.
 export function PersonPicker({ flow }: { flow: BookingFlow }) {
@@ -30,7 +30,7 @@ export function PersonPicker({ flow }: { flow: BookingFlow }) {
     setError("");
     setSaving(true);
     try {
-      await actions.addDependent({ fullName: form.fullName.trim(), relationship: form.relationship, dateOfBirth: form.dateOfBirth || null });
+      await actions.addDependent({ fullName: form.fullName.trim(), relationship: form.relationship, dateOfBirth: form.dateOfBirth || null, gender: form.gender || null });
       setAdding(false);
       setForm(EMPTY_FORM);
     } catch (cause) {
@@ -99,12 +99,20 @@ export function PersonPicker({ flow }: { flow: BookingFlow }) {
                 <VietnamDateInput min={MIN_BIRTH_DATE} max={getVietnamYesterdayDateInput()} value={form.dateOfBirth} onChange={(value) => setForm({ ...form, dateOfBirth: value })} ariaLabel="Ngày sinh người thân" className={INPUT_CLASS} />
               </div>
             </div>
+            <Field label="Giới tính" fieldId="dependent-gender">
+              <select value={form.gender} onChange={(event) => setForm({ ...form, gender: event.target.value })} className={INPUT_CLASS}>
+                <option value="">Chưa cập nhật</option>
+                <option value="MALE">Nam</option>
+                <option value="FEMALE">Nữ</option>
+                <option value="OTHER">Khác</option>
+              </select>
+            </Field>
           </div>
           <label className="flex items-start gap-2 text-sm text-[var(--public-text-soft)]">
             <input type="checkbox" checked={form.confirmed} onChange={(event) => setForm({ ...form, confirmed: event.target.checked })} className="mt-1 h-4 w-4" />
-            Tôi xác nhận có quyền đặt lịch và quản lý hồ sơ khám cho người này.
+            Tôi có quyền cung cấp thông tin và đặt lịch cho người này.
           </label>
-          <p className="text-xs leading-5 text-[var(--public-muted)]">Bảo hiểm và tiền sử bổ sung sau trong Hồ sơ và người thân.</p>
+          <p className="text-xs leading-5 text-[var(--public-muted)]">Thẻ BHYT, dị ứng, CCCD thêm sau trong Hồ sơ và người thân.</p>
           {error ? (
             <p role="alert" className="flex items-start gap-1.5 text-sm font-medium text-[var(--public-danger)]">
               <AlertCircle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />

@@ -7,7 +7,7 @@ const insuranceCodeMessage =
     'Vui lòng xem lại trên thẻ.';
 
 const insuranceCodeHint =
-    'Nhập như trên thẻ. Quầy tiếp nhận sẽ đối chiếu thẻ khi bạn đến khám.';
+    'Nhập như trên thẻ: 2 chữ và 13 số, hoặc 10 hay 12 số.';
 
 final _codePattern = RegExp(r'^(?:[A-Z]{2}[1-5]\d{12}|\d{10}|\d{12})$');
 
@@ -28,3 +28,11 @@ String patientInsuranceText(String? status, String? rejectReason) =>
       'REJECTED' => 'Không áp dụng: ${rejectReason ?? 'xem lại tại quầy'}',
       _ => 'Đã khai, mang thẻ hoặc mở VssID để quầy đối chiếu',
     };
+
+/// Che giữa mã thẻ BHYT, chỉ để lại 3 ký tự đầu và cuối.
+String? maskInsuranceCode(String? value) {
+  final normalized = value?.trim();
+  if (normalized == null || normalized.isEmpty) return null;
+  if (normalized.length <= 6) return normalized;
+  return '${normalized.substring(0, 3)}•••${normalized.substring(normalized.length - 3)}';
+}

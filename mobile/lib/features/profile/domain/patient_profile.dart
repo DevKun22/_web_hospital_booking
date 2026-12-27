@@ -1,10 +1,7 @@
+import 'package:hospital_booking_mobile/core/formatters/person_health.dart';
 import 'package:hospital_booking_mobile/features/auth/domain/patient_user.dart';
 
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
-
-/// Phiên bản nội dung đồng ý lưu thông tin sức khỏe; phải khớp `HEALTH_CONSENT_VERSION`
-/// ở `backend/src/services/appointment.service.ts`.
-const currentHealthConsentVersion = '2026-11';
 
 enum PatientGender {
   male('MALE', 'Nam'),
@@ -38,13 +35,9 @@ class PatientProfile {
     this.address,
     this.healthInsuranceCode,
     this.registeredHospital,
-    this.bloodType,
-    this.height,
-    this.weight,
     this.allergies,
     this.medicalHistory,
     this.familyHistory,
-    this.bloodPressure,
     this.healthConsentVersion,
   });
 
@@ -66,13 +59,9 @@ class PatientProfile {
       hasBhyt: details['hasBHYT'] == true,
       healthInsuranceCode: jsonNullableString(details['healthInsuranceCode']),
       registeredHospital: jsonNullableString(details['registeredHospital']),
-      bloodType: jsonNullableString(details['bloodType']),
-      height: _nullableDouble(details['height']),
-      weight: _nullableDouble(details['weight']),
       allergies: jsonNullableString(details['allergies']),
       medicalHistory: jsonNullableString(details['medicalHistory']),
       familyHistory: jsonNullableString(details['familyHistory']),
-      bloodPressure: jsonNullableString(details['bloodPressure']),
       healthConsentVersion: jsonNullableString(details['healthConsentVersion']),
     );
   }
@@ -90,13 +79,9 @@ class PatientProfile {
   final bool hasBhyt;
   final String? healthInsuranceCode;
   final String? registeredHospital;
-  final String? bloodType;
-  final double? height;
-  final double? weight;
   final String? allergies;
   final String? medicalHistory;
   final String? familyHistory;
-  final String? bloodPressure;
 
   /// Phiên bản nội dung đồng ý lưu thông tin sức khỏe mà người dùng đã xác nhận (null nếu chưa).
   final String? healthConsentVersion;
@@ -114,15 +99,9 @@ class PatientProfile {
     isEmailVerified: isEmailVerified,
   );
 
-  /// Có thông tin sức khỏe nào chưa: nhóm máu, chiều cao, cân nặng, huyết áp, dị ứng hoặc tiền sử.
+  /// Đã khai dị ứng hoặc tiền sử chưa (khai "Không có" cũng là đã khai).
   bool get hasHealthInfo =>
-      bloodType != null ||
-      height != null ||
-      weight != null ||
-      bloodPressure != null ||
-      allergies != null ||
-      medicalHistory != null ||
-      familyHistory != null;
+      allergies != null || medicalHistory != null || familyHistory != null;
 
   /// Sáu mục để cơ sở khám tiếp nhận thuận tiện: ngày sinh, giới tính, số điện thoại, CCCD, địa chỉ, sức khỏe.
   List<bool> get completionChecks => [
@@ -137,6 +116,3 @@ class PatientProfile {
   int get completedCount => completionChecks.where((done) => done).length;
   int get totalCount => completionChecks.length;
 }
-
-double? _nullableDouble(dynamic value) =>
-    value is num ? value.toDouble() : double.tryParse(value?.toString() ?? '');

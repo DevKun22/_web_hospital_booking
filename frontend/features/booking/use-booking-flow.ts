@@ -234,8 +234,8 @@ export function useBookingFlow(catalog: BookingCatalog) {
 
   // Thêm nhanh một người thân rồi chọn luôn; lỗi trả về để form hiện tại chỗ.
   const addDependent = useCallback(
-    async (body: { fullName: string; relationship: string; dateOfBirth: string | null }) => {
-      const created = (await portalApi.createDependent({ ...body, gender: null, hasBHYT: false, consentConfirmed: true })).data as PatientDependent;
+    async (body: { fullName: string; relationship: string; dateOfBirth: string | null; gender: string | null }) => {
+      const created = (await portalApi.createDependent({ ...body, hasBHYT: false, consentConfirmed: true })).data as PatientDependent;
       await queryClient.invalidateQueries({ queryKey: portalKeys.profile });
       choosePerson(created.id, [created]);
     },

@@ -6,7 +6,6 @@ export const LIMIT = { name: 60, address: 300, hospital: 200, reason: 500, aller
 
 export const MIN_BIRTH_DATE = "1900-01-01";
 export const MAX_ITEM_QUANTITY = 1000;
-export const BLOOD_TYPES = ["A+", "A-", "B+", "B-", "AB+", "AB-", "O+", "O-"];
 
 const normalizePersonName = (value: string) => value.normalize("NFC").trim().replace(/\s+/g, " ");
 
