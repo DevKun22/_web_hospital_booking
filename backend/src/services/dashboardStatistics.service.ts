@@ -94,43 +94,19 @@ const CANCELLED_STATUSES: readonly AppointmentStatus[] = [
 ];
 
 class DashboardStatisticsService {
+  // Web và app bác sĩ hỏi lại mỗi 30 giây: chỉ đọc đúng phần màn hình cần, số đếm lấy bằng câu đếm chứ không tải danh sách.
   async getDoctorWorkspace(date: string, actor: DashboardActor) {
-    const [
-      todayAppointments,
-      checkedInAppointments,
-      inProgressAppointments,
-      draftRecords,
-      unfinished,
-      todaySlots,
-      overdue,
-    ] = await Promise.all([
-      AppointmentService.dashboardList({ date, limit: 100 }, actor),
-      AppointmentService.dashboardList(
-        { status: "CHECKED_IN", limit: 1 },
-        actor,
-      ),
-      AppointmentService.dashboardList(
-        { status: "IN_PROGRESS", limit: 1 },
-        actor,
-      ),
-      MedicalRecordService.list({ status: "DRAFT", limit: 1 }, actor),
-      MedicalRecordService.list({ unfinished: true, limit: 5 }, actor),
-      DoctorTimeSlotService.list({ date, limit: 200 }, actor),
-      AppointmentService.dashboardList({ view: "OVERDUE", limit: 1 }, actor),
+    const [todayAppointments, overdue, records, freeSlots] = await Promise.all([
+      AppointmentService.dashboardDay(date, actor),
+      AppointmentService.countOverdue(actor),
+      MedicalRecordService.unfinishedSummary(actor, 5),
+      DoctorTimeSlotService.countFree(date, actor),
     ]);
 
     return {
-      todayAppointments: todayAppointments.items,
-      unfinishedRecords: unfinished.items,
-      todaySlots: todaySlots.items,
-      // Các danh sách trên chỉ lấy vài mục đầu; số đếm phải đọc ở đây.
-      counts: {
-        checkedIn: checkedInAppointments.pagination.total,
-        inProgress: inProgressAppointments.pagination.total,
-        overdue: overdue.pagination.total,
-        draftRecords: draftRecords.pagination.total,
-        unfinished: unfinished.pagination.total,
-      },
+      todayAppointments,
+      unfinishedRecords: records.items,
+      counts: { overdue, draftRecords: records.drafts, unfinished: records.total, freeSlots },
     };
   }
 

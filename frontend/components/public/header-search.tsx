@@ -14,7 +14,8 @@ function SearchDialog({ top, onClose }: { top: number; onClose: () => void }) {
   const [keyword, setKeyword] = useState("");
   const panelRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLInputElement | null>(null);
-  useDialogA11y(true, panelRef, onClose);
+  // Khung đặt theo vị trí thanh đầu trang lúc mở, nên trang phía sau phải đứng yên; để cuộn được thì khung lệch khỏi thanh.
+  useDialogA11y(true, panelRef, onClose, { lockScroll: "always" });
   // Đặt con trỏ vào ô nhập sau khi hộp thoại đã ghi nhớ nơi mở, để đóng lại thì tiêu điểm trở về đúng nút.
   useEffect(() => inputRef.current?.focus(), []);
 
@@ -44,7 +45,7 @@ function SearchDialog({ top, onClose }: { top: number; onClose: () => void }) {
             <X className="h-5 w-5" aria-hidden="true" />
           </button>
         </div>
-        <div className="min-h-0 flex-1 overflow-y-auto">
+        <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
           {keyword.trim().length >= 2 ? (
             <SearchResults keyword={keyword} onDone={onClose} />
           ) : (

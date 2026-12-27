@@ -54,7 +54,7 @@ export function PublicGlobalSearch() {
       />
       {showPanel ? (
         <div
-          className="header-menu-in absolute left-0 right-0 top-[calc(100%+0.5rem)] z-[var(--z-popover)] max-h-[min(26rem,58vh)] overflow-y-auto rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] shadow-[0_20px_60px_rgba(15,23,42,0.18)]"
+          className="header-menu-in absolute left-0 right-0 top-[calc(100%+0.5rem)] z-[var(--z-popover)] max-h-[min(26rem,58vh)] overflow-y-auto overscroll-contain rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] shadow-[0_20px_60px_rgba(15,23,42,0.18)]"
         >
           {hasQuery ? (
             <SearchResults keyword={keyword} onDone={done} />

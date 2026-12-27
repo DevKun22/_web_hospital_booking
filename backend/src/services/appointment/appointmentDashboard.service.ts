@@ -91,11 +91,7 @@ export class AppointmentDashboardUseCases extends AppointmentServiceSupport {
             : undefined,
     };
 
-    if (actor.role === "DOCTOR") {
-      where.doctor = {
-        userId: actor.userId,
-      };
-    }
+    Object.assign(where, this.ownVisits(actor));
 
     const list = query.sort === "created" ? this.listByCreated : view === "ACTIVE" ? this.listActiveQueue : view === "UPCOMING" ? this.listUpcoming : view === "OVERDUE" ? this.listOverdue : this.listByDate;
     const { items, total } = await list.call(this, where, skip, limit);
@@ -109,6 +105,28 @@ export class AppointmentDashboardUseCases extends AppointmentServiceSupport {
         totalPages: Math.ceil(total / limit),
       },
     };
+  }
+
+  /** Lịch trong một ngày cho màn làm việc của bác sĩ: đọc một lần cả ngày, lịch đã hủy, đã đổi xuống cuối như danh sách thường. */
+  async dashboardDay(date: string, actor: Actor) {
+    const items = await prisma.appointment.findMany({
+      where: { appointmentDate: parseDateOnly(date), ...this.ownVisits(actor) },
+      select: appointmentSelect,
+      orderBy: BY_TIME,
+      take: 100,
+    });
+    const inactive = (item: (typeof items)[number]) => INACTIVE_STATUSES.includes(item.status);
+    const ordered = [...items.filter((item) => !inactive(item)), ...items.filter(inactive)];
+    return Promise.all(ordered.map((item) => presentDashboardAppointment(actor.role, flattenPatientInfo(item))));
+  }
+
+  /** Số lịch quá giờ chưa ghi nhận: cùng điều kiện với danh sách view=OVERDUE. */
+  async countOverdue(actor: Actor) {
+    return prisma.appointment.count({ where: { AND: [{ status: { in: ACTIVE_STATUS_ORDER } }, pastDueWhere(), this.ownVisits(actor)] } });
+  }
+
+  private ownVisits(actor: Actor): Prisma.AppointmentWhereInput {
+    return actor.role === "DOCTOR" ? { doctor: { userId: actor.userId } } : {};
   }
 
   // Lịch vừa đặt lên đầu. Lịch chưa xác thực OTP chỉ hiện khi lọc đúng trạng thái đó.

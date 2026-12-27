@@ -22,20 +22,20 @@ import {
 import { apiRequest } from "@/lib/api";
 import { appointmentStatusLabel as statusLabel, appointmentStatusTone as statusTone } from "@/lib/appointment-status";
 import { useAuth } from "@/lib/auth";
-import { useDoctorDashboardOverview } from "@/lib/dashboard-overview-query";
+import { useDoctorDashboardOverview, type UnfinishedRecord } from "@/lib/dashboard-overview-query";
 import { formatVietnamDate, getVietnamDateInput } from "@/lib/date";
 import { nextVisitOf, visitTabOf, type VisitTab } from "@/lib/doctor-day";
 import { recordGapsText } from "@/lib/exam-completion-guard";
 import { examRecordHref, recordListHref } from "@/lib/exam-navigation";
 import { can } from "@/lib/permissions";
-import type { Appointment, MedicalRecord } from "@/lib/types";
+import type { Appointment } from "@/lib/types";
 
 // Trang chủ của bác sĩ: ca tiếp theo, lịch hôm nay, rồi mới tới việc còn dở của các ngày trước.
 // Ca đã có hồ sơ (đang khám, đã khám) luôn mở thẳng màn khám; ca chưa bắt đầu thì mở thông tin người khám.
 
 const hasRecord = (item: Appointment) => item.status === "IN_PROGRESS" || item.status === "COMPLETED";
 
-const unfinishedTitle = (record: MedicalRecord) =>
+const unfinishedTitle = (record: UnfinishedRecord) =>
   record.gaps.includes("CONCLUSION") ? `Hồ sơ của ${record.appointment.patientName} chưa ghi xong` : `Đơn thuốc của ${record.appointment.patientName} chưa phát hành`;
 
 export function DoctorHome() {
@@ -62,7 +62,7 @@ export function DoctorHome() {
   const unfinished = data?.counts.unfinished ?? 0;
   const overdue = data?.counts.overdue ?? 0;
   const draftRecords = data?.counts.draftRecords ?? 0;
-  const freeSlots = (data?.todaySlots ?? []).filter((slot) => slot.status === "AVAILABLE" && !slot.isPast).length;
+  const freeSlots = data?.counts.freeSlots ?? 0;
 
   const canStart = can(user, "appointment.exam_start");
   const startExam = async (appointment: Appointment) => {

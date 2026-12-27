@@ -81,15 +81,15 @@ export function PolicyPanel({ canEdit }: { canEdit: boolean }) {
   };
 
   return (
-    <DsPanel title="Tham số dùng chung" actions={canEdit && data ? (
+    <DsPanel title="Tham số dùng chung" actions={canEdit ? (
       <div className="flex flex-wrap items-center gap-2">
-        <DsButton disabled={busy} onClick={() => void askReset()}>Khôi phục mặc định</DsButton>
+        <DsButton disabled={busy || !data} onClick={() => void askReset()}>Khôi phục mặc định</DsButton>
         <DsButton variant="primary" loading={save.isPending} disabled={busy || !changes.length || invalid.size > 0 || conflicts.length > 0} onClick={() => save.mutate()}>
           {changes.length ? `Lưu thay đổi (${changes.length})` : "Lưu thay đổi"}
         </DsButton>
       </div>
     ) : null}>
-      {isLoading ? <DsLoading label="Đang tải cấu hình…" /> : null}
+      {isLoading ? <DsLoading label="Đang tải cấu hình…" className="ds-loading--page" /> : null}
       {error ? (
         <DsNotice tone="bad">
           {error instanceof Error ? error.message : "Không tải được cấu hình"}

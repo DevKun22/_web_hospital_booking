@@ -47,7 +47,7 @@ export function DsDataTable<T>({
   }
 
   return (
-    <div className="ds-table-wrap">
+    <div className="ds-table-wrap" aria-busy={loading || undefined}>
       <table className="ds-table">
         <caption className="sr-only">{caption}</caption>
         <thead>
