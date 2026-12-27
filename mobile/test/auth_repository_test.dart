@@ -11,9 +11,6 @@ void main() {
     'restoreSession treats a missing refresh token as a normal guest',
     () async {
       final authDio = Dio(BaseOptions(baseUrl: 'https://example.test/api/v1'));
-      final authenticatedDio = Dio(
-        BaseOptions(baseUrl: 'https://example.test/api/v1'),
-      );
       var networkCalls = 0;
       authDio.interceptors.add(
         InterceptorsWrapper(
@@ -29,7 +26,6 @@ void main() {
       final events = SessionEvents();
       final repository = AuthRepository(
         authDio: authDio,
-        authenticatedDio: authenticatedDio,
         tokenStorage: tokenStorage,
         refreshCoordinator: SessionRefreshCoordinator(
           authDio: authDio,
@@ -46,15 +42,11 @@ void main() {
 
       await events.dispose();
       authDio.close(force: true);
-      authenticatedDio.close(force: true);
     },
   );
 
   test('logout clears local tokens when the revoke request stalls', () async {
     final authDio = Dio(BaseOptions(baseUrl: 'https://example.test/api/v1'));
-    final authenticatedDio = Dio(
-      BaseOptions(baseUrl: 'https://example.test/api/v1'),
-    );
     authDio.interceptors.add(
       InterceptorsWrapper(
         onRequest: (_, _) {
@@ -67,7 +59,6 @@ void main() {
     final events = SessionEvents();
     final repository = AuthRepository(
       authDio: authDio,
-      authenticatedDio: authenticatedDio,
       tokenStorage: tokenStorage,
       refreshCoordinator: SessionRefreshCoordinator(
         authDio: authDio,
@@ -85,6 +76,5 @@ void main() {
 
     await events.dispose();
     authDio.close(force: true);
-    authenticatedDio.close(force: true);
   });
 }

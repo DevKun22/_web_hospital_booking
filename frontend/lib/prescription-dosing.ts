@@ -15,8 +15,6 @@ export const FREQUENCY_PRESETS = [
 ] as const;
 
 export const CUSTOM_FREQUENCY = "custom";
-export const DOSE_SUGGESTIONS = ["0,5", "1", "2"];
-export const DAY_SUGGESTIONS = ["3", "5", "7", "10", "14"];
 
 export type DosingForm = {
   dose: string;

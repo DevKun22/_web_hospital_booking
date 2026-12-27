@@ -97,12 +97,6 @@ export type PublicHomeData = {
   faqs: PublicFAQ[];
 };
 
-export type HomeSelection = {
-  departmentId: string;
-  doctorId: string;
-  packageId: string;
-};
-
 export const emptyHomeData: PublicHomeData = {
   settings: null,
   homeConfig: null,

@@ -176,11 +176,3 @@ export function ChatbotHint({ children }: { children: ReactNode }) {
     </p>
   );
 }
-
-export function ResultCount({ loading, shown, total, noun }: { loading: boolean; shown: number; total: number; noun: string }) {
-  return (
-    <p className="text-sm text-[var(--public-muted)]" aria-live="polite">
-      {loading ? `Đang tải ${noun}...` : `${shown} trên ${total} ${noun}`}
-    </p>
-  );
-}

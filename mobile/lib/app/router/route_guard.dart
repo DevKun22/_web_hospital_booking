@@ -13,9 +13,6 @@ String? safeReturnLocation(String? value) {
   return uri.toString();
 }
 
-String loginLocation(String returnTo) =>
-    Uri(path: '/login', queryParameters: {'from': returnTo}).toString();
-
 /// Đường dẫn thuộc khu vực riêng của bác sĩ (`/doctor` hoặc `/doctor/...`),
 /// phân biệt với danh mục công khai `/doctors` và `/doctors/:doctorId`.
 bool isDoctorAreaLocation(String location) =>

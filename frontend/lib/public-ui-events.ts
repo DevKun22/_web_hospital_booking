@@ -1,13 +1,8 @@
 import type { ChatbotSuggestedAction } from "@/lib/types";
 
-export const PUBLIC_CHATBOT_CLOSE_EVENT = "public-chatbot:close";
 export const PUBLIC_CHATBOT_OPEN_EVENT = "public-chatbot:open";
 export const PUBLIC_FLOATING_PANEL_VISIBILITY_EVENT =
   "public-floating-panel:visibility";
-
-export function closePublicChatbot() {
-  window.dispatchEvent(new Event(PUBLIC_CHATBOT_CLOSE_EVENT));
-}
 
 // Khung chat tải sau khi trang rảnh nên có thể chưa nghe được sự kiện mở; yêu cầu mở được giữ lại để khung xử lý ngay khi vừa dựng xong.
 let pendingChatbotOpen: { start?: ChatbotSuggestedAction } | null = null;

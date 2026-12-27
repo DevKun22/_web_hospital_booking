@@ -61,22 +61,6 @@ export function useDashboardAppointment(id?: string) {
   });
 }
 
-export function useDashboardPendingInvoiceAppointments(enabled: boolean) {
-  const filters = {
-    status: "COMPLETED",
-    billingState: "PENDING_INVOICE" as const,
-    page: 1,
-    limit: 1,
-  };
-
-  return useQuery({
-    queryKey: queryKeys.dashboardAppointments(filters),
-    queryFn: () => fetchDashboardAppointments(filters),
-    enabled,
-    ...liveQuery,
-  });
-}
-
 export function useDashboardAppointmentDoctors(
   filters: DashboardAppointmentDoctorFilters,
   enabled: boolean,

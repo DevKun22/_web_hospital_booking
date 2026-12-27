@@ -5,7 +5,6 @@ import 'package:hospital_booking_mobile/features/auth/data/auth_repository.dart'
 final authRepositoryProvider = Provider<AuthRepository>(
   (ref) => AuthRepository(
     authDio: ref.watch(authDioProvider),
-    authenticatedDio: ref.watch(authenticatedDioProvider),
     tokenStorage: ref.watch(tokenStorageProvider),
     refreshCoordinator: ref.watch(sessionRefreshCoordinatorProvider),
   ),

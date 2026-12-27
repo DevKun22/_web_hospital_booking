@@ -316,22 +316,6 @@ class BookingFlowController extends Notifier<BookingFlowState> {
     await _persist(selection);
   }
 
-  Future<void> clearPackage() async {
-    if (state.selection.serviceMode != BookingServiceMode.package ||
-        state.selection.packageId == null) {
-      return;
-    }
-    _slotRequestVersion += 1;
-    const selection = BookingSelection(serviceMode: BookingServiceMode.package);
-    state = BookingFlowState(
-      departments: state.departments,
-      doctors: state.doctors,
-      packages: state.packages,
-      selection: selection,
-    );
-    await _persist(selection);
-  }
-
   Future<void> selectDepartment(String departmentId) async {
     final fixedDepartmentId = state.selectedPackage?.departmentId;
     if (fixedDepartmentId != null && fixedDepartmentId != departmentId) return;

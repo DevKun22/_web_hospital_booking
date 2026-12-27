@@ -8,7 +8,7 @@ import type {
   PublicDepartmentCatalogResponse,
   PublicPackageCatalogResponse,
 } from "@/components/public/public-home-types";
-import type { DoctorProfile, MedicalPackage, Pagination } from "@/lib/types";
+import type { DoctorProfile, Pagination } from "@/lib/types";
 
 export type PublicDepartmentFilters = {
   search?: string;
@@ -20,12 +20,6 @@ export type PublicDepartmentCatalogFilters = {
   sort?: "POPULAR_DESC" | "NAME_ASC";
   page?: number;
   limit?: number;
-};
-
-export type PublicDoctorFilters = {
-  search?: string;
-  departmentId?: string;
-  departmentSlug?: string;
 };
 
 export type PublicDoctorCatalogFilters = {
@@ -45,11 +39,6 @@ export type PublicDoctorCatalogResponse = {
     publicReviewCount: number;
     doctorsWithTodaySlots: number;
   };
-};
-
-export type PublicPackageFilters = {
-  search?: string;
-  isPopular?: boolean;
 };
 
 export type PublicPackageCatalogFilters = {
@@ -74,20 +63,10 @@ export const fetchPublicDepartmentCatalog = (
     query: filters,
   });
 
-export const fetchPublicDoctors = (filters: PublicDoctorFilters = {}) =>
-  apiRequest<DoctorProfile[]>("/doctors", {
-    query: filters,
-  });
-
 export const fetchPublicDoctorCatalog = (
   filters: PublicDoctorCatalogFilters = {},
 ) =>
   apiRequest<PublicDoctorCatalogResponse>("/doctors/catalog", {
-    query: filters,
-  });
-
-export const fetchPublicPackages = (filters: PublicPackageFilters = {}) =>
-  apiRequest<MedicalPackage[]>("/packages", {
     query: filters,
   });
 
@@ -121,16 +100,6 @@ export function usePublicDepartmentCatalog(
   });
 }
 
-export function usePublicDoctors(filters: PublicDoctorFilters = {}) {
-  return useQuery({
-    queryKey: queryKeys.publicDoctors(filters),
-    queryFn: () => fetchPublicDoctors(filters),
-    staleTime: 60 * 1000,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
-}
-
 export function usePublicDoctorCatalog(
   filters: PublicDoctorCatalogFilters = {},
 ) {
@@ -139,16 +108,6 @@ export function usePublicDoctorCatalog(
     queryFn: () => fetchPublicDoctorCatalog(filters),
     placeholderData: keepPreviousData,
     staleTime: 30 * 1000,
-    refetchOnWindowFocus: true,
-    refetchOnReconnect: true,
-  });
-}
-
-export function usePublicPackages(filters: PublicPackageFilters = {}) {
-  return useQuery({
-    queryKey: queryKeys.publicPackages(filters),
-    queryFn: () => fetchPublicPackages(filters),
-    staleTime: 60 * 1000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
   });
