@@ -1204,6 +1204,7 @@ export type ArticleSummary = {
   /** Ảnh bìa bài viết; null khi bài chưa có ảnh. */
   coverImage: string | null;
   authorId?: string | null; // chỉ có ở dashboard, trang công khai không trả mã tài khoản
+  writtenByMe?: boolean; // người đang xem đã viết hoặc sửa bài: không tự duyệt được
   authorName: string | null;
   reviewedById?: string | null;
   reviewerName: string | null;

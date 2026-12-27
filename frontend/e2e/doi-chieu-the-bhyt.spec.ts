@@ -27,7 +27,7 @@ async function mock(page: Page) {
       }
       return reply(state.current);
     }
-    if (path.endsWith("/me")) return reply({ id: "s1", fullName: "Nhân sự thử", role: "STAFF", permissions: ["appointment.view", "appointment.front_desk", "invoice.view", "invoice.manage", "invoice.collect"] });
+    if (path.endsWith("/me")) return reply({ id: "s1", fullName: "Nhân sự thử", role: "STAFF", permissions: ["appointment.view", "appointment.front_desk", "appointment.cancel", "invoice.view", "invoice.manage", "invoice.collect"] });
     if (path === "/dashboard/appointments/a1") return reply(state.current);
     if (path === "/dashboard/appointments") return reply({ items: [state.current], pagination: { page: 1, limit: 20, total: 1, totalPages: 1 } });
     return reply({ items: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1 } });

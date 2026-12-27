@@ -11,6 +11,7 @@ import {
 test("default grants keep clinical data away from admin editing and staff", () => {
   const grants = getDefaultGrants();
 
+  assert.deepEqual(grants["appointment.exam_start"], ["DOCTOR"]);
   assert.deepEqual(grants["record.edit"], ["DOCTOR"]);
   assert.deepEqual(grants["prescription.write"], ["DOCTOR"]);
   assert.ok(!grants["record.view"].includes("STAFF"));

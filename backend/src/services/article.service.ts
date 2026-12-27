@@ -6,6 +6,7 @@ import { AppError } from "../utils/appError.js";
 import { findArticleImages } from "../utils/articleImages.js";
 import { createSlug } from "../utils/slug.js";
 import KnowledgeService from "./chatbot/rag/knowledge.service.js";
+import AuditLogService from "./auditLog.service.js";
 import MediaAssetService from "./mediaAsset.service.js";
 import { roleHasAnyPermission } from "./rbac.service.js";
 import { runInBackground } from "../utils/backgroundWork.js";
@@ -118,10 +119,16 @@ class ArticleService {
     return { items, total };
   }
 
-  async getById(id: string) {
+  async getById(id: string, actor: Actor) {
     const article = await prisma.article.findUnique({ where: { id }, select: dashboardDetailSelect });
     if (!article) throw new AppError("Không tìm thấy bài viết", 404);
-    return article;
+    return { ...article, writtenByMe: await this.hasWritten(article, actor.userId) };
+  }
+
+  /** Người viết hoặc đã từng sửa nội dung bài: không được tự duyệt. Người sửa lấy từ nhật ký thao tác. */
+  private async hasWritten(article: { id: string; authorId: string | null }, userId: string) {
+    if (article.authorId === userId) return true;
+    return (await prisma.auditLog.count({ where: { targetType: "ARTICLE", targetId: article.id, action: "ARTICLE_CONTENT_EDITED", actorId: userId } })) > 0;
   }
 
   async create(input: ArticleInput & { title: string; content: string }, actor: Actor) {
@@ -193,21 +200,22 @@ class ArticleService {
         ...(contentChanged ? { reviewedById: null, reviewerName: null, reviewedAt: null, status: "DRAFT" as const } : {}),
       });
       if (cover !== undefined || input.content !== undefined) await this.syncImages(id, updated.content, updated.coverImage, tx);
+      if (contentChanged) await AuditLogService.record({ actor, action: "ARTICLE_CONTENT_EDITED", targetType: "ARTICLE", targetId: id }, tx);
       return updated;
     });
     if (contentChanged || current.status === "PUBLISHED") this.refreshKnowledge();
-    return article;
+    return { ...article, writtenByMe: await this.hasWritten(article, actor.userId) };
   }
 
   /**
-   * Bác sĩ duyệt nội dung bằng tài khoản của mình; người viết không tự duyệt bài của mình.
+   * Bác sĩ duyệt nội dung bằng tài khoản của mình; người viết và người đã sửa nội dung không tự duyệt.
    * seenVersion: thời điểm cập nhật của bản bác sĩ đang đọc, để dấu duyệt không gắn vào nội dung chưa đọc.
    */
   async review(id: string, seenVersion: Date, actor: Actor) {
-    const article = await prisma.article.findUnique({ where: { id }, select: { authorId: true } });
+    const article = await prisma.article.findUnique({ where: { id }, select: { id: true, authorId: true } });
     if (!article) throw new AppError("Không tìm thấy bài viết", 404);
-    if (article.authorId === actor.userId) {
-      throw new AppError("Bạn là người viết bài này nên không tự duyệt được. Hãy nhờ bác sĩ khác duyệt.", 403);
+    if (await this.hasWritten(article, actor.userId)) {
+      throw new AppError("Bạn đã viết hoặc sửa bài này nên không tự duyệt được. Hãy nhờ bác sĩ khác duyệt.", 403);
     }
     const reviewer = await prisma.user.findUnique({
       where: { id: actor.userId },
