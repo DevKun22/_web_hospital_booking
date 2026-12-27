@@ -5,7 +5,7 @@ import type { RelatedRecords, VisitLink, VisitTodo } from "@/lib/patient-portal-
 const CARD = "rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] p-5";
 const ROW = "flex min-h-11 items-center justify-between gap-3 rounded-lg border p-3 text-sm hover:border-[var(--public-primary)]";
 
-const PATHS: Record<Exclude<VisitLink["kind"], "prescriptions"> | "prescription", string> = {
+export const PATHS: Record<Exclude<VisitLink["kind"], "prescriptions"> | "prescription", string> = {
   appointment: "/tai-khoan/lich-hen/",
   invoice: "/tai-khoan/hoa-don/",
   record: "/tai-khoan/ho-so-suc-khoe/ket-qua/",

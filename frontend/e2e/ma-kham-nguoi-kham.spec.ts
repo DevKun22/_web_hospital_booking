@@ -8,7 +8,7 @@ const page1 = (data: unknown[]) => ({ ...envelope(data), meta: { totalPages: 1, 
 const inDays = (days: number) => new Date(Date.now() + days * 86_400_000).toISOString();
 const doctor = { id: "d1", title: "BS.", user: { fullName: "Bác Sĩ Thử", avatar: null }, department: { name: "Khoa tổng quát" } };
 const visit = { id: "v1", bookingCode: "BK20261228111111", patientName: "Người Khám Thử", dependentProfileId: null, appointmentDate: `${inDays(1).slice(0, 10)}T00:00:00.000Z`, startTime: "08:30", endTime: "09:00" };
-const appointment = (id: string, status: string) => ({ ...visit, id, status, estimatedPrice: 300000, finalAmount: 300000, hasBHYT: false, doctor, department: { name: "Khoa tổng quát", slug: null }, activeUntil: inDays(1), related: { appointmentId: id, todos: [], links: [] } });
+const appointment = (id: string, status: string) => ({ ...visit, id, status, estimatedPrice: 300000, finalAmount: 300000, hasBHYT: false, doctor, department: { id: "k1", name: "Khoa tổng quát", slug: null }, activeUntil: inDays(1), guide: status === "CONFIRMED" ? { phase: "WAITING", message: "Ngày mai, 08:30.", action: { kind: "VISIT_CODE", label: "Mã khám", targetId: null }, progress: null, preparation: [] } : { phase: "CLOSED", message: "Lịch này không còn hiệu lực.", action: null, progress: null, preparation: [] }, related: { appointmentId: id, todos: [], links: [] } });
 const invoice = (id: string, status: string) => ({ id, invoiceCode: `INV-${id}`, status, paymentMethod: null, paidAt: null, createdAt: inDays(-1), totalAmount: 285000, finalAmount: 285000, bhytDiscount: 0, supplements: [], items: [], appointment: { ...visit, department: { name: "Khoa tổng quát" } } });
 const prescription = (id: string, state: string) => ({
   id, prescriptionCode: `PR-${id}`, createdAt: inDays(-1), issuedAt: inDays(-1), cancelledAt: null, status: "ISSUED", state, stateLabel: `Tình trạng ${id}`, stateTone: "TODO", stateNote: null,
@@ -46,7 +46,7 @@ for (const width of [390, 1280]) {
     await open(page, "/tai-khoan/lich-hen");
     await check("Mã QR", "Đưa mã này ở quầy tiếp nhận", "ma-lich");
     await page.goto("/tai-khoan/lich-hen/v1");
-    await check("Mã QR", "Đưa mã này ở quầy tiếp nhận", "ma-lich-chi-tiet");
+    await check("Mã khám", "Đưa mã này ở quầy tiếp nhận", "ma-lich-chi-tiet");
     await page.goto("/tai-khoan/hoa-don");
     await check("Trả tại quầy", "Đưa mã này ở quầy thu ngân", "ma-hoa-don");
     // Hai đơn cùng lần khám: chỉ đơn đã trả tiền, chờ nhận mới có mã.
@@ -54,7 +54,7 @@ for (const width of [390, 1280]) {
     await check("Mã nhận thuốc", "Đưa mã này ở quầy thuốc", "ma-don-thuoc");
 
     await page.goto("/tai-khoan/lich-hen/huy");
-    await expect(page.getByText("Lịch hẹn không còn hiệu lực")).toBeVisible();
-    await expect(page.getByRole("button", { name: "Mã QR" })).toHaveCount(0);
+    await expect(page.getByText("Lịch này không còn hiệu lực.")).toBeVisible();
+    await expect(page.getByRole("button", { name: /Mã QR|Mã khám/ })).toHaveCount(0);
   });
 }

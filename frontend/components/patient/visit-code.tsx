@@ -11,14 +11,14 @@ import { visitCounterText, type VisitCounter } from "@/lib/visit-code";
 type Visit = { bookingCode: string; patientName?: string; appointmentDate?: string; startTime?: string };
 
 /** Nút mở mã khám. Mọi thẻ dùng chung một mã lịch, chỉ khác tên nút và quầy cần đưa mã. */
-export function VisitCodeButton({ visit, counter, className = "" }: { visit: Visit; counter: VisitCounter; className?: string }) {
+export function VisitCodeButton({ visit, counter, label, primary = false, className = "" }: { visit: Visit; counter: VisitCounter; label?: string; primary?: boolean; className?: string }) {
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   return (
     <>
-      <button type="button" onClick={() => setOpen(true)} className={`public-button-secondary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold ${className}`}>
+      <button type="button" onClick={() => setOpen(true)} className={`${primary ? "public-button-primary" : "public-button-secondary"} inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold ${className}`}>
         <QrCode className="h-4 w-4 shrink-0" aria-hidden="true" />
-        {visitCounterText[counter].button}
+        {label ?? visitCounterText[counter].button}
       </button>
       {open ? <VisitCodeDialog visit={visit} counter={counter} onClose={close} /> : null}
     </>

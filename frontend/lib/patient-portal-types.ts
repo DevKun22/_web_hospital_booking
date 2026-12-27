@@ -38,7 +38,18 @@ export type RelatedRecords = {
   links: VisitLink[];
 };
 
+/** Màn chi tiết nói gì ở từng trạng thái; máy chủ tính một lần cho web và app. */
+export type AppointmentGuide = {
+  phase: "WAITING" | "AT_CLINIC" | "DONE" | "OVERDUE" | "CLOSED";
+  message: string;
+  action: { kind: "VISIT_CODE" | "INVOICE" | "PRESCRIPTION" | "RECORD" | "APPOINTMENT" | "REBOOK"; label: string; targetId: string | null } | null;
+  progress: { steps: string[]; current: number } | null;
+  preparation: { id: string; title: string; description: string }[];
+};
+
 export type PatientAppointment = {
+  /** Chỉ có ở màn chi tiết. */
+  guide?: AppointmentGuide;
   /** Chỉ có ở màn chi tiết. */
   related?: RelatedRecords;
   id: string;
@@ -74,10 +85,10 @@ export type PatientAppointment = {
     specialization: string | null;
     user: { fullName: string; avatar: string | null };
   };
-  department: { name: string; slug: string | null };
+  department: { id: string; name: string; slug: string | null };
   // Nơi khám (thiếu hoặc null: cơ sở mặc định).
   facility?: { name: string; address: string } | null;
-  package: { name: string; slug: string | null } | null;
+  package: { id: string; name: string; slug: string | null } | null;
 };
 
 export type PatientMedicalRecord = {

@@ -1,3 +1,4 @@
+import PatientPortalService from "../../src/services/patientPortal.service.js";
 import { randomUUID } from "node:crypto";
 import { AppointmentService, AuthOtpService, AuthSessionService, InvoiceService, MedicalRecordService, NotificationService, PolicyService, PrescriptionService, RbacService, ScheduleReconciliationService, activeDatabase, activeDatabaseMarker, activeDatabaseSchema, activeDatabaseUrl, after, assert, authCookie, before, beforeEach, bookingBody, buildVnpayCallbackQuery, buildVnpayQueryResponse, buildVnpayRefundResponse, callVnpayRefund, createApp, createDashboardUser, createIssuedPrescription, createMedicineViaApi, createPayableInvoice, createStoredAppointment, createVnpayPaidInvoice, createVnpayPayment, dashboardCall, dashboardHeaders, dateOnly, emailBookingBody, fixture, futureDate, generateDashboardAccessToken, generatePatientAccessToken, getCookie, http, isFirebaseAdminConfigured, isoDateFromToday, jwt, loginPatient, moveAppointmentStart, prisma, receiveViaApi, resetDatabase, seedFixture, startHttpServer, test, vietnamClock, vnpayIpn, withStubbedVnpayQuery, withStubbedVnpayRefund, appointmentLogs, emailOf, settleBackgroundWork,
 } from "./support/context.js";
@@ -401,6 +402,7 @@ test("patient v1 auth scopes profile and resources to the authenticated owner", 
   assert.equal(appointmentDetail.status, 200);
   assert.equal(appointmentDetail.body.data.id, ownAppointment.id);
   assert.equal(appointmentDetail.body.data.doctor.id, fixture.doctorOne.id);
+  assert.equal(appointmentDetail.body.data.guide.phase, "DONE");
   const detailQueries = Number(appointmentDetail.headers.get("x-database-query-count"));
   // Lịch, chính sách, hóa đơn, kết quả, đơn thuốc, dòng tiền, danh mục thuốc: mỗi bảng đọc theo lô, không đọc theo từng đơn.
   assert.ok(
@@ -903,6 +905,9 @@ test("rescheduling preserves history, moves the slot and notifies the patient", 
   assert.equal(rescheduled.status, "CONFIRMED");
   assert.equal(newAppointment.timeSlotId, fixture.slotOne.id);
   assert.equal(newAppointment.rescheduledFromId, appointment.id);
+  // Mở lịch cũ thì được dẫn thẳng tới lịch mới.
+  const movedView = await PatientPortalService.getAppointment(appointment.patientId, appointment.id);
+  assert.deepEqual(movedView.guide.action, { kind: "APPOINTMENT", label: "Xem lịch mới", targetId: rescheduled.id });
   assert.equal(targetSlot.status, "BOOKED");
   assert.ok(
     notifications.find(

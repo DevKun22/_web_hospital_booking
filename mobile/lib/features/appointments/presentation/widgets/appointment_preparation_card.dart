@@ -4,7 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointment_preparation_controller.dart';
-import 'package:hospital_booking_mobile/features/appointments/domain/appointment_preparation.dart';
+import 'package:hospital_booking_mobile/features/appointments/domain/appointment_guide.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 
 class AppointmentPreparationCard extends ConsumerStatefulWidget {
@@ -16,13 +16,6 @@ class AppointmentPreparationCard extends ConsumerStatefulWidget {
 
   final String userId;
   final PatientAppointment appointment;
-
-  static bool supports(PatientAppointmentStatus status) => switch (status) {
-    PatientAppointmentStatus.pendingOtp ||
-    PatientAppointmentStatus.pendingConfirm ||
-    PatientAppointmentStatus.confirmed => true,
-    _ => false,
-  };
 
   @override
   ConsumerState<AppointmentPreparationCard> createState() =>
@@ -36,7 +29,7 @@ class _AppointmentPreparationCardState
   bool _isSaving = false;
 
   List<AppointmentPreparationItem> get _items =>
-      buildAppointmentPreparationItems(hasBhyt: widget.appointment.hasBhyt);
+      widget.appointment.guide?.preparation ?? const [];
 
   @override
   void initState() {
