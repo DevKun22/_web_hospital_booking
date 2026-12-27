@@ -84,6 +84,8 @@ export default function AppointmentDetailPage() {
     moving === "expired" || moving === "used" ? "đổi" : "",
     cancellation === "expired" ? "hủy" : "",
   ].filter(Boolean);
+  // Lời nhắc mang thẻ chỉ còn đúng trước khi khám xong; sau đó chỉ nói kết quả đối chiếu.
+  const showInsurance = item.hasBHYT && guide?.phase !== "CLOSED" && (!done || item.insuranceStatus === "VERIFIED" || item.insuranceStatus === "REJECTED");
   const showActions = Boolean(guide?.action) || moving === "open" || cancellation === "open" || blocked.length > 0;
 
   return (
@@ -143,7 +145,7 @@ export default function AppointmentDetailPage() {
               <Row icon={Stethoscope} label="Chuyên khoa">{item.department.name}</Row>
               {item.package ? <Row icon={Package} label="Gói khám">{item.package.name}</Row> : null}
               {item.facility ? <Row icon={MapPin} label="Nơi khám">{item.facility.name}, {item.facility.address}</Row> : null}
-              {item.hasBHYT && guide?.phase !== "CLOSED" ? <Row icon={ShieldCheck} label="Thẻ BHYT">{patientInsuranceText(item.insuranceStatus, item.insuranceRejectReason)}</Row> : null}
+              {showInsurance ? <Row icon={ShieldCheck} label="Thẻ BHYT">{patientInsuranceText(item.insuranceStatus, item.insuranceRejectReason)}</Row> : null}
               {item.reason ? <Row icon={ClipboardList} label="Lý do khám">{item.reason}</Row> : null}
             </dl>
           </section>

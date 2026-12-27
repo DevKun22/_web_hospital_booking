@@ -140,7 +140,12 @@ class AppointmentInformationCard extends StatelessWidget {
           value: appointment.specialization!,
         ),
       if (appointment.hasBhyt &&
-          appointment.guide?.phase != AppointmentPhase.closed)
+          appointment.guide?.phase != AppointmentPhase.closed &&
+          (appointment.guide?.phase != AppointmentPhase.done ||
+              const {
+                'VERIFIED',
+                'REJECTED',
+              }.contains(appointment.insuranceStatus)))
         _DetailRow(
           icon: Icons.health_and_safety_outlined,
           label: 'Thẻ BHYT',

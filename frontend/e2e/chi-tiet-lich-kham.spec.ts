@@ -50,6 +50,7 @@ for (const width of [390, 1280]) {
 
     await open(page, "xong");
     await expect(main.getByRole("link", { name: "Mở hóa đơn" })).toHaveAttribute("href", "/tai-khoan/hoa-don/i1");
+    await expect(main.getByText("Thẻ BHYT")).toHaveCount(0);
     await look("xong");
 
     await open(page, "huy");
