@@ -355,6 +355,16 @@ export default function InvoicesPage() {
               ? `Xác nhận thu ${formatCurrency(row.finalAmount)}`
               : "Thu tiền mặt"}
           </DsButton>
+        ) : canRefund && row.status === "PAID" && (row.refundPendingAmount || row.refundInProgress) ? (
+          <DsButton
+            disabled={busy}
+            onClick={(event) => {
+              event.stopPropagation();
+              startAction("refund", row);
+            }}
+          >
+            {row.refundInProgress ? "Ghi kết quả hoàn" : "Hoàn tiền"}
+          </DsButton>
         ) : null,
     },
   ];

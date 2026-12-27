@@ -26,7 +26,7 @@ class HomeHeroCarousel extends StatefulWidget {
 
 class _HeroCarouselState extends State<HomeHeroCarousel>
     with WidgetsBindingObserver {
-  static const _autoPlayInterval = Duration(seconds: 6);
+  static const _autoPlayInterval = Duration(milliseconds: 6500);
   static const _slideDuration = Duration(milliseconds: 450);
 
   final PageController _pageController = PageController();
@@ -134,10 +134,13 @@ class _HeroCarouselState extends State<HomeHeroCarousel>
   }
 
   @override
-  Widget build(BuildContext context) => Builder(
-    builder: (context) {
-      // Đủ chỗ cho hai dòng tiêu đề, hai dòng mô tả và nút, kể cả khi máy đặt chữ lớn.
-      final bannerHeight = 50 + MediaQuery.textScalerOf(context).scale(122);
+  Widget build(BuildContext context) => LayoutBuilder(
+    builder: (context, constraints) {
+      final layout = HomeHeroLayout.of(
+        context,
+        width: constraints.maxWidth,
+        hasImage: _slides.any((item) => item.image?.isNotEmpty ?? false),
+      );
       return Column(
         children: [
           Listener(
@@ -145,7 +148,7 @@ class _HeroCarouselState extends State<HomeHeroCarousel>
             onPointerUp: (_) => _setUserInteracting(false),
             onPointerCancel: (_) => _setUserInteracting(false),
             child: SizedBox(
-              height: bannerHeight,
+              height: layout.height,
               child: PageView.builder(
                 key: const Key('home-hero-carousel'),
                 controller: _pageController,
@@ -157,6 +160,7 @@ class _HeroCarouselState extends State<HomeHeroCarousel>
                 itemBuilder: (_, index) => HomeHeroBanner(
                   key: ValueKey('home-hero-${_slides[index].id}'),
                   banner: _slides[index],
+                  layout: layout,
                 ),
               ),
             ),

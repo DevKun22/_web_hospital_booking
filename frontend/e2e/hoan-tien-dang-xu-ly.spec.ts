@@ -37,7 +37,6 @@ test("quầy: hóa đơn chờ VNPay hoàn nằm trong việc cần làm, chỉ 
   await page.goto("/dashboard/invoices");
   await page.getByRole("button", { name: /Chờ hoàn tiền/ }).click();
   await expect(page.getByText(/Chờ VNPay hoàn 378\.000/).first()).toBeVisible();
-  await page.getByText("INV-HOAN").first().click();
   await page.getByRole("button", { name: "Ghi kết quả hoàn" }).click();
   const dialog = page.getByRole("dialog", { name: "Hoàn tiền" });
   await expect(dialog.getByText(/Đã gửi yêu cầu hoàn 378\.000.*10:00/)).toBeVisible();
