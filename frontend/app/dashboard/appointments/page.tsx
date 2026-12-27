@@ -44,6 +44,7 @@ import { showUpdatedItem, useRefreshVisitData } from "@/lib/live-query";
 import type { Appointment } from "@/lib/types";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 import { CancelAppointmentDialog } from "./cancel-appointment-dialog";
+import { InsuranceCheckDialog } from "./insurance-check-dialog";
 import { PatientInfoDialog } from "./patient-info-dialog";
 import { RescheduleDialog } from "./reschedule-dialog";
 import {
@@ -51,6 +52,8 @@ import {
   doctorName,
   isCancelled,
   canEditPatientInfoStatus,
+  insuranceCheckNote,
+  insuranceStatusDisplay,
   otherStatuses,
   ACTIVE_TAB,
   NEW_TAB,
@@ -118,6 +121,9 @@ export default function AppointmentsPage() {
   const doctors = doctorsQuery.data?.items ?? [];
   const selectedQuery = useDashboardAppointment(selectedSnapshot?.id);
   const selected = selectedQuery.data ?? selectedSnapshot;
+  const [checkingInsurance, setCheckingInsurance] = useState(false);
+  const canCheckInsurance =
+    canStaffActions && Boolean(selected && canEditPatientInfoStatus(selected.status) && !["PAID", "REFUNDED"].includes(selected.invoice?.status ?? ""));
   const canEditSelectedPatientInfo =
     canStaffActions && Boolean(selected) && !selected?.invoice && Boolean(selected && canEditPatientInfoStatus(selected.status));
   const pagination = appointmentsQuery.data?.pagination ?? { page, limit: 20, total: 0, totalPages: 1 };
@@ -544,7 +550,19 @@ export default function AppointmentsPage() {
                   { label: "Họ tên", value: selected.patientName },
                   { label: "Điện thoại", value: selected.patientPhone },
                   { label: "Email", value: selected.patientEmail || "-" },
-                  { label: "BHYT", value: selected.hasBHYT ? selected.healthInsuranceCode || "Có BHYT" : "Không" },
+                  {
+                    label: "BHYT",
+                    value: (
+                      <span style={{ display: "grid", gap: 6, justifyItems: "start" }}>
+                        <span style={{ display: "flex", flexWrap: "wrap", gap: 8, alignItems: "center" }}>
+                          {selected.hasBHYT ? selected.healthInsuranceCode || "Chưa có mã" : null}
+                          <DsStatusPill tone={insuranceStatusDisplay[selected.insuranceStatus ?? "NONE"].tone}>{insuranceStatusDisplay[selected.insuranceStatus ?? "NONE"].label}</DsStatusPill>
+                        </span>
+                        {insuranceCheckNote(selected) ? <small className="ds-hint">{insuranceCheckNote(selected)}</small> : null}
+                        {canCheckInsurance ? <DsButton onClick={() => setCheckingInsurance(true)}>{selected.insuranceCheckedAt ? "Đối chiếu lại" : "Đối chiếu thẻ"}</DsButton> : null}
+                      </span>
+                    ),
+                  },
                   { label: "Lý do khám", value: selected.reason || "Không có lý do khám" },
                 ]}
               />
@@ -558,6 +576,16 @@ export default function AppointmentsPage() {
             </div>
           </div>
 
+          {checkingInsurance && canCheckInsurance ? (
+            <InsuranceCheckDialog
+              key={selected.id}
+              appointment={selected}
+              onClose={() => setCheckingInsurance(false)}
+              onSaved={setSelected}
+              onNotice={setNotice}
+              invalidate={invalidateAppointments}
+            />
+          ) : null}
           {editingPatientInfo && canEditSelectedPatientInfo ? (
             <PatientInfoDialog
               appointment={selected}

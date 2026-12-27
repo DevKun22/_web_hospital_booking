@@ -521,7 +521,7 @@ test("dependent profiles stay owner-scoped and create appointments without overw
       gender: "FEMALE",
       cccd: "079215000001",
       hasBHYT: true,
-      healthInsuranceCode: "GD401010000001",
+      healthInsuranceCode: "GD4010100000001",
       consentConfirmed: true,
     },
   });

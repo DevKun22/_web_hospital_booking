@@ -54,6 +54,9 @@ export const defaultInsuranceForm: InsuranceForm = {
   note: "",
 };
 
+/** Mặc định theo mức hưởng ghi trong mã thẻ; mã không ghi thì 80%. */
+export const defaultInsuranceFormFor = (rate: number | null | undefined): InsuranceForm => ({ ...defaultInsuranceForm, coverageRate: String(rate ?? 80) });
+
 export const insuranceRouteLabel: Record<InsuranceRouteType, string> = {
   RIGHT_ROUTE: "Đúng tuyến",
   WRONG_ROUTE: "Trái tuyến",

@@ -181,6 +181,19 @@ export const updateDashboardAppointmentPatientInfoHandler = async (
   });
 };
 
+export const checkDashboardAppointmentInsuranceHandler = async (
+  req: Request,
+  res: Response,
+) => {
+  const appointment = await AppointmentService.checkInsurance(getParam(req.params.id), req.body, getActor(req));
+
+  return res.json({
+    success: true,
+    message: "Đã ghi kết quả đối chiếu thẻ BHYT",
+    data: await presentDashboardAppointment(getActor(req).role, appointment),
+  });
+};
+
 export const cancelDashboardAppointmentHandler = async (
   req: Request,
   res: Response,

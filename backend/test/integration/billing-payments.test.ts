@@ -1241,7 +1241,7 @@ test("only a doctor finishes an exam by default, and invoice adjustments are aud
   });
   await prisma.appointmentPatientInfo.update({
     where: { appointmentId: adjustAppointment.id },
-    data: { hasBHYT: true },
+    data: { hasBHYT: true, insuranceCheckedAt: new Date() },
   });
   const adjusted = await dashboardCall(
     "PATCH",

@@ -113,6 +113,12 @@ model AppointmentPatientInfo {
   healthInsuranceCode String?
   registeredHospital  String?
 
+  // Quầy tiếp nhận đối chiếu thẻ thật. Chưa có mốc thời gian là chưa đối chiếu; có lý do từ chối là không áp dụng.
+  insuranceCheckedAt     DateTime?
+  insuranceCheckedByName String?
+  insuranceValidUntil    DateTime? @db.Date
+  insuranceRejectReason  String?
+
   allergies      String?
   medicalHistory String?
   familyHistory  String?

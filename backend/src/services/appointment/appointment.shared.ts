@@ -1,3 +1,4 @@
+import { coverageRateOf, insuranceStatusOf } from "../../utils/healthInsurance.js";
 import { Prisma } from "../../../generated/prisma/client.js";
 import type { AppointmentStatus, Gender, OtpDeliveryStatus } from "../../../generated/prisma/enums.js";
 import { prisma } from "../../config/prisma.js";
@@ -187,6 +188,10 @@ export const patientInfoSelect = {
   hasBHYT: true,
   healthInsuranceCode: true,
   registeredHospital: true,
+  insuranceCheckedAt: true,
+  insuranceCheckedByName: true,
+  insuranceValidUntil: true,
+  insuranceRejectReason: true,
   allergies: true,
   medicalHistory: true,
   familyHistory: true,
@@ -206,6 +211,13 @@ export const flattenPatientInfo = <T extends { patientInfo: PatientInfoRow | nul
     hasBHYT: patientInfo?.hasBHYT ?? false,
     healthInsuranceCode: patientInfo?.healthInsuranceCode ?? null,
     registeredHospital: patientInfo?.registeredHospital ?? null,
+    insuranceStatus: insuranceStatusOf(patientInfo),
+    insuranceCheckedAt: patientInfo?.insuranceCheckedAt ?? null,
+    insuranceCheckedByName: patientInfo?.insuranceCheckedByName ?? null,
+    insuranceValidUntil: patientInfo?.insuranceValidUntil ?? null,
+    insuranceRejectReason: patientInfo?.insuranceRejectReason ?? null,
+    // Mức hưởng ghi trong mã thẻ, để quầy khỏi chọn tay; null khi mã không ghi.
+    insuranceCoverageRate: coverageRateOf(patientInfo?.healthInsuranceCode),
     allergies: patientInfo?.allergies ?? null,
     medicalHistory: patientInfo?.medicalHistory ?? null,
     familyHistory: patientInfo?.familyHistory ?? null,

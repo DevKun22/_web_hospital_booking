@@ -21,7 +21,7 @@ import {
   appointmentDoctorName,
   buildInsurancePayload,
   calculateInsuranceDiscount,
-  defaultInsuranceForm,
+  defaultInsuranceFormFor,
   type InsuranceForm,
 } from "./invoice-model";
 
@@ -48,7 +48,8 @@ export function CreateInvoiceDialog({
 }) {
   const [code, setCode] = useState(initialCode);
   const [search, setSearch] = useState("");
-  const [insuranceForm, setInsuranceForm] = useState<InsuranceForm>(defaultInsuranceForm);
+  // Chưa gõ gì thì theo mức hưởng ghi trong mã thẻ của lịch đang chọn.
+  const [editedForm, setEditedForm] = useState<InsuranceForm | null>(null);
   const [busy, setBusy] = useState(false);
 
   const term = useDebouncedValue(search.trim());
@@ -62,7 +63,8 @@ export function CreateInvoiceDialog({
   const preview = previewQuery.data?.items[0] ?? null;
   const readyForInvoice = Boolean(preview && preview.status === "COMPLETED" && !preview.invoice);
   const previewSettled = Boolean(normalizedCode) && !previewQuery.isFetching;
-  const discount = calculateInsuranceDiscount(insuranceForm);
+  const insuranceForm = editedForm ?? defaultInsuranceFormFor(preview?.insuranceCoverageRate);
+  const discount = preview?.insuranceStatus === "VERIFIED" ? calculateInsuranceDiscount(insuranceForm) : 0;
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
@@ -71,7 +73,7 @@ export function CreateInvoiceDialog({
     try {
       const invoice = await apiRequest<Invoice>(`/dashboard/invoices/appointments/${normalizedCode}`, {
         method: "POST",
-        body: buildInsurancePayload(insuranceForm),
+        body: preview?.insuranceStatus === "VERIFIED" ? buildInsurancePayload(insuranceForm) : {},
       });
       onIssued(invoice, "Đã phát hành hóa đơn");
       await invalidate();
@@ -124,7 +126,7 @@ export function CreateInvoiceDialog({
             </div>
           </>
         ) : (
-          <DsButton variant="ghost" onClick={() => setCode("")} style={{ justifySelf: "start" }}>
+          <DsButton variant="ghost" onClick={() => { setCode(""); setEditedForm(null); }} style={{ justifySelf: "start" }}>
             Chọn lịch khác
           </DsButton>
         )}
@@ -170,10 +172,7 @@ export function CreateInvoiceDialog({
               <h3>Tính BHYT</h3>
             </div>
             <div className="ds-card__body">
-              <p className="ds-hint" style={{ margin: 0 }}>
-                Nhập phần tiền đủ điều kiện BHYT và mức hưởng, hệ thống tự tính giảm trừ.
-              </p>
-              <InsuranceFields idPrefix="create" form={insuranceForm} onChange={setInsuranceForm} />
+              <InsuranceFields idPrefix="create" appointment={preview} form={insuranceForm} onChange={setEditedForm} />
               <DsKeyValue items={[{ label: "Giảm BHYT dự kiến", value: <strong>{formatCurrency(discount)}</strong> }]} />
             </div>
           </div>

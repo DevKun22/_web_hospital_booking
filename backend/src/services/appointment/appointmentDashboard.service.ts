@@ -6,6 +6,8 @@ import { prisma } from "../../config/prisma.js";
 import { declaredAllergies } from "../../utils/allergy.js";
 import { AppError } from "../../utils/appError.js";
 import { appointmentGroupOf, pastDueWhere, type AppointmentGroup } from "../../utils/appointmentValidity.js";
+import { CLEARED_INSURANCE_CHECK } from "../../utils/healthInsurance.js";
+import { writeAppointmentLog } from "../appointmentLog.service.js";
 import { getVietnamNowParts, getVietnamToday, parseDateOnly } from "../../utils/time.js";
 import {
   appointmentSelect,
@@ -23,6 +25,9 @@ const INACTIVE_STATUSES: AppointmentStatus[] = ["CANCELLED_BY_PATIENT", "CANCELL
 const BY_TIME: Prisma.AppointmentOrderByWithRelationInput[] = [{ startTime: "asc" }, { createdAt: "asc" }];
 const BY_DATE_ASC: Prisma.AppointmentOrderByWithRelationInput[] = [{ appointmentDate: "asc" }, ...BY_TIME];
 const BY_DATE_DESC: Prisma.AppointmentOrderByWithRelationInput[] = [{ appointmentDate: "desc" }, ...BY_TIME];
+export type CheckInsuranceInput =
+  | { accepted: true; healthInsuranceCode: string; validUntil: string }
+  | { accepted: false; rejectReason: string };
 type Segment = { where: Prisma.AppointmentWhereInput; orderBy: Prisma.AppointmentOrderByWithRelationInput[] };
 
 // Mọi phản hồi lịch hẹn của dashboard (danh sách, chi tiết VÀ kết quả các thao tác xác nhận, hủy, đổi lịch, check-in, bắt đầu,
@@ -300,8 +305,13 @@ export class AppointmentDashboardUseCases extends AppointmentServiceSupport {
         select: {
           estimatedPrice: true,
           serviceFee: true,
+          patientInfo: { select: { healthInsuranceCode: true } },
         },
       });
+      const newCode = infoData.healthInsuranceCode;
+      if (newCode !== undefined && newCode !== (current.patientInfo?.healthInsuranceCode ?? null)) {
+        Object.assign(infoData, CLEARED_INSURANCE_CHECK);
+      }
 
       if (hasBHYT === false) {
         appointmentData.finalAmount =
@@ -394,6 +404,49 @@ export class AppointmentDashboardUseCases extends AppointmentServiceSupport {
           select: appointmentSelect,
         }),
       );
+    });
+  }
+
+  /** Quầy đối chiếu thẻ BHYT thật của người khám. Làm được cả khi hóa đơn đã lập mà chưa thu, vì giảm trừ chỉ cho thẻ đã đối chiếu. */
+  async checkInsurance(id: string, input: CheckInsuranceInput, actor: Actor) {
+    return prisma.$transaction(async (tx) => {
+      await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "Appointment" WHERE "id" = ${id} FOR UPDATE`);
+      const appointment = await tx.appointment.findUnique({
+        where: { id },
+        select: { status: true, appointmentDate: true, patientInfo: { select: { hasBHYT: true } }, invoice: { select: { status: true, bhytDiscount: true } } },
+      });
+      if (!appointment) throw new AppError("Không tìm thấy lịch hẹn", 404);
+      if (!["PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "COMPLETED"].includes(appointment.status)) {
+        throw new AppError("Lịch này không còn cần đối chiếu thẻ BHYT", 409, "APPOINTMENT_STATE_CONFLICT");
+      }
+      if (appointment.invoice && !["UNPAID", "CANCELLED"].includes(appointment.invoice.status)) {
+        throw new AppError("Hóa đơn đã thu tiền nên không đổi kết quả đối chiếu được nữa", 409, "INVOICE_STATE_CONFLICT");
+      }
+      if (input.accepted) {
+        const validUntil = parseDateOnly(input.validUntil);
+        if (validUntil < appointment.appointmentDate) throw new AppError("Thẻ hết hạn trước ngày khám nên không áp dụng được", 400, "INSURANCE_EXPIRED");
+      } else {
+        if (!appointment.patientInfo?.hasBHYT) throw new AppError("Lịch này không khai thẻ BHYT", 400);
+        if (appointment.invoice?.status === "UNPAID" && appointment.invoice.bhytDiscount > 0) {
+          throw new AppError("Hóa đơn đang giảm trừ BHYT. Hãy chỉnh giảm BHYT về 0 trước.", 409, "INVOICE_HAS_INSURANCE");
+        }
+      }
+      const checker = await tx.user.findUnique({ where: { id: actor.userId }, select: { fullName: true } });
+      const result = {
+        insuranceCheckedAt: new Date(),
+        insuranceCheckedByName: checker?.fullName ?? null,
+        ...(input.accepted
+          ? { hasBHYT: true, healthInsuranceCode: input.healthInsuranceCode, insuranceValidUntil: parseDateOnly(input.validUntil), insuranceRejectReason: null }
+          : { insuranceValidUntil: null, insuranceRejectReason: input.rejectReason }),
+      };
+      await tx.appointmentPatientInfo.upsert({ where: { appointmentId: id }, update: result, create: { appointmentId: id, ...result } });
+      await writeAppointmentLog(tx, {
+        appointmentId: id,
+        action: "INSURANCE_CHECKED",
+        note: input.accepted ? "Đã đối chiếu thẻ BHYT, được áp dụng" : `Không áp dụng BHYT: ${input.rejectReason}`,
+        actorId: actor.userId,
+      });
+      return flattenPatientInfo(await tx.appointment.findUniqueOrThrow({ where: { id }, select: appointmentSelect }));
     });
   }
 }

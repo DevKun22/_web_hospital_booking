@@ -1,3 +1,4 @@
+import type { InsuranceStatus } from "./health-insurance";
 export type PatientUser = {
   id: string;
   fullName: string;
@@ -53,6 +54,8 @@ export type PatientAppointment = {
   estimatedPrice?: number;
   serviceFee?: number;
   hasBHYT?: boolean;
+  insuranceStatus?: InsuranceStatus;
+  insuranceRejectReason?: string | null;
   bhytDiscount?: number;
   finalAmount: number;
   confirmedAt?: string | null;

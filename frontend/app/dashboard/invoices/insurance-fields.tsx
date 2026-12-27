@@ -1,19 +1,35 @@
 "use client";
 
-import { DsField, DsInput, DsSelect, DsTextarea } from "@/components/ds";
-import type { InsuranceRouteType } from "@/lib/types";
+import { DsNotice, DsField, DsInput, DsSelect, DsTextarea } from "@/components/ds";
+import type { Appointment, InsuranceRouteType } from "@/lib/types";
 import { formatMoneyInput, parseMoneyInput } from "@/lib/money-input";
 import { insuranceCoverageOptions, insuranceRouteOptions, type InsuranceForm } from "./invoice-model";
 // Nhóm ô nhập tính BHYT dùng chung cho lúc tạo hóa đơn và lúc chỉnh giảm.
 export function InsuranceFields({
   idPrefix,
   form,
+  appointment,
   onChange,
 }: {
   idPrefix: string;
+  /** Lịch của hóa đơn, để biết thẻ đã đối chiếu chưa. */
+  appointment: Appointment | null | undefined;
   form: InsuranceForm;
   onChange: (next: InsuranceForm) => void;
 }) {
+  if (!appointment) return <p className="ds-hint">Đang xem kết quả đối chiếu thẻ...</p>;
+  if (appointment.insuranceStatus !== "VERIFIED") {
+    return (
+      <DsNotice tone="info">
+        {appointment.insuranceStatus === "REJECTED"
+          ? `Thẻ BHYT không áp dụng: ${appointment.insuranceRejectReason}.`
+          : appointment.insuranceStatus === "UNCHECKED"
+            ? "Thẻ BHYT chưa đối chiếu nên chưa giảm trừ được. Mở lịch hẹn này và bấm “Đối chiếu thẻ” trước."
+            : "Người khám không khai thẻ BHYT nên không giảm trừ."}
+      </DsNotice>
+    );
+  }
+
   return (
     <>
       <DsField
@@ -34,7 +50,7 @@ export function InsuranceFields({
         />
       </DsField>
       <div className="ds-grid-fields">
-        <DsField label="Mức hưởng" htmlFor={`${idPrefix}-rate`}>
+        <DsField label="Mức hưởng" htmlFor={`${idPrefix}-rate`} hint={appointment.insuranceCoverageRate ? `Mã thẻ ghi ${appointment.insuranceCoverageRate}%` : "Mã thẻ không ghi, xem trên thẻ"}>
           <DsSelect
             id={`${idPrefix}-rate`}
             value={form.coverageRate}

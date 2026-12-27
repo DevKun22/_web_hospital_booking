@@ -5,6 +5,7 @@ import { DsButton, DsDialog, DsField, DsInput, DsSelect, DsTextarea } from "@/co
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { apiRequest } from "@/lib/api";
 import { getVietnamYesterdayDateInput } from "@/lib/date";
+import { insuranceCodeError } from "@/lib/health-insurance";
 import type { Appointment } from "@/lib/types";
 import { buildPatientInfoForm, buildPatientInfoPayload, type PatientInfoForm } from "./appointment-model";
 
@@ -41,8 +42,8 @@ export function PatientInfoDialog({
 
   const submit = async (event: FormEvent<HTMLFormElement>) => {
     event.preventDefault();
-    if (form.hasBHYT && !form.healthInsuranceCode.trim()) {
-      onError("Vui lòng nhập mã thẻ BHYT");
+    if (form.hasBHYT && insuranceCodeError(form.healthInsuranceCode)) {
+      onError(insuranceCodeError(form.healthInsuranceCode));
       return;
     }
     setBusy(true);

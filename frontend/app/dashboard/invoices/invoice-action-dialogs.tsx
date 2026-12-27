@@ -3,6 +3,7 @@
 import { useState } from "react";
 import { DsButton, DsDialog, DsField, DsInput, DsKeyValue, DsNotice, DsSelect } from "@/components/ds";
 import { apiRequest } from "@/lib/api";
+import { useDashboardAppointment } from "@/lib/dashboard-appointments-query";
 import { formatCurrency } from "@/lib/format";
 import type { Invoice, PaymentMethod } from "@/lib/types";
 import { InsuranceFields } from "./insurance-fields";
@@ -10,6 +11,7 @@ import {
   buildInsuranceForm,
   buildInsurancePayload,
   calculateInsuranceDiscount,
+  defaultInsuranceFormFor,
   manualPayments,
   statusLabel,
   type InsuranceForm,
@@ -146,9 +148,14 @@ export function CancelInvoiceDialog({ invoice, onClose, onDone, onError }: Actio
 }
 
 export function AdjustInvoiceDialog({ invoice, onClose, onDone, onError }: ActionProps) {
-  const [form, setForm] = useState<InsuranceForm>(() => buildInsuranceForm(invoice));
+  const appointment = useDashboardAppointment(invoice.appointment.id).data;
+  const verified = appointment?.insuranceStatus === "VERIFIED";
+  const [editedForm, setForm] = useState<InsuranceForm | null>(null);
+  // Hóa đơn chưa giảm trừ lần nào thì lấy mức hưởng ghi trong mã thẻ.
+  const form = editedForm ?? (invoice.insuranceEligibleAmount ? buildInsuranceForm(invoice) : defaultInsuranceFormFor(appointment?.insuranceCoverageRate));
   const [busy, setBusy] = useState(false);
-  const discount = calculateInsuranceDiscount(form);
+  // Thẻ không còn hiệu lực đối chiếu thì chỉ lưu được mức giảm bằng 0.
+  const discount = verified ? calculateInsuranceDiscount(form) : 0;
   const changed = !["UNPAID", "CANCELLED"].includes(invoice.status) && !busy;
   const tooMuch = discount > invoice.totalAmount;
   const finalAmount = Math.max(invoice.totalAmount - discount, 0);
@@ -161,7 +168,7 @@ export function AdjustInvoiceDialog({ invoice, onClose, onDone, onError }: Actio
     setBusy(true);
     onError("");
     try {
-      const updated = await apiRequest<Invoice>(`/dashboard/invoices/${invoice.id}`, { method: "PATCH", body: buildInsurancePayload(form) });
+      const updated = await apiRequest<Invoice>(`/dashboard/invoices/${invoice.id}`, { method: "PATCH", body: verified ? buildInsurancePayload(form) : { insuranceEligibleAmount: 0, insuranceCoverageRate: 0, insuranceRouteType: null, insuranceNote: null } });
       await onDone(updated, invoice.status === "CANCELLED" ? "Đã điều chỉnh và mở lại hóa đơn" : "Đã điều chỉnh hóa đơn");
     } catch (err) {
       onError(errorText(err, "Không điều chỉnh được hóa đơn"));
@@ -182,14 +189,14 @@ export function AdjustInvoiceDialog({ invoice, onClose, onDone, onError }: Actio
       footer={
         <>
           <DsButton onClick={onClose}>Đóng</DsButton>
-          <DsButton variant="primary" disabled={busy || tooMuch || changed} onClick={() => void submit()}>
+          <DsButton variant="primary" disabled={busy || tooMuch || changed || !appointment} onClick={() => void submit()}>
             Lưu điều chỉnh
           </DsButton>
         </>
       }
     >
       {changed ? <ChangedNotice invoice={invoice} /> : null}
-      <InsuranceFields idPrefix="adjust" form={form} onChange={setForm} />
+      <InsuranceFields idPrefix="adjust" appointment={appointment} form={form} onChange={setForm} />
       <DsKeyValue
         items={[
           { label: "Tổng tiền", value: formatCurrency(invoice.totalAmount) },

@@ -1,6 +1,7 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import type { AppointmentStatus } from "../../generated/prisma/enums.js";
 import { databaseSchema, prisma } from "../config/prisma.js";
+import { insuranceStatusOf } from "../utils/healthInsurance.js";
 import { OPEN_APPOINTMENT_STATUSES, pastDueWhere } from "../utils/appointmentValidity.js";
 
 type AppointmentReadRow = {
@@ -16,6 +17,8 @@ type AppointmentReadRow = {
   estimatedPrice: number;
   serviceFee: number;
   hasBHYT: boolean;
+  insuranceCheckedAt: Date | null;
+  insuranceRejectReason: string | null;
   bhytDiscount: number;
   finalAmount: number;
   confirmedAt: Date | null;
@@ -52,6 +55,8 @@ const appointmentProjection = Prisma.sql`
   a."estimatedPrice",
   a."serviceFee",
   COALESCE(info."hasBHYT", false) AS "hasBHYT",
+  info."insuranceCheckedAt",
+  info."insuranceRejectReason",
   a."bhytDiscount",
   a."finalAmount",
   a."confirmedAt",
@@ -113,6 +118,8 @@ const mapAppointment = (row: AppointmentReadRow) => ({
   estimatedPrice: row.estimatedPrice,
   serviceFee: row.serviceFee,
   hasBHYT: row.hasBHYT,
+  insuranceStatus: insuranceStatusOf(row),
+  insuranceRejectReason: row.insuranceRejectReason,
   bhytDiscount: row.bhytDiscount,
   finalAmount: row.finalAmount,
   confirmedAt: row.confirmedAt,

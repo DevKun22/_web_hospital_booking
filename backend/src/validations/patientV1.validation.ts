@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { insuranceCodeField } from "../utils/healthInsurance.js";
 
 const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
 const optionalDevice = {
@@ -47,7 +48,7 @@ export const patientProfileUpdateSchema = z
     cccd: z.string().trim().min(9).max(20).nullable().optional(),
     address: z.string().trim().max(300).nullable().optional(),
     hasBHYT: z.boolean().optional(),
-    healthInsuranceCode: z.string().trim().max(50).nullable().optional(),
+    healthInsuranceCode: insuranceCodeField,
     registeredHospital: z.string().trim().max(200).nullable().optional(),
     bloodType: z.string().trim().max(10).nullable().optional(),
     height: z.number().positive().max(300).nullable().optional(),
@@ -82,7 +83,7 @@ const dependentFields = {
   cccd: z.string().trim().min(9).max(20).nullable().optional(),
   address: z.string().trim().max(300).nullable().optional(),
   hasBHYT: z.boolean().optional(),
-  healthInsuranceCode: z.string().trim().max(50).nullable().optional(),
+  healthInsuranceCode: insuranceCodeField,
   registeredHospital: z.string().trim().max(200).nullable().optional(),
   allergies: z.string().trim().max(2000).nullable().optional(),
   medicalHistory: z.string().trim().max(5000).nullable().optional(),
