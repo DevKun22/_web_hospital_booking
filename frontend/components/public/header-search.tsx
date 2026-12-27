@@ -38,7 +38,7 @@ function SearchDialog({ top, onClose }: { top: number; onClose: () => void }) {
               value={keyword}
               onChange={setKeyword}
               onDone={onClose}
-              className="h-12 w-full rounded-lg border-0 bg-transparent pl-12 pr-12 text-base text-[var(--public-ink)] outline-none placeholder:text-[var(--public-muted)]"
+              className="h-12 w-full rounded-lg border-0 bg-transparent pl-12 pr-16 placeholder-shown:pr-3 text-base text-[var(--public-ink)] outline-none placeholder:text-[var(--public-muted)]"
             />
           </div>
           <button type="button" onClick={onClose} aria-label="Đóng tìm kiếm" className="inline-flex h-11 min-w-11 items-center justify-center rounded-lg px-2 text-[var(--public-muted)] hover:bg-[var(--public-surface-muted)]">

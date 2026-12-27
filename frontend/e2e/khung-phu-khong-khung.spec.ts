@@ -13,6 +13,9 @@ const pageState = (page: Page) =>
     width: document.querySelector("header")!.getBoundingClientRect().width,
   }));
 
+const movingBehind = (page: Page) =>
+  page.evaluate(() => document.getAnimations().filter((item) => item instanceof CSSAnimation && item.playState === "running" && !(item.effect as KeyframeEffect).target?.closest('[role="dialog"]')).length);
+
 test("popup đăng nhập trên máy tính: nền dừng, trang đứng yên, Esc đóng và trả lại như cũ", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route("**/api/nguoi-kham/phien", (route) => route.fulfill({ json: { success: true, data: null } }));
@@ -26,10 +29,12 @@ test("popup đăng nhập trên máy tính: nền dừng, trang đứng yên, Es
   await expect(dialog.getByLabel("Email")).toBeFocused();
   await expect(dialog).toHaveCSS("opacity", "1");
   expect(await pageState(page)).toEqual({ ...before, frozen: true, locked: true });
+  expect(await movingBehind(page)).toBe(0);
   await page.keyboard.press("Escape");
   await expect(dialog).toBeHidden();
   expect(await pageState(page)).toEqual(before);
   await expect(opener).toBeFocused();
+  expect(await movingBehind(page)).toBeGreaterThan(0);
 });
 
 test("menu trên điện thoại cũng dừng nền, mở xong đóng lại thì cuộn được", async ({ page }) => {

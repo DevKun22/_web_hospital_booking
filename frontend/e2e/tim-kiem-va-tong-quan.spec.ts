@@ -54,11 +54,18 @@ test("điện thoại: chạm ô tìm lớn mở khung tìm toàn màn hình, kh
   await expect(panel).toBeVisible();
   const input = panel.locator("input");
   await expect(input).toBeFocused();
-  await page.screenshot({ path: info.outputPath("tim-chua-go.png") });
+  await page.screenshot({ path: `${process.env.SHOT_DIR ?? info.outputDir}/tim-chua-go.png` });
   await input.fill("zzzz");
   await expect(panel.getByText("Không tìm thấy “zzzz”")).toBeVisible();
   await expect(panel.getByRole("button", { name: /Kun/ })).toBeVisible();
-  await page.screenshot({ path: info.outputPath("tim-khong-thay.png") });
+  await page.screenshot({ path: `${process.env.SHOT_DIR ?? info.outputDir}/tim-khong-thay.png` });
+  // Chỉ còn một dấu X (đóng khung); xóa chữ là nút ghi chữ, bấm xong gõ tiếp được ngay.
+  const clear = panel.getByRole("button", { name: "Xóa từ khóa tìm kiếm" });
+  await expect(clear).toHaveText("Xóa");
+  await clear.click();
+  await expect(input).toHaveValue("");
+  await expect(input).toBeFocused();
+  await expect(clear).toBeHidden();
 });
 
 const appointment = (id: string, status: string, day: number) => {

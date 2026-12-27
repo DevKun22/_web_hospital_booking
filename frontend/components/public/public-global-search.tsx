@@ -2,12 +2,12 @@
 
 import { useEffect, useRef, useState } from "react";
 import { SearchField } from "@/features/search/search-field";
-import dynamic from "next/dynamic";
 import { moveSearchFocus } from "@/features/search/use-option-keys";
+import { lazyOverlay } from "@/lib/lazy-overlay";
 
-const SearchResults = dynamic(() => import("@/features/search/search-results").then((module) => module.SearchResults), { ssr: false });
-const SearchStart = dynamic(() => import("@/features/search/search-start").then((module) => module.SearchStart), { ssr: false });
-const HeaderSearch = dynamic(() => import("@/components/public/header-search"), { ssr: false });
+const SearchResults = lazyOverlay(() => import("@/features/search/search-results").then((module) => module.SearchResults));
+const SearchStart = lazyOverlay(() => import("@/features/search/search-start").then((module) => module.SearchStart));
+const HeaderSearch = lazyOverlay(() => import("@/components/public/header-search").then((module) => module.default));
 
 // Ô tìm lớn ở đầu trang chủ: nền trắng nổi trên nền hero, kết quả thả xuống ngay dưới ô.
 // Trên điện thoại, bàn phím chiếm nửa màn hình nên chạm vào ô thì mở khung tìm toàn màn hình (cùng khung với nút tìm ở đầu trang).
@@ -35,6 +35,7 @@ export function PublicGlobalSearch() {
     <div
       ref={rootRef}
       className="relative w-full"
+      onPointerEnter={() => { void SearchStart.preload(); void SearchResults.preload(); }}
       onKeyDown={(event) => {
         if (event.key === "Escape") setOpen(false);
         else moveSearchFocus(event);
@@ -50,7 +51,7 @@ export function PublicGlobalSearch() {
           } else setOpen(true);
         }}
         onDone={done}
-        className="h-14 w-full rounded-xl border border-transparent bg-white pl-12 pr-12 text-base text-slate-900 shadow-lg outline-none transition placeholder:text-slate-500 focus:ring-4 focus:ring-white/40"
+        className="h-14 w-full rounded-xl border border-transparent bg-white pl-12 pr-16 placeholder-shown:pr-3 text-base text-slate-900 shadow-lg outline-none transition placeholder:text-slate-500 focus:ring-4 focus:ring-white/40"
       />
       {showPanel ? (
         <div

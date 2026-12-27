@@ -19,8 +19,9 @@ export function useDialogA11y(open: boolean, ref: RefObject<HTMLElement | null>,
   useEffect(() => {
     if (!open) return;
     const opener = document.activeElement instanceof HTMLElement ? document.activeElement : null;
-    const unfreeze = freezeBackground();
+    // Khóa cuộn phải đo trang, nên làm trước khi đổi kiểu dáng: đảo lại thì trình duyệt tính kiểu cả trang hai lần và khung mở bị khựng.
     const unlock = lockScroll === "always" || window.matchMedia("(max-width: 639px)").matches ? lockPageScroll() : null;
+    const unfreeze = freezeBackground();
 
     const onKeyDown = (event: KeyboardEvent) => {
       if (event.key === "Escape") {
