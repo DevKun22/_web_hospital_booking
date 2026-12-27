@@ -1,16 +1,16 @@
 "use client";
 
-import { CircleHelp, Package, Search, Stethoscope, UserRound, type LucideIcon } from "lucide-react";
+import { BookOpen, CircleHelp, MessageCircle, Package, Search, Stethoscope, UserRound, type LucideIcon } from "lucide-react";
 import Link from "next/link";
 import { usePathname, useRouter, useSearchParams } from "next/navigation";
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { CatalogHeader, CatalogStatusBar, ChipRow, FilterChip, RowList, RowSkeleton } from "@/components/public/catalog-parts";
 import { FLAT_SEARCH_BUTTON_CLASS, FLAT_SEARCH_INPUT_CLASS } from "@/components/public/chip-styles";
 import { HighlightText } from "@/components/public/search-highlight";
 import { formatOptionalCurrency } from "@/lib/format";
 import { usePublicDepartments } from "@/lib/public-lists-query";
-import { usePublicSearch, type PublicSearchItem, type PublicSearchType } from "@/lib/public-search-query";
-import { openPublicChatbot } from "@/lib/public-ui-events";
+import { NEAR_RESULTS_NOTE, shouldOfferKun, usePublicSearch, type PublicSearchItem, type PublicSearchType } from "@/lib/public-search-query";
+import { askKun } from "@/features/search/search-results";
 import { useDebouncedValue } from "@/lib/use-debounced-value";
 
 const searchTabs: Array<{ value: PublicSearchType; label: string }> = [
@@ -19,6 +19,7 @@ const searchTabs: Array<{ value: PublicSearchType; label: string }> = [
   { value: "doctor", label: "Bác sĩ" },
   { value: "package", label: "Gói khám" },
   { value: "faq", label: "Câu hỏi" },
+  { value: "article", label: "Bài viết" },
 ];
 
 const typeLabels: Record<PublicSearchItem["type"], string> = {
@@ -26,6 +27,7 @@ const typeLabels: Record<PublicSearchItem["type"], string> = {
   doctor: "Bác sĩ",
   package: "Gói khám",
   faq: "Câu hỏi",
+  article: "Bài viết",
 };
 
 // Ô biểu tượng màu theo loại kết quả; nhóm hiện theo thứ tự này ở mục Tất cả.
@@ -35,8 +37,9 @@ const typeStyle: Record<PublicSearchItem["type"], { icon: LucideIcon }> = {
   doctor: { icon: UserRound },
   package: { icon: Package },
   faq: { icon: CircleHelp },
+  article: { icon: BookOpen },
 };
-const groupOrder: PublicSearchItem["type"][] = ["department", "doctor", "package", "faq"];
+const groupOrder: PublicSearchItem["type"][] = ["department", "doctor", "package", "faq", "article"];
 
 // Bốn lối vào khi chưa nhập từ khóa.
 const entryLinks = [
@@ -68,11 +71,23 @@ export default function SearchClient() {
   // Chưa nhập từ khóa: gợi ý bằng các chuyên khoa thật đang có, không bịa từ khóa.
   const suggestions = (departmentsQuery.data || []).filter((item) => item.slug).slice(0, 8);
 
+  // Địa chỉ đổi từ nơi khác (tìm ở thanh đầu trang, nút quay lại) thì ô tìm và kết quả theo địa chỉ mới; địa chỉ do chính trang ghi thì bỏ qua.
+  const written = useRef<string | null>(null);
+  const address = searchParams.toString();
+  useEffect(() => {
+    if (written.current === null || address === written.current) return;
+    written.current = address;
+    const next = new URLSearchParams(address);
+    setKeyword(next.get("q") || "");
+    setType(normalizeType(next.get("type")));
+  }, [address]);
+
   useEffect(() => {
     const next = new URLSearchParams();
     if (trimmedKeyword) next.set("q", trimmedKeyword);
     if (type !== "all") next.set("type", type);
     const queryString = next.toString();
+    written.current = queryString;
     router.replace(queryString ? `${pathname}?${queryString}` : pathname, { scroll: false });
   }, [pathname, router, trimmedKeyword, type]);
 
@@ -81,7 +96,7 @@ export default function SearchClient() {
     : searchQuery.isFetching
       ? "Đang tìm..."
       : items.length
-        ? `${items.length} kết quả`
+        ? `${countOf(type) ?? items.length} kết quả`
         : "Chưa có kết quả phù hợp.";
 
   return (
@@ -130,6 +145,7 @@ export default function SearchClient() {
       <section className="ui-container py-6 sm:py-8">
         {searchQuery.error instanceof Error ? <p role="alert" className="mb-3 text-sm text-[var(--public-danger)]">{searchQuery.error.message}</p> : null}
         <div>
+          {items.length && searchQuery.data?.near ? <p className="mb-4 text-sm text-[var(--public-text-soft)]">{NEAR_RESULTS_NOTE}</p> : null}
           {searchQuery.isFetching && !items.length && shouldSearch ? (
             <RowSkeleton rows={4} />
           ) : items.length ? (
@@ -140,8 +156,9 @@ export default function SearchClient() {
                   if (!rows.length) return null;
                   return (
                     <section key={group} aria-label={typeLabels[group]}>
-                      <h2 className="mb-2 text-sm font-semibold text-[var(--public-ink)]">{typeLabels[group]} · {rows.length}</h2>
+                      <h2 className="mb-2 text-sm font-semibold text-[var(--public-ink)]">{typeLabels[group]} · {totals[group] ?? rows.length}</h2>
                       <RowList busy={searchQuery.isFetching}>{rows.map((item) => <ResultRow key={`${item.type}-${item.id}`} item={item} query={trimmedKeyword} />)}</RowList>
+                      {(totals[group] ?? 0) > rows.length ? <button type="button" onClick={() => setType(group)} className="mt-2 min-h-11 text-sm font-semibold text-[var(--public-primary)]">Xem cả {totals[group]} kết quả {typeLabels[group].toLowerCase()}</button> : null}
                     </section>
                   );
                 })}
@@ -152,7 +169,6 @@ export default function SearchClient() {
           ) : shouldSearch ? (
             <div className="rounded-lg border border-dashed border-[var(--public-border)] p-6 text-center text-sm text-[var(--public-muted)]">
               <p>Thử từ khóa ngắn hơn hoặc chọn &quot;Tất cả&quot; để mở rộng phạm vi.</p>
-              <button type="button" onClick={() => openPublicChatbot()} className="mt-2 font-semibold text-[var(--public-primary)] underline underline-offset-4">Hỏi Kun để được gợi ý</button>
             </div>
           ) : (
             <div className="space-y-6">
@@ -181,6 +197,12 @@ export default function SearchClient() {
               ) : null}
             </div>
           )}
+          {shouldSearch && searchQuery.data && !searchQuery.isFetching && shouldOfferKun(searchQuery.data) ? (
+            <button type="button" onClick={() => askKun(trimmedKeyword, () => undefined)} className="mt-4 inline-flex min-h-11 items-center gap-2 rounded-lg bg-[var(--public-primary-soft)] px-4 text-left text-sm font-semibold text-[var(--public-primary)]">
+              <MessageCircle className="h-4 w-4 shrink-0" aria-hidden="true" />
+              Hỏi Kun về “{trimmedKeyword}”
+            </button>
+          ) : null}
         </div>
       </section>
     </main>

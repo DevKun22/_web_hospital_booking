@@ -17,6 +17,9 @@ const MIN_FUZZY_LENGTH = 3;
 // về nhiễu nên trả rỗng.
 const MAX_FUZZY_TOKENS = 3;
 
+// Khi tìm mọi loại, mỗi loại luôn giữ được chừng này mục đầu.
+const ROWS_PER_TYPE = 4;
+
 const normalizeLimit = (limit?: number) => Math.min(Math.max(limit || 12, 1), 30);
 
 const normalizeQuery = (value?: string) => (value || "").replace(/\s+/g, " ").trim().slice(0, 120);
@@ -29,8 +32,12 @@ type SearchResponse = {
   items: PublicSearchResult[];
   /** Tổng số mục khớp của từng loại, kể cả phần chưa trả về. */
   totals: Partial<Record<SearchDocumentType, number>>;
+  /** Không mục nào chứa đủ mọi từ, đây là các mục khớp nhiều từ nhất. */
+  near: boolean;
   source: "empty" | "postgres";
 };
+
+const EMPTY: SearchResponse = { items: [], totals: {}, near: false, source: "empty" };
 
 type SearchRow = {
   type: SearchDocumentType;
@@ -74,6 +81,8 @@ const toResult = (row: SearchRow): PublicSearchResult => {
         departmentName: row.departmentName,
         price: row.price,
       };
+    case "article":
+      return { ...base, url: `/kien-thuc/${row.slug}`, image: row.image };
     default:
       return {
         ...base,
@@ -124,10 +133,11 @@ class PublicSearchService {
 
   async search(query: PublicSearchQuery): Promise<SearchResponse> {
     const q = normalizeQuery(query.q);
-    if (q.length < 2) return { items: [], totals: {}, source: "empty" };
+    if (q.length < 2) return EMPTY;
 
-    const { tokens, phrase, tsQuery, forDoctor } = parseSearchText(q);
-    if (tokens.length === 0) return { items: [], totals: {}, source: "empty" };
+    const text = parseSearchText(q);
+    const { tokens, phrase, gender } = text;
+    if (tokens.length === 0 && !gender) return EMPTY;
 
     // View được dựng lúc migration; sau khi khởi động (hoặc sau khi nạp dữ liệu mẫu) làm mới một lần để khỏi trả dữ liệu cũ.
     if (!this.refreshedOnce) {
@@ -136,45 +146,88 @@ class PublicSearchService {
 
     const type = normalizeType(query.type);
     const limit = normalizeLimit(query.limit);
-    const typeFilter = type === "all" ? Prisma.empty : Prisma.sql`AND "type" = ${type}`;
+    const filter = Prisma.sql`
+      ${type === "all" ? Prisma.empty : Prisma.sql`AND "type" = ${type}`}
+      ${gender ? Prisma.sql`AND "type" = 'doctor'` : Prisma.empty}`;
+    const find = (match: Prisma.Sql, hits = Prisma.sql`1`, minimum = 1) =>
+      prisma.$queryRaw<SearchRow[]>(Prisma.sql`
+        WITH found AS (
+          SELECT *, ${hits} AS "hits", ${this.score(text)} AS "score"
+          FROM ${searchDocumentTable}
+          WHERE ${match} ${filter}
+        ), ranked AS (
+          SELECT *,
+            COUNT(*) OVER (PARTITION BY "type") AS "total",
+            ROW_NUMBER() OVER (PARTITION BY "type" ORDER BY "score" DESC, "title" ASC) AS "place"
+          FROM found
+          WHERE "hits" >= ${minimum} AND "hits" = (SELECT MAX("hits") FROM found)
+        )
+        SELECT "type", "id", "title", "description", "slug", "category", "image", "departmentName", "price", "score", "total"
+        FROM ranked
+        -- Loại có nhiều mục không được đẩy hết các loại khác ra ngoài giới hạn.
+        ORDER BY ("place" <= ${ROWS_PER_TYPE}) DESC, "score" DESC, "title" ASC
+        LIMIT ${limit}
+      `);
+    const matches = (tsQuery: string) => Prisma.sql`"searchVector" @@ to_tsquery('simple', ${tsQuery})`;
+    const respond = (rows: SearchRow[], near = false): SearchResponse => ({
+      items: rows.map(toResult).sort((left, right) => right.score! - left.score!),
+      totals: Object.fromEntries(rows.map((row) => [row.type, Number(row.total)])),
+      near,
+      source: "postgres",
+    });
 
-    let rows = await prisma.$queryRaw<SearchRow[]>(Prisma.sql`
-      SELECT "type", "id", "title", "description", "slug", "category", "image", "departmentName", "price",
-        (
-          CASE "type"
-            WHEN 'department' THEN CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 30 ELSE 15 END
-            WHEN 'doctor' THEN CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 28 ELSE 14 END
-            WHEN 'package' THEN CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 24 ELSE 12 END
-            ELSE CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 20 ELSE 10 END
-          END
-          + CASE WHEN ${forDoctor} AND "type" = 'doctor' THEN 40 ELSE 0 END
-          -- Mọi từ đều nằm trong tiêu đề (đúng tên) thì đứng trên mục chỉ nhắc tới từ đó trong phần mô tả.
-          + CASE WHEN to_tsvector('simple', regexp_replace("titleFolded", '[^a-z0-9]+', ' ', 'g')) @@ query.tsq THEN 8 ELSE 0 END
-          + "bonus"
-          + CASE WHEN "titleFolded" LIKE ${phrase + "%"} THEN 3 ELSE 0 END
-          + ts_rank("searchVector", query.tsq)
-        ) AS "score",
-        COUNT(*) OVER (PARTITION BY "type") AS "total"
-      FROM ${searchDocumentTable}, to_tsquery('simple', ${tsQuery}) AS query(tsq)
-      WHERE "searchVector" @@ query.tsq ${typeFilter}
-      ORDER BY "score" DESC, "title" ASC
-      LIMIT ${limit}
-    `);
+    // Tìm lần lượt từ chặt tới rộng, dừng ở bước đầu tiên có kết quả.
+    if (gender) {
+      // "Bác sĩ nam" có thể là người tên Nam. Ngoài ra hệ thống không lưu giới tính bác sĩ và không đoán theo tên:
+      // đưa danh sách bác sĩ khớp phần còn lại của câu và báo là chưa khớp đủ.
+      const named = await find(Prisma.sql`"titleFolded" ~ ${`\\m${text.genderWord}\\M`} ${tokens.length ? Prisma.sql`AND ${matches(text.tsQuery)}` : Prisma.empty}`);
+      if (named.length) return respond(named);
+      return respond(await find(tokens.length ? matches(text.tsQuery) : Prisma.sql`TRUE`), true);
+    }
+    if (text.wholeQuery) {
+      const whole = await find(matches(text.wholeQuery));
+      if (whole.length) return respond(whole);
+    }
+    const typing = await find(matches(text.tsQuery));
+    if (typing.length) return respond(typing);
 
-    // Không khớp từ nào: thử khớp gần đúng theo trigram trên tiêu đề (bắt lỗi gõ sai như "tim mahc").
-    if (rows.length === 0 && phrase.length >= MIN_FUZZY_LENGTH && tokens.length <= MAX_FUZZY_TOKENS) {
-      rows = await prisma.$queryRaw<SearchRow[]>(Prisma.sql`
+    // Khớp gần đúng theo trigram trên tiêu đề (bắt lỗi gõ sai như "tim mahc").
+    if (phrase.length >= MIN_FUZZY_LENGTH && tokens.length <= MAX_FUZZY_TOKENS) {
+      const fuzzy = await prisma.$queryRaw<SearchRow[]>(Prisma.sql`
         SELECT "type", "id", "title", "description", "slug", "category", "image", "departmentName", "price",
           similarity("titleFolded", ${phrase}) AS "score",
           COUNT(*) OVER (PARTITION BY "type") AS "total"
         FROM ${searchDocumentTable}
-        WHERE "titleFolded" % ${phrase} ${typeFilter}
+        WHERE "titleFolded" % ${phrase} ${filter}
         ORDER BY "score" DESC, "title" ASC
         LIMIT ${limit}
       `);
+      if (fuzzy.length) return respond(fuzzy);
     }
 
-    return { items: rows.map(toResult), totals: Object.fromEntries(rows.map((row) => [row.type, Number(row.total)])), source: "postgres" };
+    // "Huyết áp cao", "khám mắt cho bé": không mục nào chứa đủ, lấy mục chứa nhiều từ nhất và báo cho giao diện biết.
+    if (text.nearTokens.length === 0) return respond([]);
+    const hits = Prisma.join(text.nearTokens.map((token) => Prisma.sql`(${matches(token)})::int`), " + ");
+    return respond(await find(matches(text.nearTokens.join(" | ")), hits, text.nearMinimum), true);
+  }
+
+  private score({ phrase, tokens, forDoctor }: ReturnType<typeof parseSearchText>) {
+    const words = tokens.length ? tokens.join(" & ") : phrase;
+    return Prisma.sql`(
+      CASE "type"
+        WHEN 'department' THEN CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 30 ELSE 15 END
+        WHEN 'doctor' THEN CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 28 ELSE 14 END
+        WHEN 'package' THEN CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 24 ELSE 12 END
+        WHEN 'faq' THEN CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 20 ELSE 10 END
+        ELSE CASE WHEN strpos("titleFolded", ${phrase}) > 0 THEN 16 ELSE 8 END
+      END
+      + CASE WHEN ${forDoctor} AND "type" = 'doctor' THEN 40 ELSE 0 END
+      -- Mọi từ đều nằm nguyên vẹn trong tiêu đề (đúng tên) thì đứng trên mục chỉ nhắc tới từ đó trong phần mô tả.
+      + CASE WHEN to_tsvector('simple', regexp_replace("titleFolded", '[^a-z0-9]+', ' ', 'g')) @@ to_tsquery('simple', ${words}) THEN 8 ELSE 0 END
+      + "bonus"
+      + CASE WHEN "titleFolded" LIKE ${phrase + "%"} THEN 3 ELSE 0 END
+      + ts_rank("searchVector", to_tsquery('simple', ${words.replaceAll("&", "|")}))
+    )`;
   }
 }
 

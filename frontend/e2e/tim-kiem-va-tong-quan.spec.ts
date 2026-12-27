@@ -91,3 +91,29 @@ for (const width of [390, 1280]) {
     await expect(page.getByRole("link", { name: /Kết quả khám.*Đã có/ })).toBeVisible();
   });
 }
+
+test("trang kết quả: tìm từ mới ở thanh đầu trang thì kết quả đổi theo; bài viết có nhóm riêng; gần đúng thì nói rõ và mời hỏi Kun", async ({ page }, info) => {
+  await page.setViewportSize({ width: 1280, height: 900 });
+  const result = (type: string, title: string, url: string) => ({ id: title, type, title, description: title, url, imageUrl: null, departmentName: null, price: null, score: 1 });
+  await page.route("**/search?*", (route) => {
+    const near = new URL(route.request().url()).searchParams.get("q") === "huyết áp cao";
+    const items = near ? [result("article", "Phòng tăng huyết áp", "/kien-thuc/phong-tang-huyet-ap")] : [result("department", "Khoa mắt", "/chuyen-khoa/khoa-mat")];
+    return route.fulfill({ json: { success: true, data: { items, totals: { [items[0].type]: 1 }, near, source: "postgres" } } });
+  });
+  await page.goto("/tim-kiem?q=mắt");
+  const main = page.locator("main");
+  await expect(main.getByRole("link", { name: /Khoa mắt/ })).toBeVisible();
+
+  await page.locator("header").getByRole("button", { name: /tìm/i }).first().click();
+  const input = page.locator("#public-header-search input");
+  await input.fill("huyết áp cao");
+  await input.press("Enter");
+  await expect(main.getByRole("link", { name: /Phòng tăng huyết áp/ })).toBeVisible();
+  await expect(main.getByRole("heading", { name: "Bài viết · 1" })).toBeVisible();
+  await expect(main.getByText("Không có mục khớp đủ, đây là các mục gần nhất.")).toBeVisible();
+  await expect(main.locator("mark, strong, em").filter({ hasText: /^huyết áp$/i }).first()).toBeVisible();
+  await expect(main.getByRole("button", { name: "Hỏi Kun về “huyết áp cao”" })).toBeVisible();
+  await page.screenshot({ path: `${process.env.SHOT_DIR ?? info.outputDir}/tim-gan-dung.png` });
+  await page.goBack();
+  await expect(main.getByRole("link", { name: /Khoa mắt/ })).toBeVisible();
+});

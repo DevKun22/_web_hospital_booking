@@ -3,6 +3,7 @@ export const SEARCH_DOCUMENT_TYPES = [
   "doctor",
   "package",
   "faq",
+  "article",
 ] as const;
 
 export type SearchDocumentType = (typeof SEARCH_DOCUMENT_TYPES)[number];

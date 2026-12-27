@@ -12,6 +12,9 @@ const search = async (q: string, type = "all") => {
 };
 
 const seedCatalog = async () => {
+  // Hai bảng này không nằm trong phần dọn chung giữa các ca.
+  await prisma.fAQ.deleteMany();
+  await prisma.article.deleteMany();
   const heart = await prisma.department.create({
     data: { name: "Tim mạch", slug: "tim-mach", description: "Khám các bệnh lý tim và mạch máu", symptomKeywords: ["đau ngực", "hồi hộp"] },
   });
@@ -73,10 +76,53 @@ test("search matches Vietnamese text without accents, by prefix and across field
   assert.equal(answers[0].url, "/hoi-dap?category=booking");
 });
 
-test("every word must match, the type filter applies, and junk input is safe", async () => {
+test("mọi từ phải khớp trước; không có thì lấy mục khớp nhiều từ nhất và báo là gần đúng", async () => {
+  const { heart, skin } = await seedCatalog();
+  const near = (await http.request("/api/v1/search?q=" + encodeURIComponent("đau ngực dữ dội quá"))).body.data;
+  assert.deepEqual([near.near, near.items.map((item: Item) => item.id)], [true, [heart.id]]);
+  const exact = (await http.request("/api/v1/search?q=" + encodeURIComponent("da liễu"))).body.data;
+  assert.deepEqual([exact.near, exact.items[0].id], [false, skin.id]);
+  // Chỉ trùng một từ trong nhiều từ thì chưa đủ gần.
+  assert.deepEqual(await search("tim xe may cu"), []);
+});
+
+test("khớp trọn từ thắng khớp nửa từ, hỏi bác sĩ nam nữ không đoán bừa, loại đông không che loại khác", async () => {
+  const { heart } = await seedCatalog();
+  const kids = await prisma.department.create({ data: { name: "Khoa nhi", slug: "khoa-nhi" } });
+  await prisma.department.create({ data: { name: "Khoa nội tiết", slug: "khoa-noi-tiet", symptomKeywords: ["khát nhiều"] } });
+  for (let index = 0; index < 6; index += 1) {
+    const user = await prisma.user.create({ data: { fullName: `Trần Thị Lan ${index}`, email: `lan${index}@example.test`, phone: `090200000${index}`, role: "DOCTOR", isEmailVerified: true } });
+    await prisma.doctorProfile.create({ data: { slug: `lan-${index}`, userId: user.id, departmentId: heart.id, title: "BS.", consultationFee: 100000 } });
+  }
+  await PublicSearchService.refresh();
+
+  assert.deepEqual((await search("khoa nhi")).map((item) => item.id), [kids.id]);
+  const women = (await http.request("/api/v1/search?q=" + encodeURIComponent("bác sĩ nữ"))).body.data;
+  // Hệ thống không lưu giới tính bác sĩ: chỉ liệt kê bác sĩ và báo chưa khớp đủ, không đoán theo tên.
+  assert.deepEqual([women.totals, women.near], [{ doctor: await prisma.doctorProfile.count() }, true]);
+  const namedNam = await prisma.user.create({ data: { fullName: "Đỗ Hoài Nam", email: "nam@example.test", role: "DOCTOR", isEmailVerified: true } });
+  await prisma.doctorProfile.create({ data: { slug: "hoai-nam", userId: namedNam.id, departmentId: heart.id, title: "BS.", consultationFee: 100000 } });
+  await PublicSearchService.refresh();
+  assert.deepEqual((await search("bác sĩ nam")).map((item) => item.title.includes("Hoài Nam")), [true]);
+  const mixed = (await http.request("/api/v1/search?limit=6&q=" + encodeURIComponent("tim mạch"))).body.data;
+  assert.ok(["department", "doctor", "package"].every((type) => mixed.items.some((item: Item) => item.type === type)));
+});
+
+test("bài viết đã xuất bản tìm được, có dấu hay không dấu; bản nháp thì không", async () => {
+  await prisma.article.deleteMany();
+  const content = "Nội dung bài viết. ".repeat(20);
+  await prisma.article.create({ data: { slug: "phong-tang-huyet-ap", title: "Phòng tăng huyết áp", summary: "Ăn nhạt, vận động", content, status: "PUBLISHED", publishedAt: new Date() } });
+  await prisma.article.create({ data: { slug: "nhap", title: "Huyết áp bản nháp", content } });
+  await PublicSearchService.refresh();
+  assert.deepEqual((await search("huyet ap")).map((item) => [item.type, item.url]), [["article", "/kien-thuc/phong-tang-huyet-ap"]]);
+  for (const q of ["huyết áp", "huyet ap"]) {
+    const { data } = (await http.request("/api/v1/articles?q=" + encodeURIComponent(q))).body;
+    assert.deepEqual([data.pagination.total, data.items[0].slug], [1, "phong-tang-huyet-ap"], q);
+  }
+});
+
+test("the type filter applies and junk input is safe", async () => {
   await seedCatalog();
-  // Bốn từ không có mục nào chứa đủ: không khớp từ và quá dài để khớp gần đúng.
-  assert.deepEqual(await search("tim mach da lieu nhi"), []);
   assert.deepEqual(await search("tim mach", "faq"), []);
   assert.deepEqual(await search("x"), []);
   assert.deepEqual(await search("!!! ... :*"), []);
