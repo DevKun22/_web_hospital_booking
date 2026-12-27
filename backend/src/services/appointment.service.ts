@@ -55,6 +55,10 @@ class AppointmentService {
     return this.dashboard.updatePatientInfo(...args);
   }
 
+  checkInsurance(...args: Parameters<AppointmentService["dashboard"]["checkInsurance"]>) {
+    return this.dashboard.checkInsurance(...args);
+  }
+
   confirm(...args: Parameters<AppointmentService["transitions"]["confirm"]>) {
     return this.transitions.confirm(...args);
   }

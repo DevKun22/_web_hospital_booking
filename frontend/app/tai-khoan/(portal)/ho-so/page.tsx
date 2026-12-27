@@ -1,5 +1,6 @@
 "use client";
 
+import { InsuranceCodeField } from "@/components/patient/insurance-code-field";
 import { useState, type FormEvent } from "react";
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { useMutationToast } from "@/components/patient/patient-toast";
@@ -95,7 +96,7 @@ function ProfileForm({ profile }: { profile: PatientUser }) {
         <label className="flex min-h-11 items-center gap-3 text-sm font-semibold"><input type="checkbox" checked={draft.hasBHYT} onChange={(e) => set("hasBHYT", e.target.checked)} className="h-4 w-4" /> Tôi có thẻ BHYT</label>
         {draft.hasBHYT ? (
           <div className="mt-3 grid gap-4 sm:grid-cols-2">
-            <label className="text-sm font-semibold">Mã thẻ BHYT <span className="text-[var(--public-danger)]">*</span><input className={FIELD_CLASS} value={draft.healthInsuranceCode} onChange={(e) => set("healthInsuranceCode", e.target.value)} required /></label>
+            <InsuranceCodeField value={draft.healthInsuranceCode} onChange={(value) => set("healthInsuranceCode", value)} />
             <label className="text-sm font-semibold">Nơi đăng ký khám ban đầu<input className={FIELD_CLASS} value={draft.registeredHospital} onChange={(e) => set("registeredHospital", e.target.value)} /></label>
           </div>
         ) : null}

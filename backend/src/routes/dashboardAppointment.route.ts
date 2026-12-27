@@ -1,6 +1,7 @@
 import { Router } from "express";
 import {
   cancelDashboardAppointmentHandler,
+  checkDashboardAppointmentInsuranceHandler,
   checkInDashboardAppointmentHandler,
   completeDashboardAppointmentHandler,
   confirmDashboardAppointmentHandler,
@@ -15,6 +16,7 @@ import { authDashboard, requirePermission } from "../middlewares/auth.middleware
 import { validate } from "../middlewares/validate.middleware.js";
 import {
   cancelAppointmentSchema,
+  checkInsuranceSchema,
   rescheduleAppointmentSchema,
   updateAppointmentPatientInfoSchema,
 } from "../validations/appointment.validation.js";
@@ -69,6 +71,12 @@ router.patch(
   requirePermission("appointment.front_desk"),
   validate(updateAppointmentPatientInfoSchema),
   updateDashboardAppointmentPatientInfoHandler,
+);
+router.patch(
+  "/:id/insurance-check",
+  requirePermission("appointment.front_desk"),
+  validate(checkInsuranceSchema),
+  checkDashboardAppointmentInsuranceHandler,
 );
 router.patch(
   "/:id/cancel",

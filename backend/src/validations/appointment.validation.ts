@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { INSURANCE_CODE_MESSAGE, insuranceCodeField, isInsuranceCode, normalizeInsuranceCode } from "../utils/healthInsurance.js";
 
 const phoneRegex = /^(0|\+84)[0-9]{9,10}$/;
 const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngay phai co dinh dang YYYY-MM-DD");
@@ -22,7 +23,7 @@ export const createAppointmentSchema = z.object({
   address: z.string().trim().nullable().optional(),
 
   hasBHYT: z.boolean().optional(),
-  healthInsuranceCode: z.string().trim().nullable().optional(),
+  healthInsuranceCode: insuranceCodeField,
   registeredHospital: z.string().trim().nullable().optional(),
   allergies: z.string().trim().nullable().optional(),
   medicalHistory: z.string().trim().nullable().optional(),
@@ -66,6 +67,18 @@ export const rescheduleAppointmentSchema = z.object({
   reason: z.string().trim().min(2, "Ly do doi lich toi thieu 2 ky tu"),
 });
 
+export const checkInsuranceSchema = z.discriminatedUnion("accepted", [
+  z.object({
+    accepted: z.literal(true),
+    healthInsuranceCode: z.string("Nhập mã trên thẻ").max(50).transform(normalizeInsuranceCode).refine(isInsuranceCode, INSURANCE_CODE_MESSAGE),
+    validUntil: dateOnlySchema,
+  }),
+  z.object({
+    accepted: z.literal(false),
+    rejectReason: z.string("Nhập lý do không áp dụng").trim().min(3, "Nhập lý do không áp dụng").max(200),
+  }),
+]);
+
 export const updateAppointmentPatientInfoSchema = z.object({
   patientName: z.string().trim().min(2, "Ho ten toi thieu 2 ky tu").optional(),
   patientEmail: z.string().trim().email("Email khong hop le").nullable().optional(),
@@ -74,7 +87,7 @@ export const updateAppointmentPatientInfoSchema = z.object({
   cccd: z.string().trim().nullable().optional(),
   address: z.string().trim().nullable().optional(),
   hasBHYT: z.boolean().optional(),
-  healthInsuranceCode: z.string().trim().nullable().optional(),
+  healthInsuranceCode: insuranceCodeField,
   registeredHospital: z.string().trim().nullable().optional(),
   allergies: z.string().trim().nullable().optional(),
   medicalHistory: z.string().trim().nullable().optional(),

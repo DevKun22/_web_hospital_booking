@@ -1,5 +1,6 @@
 import type { InsuranceRouteType } from "../../generated/prisma/enums.js";
 import { AppError } from "./appError.js";
+import type { InsuranceStatus } from "./healthInsurance.js";
 import { normalizeOptionalString } from "./text.js";
 
 // Quy tắc tính tiền hóa đơn thuần túy (không chạm cơ sở dữ liệu): dựng các dòng phí khám từ lịch hẹn và tính giảm trừ BHYT.
@@ -13,7 +14,7 @@ export type InsuranceInput = {
 };
 
 export type InsuranceAppointmentPolicy = {
-  hasBHYT: boolean;
+  insuranceStatus: InsuranceStatus;
   package: {
     isBHYTSupport: boolean;
   } | null;
@@ -103,15 +104,24 @@ export const calculateInsurance = (
     throw new AppError("Giảm trừ BHYT không được lớn hơn tổng tiền", 400);
   }
 
-  if (!appointment.hasBHYT && discountAmount > 0) {
+  if (appointment.insuranceStatus === "NONE" && discountAmount > 0) {
     throw new AppError(
       "Lịch hẹn không có BHYT nên không được giảm trừ BHYT",
       400,
     );
   }
 
+  if (appointment.insuranceStatus !== "VERIFIED" && discountAmount > 0) {
+    throw new AppError(
+      appointment.insuranceStatus === "REJECTED"
+        ? "Quầy tiếp nhận đã ghi thẻ BHYT này không áp dụng nên không được giảm trừ"
+        : "Thẻ BHYT chưa đối chiếu nên chưa được giảm trừ. Hãy đối chiếu thẻ ở lịch hẹn trước.",
+      409,
+      "INSURANCE_NOT_VERIFIED",
+    );
+  }
+
   if (
-    appointment.hasBHYT &&
     appointment.package &&
     !appointment.package.isBHYTSupport &&
     discountAmount > 0

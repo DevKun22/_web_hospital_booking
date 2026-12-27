@@ -134,6 +134,8 @@ class PatientAppointment {
     this.estimatedPrice = 0,
     this.serviceFee = 0,
     this.hasBhyt = false,
+    this.insuranceStatus,
+    this.insuranceRejectReason,
     this.bhytDiscount = 0,
     this.confirmedAt,
     this.cancelledAt,
@@ -181,6 +183,8 @@ class PatientAppointment {
       estimatedPrice: jsonNumber(json['estimatedPrice']),
       serviceFee: jsonNumber(json['serviceFee']),
       hasBhyt: json['hasBHYT'] == true,
+      insuranceStatus: jsonNullableString(json['insuranceStatus']),
+      insuranceRejectReason: jsonNullableString(json['insuranceRejectReason']),
       bhytDiscount: jsonNumber(json['bhytDiscount']),
       finalAmount: jsonNumber(json['finalAmount']),
       confirmedAt: jsonDateTime(json['confirmedAt']),
@@ -218,6 +222,10 @@ class PatientAppointment {
   final double estimatedPrice;
   final double serviceFee;
   final bool hasBhyt;
+
+  /// Kết quả đối chiếu thẻ tại quầy: UNCHECKED, VERIFIED, REJECTED.
+  final String? insuranceStatus;
+  final String? insuranceRejectReason;
   final double bhytDiscount;
   final double finalAmount;
   final DateTime? confirmedAt;

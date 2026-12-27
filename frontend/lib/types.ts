@@ -1,3 +1,4 @@
+import type { InsuranceStatus } from "./health-insurance";
 export type DashboardRole = "ADMIN" | "STAFF" | "DOCTOR" | "PHARMACIST";
 
 export type DashboardUser = {
@@ -302,6 +303,14 @@ export type Appointment = {
   hasBHYT: boolean;
   healthInsuranceCode: string | null;
   registeredHospital: string | null;
+  /** Kết quả đối chiếu thẻ BHYT tại quầy; chỉ thẻ đã đối chiếu mới được giảm trừ. */
+  insuranceStatus?: InsuranceStatus;
+  insuranceCheckedAt?: string | null;
+  insuranceCheckedByName?: string | null;
+  insuranceValidUntil?: string | null;
+  insuranceRejectReason?: string | null;
+  /** Mức hưởng ghi trong mã thẻ (%), null khi mã không ghi. */
+  insuranceCoverageRate?: number | null;
   allergies: string | null;
   /** Nhóm theo thời gian do máy chủ tính: còn chờ khám, đã quá giờ, đã đóng. */
   timeGroup?: "UPCOMING" | "OVERDUE" | "UNCLOSED" | "DONE" | "NO_SHOW" | "MOVED" | "CANCELLED";

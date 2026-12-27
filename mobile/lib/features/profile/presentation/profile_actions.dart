@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:flutter/services.dart';
@@ -242,8 +243,10 @@ class ProfileEdits {
     title: 'Mã thẻ BHYT',
     label: 'Mã thẻ BHYT',
     current: profile.healthInsuranceCode,
+    description: insuranceCodeHint,
     capitalization: TextCapitalization.characters,
     maxLength: 50,
+    validator: insuranceCodeError,
   );
 
   Future<void> registeredHospital() => _text(

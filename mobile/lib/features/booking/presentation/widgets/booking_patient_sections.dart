@@ -1,4 +1,5 @@
 export 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_patient_submit_section.dart';
+import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:flutter/material.dart';
@@ -242,10 +243,15 @@ class BookingPatientExtraSection extends StatelessWidget {
           TextFormField(
             controller: insuranceCode,
             readOnly: isRelative,
-            decoration: const InputDecoration(labelText: 'Mã thẻ BHYT *'),
-            validator: (value) => hasBhyt && (value?.trim().isEmpty ?? true)
-                ? 'Vui lòng nhập mã thẻ BHYT.'
-                : null,
+            decoration: const InputDecoration(
+              labelText: 'Mã thẻ BHYT *',
+              helperText: insuranceCodeHint,
+              helperMaxLines: 3,
+              errorMaxLines: 4,
+            ),
+            autovalidateMode: AutovalidateMode.onUnfocus,
+            validator: (value) =>
+                hasBhyt && !isRelative ? insuranceCodeError(value) : null,
           ),
           const SizedBox(height: AppSpacing.sm),
           TextFormField(

@@ -1,3 +1,4 @@
+import { insuranceCodeError } from "@/lib/health-insurance";
 import { hasHealthDeclaration, type BookingDraft, type BookingSelection } from "@/features/booking/model";
 
 const PHONE_PATTERN = /^(0|\+84)[0-9]{9,10}$/;
@@ -43,7 +44,8 @@ export const validateDetailFields = (draft: BookingDraft, today: string): Detail
   if (!phone) errors.patientPhone = "Nhập số điện thoại để cơ sở khám liên hệ.";
   else if (!isValidPhone(phone)) errors.patientPhone = "Số điện thoại bắt đầu bằng 0 hoặc +84 và có 10 hoặc 11 số.";
   if (draft.dateOfBirth && draft.dateOfBirth >= today) errors.dateOfBirth = "Ngày sinh phải trước ngày hôm nay.";
-  if (draft.hasBHYT && !draft.healthInsuranceCode.trim()) errors.healthInsuranceCode = "Nhập mã thẻ BHYT hoặc bỏ chọn có bảo hiểm.";
+  const insuranceError = draft.hasBHYT ? insuranceCodeError(draft.healthInsuranceCode) : "";
+  if (insuranceError) errors.healthInsuranceCode = insuranceError;
   if (hasHealthDeclaration(draft) && !draft.healthConsent) {
     errors.healthConsent = "Đồng ý cho lưu thông tin sức khỏe đã khai, hoặc xóa phần dị ứng và tiền sử.";
   }

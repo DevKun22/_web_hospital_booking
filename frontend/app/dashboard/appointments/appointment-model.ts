@@ -1,5 +1,5 @@
 import { appointmentStatusLabel } from "@/lib/appointment-status";
-import { getVietnamDateInput } from "@/lib/date";
+import { formatVietnamDate, formatVietnamDateTime, getVietnamDateInput } from "@/lib/date";
 import type { Appointment, AppointmentStatus, DoctorProfile } from "@/lib/types";
 
 // Lịch hẹn: nhãn, biểu mẫu thông tin người khám và phép chuyển đổi tách khỏi trang.
@@ -73,6 +73,20 @@ export const buildPatientInfoPayload = (form: PatientInfoForm) => ({
   medicalHistory: form.medicalHistory.trim() || null,
   familyHistory: form.familyHistory.trim() || null,
 });
+
+export const insuranceStatusDisplay = {
+  NONE: { label: "Không có thẻ", tone: "neutral" },
+  UNCHECKED: { label: "Chưa đối chiếu", tone: "warn" },
+  VERIFIED: { label: "Đã đối chiếu", tone: "good" },
+  REJECTED: { label: "Không áp dụng", tone: "bad" },
+} as const;
+
+/** Dòng nói rõ ai đối chiếu, lúc nào, hạn thẻ hoặc lý do từ chối. */
+export const insuranceCheckNote = (appointment: Pick<Appointment, "insuranceCheckedAt" | "insuranceCheckedByName" | "insuranceValidUntil" | "insuranceRejectReason">) => {
+  if (!appointment.insuranceCheckedAt) return "";
+  const result = appointment.insuranceRejectReason || (appointment.insuranceValidUntil ? `Hạn đến ${formatVietnamDate(appointment.insuranceValidUntil)}` : "");
+  return [result, [appointment.insuranceCheckedByName, formatVietnamDateTime(appointment.insuranceCheckedAt)].filter(Boolean).join(", ")].filter(Boolean).join(" · ");
+};
 
 export const canEditPatientInfoStatus = (status: AppointmentStatus) =>
   ["PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "COMPLETED"].includes(status);

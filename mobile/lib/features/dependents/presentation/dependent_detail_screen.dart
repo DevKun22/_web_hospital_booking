@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
@@ -297,6 +298,8 @@ class DependentDetailScreen extends ConsumerWidget {
                             context,
                             title: 'Mã thẻ BHYT',
                             label: 'Mã thẻ BHYT',
+                            description: insuranceCodeHint,
+                            validator: insuranceCodeError,
                             initial: person.healthInsuranceCode,
                             capitalization: TextCapitalization.characters,
                             maxLength: 50,
@@ -319,6 +322,8 @@ class DependentDetailScreen extends ConsumerWidget {
                       () => text(
                         field: 'healthInsuranceCode',
                         title: 'Mã thẻ BHYT',
+                        description: insuranceCodeHint,
+                        validator: insuranceCodeError,
                         current: person.healthInsuranceCode,
                         capitalization: TextCapitalization.characters,
                         maxLength: 50,

@@ -3,8 +3,8 @@ import test from "node:test";
 
 import { buildInvoiceItems, calculateInsurance } from "../../src/utils/invoiceBilling.js";
 
-const withInsurance = { hasBHYT: true, package: null };
-const withoutInsurance = { hasBHYT: false, package: null };
+const withInsurance = { insuranceStatus: "VERIFIED" as const, package: null };
+const withoutInsurance = { insuranceStatus: "NONE" as const, package: null };
 
 test("a consultation invoice has the exam fee line and adds the booking fee only when it is above zero", () => {
   const base = { estimatedPrice: 200_000, serviceFee: 0, package: null, department: { name: "Khoa tổng quát" } };
@@ -54,7 +54,7 @@ test("insurance is refused when it exceeds the total, when the visit has no BHYT
   assert.throws(() => calculateInsurance({ bhytDiscount: 300_000 }, 200_000, withInsurance), /không được lớn hơn tổng tiền/);
   assert.throws(() => calculateInsurance({ bhytDiscount: 10_000 }, 200_000, withoutInsurance), /không có BHYT/);
   assert.throws(
-    () => calculateInsurance({ bhytDiscount: 10_000 }, 200_000, { hasBHYT: true, package: { isBHYTSupport: false } }),
+    () => calculateInsurance({ bhytDiscount: 10_000 }, 200_000, { insuranceStatus: "VERIFIED", package: { isBHYTSupport: false } }),
     /không hỗ trợ giảm trừ BHYT/,
   );
 });
@@ -63,4 +63,10 @@ test("the fallback discount is used when the input carries no insurance data", (
   const result = calculateInsurance({}, 200_000, withInsurance, 20_000);
   assert.equal(result.bhytDiscount, 20_000);
   assert.equal(result.finalAmount, 180_000);
+});
+
+test("a card the front desk has not verified, or has refused, never reduces the bill", () => {
+  assert.throws(() => calculateInsurance({ bhytDiscount: 10_000 }, 200_000, { insuranceStatus: "UNCHECKED", package: null }), /chưa đối chiếu/);
+  assert.throws(() => calculateInsurance({ bhytDiscount: 10_000 }, 200_000, { insuranceStatus: "REJECTED", package: null }), /không áp dụng/);
+  assert.equal(calculateInsurance({}, 200_000, { insuranceStatus: "UNCHECKED", package: null }).finalAmount, 200_000);
 });

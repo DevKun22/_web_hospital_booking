@@ -1,3 +1,4 @@
+import { insuranceStatusOf, insuranceStatusSelect } from "../utils/healthInsurance.js";
 import { Prisma } from "../../generated/prisma/client.js";
 import { writeAppointmentLog } from "./appointmentLog.service.js";
 import type { InvoiceStatus, PaymentMethod } from "../../generated/prisma/enums.js";
@@ -130,7 +131,7 @@ class InvoiceService {
         bookingCode: true,
         status: true,
         patientId: true,
-        patientInfo: { select: { hasBHYT: true } },
+        patientInfo: { select: insuranceStatusSelect },
         estimatedPrice: true,
         serviceFee: true,
         bhytDiscount: true,
@@ -197,11 +198,13 @@ class InvoiceService {
           (sum, item) => sum + item.amount,
           0,
         );
+        const insuranceStatus = insuranceStatusOf(appointment.patientInfo);
         const insurance = calculateInsurance(
           input,
           totalAmount,
-          { hasBHYT: appointment.patientInfo?.hasBHYT ?? false, package: appointment.package },
-          appointment.bhytDiscount,
+          { insuranceStatus, package: appointment.package },
+          // Hóa đơn tự lập lúc khám xong không được kẹt vì thẻ chưa đối chiếu: khi đó chưa giảm trừ, thu ngân chỉnh sau.
+          insuranceStatus === "VERIFIED" ? appointment.bhytDiscount : 0,
         );
 
         const invoice = await tx.invoice.create({
@@ -300,7 +303,7 @@ class InvoiceService {
           bhytDiscount: true,
           finalAmount: true,
           appointment: {
-            select: { id: true, patientInfo: { select: { hasBHYT: true } }, package: { select: { isBHYTSupport: true } } },
+            select: { id: true, patientInfo: { select: insuranceStatusSelect }, package: { select: { isBHYTSupport: true } } },
           },
         },
       });
@@ -311,7 +314,7 @@ class InvoiceService {
       const insurance = calculateInsurance(
         input,
         invoice.totalAmount,
-        { hasBHYT: invoice.appointment.patientInfo?.hasBHYT ?? false, package: invoice.appointment.package },
+        { insuranceStatus: insuranceStatusOf(invoice.appointment.patientInfo), package: invoice.appointment.package },
         invoice.bhytDiscount,
       );
       if (invoice.status === "UNPAID") {

@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_status_visuals.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -136,6 +137,15 @@ class AppointmentInformationCard extends StatelessWidget {
           icon: Icons.workspace_premium_outlined,
           label: 'Chuyên môn',
           value: appointment.specialization!,
+        ),
+      if (appointment.hasBhyt)
+        _DetailRow(
+          icon: Icons.health_and_safety_outlined,
+          label: 'Thẻ BHYT',
+          value: patientInsuranceText(
+            appointment.insuranceStatus,
+            appointment.insuranceRejectReason,
+          ),
         ),
       _DetailRow(
         icon: Icons.local_hospital_outlined,
