@@ -4,6 +4,7 @@ import { X } from "lucide-react";
 import { useEffect, useRef, useState } from "react";
 import type { ReactNode } from "react";
 import { createPortal } from "react-dom";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 
 // Tấm trượt từ dưới lên cho điện thoại (menu thêm, nhóm Dịch vụ). Dựng qua portal để không bị header (có lọc nền mờ) giữ làm khung định vị; nằm trên thanh điều hướng dưới.
 // Đóng bằng nút X, Esc hoặc chạm nền mờ; khóa cuộn trang phía sau trong lúc mở; hoạt ảnh trượt tắt khi người dùng chọn giảm chuyển động.
@@ -16,20 +17,11 @@ export function MobileSheet({ open, onClose, title, children }: { open: boolean;
     return () => window.clearTimeout(timer);
   }, []);
 
+  useDialogA11y(open, panelRef, onClose, { lockScroll: "always" });
+
   useEffect(() => {
-    if (!open) return;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-    };
-    window.addEventListener("keydown", onKey);
-    panelRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
-    return () => {
-      document.body.style.overflow = previousOverflow;
-      window.removeEventListener("keydown", onKey);
-    };
-  }, [open, onClose]);
+    if (open) panelRef.current?.querySelector<HTMLElement>("[data-autofocus]")?.focus();
+  }, [open]);
 
   if (!open || !mounted) return null;
 

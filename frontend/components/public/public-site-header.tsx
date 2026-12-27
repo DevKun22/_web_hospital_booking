@@ -59,7 +59,7 @@ function PrimaryNavLink({ item, pathname, suppressHome = false }: { item: { href
   );
 }
 
-// Hai khung ít khi dùng nên chỉ tải mã khi bấm lần đầu; rê chuột hoặc chạm vào nút thì tải trước để mở không bị chờ.
+// Hai khung ít khi dùng nên không nằm trong mã tải đầu trang; tải trước lúc trang rảnh để mở không bị chờ.
 const loadHeaderSearch = () => import("@/components/public/header-search");
 const loadLoginDialog = () => import("@/components/patient/patient-login-dialog").then((module) => module.PatientLoginDialog);
 const HeaderSearch = dynamic(loadHeaderSearch, { ssr: false });
@@ -137,10 +137,13 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
     return () => document.documentElement.classList.remove("public-menu-open");
   }, [mobileOpen]);
 
-  // Khung tìm kiếm được tải trước khi trang rảnh để bấm vào là mở ngay, không chờ tải mã.
   useEffect(() => {
+    const preload = () => {
+      void loadHeaderSearch();
+      void loadLoginDialog();
+    };
     const hasIdle = "requestIdleCallback" in window;
-    const handle = hasIdle ? window.requestIdleCallback(() => void loadHeaderSearch(), { timeout: 6000 }) : window.setTimeout(() => void loadHeaderSearch(), 4000);
+    const handle = hasIdle ? window.requestIdleCallback(preload, { timeout: 6000 }) : window.setTimeout(preload, 4000);
     return () => (hasIdle ? window.cancelIdleCallback(handle) : window.clearTimeout(handle));
   }, []);
 

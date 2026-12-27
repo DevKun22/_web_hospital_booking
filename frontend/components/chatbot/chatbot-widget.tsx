@@ -21,7 +21,6 @@ import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { usePublicChatbotSettings } from "@/lib/public-chatbot-query";
 import { usePublicSiteSettings } from "@/lib/public-bootstrap-client";
 import { PUBLIC_CHATBOT_OPEN_EVENT, setPublicFloatingPanelVisibility, takePendingChatbotOpen } from "@/lib/public-ui-events";
-import { useModalFreeze } from "@/lib/modal-freeze";
 
 // Trợ lý ảo Kun trên website công khai: nút nổi và khung trò chuyện. Logic ở use-chatbot, từng phần giao diện ở các tệp cùng thư mục.
 export function ChatbotWidget() {
@@ -58,7 +57,6 @@ export function ChatbotWidget() {
   }, []);
 
   useDialogA11y(open, dialogRef, close);
-  useModalFreeze(open);
 
   const openChat = useCallback((start?: ChatbotSuggestedAction) => {
     setOpen(true);

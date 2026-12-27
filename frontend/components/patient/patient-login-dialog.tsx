@@ -12,6 +12,7 @@ import type { PatientUser } from "@/lib/patient-portal-types";
 import { TERMS_REQUIRED_MESSAGE, termsPayload, useLegal } from "@/lib/legal";
 import { requestPatientOtp, verifyPatientOtp } from "@/lib/patient-auth";
 import { patientSessionQueryKey } from "@/lib/patient-session-client";
+import { useDialogA11y } from "@/lib/use-dialog-a11y";
 
 const RESEND_COOLDOWN = 60;
 const formatCountdown = (total: number) => `${Math.floor(total / 60)}:${String(total % 60).padStart(2, "0")}`;
@@ -63,39 +64,14 @@ export function PatientLoginDialog({
     return () => window.clearTimeout(id);
   }, [initialEmail]);
 
-  // Mở popup: khóa cuộn trang nền, đặt tiêu điểm vào ô đang cần nhập, Esc để đóng.
+  useDialogA11y(open, panelRef, onClose, { lockScroll: "always" });
+
+  // Mở popup thì đặt tiêu điểm vào ô đang cần nhập; đổi bước tự đặt tiêu điểm trong sendOtp.
   useEffect(() => {
     if (!open) return;
-    const previousFocus = document.activeElement as HTMLElement | null;
-    const previousOverflow = document.body.style.overflow;
-    document.body.style.overflow = "hidden";
-    const focusId = window.requestAnimationFrame(() => (step === "otp" ? otpRef.current : emailRef.current)?.focus());
-    const onKey = (event: KeyboardEvent) => {
-      if (event.key === "Escape") onClose();
-      if (event.key !== "Tab" || !panelRef.current) return;
-      // Giữ tiêu điểm trong popup khi bấm Tab.
-      const focusable = panelRef.current.querySelectorAll<HTMLElement>("a[href], button:not([disabled]), input:not([disabled])");
-      if (!focusable.length) return;
-      const first = focusable[0];
-      const last = focusable[focusable.length - 1];
-      if (event.shiftKey && document.activeElement === first) {
-        event.preventDefault();
-        last.focus();
-      } else if (!event.shiftKey && document.activeElement === last) {
-        event.preventDefault();
-        first.focus();
-      }
-    };
-    window.addEventListener("keydown", onKey);
-    return () => {
-      window.cancelAnimationFrame(focusId);
-      window.removeEventListener("keydown", onKey);
-      document.body.style.overflow = previousOverflow;
-      previousFocus?.focus?.();
-    };
-    // Chỉ chạy khi mở, đóng popup; đổi bước tự đặt tiêu điểm trong sendOtp.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [open, onClose]);
+    const focusId = window.requestAnimationFrame(() => (otpRef.current ?? emailRef.current)?.focus());
+    return () => window.cancelAnimationFrame(focusId);
+  }, [open]);
 
   // Một đồng hồ chạy cho cả hạn của mã và thời gian chờ gửi lại.
   const ticking = open && (seconds > 0 || resendIn > 0);

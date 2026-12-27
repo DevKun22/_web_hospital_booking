@@ -19,6 +19,28 @@ import { billableItemSelect, blockingOnlinePaymentWhere, invoiceSelect, withRefu
 type MedicineCoverage = { billableAmount: number; invoiceStatus: "UNPAID" | "PAID" | "CANCELLED" | "REFUNDED" | null; covered: boolean };
 const NOTHING_TO_COVER: MedicineCoverage = { billableAmount: 0, invoiceStatus: null, covered: true };
 
+/**
+ * Hóa đơn còn tiền chờ hoàn: tiền thuốc không được cấp, hoặc yêu cầu gửi VNPay chưa có kết quả. Đi từ các dòng thuốc không cấp
+ * (ít) tới hóa đơn, thay vì quét mọi hóa đơn đã thu. Danh sách chờ hoàn và số đếm trên menu dùng chung.
+ */
+export const invoicesAwaitingRefundSql = Prisma.sql`
+  WITH undelivered AS (
+    SELECT "id" FROM "PrescriptionItem" WHERE "fulfillmentStatus" IN ('OUTSIDE', 'OUT_OF_STOCK')
+    UNION
+    SELECT pi."id" FROM "Prescription" p JOIN "PrescriptionItem" pi ON pi."prescriptionId" = p."id" WHERE p."status" = 'CANCELLED'
+  )
+  SELECT inv."id" FROM undelivered u
+  JOIN "InvoiceItem" l ON l."prescriptionItemId" = u."id" AND l."type" = 'MEDICINE' AND l."refundedAt" IS NULL
+  JOIN "Invoice" inv ON inv."id" = l."invoiceId" AND inv."status" = 'PAID' AND inv."refundRequestId" IS NULL
+  UNION
+  SELECT inv."id" FROM undelivered u
+  JOIN "InvoiceSupplementItem" l ON l."prescriptionItemId" = u."id" AND l."refundedAt" IS NULL
+  JOIN "InvoiceSupplement" s ON s."id" = l."supplementId" AND s."status" = 'PAID'
+  JOIN "Invoice" inv ON inv."id" = s."invoiceId" AND inv."status" = 'PAID' AND inv."refundRequestId" IS NULL
+  UNION
+  SELECT "id" FROM "Invoice" WHERE "status" = 'PAID' AND "refundRequestId" IS NOT NULL
+`;
+
 class InvoiceMedicineService {
   /** Đồng bộ tiền thuốc của mọi đơn đã phát hành của một lịch (gọi sau khi hóa đơn được thanh toán). */
   async syncAppointmentMedicine(appointmentId: string, actor?: InvoiceActor) {
@@ -391,22 +413,7 @@ class InvoiceMedicineService {
 
   /** Mã các hóa đơn còn tiền chờ hoàn: tiền thuốc không được cấp, hoặc yêu cầu gửi VNPay chưa có kết quả. */
   async invoiceIdsAwaitingRefund() {
-    const rows = await prisma.$queryRaw<{ id: string }[]>(Prisma.sql`
-      SELECT inv."id" FROM "Invoice" inv
-      JOIN "InvoiceItem" l ON l."invoiceId" = inv."id" AND l."type" = 'MEDICINE' AND l."refundedAt" IS NULL
-      JOIN "PrescriptionItem" pi ON pi."id" = l."prescriptionItemId"
-      JOIN "Prescription" p ON p."id" = pi."prescriptionId"
-      WHERE inv."status" = 'PAID' AND inv."refundRequestId" IS NULL AND (p."status" = 'CANCELLED' OR pi."fulfillmentStatus" IN ('OUTSIDE', 'OUT_OF_STOCK'))
-      UNION
-      SELECT inv."id" FROM "Invoice" inv
-      JOIN "InvoiceSupplement" s ON s."invoiceId" = inv."id" AND s."status" = 'PAID'
-      JOIN "InvoiceSupplementItem" l ON l."supplementId" = s."id" AND l."refundedAt" IS NULL
-      JOIN "PrescriptionItem" pi ON pi."id" = l."prescriptionItemId"
-      JOIN "Prescription" p ON p."id" = pi."prescriptionId"
-      WHERE inv."status" = 'PAID' AND inv."refundRequestId" IS NULL AND (p."status" = 'CANCELLED' OR pi."fulfillmentStatus" IN ('OUTSIDE', 'OUT_OF_STOCK'))
-      UNION
-      SELECT "id" FROM "Invoice" WHERE "status" = 'PAID' AND "refundRequestId" IS NOT NULL
-    `);
+    const rows = await prisma.$queryRaw<{ id: string }[]>(invoicesAwaitingRefundSql);
     return rows.map((row) => row.id);
   }
 

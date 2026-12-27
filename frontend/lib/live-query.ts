@@ -19,6 +19,7 @@ export const liveQuery = {
 export const visitDataKeys: readonly (readonly string[])[] = [
   queryKeys.dashboardOverview,
   queryKeys.dashboardInvoices,
+  queryKeys.dashboardWorkCounts,
   queryKeys.dashboardPrescriptions,
   ["dashboard", "appointments"],
   ["dashboard", "medical-records"],

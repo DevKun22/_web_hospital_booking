@@ -42,3 +42,13 @@ test("nhân viên không thấy nút khám và nút hủy lịch đang khám; b�
   await expect(page.getByRole("button", { name: "Bắt đầu khám" }).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Hoàn tất khám" }).first()).toBeVisible();
 });
+
+test("menu lấy mọi số việc bằng một yêu cầu, không gọi riêng từng số", async ({ page }) => {
+  const calls: string[] = [];
+  page.on("request", (request) => {
+    if (request.method() === "GET" && request.url().includes("/api/v1/dashboard/")) calls.push(request.url());
+  });
+  await open(page, "ADMIN", ["appointment.view", "appointment.front_desk", "invoice.view"]);
+  expect(calls.filter((url) => url.endsWith("/dashboard/statistics/work-counts"))).toHaveLength(1);
+  expect(calls.filter((url) => /[?&]limit=1(&|$)/.test(url))).toEqual([]);
+});
