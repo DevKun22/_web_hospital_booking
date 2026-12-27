@@ -49,6 +49,11 @@ test("quầy: hóa đơn chờ VNPay hoàn nằm trong việc cần làm, chỉ 
   await dialog.getByRole("checkbox").check();
   await dialog.getByRole("button", { name: "Gỡ yêu cầu hoàn" }).click();
   await expect.poll(() => writes).toEqual(["DELETE /dashboard/invoices/i1/refund/vnpay"]);
+  await expect(page.getByRole("dialog")).toHaveCount(0);
+  await expect(page.getByText("Đã gỡ yêu cầu hoàn. Có thể hoàn lại bằng cách khác.")).toBeVisible();
+  // Trong chi tiết hóa đơn vẫn có nút hoàn.
+  await page.getByRole("tab", { name: "Tất cả" }).click();
+  await page.getByText("INV-HOAN").first().click();
   await expect(page.getByRole("button", { name: "Hoàn tiền", exact: true })).toBeVisible();
 });
 

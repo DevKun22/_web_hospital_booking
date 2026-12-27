@@ -201,7 +201,8 @@ export default function InvoicesPage() {
   };
 
   const updateSelectedInvoice = async (invoice: Invoice, message: string) => {
-    setSelected(invoice);
+    if (rowRefund) setRowRefund(null);
+    else setSelected(invoice);
     resetActionState();
     showUpdatedItem(queryClient, queryKeys.dashboardInvoices, invoice);
     setNotice(message);
@@ -209,6 +210,8 @@ export default function InvoicesPage() {
   };
 
   // Thu tiền mặt ngay từ dòng danh sách: bấm lần một để chọn, bấm lần hai (trong 4 giây) để xác nhận, tránh thu nhầm.
+  // Hoàn tiền mở thẳng từ dòng: chỉ một hộp thoại, không mở kèm khung chi tiết phía sau.
+  const [rowRefund, setRowRefund] = useState<Invoice | null>(null);
   const [quickPayId, setQuickPayId] = useState("");
   const quickPayCash = async (invoice: Invoice) => {
     if (quickPayId !== invoice.id) {
@@ -360,7 +363,8 @@ export default function InvoicesPage() {
             disabled={busy}
             onClick={(event) => {
               event.stopPropagation();
-              startAction("refund", row);
+              setNotice("");
+              setRowRefund(row);
             }}
           >
             {row.refundInProgress ? "Ghi kết quả hoàn" : "Hoàn tiền"}
@@ -592,6 +596,7 @@ export default function InvoicesPage() {
         ]}
       />
       <DsSplit list={list} pane={detailPane} />
+      {rowRefund ? <RefundDialog key={rowRefund.id} invoice={rowRefund} canCollect={can(user, "invoice.collect")} {...actionProps} onClose={() => setRowRefund(null)} /> : null}
       {creating ? (
         <CreateInvoiceDialog
           initialCode={initialCode}
