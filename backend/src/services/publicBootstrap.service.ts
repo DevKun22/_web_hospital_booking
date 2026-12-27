@@ -93,7 +93,7 @@ class PublicBootstrapService {
     ]);
     const homeConfig = homePageSetting?.value ?? null;
     // Trang chủ (web và app): khối quản trị đã tắt thì không trả mục nào, số mục theo đúng cấu hình.
-    const hidden = (key: "departments" | "doctors" | "packages" | "partners") =>
+    const hidden = (key: "departments" | "doctors" | "packages") =>
       isFeatured && homeConfig?.sections[key].enabled === false;
     const departmentLimit = isFeatured
       ? homeConfig?.sections.departments.limit ?? 4
@@ -104,23 +104,10 @@ class PublicBootstrapService {
     const packageLimit = isFeatured
       ? homeConfig?.sections.packages.limit ?? 3
       : undefined;
-    const partnerLimit = isFeatured
-      ? homeConfig?.sections.partners.limit ?? 12
-      : 12;
 
     const [banners, departments, doctors, packages, faqs] =
       await Promise.all([
-        isCatalog
-          ? Promise.resolve([])
-          : isFeatured
-            ? Promise.all([
-                BannerService.listPublic({ position: "HOME_HERO", limit: 5 }),
-                hidden("partners") ? Promise.resolve([]) : BannerService.listPublic({ position: "HOME_PARTNER", limit: partnerLimit }),
-              ]).then(([heroBanners, partnerBanners]) => [
-                ...heroBanners,
-                ...partnerBanners,
-              ])
-            : BannerService.listPublic({}),
+        isCatalog ? Promise.resolve([]) : BannerService.listPublic(),
         hidden("departments") ? Promise.resolve([]) : PublicDepartmentService.list({
           limit: departmentLimit,
           featured: isFeatured,

@@ -48,17 +48,10 @@
      "title": "Gói khám sức khỏe và tầm soát toàn diện",
      "description": "So sánh minh bạch chi phí, hạng mục thực hiện và chính sách hỗ trợ BHYT.",
      "limit": 5
-    },
-    "partners": {
-     "enabled": true,
-     "eyebrow": "Mạng lưới đồng hành",
-     "title": "Kết nối hệ sinh thái chăm sóc sức khỏe",
-     "description": "Các đơn vị hợp tác đã được cơ sở khám xác thực và công bố.",
-     "limit": 12
     }
    }
   },
-  "banners": [{"id": "b1", "title": "Banner thử một", "subtitle": "Mô tả banner thứ nhất để kiểm tra chữ đổi cùng ảnh.", "image": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27960%27%20height%3D%27600%27%3E%3Crect%20width%3D%27960%27%20height%3D%27600%27%20fill%3D%27%23185FA5%27/%3E%3C/svg%3E", "mobileImage": null, "linkUrl": "/goi-kham", "target": null, "position": "HOME_HERO", "order": 1, "isActive": true, "startAt": null, "endAt": null, "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"}, {"id": "b2", "title": "Banner thử hai", "subtitle": "Mô tả banner thứ hai.", "image": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27960%27%20height%3D%27600%27%3E%3Crect%20width%3D%27960%27%20height%3D%27600%27%20fill%3D%27%230F6E56%27/%3E%3C/svg%3E", "mobileImage": null, "linkUrl": null, "target": null, "position": "HOME_HERO", "order": 2, "isActive": true, "startAt": null, "endAt": null, "createdAt": "2026-01-01T00:00:00.000Z", "updatedAt": "2026-01-01T00:00:00.000Z"}],
+  "banners": [{"id": "b1", "title": "Banner thử một", "subtitle": "Mô tả banner thứ nhất để kiểm tra chữ đổi cùng ảnh.", "image": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27960%27%20height%3D%27600%27%3E%3Crect%20width%3D%27960%27%20height%3D%27600%27%20fill%3D%27%23185FA5%27/%3E%3C/svg%3E", "linkUrl": "/goi-kham", "linkLabel": "Xem gói khám"}, {"id": "b2", "title": "Banner thử hai", "subtitle": "Mô tả banner thứ hai.", "image": "data:image/svg+xml;utf8,%3Csvg%20xmlns%3D%27http%3A//www.w3.org/2000/svg%27%20width%3D%27960%27%20height%3D%27600%27%3E%3Crect%20width%3D%27960%27%20height%3D%27600%27%20fill%3D%27%230F6E56%27/%3E%3C/svg%3E", "linkUrl": null, "linkLabel": null}],
   "departments": [
    {
     "id": "fd41ad76-76aa-4868-9c6d-5a4edafbfcd2",

@@ -1,42 +1,16 @@
 import type { Request, Response } from "express";
 import BannerService from "../services/banner.service.js";
 import PublicBootstrapService from "../services/publicBootstrap.service.js";
-import { getRequiredPathParam, parseBooleanQuery, parseStringQuery } from "../shared/http/requestParsers.js";
+import { getRequiredPathParam } from "../shared/http/requestParsers.js";
 
+export const listDashboardBannersHandler = async (_req: Request, res: Response) =>
+  res.json({ success: true, data: await BannerService.listDashboard() });
 
+export const reorderDashboardBannersHandler = async (req: Request, res: Response) => {
+  await BannerService.reorder(req.body.ids);
+  PublicBootstrapService.invalidate();
 
-export const listPublicBannersHandler = async (
-  req: Request,
-  res: Response,
-) => {
-  const items = await BannerService.listPublic({
-    position:
-      parseStringQuery(req.query.position),
-  });
-
-  return res.json({ success: true, data: { items } });
-};
-
-export const listDashboardBannersHandler = async (
-  req: Request,
-  res: Response,
-) => {
-  const items = await BannerService.listDashboard({
-    position:
-      parseStringQuery(req.query.position),
-    isActive: parseBooleanQuery(req.query.isActive),
-  });
-
-  return res.json({ success: true, data: { items } });
-};
-
-export const getDashboardBannerHandler = async (
-  req: Request,
-  res: Response,
-) => {
-  const banner = await BannerService.getById(getRequiredPathParam(req.params.id));
-
-  return res.json({ success: true, data: banner });
+  return res.json({ success: true, message: "Đã đổi thứ tự banner" });
 };
 
 export const createDashboardBannerHandler = async (

@@ -1,22 +1,22 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
-import { DsButton, DsEditDialog, DsEmptyState, DsField, DsInput, DsLoading, DsNotice, DsPanel, DsSelect, DsStatusPill, DsTextarea, DsToolbar, useConfirm } from "@/components/ds";
-import { NumberStepper } from "@/components/ui/number-stepper";
-import { VietnamDateTimeInput } from "@/components/ui/vietnam-datetime-input";
+import { ArrowDown, ArrowUp } from "lucide-react";
+import { DsButton, DsEditDialog, DsEmptyState, DsField, DsInput, DsLoading, DsNotice, DsPanel, DsSelect, DsStatusPill, DsTextarea, useConfirm } from "@/components/ds";
+import { SmartImage } from "@/components/ui/smart-image";
+import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { apiRequest } from "@/lib/api";
 import { useDashboardBanners } from "@/lib/dashboard-site-settings-query";
-import { fromVietnamDateTimeInput } from "@/lib/date";
 import { publishPublicContentUpdated } from "@/lib/public-content-sync";
 import { queryKeys } from "@/lib/query-keys";
-import type { Banner } from "@/lib/types";
-import { Check, useImageUpload } from "./site-parts";
-import { emptyBannerForm, positionLabels, toBannerForm, toNullable, type BannerForm } from "./site-model";
-import { SmartImage } from "@/components/ui/smart-image";
+import type { DashboardBanner } from "@/lib/types";
+import { BannerPreview } from "./banner-preview";
+import { bannerPeriod, bannerStatusDisplay, emptyBannerForm, toBannerBody, toBannerForm, type BannerForm } from "./site-model";
+import { useImageUpload } from "./site-parts";
 
-// Nhóm "Ảnh quảng bá": danh sách có lọc và hộp thoại tạo/sửa (tải ảnh máy tính và điện thoại, lịch hiển thị, bật/tắt, xoá có xác nhận).
-// Được gắn khi mở nhóm này nên bộ lọc và hộp thoại luôn bắt đầu sạch.
+// Nhóm "Banner trang chủ": danh sách xếp theo đúng thứ tự chiếu, đổi thứ tự bằng mũi tên; hộp thoại sửa kèm xem trước web và app.
+// Trạng thái do máy chủ tính (đang hiện, chưa tới ngày, hết hạn, đang tắt), không suy lại ở đây.
 
 export function BannersTab({
   canWrite,
@@ -30,236 +30,139 @@ export function BannersTab({
   onError: (message: string) => void;
 }) {
   const queryClient = useQueryClient();
-  const [position, setPosition] = useState("");
-  const [activeFilter, setActiveFilter] = useState("");
-  const [editing, setEditing] = useState<{ banner: Banner | null } | null>(null);
-  const [form, setForm] = useState<BannerForm>(emptyBannerForm);
   const confirm = useConfirm();
-  const [saving, setSaving] = useState(false);
-  const { uploading, upload } = useImageUpload(onNotice, onError);
+  const [editing, setEditing] = useState<{ banner: DashboardBanner | null } | null>(null);
+  const [form, setForm] = useState<BannerForm>(emptyBannerForm);
+  const [busy, setBusy] = useState(false);
+  // Lỗi lúc đang mở hộp thoại hiện ngay trong hộp, không nằm khuất ở trang phía sau.
+  const [dialogError, setDialogError] = useState("");
+  const { uploading, upload } = useImageUpload(() => undefined, setDialogError);
+  const query = useDashboardBanners(canManage);
+  const banners = query.data?.items ?? [];
+  const destinations = query.data?.destinations ?? [];
+  const current = editing?.banner ?? null;
 
-  const filters = useMemo(() => ({ position: position || undefined, isActive: activeFilter || undefined }), [position, activeFilter]);
-  const query = useDashboardBanners(filters, canManage);
-  const banners = query.data ?? [];
-  const open = editing !== null;
-
-  const invalidate = async () => {
+  const refresh = async () => {
     await Promise.all([
-      queryClient.invalidateQueries({ queryKey: ["dashboard", "banners"] }),
-      queryClient.invalidateQueries({ queryKey: ["public", "banners"] }),
+      queryClient.invalidateQueries({ queryKey: queryKeys.dashboardBanners }),
       queryClient.invalidateQueries({ queryKey: queryKeys.publicBootstrap() }),
     ]);
     publishPublicContentUpdated();
   };
 
-  const close = () => {
-    setEditing(null);
-  };
-
-  const openBanner = (banner: Banner | null) => {
+  const close = () => setEditing(null);
+  const open = (banner: DashboardBanner | null) => {
     setForm(banner ? toBannerForm(banner) : emptyBannerForm);
+    setDialogError("");
     setEditing({ banner });
   };
+  const patch = (changes: Partial<BannerForm>) => setForm((value) => ({ ...value, ...changes }));
 
-  const patch = (changes: Partial<BannerForm>) => setForm((current) => ({ ...current, ...changes }));
-
-  const save = async () => {
-    if (!canManage || !editing) return;
-    setSaving(true);
-    onError("");
+  const run = async (action: () => Promise<unknown>, done: string, showError: (message: string) => void) => {
+    setBusy(true);
+    showError("");
     onNotice("");
     try {
-      const body = {
-        title: form.title.trim(),
-        subtitle: toNullable(form.subtitle),
-        image: form.image.trim(),
-        imageAssetId: form.imageAssetId || undefined,
-        mobileImage: toNullable(form.mobileImage),
-        mobileImageAssetId: form.mobileImageAssetId || undefined,
-        linkUrl: toNullable(form.linkUrl),
-        target: toNullable(form.target),
-        position: form.position.trim() || "HOME_HERO",
-        order: Number(form.order || 0),
-        isActive: form.isActive,
-        startAt: fromVietnamDateTimeInput(form.startAt),
-        endAt: fromVietnamDateTimeInput(form.endAt),
-      };
-      if (editing.banner) {
-        await apiRequest<Banner>(`/dashboard/banners/${editing.banner.id}`, { method: "PATCH", body });
-        onNotice("Đã cập nhật ảnh quảng bá");
-      } else {
-        await apiRequest<Banner>("/dashboard/banners", { method: "POST", body });
-        onNotice("Đã tạo ảnh quảng bá");
-      }
+      await action();
       close();
-      await invalidate();
+      onNotice(done);
+      await refresh();
     } catch (err) {
-      onError(err instanceof Error ? err.message : "Không lưu được ảnh quảng bá");
+      showError(err instanceof Error ? err.message : "Chưa lưu được banner, vui lòng thử lại");
     } finally {
-      setSaving(false);
+      setBusy(false);
     }
   };
 
-  const toggle = async (banner: Banner) => {
-    if (!canManage) return;
-    onError("");
-    onNotice("");
-    setSaving(true);
-    try {
-      await apiRequest<Banner>(`/dashboard/banners/${banner.id}`, { method: "PATCH", body: { isActive: !banner.isActive } });
-      close();
-      onNotice(banner.isActive ? "Đã tắt ảnh quảng bá" : "Đã bật ảnh quảng bá");
-      await invalidate();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "Không cập nhật được ảnh quảng bá");
-    } finally {
-      setSaving(false);
-    }
+  const save = () =>
+    run(
+      () => (current ? apiRequest(`/dashboard/banners/${current.id}`, { method: "PATCH", body: toBannerBody(form) }) : apiRequest("/dashboard/banners", { method: "POST", body: toBannerBody(form) })),
+      current ? "Đã lưu banner" : "Đã thêm banner",
+      setDialogError,
+    );
+  const toggle = (banner: DashboardBanner) =>
+    run(() => apiRequest(`/dashboard/banners/${banner.id}`, { method: "PATCH", body: { isActive: !banner.isActive } }), banner.isActive ? "Đã tắt banner" : "Đã bật banner", setDialogError);
+  const remove = async (banner: DashboardBanner) => {
+    if (!(await confirm({ title: `Xoá banner “${banner.title}”?`, message: "Không hoàn tác được.", confirmLabel: "Xoá banner", tone: "danger" }))) return;
+    await run(() => apiRequest(`/dashboard/banners/${banner.id}`, { method: "DELETE" }), "Đã xoá banner", setDialogError);
+  };
+  const move = (index: number, step: -1 | 1) => {
+    const ids = banners.map((banner) => banner.id);
+    [ids[index], ids[index + step]] = [ids[index + step], ids[index]];
+    return run(() => apiRequest("/dashboard/banners/order", { method: "PUT", body: { ids } }), "Đã đổi thứ tự banner", onError);
   };
 
-  const askDelete = async () => {
-    if (!(await confirm({ title: `Xoá ảnh quảng bá “${current?.title ?? ""}”?`, message: "Không hoàn tác được.", confirmLabel: "Xoá ảnh", tone: "danger" }))) return;
-    await remove();
-  };
-
-  const remove = async () => {
-    if (!canWrite || !editing?.banner) return;
-    setSaving(true);
-    onError("");
-    onNotice("");
-    try {
-      await apiRequest<Banner>(`/dashboard/banners/${editing.banner.id}`, { method: "DELETE" });
-      close();
-      onNotice("Đã xoá ảnh quảng bá");
-      await invalidate();
-    } catch (err) {
-      onError(err instanceof Error ? err.message : "Không xoá được ảnh quảng bá");
-    } finally {
-      setSaving(false);
-    }
-  };
-
-  const imagePicker = (key: "image" | "mobileImage", label: string) => (
-    <div style={{ display: "grid", gap: 8 }}>
-      <DsField label={label} htmlFor={`bn-${key}`} required={key === "image"}>
-        <DsInput id={`bn-${key}`} value={form[key]} placeholder="https://..." onChange={(event) => patch({ [key]: event.target.value, [`${key}AssetId`]: "" } as Partial<BannerForm>)} />
-      </DsField>
-      <input
-        type="file"
-        aria-label={`Tải ${label} lên`}
-        disabled={uploading === `banner-${key}`}
-        accept="image/jpeg,image/png,image/webp,image/gif"
-        onChange={(event) => void upload(event.target.files?.[0], "banners", `banner-${key}`, (asset) => patch({ [key]: asset.url, [`${key}AssetId`]: asset.id } as Partial<BannerForm>))}
-      />
-      {uploading === `banner-${key}` ? <DsLoading label="Đang tải ảnh lên..." className="ds-loading--inline" /> : null}
-      {form[key] ? <SmartImage src={form[key]} alt={`Xem trước ${label}`} style={{ maxHeight: 120, maxWidth: "100%", objectFit: "contain", borderRadius: 6, background: "var(--ds-sunken)" }} /> : null}
-    </div>
-  );
-
-  const current = editing?.banner ?? null;
+  const destinationLabel = (path: string | null) => destinations.find((item) => item.path === path)?.label;
 
   return (
     <>
-      {query.error ? <DsNotice tone="bad">{query.error instanceof Error ? query.error.message : "Không tải được ảnh quảng bá"}</DsNotice> : null}
-      <DsPanel flush>
-        <DsToolbar>
-          <div style={{ minWidth: 160, flex: "1 1 200px" }}>
-            <DsSelect aria-label="Lọc theo vị trí" value={position} onChange={(event) => setPosition(event.target.value)}>
-              <option value="">Mọi vị trí</option>
-              {Object.entries(positionLabels).map(([value, label]) => (
-                <option key={value} value={value}>{label}</option>
-              ))}
-            </DsSelect>
-          </div>
-          <div style={{ minWidth: 140 }}>
-            <DsSelect aria-label="Lọc theo trạng thái" value={activeFilter} onChange={(event) => setActiveFilter(event.target.value)}>
-              <option value="">Mọi trạng thái</option>
-              <option value="true">Đang bật</option>
-              <option value="false">Đang tắt</option>
-            </DsSelect>
-          </div>
-          <DsButton variant="primary" onClick={() => openBanner(null)}>Tạo ảnh quảng bá</DsButton>
-        </DsToolbar>
+      {query.error ? <DsNotice tone="bad">{query.error instanceof Error ? query.error.message : "Không tải được banner"}</DsNotice> : null}
+      <DsPanel title="Banner trang chủ" flush actions={<DsButton variant="primary" onClick={() => open(null)}>Thêm banner</DsButton>}>
         {query.isLoading ? (
           <DsLoading />
         ) : banners.length ? (
-          <div role="listbox" aria-label="Danh sách ảnh quảng bá">
-            {banners.map((banner) => (
-              <button key={banner.id} type="button" role="option" className="ds-listrow" aria-selected={current?.id === banner.id} onClick={() => openBanner(banner)}>
-                <SmartImage src={banner.image} alt="" style={{ width: open ? 56 : 120, height: open ? 36 : 64, objectFit: "cover", borderRadius: 6, flexShrink: 0 }} />
-                <span className="ds-listrow__main">
-                  <strong>{banner.title}</strong>
-                  <small>{positionLabels[banner.position] || banner.position} · thứ tự {banner.order}{banner.linkUrl && !open ? ` · ${banner.linkUrl}` : ""}</small>
-                </span>
-                <DsStatusPill tone={banner.isActive ? "good" : "neutral"}>{banner.isActive ? "Đang bật" : "Đang tắt"}</DsStatusPill>
-              </button>
-            ))}
-          </div>
+          <ul aria-label="Danh sách banner">
+            {banners.map((banner, index) => {
+              const status = bannerStatusDisplay[banner.status];
+              return (
+                <li key={banner.id} style={{ display: "flex", alignItems: "center", gap: 4, paddingRight: 8 }}>
+                  <button type="button" className="ds-listrow" style={{ flex: 1, minWidth: 0 }} onClick={() => open(banner)}>
+                    <SmartImage src={banner.image} alt="" style={{ width: 96, height: 54, objectFit: "cover", borderRadius: 6, flexShrink: 0 }} />
+                    <span className="ds-listrow__main">
+                      <strong>{banner.title}</strong>
+                      <small>{[destinationLabel(banner.linkUrl) ? `Mở: ${destinationLabel(banner.linkUrl)}` : "Không mở trang nào", bannerPeriod(banner)].join(" · ")}</small>
+                    </span>
+                    <DsStatusPill tone={status.tone}>{status.label}</DsStatusPill>
+                  </button>
+                  <DsButton variant="ghost" aria-label={`Đưa “${banner.title}” lên trước`} disabled={busy || index === 0} onClick={() => void move(index, -1)}><ArrowUp size={16} aria-hidden="true" /></DsButton>
+                  <DsButton variant="ghost" aria-label={`Đưa “${banner.title}” xuống sau`} disabled={busy || index === banners.length - 1} onClick={() => void move(index, 1)}><ArrowDown size={16} aria-hidden="true" /></DsButton>
+                </li>
+              );
+            })}
+          </ul>
         ) : (
-          <DsEmptyState title="Chưa có ảnh quảng bá phù hợp" />
+          <DsEmptyState title="Chưa có banner. Trang chủ đang hiện giờ khám trống gần nhất." />
         )}
+        {query.data ? <p className="ds-hint" style={{ padding: "8px 16px 14px", margin: 0 }}>Trang chủ web và app chiếu tối đa {query.data.maxVisible} banner, theo thứ tự trên.</p> : null}
       </DsPanel>
 
       {editing ? (
-        <DsEditDialog
-          size="lg"
-          title={current ? "Sửa ảnh quảng bá" : "Tạo ảnh quảng bá"}
-          badge={current ? <DsStatusPill tone={current.isActive ? "good" : "neutral"}>{current.isActive ? "Đang bật" : "Đang tắt"}</DsStatusPill> : undefined}
-          onClose={close}
-        >
-          <div style={{ display: "grid", gap: 12 }}>
-            <DsField label="Tiêu đề" htmlFor="bn-title" required>
-              <DsInput id="bn-title" value={form.title} onChange={(event) => patch({ title: event.target.value })} />
-            </DsField>
-            <DsField label="Mô tả phụ" htmlFor="bn-subtitle">
-              <DsTextarea id="bn-subtitle" rows={2} value={form.subtitle} onChange={(event) => patch({ subtitle: event.target.value })} />
-            </DsField>
-            {imagePicker("image", "Ảnh trên máy tính")}
-            {imagePicker("mobileImage", "Ảnh trên điện thoại")}
-            <div className="ds-grid-fields">
-              <DsField label="Vị trí" htmlFor="bn-position">
-                <DsSelect id="bn-position" value={form.position} onChange={(event) => patch({ position: event.target.value })}>
-                  {Object.entries(positionLabels).map(([value, label]) => (
-                    <option key={value} value={value}>{label}</option>
-                  ))}
+        <DsEditDialog size="wide" title={current ? "Sửa banner" : "Thêm banner"} badge={current ? <DsStatusPill tone={bannerStatusDisplay[current.status].tone}>{bannerStatusDisplay[current.status].label}</DsStatusPill> : undefined} onClose={close}>
+          {dialogError ? <DsNotice tone="bad">{dialogError}</DsNotice> : null}
+          <div style={{ display: "grid", gap: 20, gridTemplateColumns: "repeat(auto-fit, minmax(min(100%, 300px), 1fr))" }}>
+            <div style={{ display: "grid", gap: 12, alignContent: "start" }}>
+              <DsField label="Tiêu đề" htmlFor="bn-title" hint={`${form.title.length}/60 ký tự`} required>
+                <DsInput id="bn-title" maxLength={60} value={form.title} placeholder="Ví dụ: Gói khám sức khỏe" onChange={(event) => patch({ title: event.target.value })} />
+              </DsField>
+              <DsField label="Mô tả ngắn" htmlFor="bn-subtitle" hint={`${form.subtitle.length}/120 ký tự`}>
+                <DsTextarea id="bn-subtitle" rows={2} maxLength={120} value={form.subtitle} onChange={(event) => patch({ subtitle: event.target.value })} />
+              </DsField>
+              <DsField label="Ảnh, dùng chung cho web và app" htmlFor="bn-image" hint="Chọn ảnh ngang. Ảnh vuông hoặc logo sẽ bị cắt, xem ở phần xem trước." required>
+                <input id="bn-image" type="file" disabled={Boolean(uploading)} accept="image/jpeg,image/png,image/webp" onChange={(event) => void upload(event.target.files?.[0], "banners", "banner", (asset) => patch({ image: asset.url, imageAssetId: asset.id }))} />
+              </DsField>
+              {uploading ? <DsLoading label="Đang tải ảnh lên..." className="ds-loading--inline" /> : null}
+              <DsField label="Bấm vào thì mở" htmlFor="bn-link">
+                <DsSelect id="bn-link" value={form.linkUrl} onChange={(event) => patch({ linkUrl: event.target.value })}>
+                  <option value="">Không mở trang nào</option>
+                  {destinations.map((item) => <option key={item.path} value={item.path}>{item.label}</option>)}
                 </DsSelect>
               </DsField>
-              <DsField label="Thứ tự" hint="Số nhỏ hiển thị trước">
-                <NumberStepper label="Thứ tự hiển thị" value={Number(form.order || 0)} min={0} max={999} onChange={(value) => patch({ order: String(value) })} />
-              </DsField>
+              <div className="ds-grid-fields">
+                <DsField label="Hiện từ ngày" htmlFor="bn-start" hint="Để trống: hiện ngay">
+                  <VietnamDateInput id="bn-start" className="ds-input" value={form.startAt} max={form.endAt || undefined} onChange={(startAt) => patch({ startAt })} />
+                </DsField>
+                <DsField label="Đến hết ngày" htmlFor="bn-end" hint="Để trống: hiện mãi">
+                  <VietnamDateInput id="bn-end" className="ds-input" value={form.endAt} min={form.startAt || undefined} onChange={(endAt) => patch({ endAt })} />
+                </DsField>
+              </div>
             </div>
-            <div className="ds-grid-fields">
-              <DsField label="Đường dẫn khi bấm" htmlFor="bn-link">
-                <DsInput id="bn-link" value={form.linkUrl} placeholder="/goi-kham" onChange={(event) => patch({ linkUrl: event.target.value })} />
-              </DsField>
-              <DsField label="Cách mở" htmlFor="bn-target">
-                <DsSelect id="bn-target" value={form.target} onChange={(event) => patch({ target: event.target.value })}>
-                  <option value="_self">Cùng tab</option>
-                  <option value="_blank">Tab mới</option>
-                </DsSelect>
-              </DsField>
-            </div>
-            <div className="ds-grid-fields">
-              <DsField label="Bắt đầu" hint="Để trống: hiển thị ngay">
-                <VietnamDateTimeInput ariaLabel="Bắt đầu hiển thị ảnh" value={form.startAt} onChange={(value) => patch({ startAt: value })} />
-              </DsField>
-              <DsField label="Kết thúc" hint="Để trống: hiển thị mãi">
-                <VietnamDateTimeInput ariaLabel="Kết thúc hiển thị ảnh" value={form.endAt} onChange={(value) => patch({ endAt: value })} />
-              </DsField>
-            </div>
-            <Check id="bn-active" checked={form.isActive} onChange={(isActive) => patch({ isActive })} label="Đang bật" />
-            <div className="ds-form-actions">
-              {current ? (
-                <>
-                  <DsButton disabled={saving} onClick={() => void toggle(current)}>{current.isActive ? "Tắt ngay" : "Bật ngay"}</DsButton>
-                  {canWrite ? <DsButton variant="ghost" disabled={saving} onClick={() => void askDelete()}>Xoá</DsButton> : null}
-                </>
-              ) : null}
-              <DsButton onClick={close}>Đóng</DsButton>
-              <DsButton variant="primary" disabled={saving || Boolean(uploading) || !form.title.trim() || !form.image.trim()} onClick={() => void save()}>
-                {saving ? "Đang lưu..." : current ? "Lưu thay đổi" : "Tạo ảnh quảng bá"}
-              </DsButton>
-            </div>
+            <BannerPreview title={form.title} subtitle={form.subtitle} image={form.image} action={destinations.find((item) => item.path === form.linkUrl)?.action} />
+          </div>
+          <div className="ds-form-actions" style={{ marginTop: 16 }}>
+            {current && canWrite ? <DsButton variant="ghost" disabled={busy} onClick={() => void remove(current)}>Xoá</DsButton> : null}
+            {current ? <DsButton disabled={busy} onClick={() => void toggle(current)}>{current.isActive ? "Tắt banner" : "Bật banner"}</DsButton> : null}
+            <DsButton onClick={close}>Đóng</DsButton>
+            <DsButton variant="primary" disabled={busy || Boolean(uploading) || !form.title.trim() || !form.image} onClick={() => void save()}>{busy ? "Đang lưu..." : current ? "Lưu" : "Thêm banner"}</DsButton>
           </div>
         </DsEditDialog>
       ) : null}

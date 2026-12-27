@@ -52,8 +52,8 @@ class HomeBanner {
     required this.title,
     this.subtitle,
     this.image,
-    this.mobileImage,
     this.linkUrl,
+    this.linkLabel,
   });
 
   factory HomeBanner.fromJson(Map<String, dynamic> json) => HomeBanner(
@@ -61,26 +61,26 @@ class HomeBanner {
     title: jsonString(json['title']),
     subtitle: jsonNullableString(json['subtitle']),
     image: jsonNullableString(json['image']),
-    mobileImage: jsonNullableString(json['mobileImage']),
     linkUrl: jsonNullableString(json['linkUrl']),
+    linkLabel: jsonNullableString(json['linkLabel']),
   );
 
   final String id;
   final String title;
   final String? subtitle;
   final String? image;
-  final String? mobileImage;
   final String? linkUrl;
 
-  String? get preferredImage => mobileImage ?? image;
+  /// Chữ trên nút, máy chủ đặt theo nơi sẽ mở.
+  final String? linkLabel;
 
   Map<String, dynamic> toJson() => {
     'id': id,
     'title': title,
     'subtitle': subtitle,
     'image': image,
-    'mobileImage': mobileImage,
     'linkUrl': linkUrl,
+    'linkLabel': linkLabel,
   };
 }
 

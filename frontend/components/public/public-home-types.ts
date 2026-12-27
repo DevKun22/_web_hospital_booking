@@ -91,7 +91,6 @@ export type PublicHomeData = {
   settings: SiteSettingsValue | null;
   homeConfig: HomePageConfigValue | null;
   heroBanners: Banner[];
-  partnerBanners: Banner[];
   departments: PublicDepartment[];
   doctors: DoctorProfile[];
   packages: MedicalPackage[];
@@ -108,7 +107,6 @@ export const emptyHomeData: PublicHomeData = {
   settings: null,
   homeConfig: null,
   heroBanners: [],
-  partnerBanners: [],
   departments: [],
   doctors: [],
   packages: [],

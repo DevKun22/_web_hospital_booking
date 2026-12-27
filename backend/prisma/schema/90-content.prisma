@@ -118,10 +118,7 @@ model Banner {
   title       String
   subtitle    String?
   image       String
-  mobileImage String?
   linkUrl     String?
-  target      String?
-  position    String  @default("HOME_HERO")
 
   order    Int     @default(0)
   isActive Boolean @default(true)
@@ -132,7 +129,6 @@ model Banner {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
-  @@index([position, isActive])
 }
 
 // Cấu hình dạng khóa-giá trị: SITE cho trang công khai, CHATBOT cho trợ lý ảo Kun.

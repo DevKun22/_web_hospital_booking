@@ -47,7 +47,7 @@ const folderOptions = [
   { label: "Bác sĩ", value: "hospital/doctors" },
   { label: "Gói khám", value: "hospital/packages" },
   { label: "Cấu hình trang người dùng", value: "hospital/site-settings" },
-  { label: "Ảnh quảng bá", value: "hospital/banners" },
+  { label: "Banner", value: "hospital/banners" },
 ];
 
 const formatBytes = (value: number | null) => {

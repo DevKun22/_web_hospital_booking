@@ -10,7 +10,7 @@ import { SmartImage } from "@/components/ui/smart-image";
 import { isModalOpen } from "@/lib/modal-freeze";
 import { MEDIA_RATIO } from "@/lib/media-ratio";
 
-// Trình chiếu ở bên phải hero: các banner "Hero" do quản trị cấu hình (ảnh, tiêu đề, mô tả, đường dẫn, ảnh riêng cho điện thoại).
+// Trình chiếu ở bên phải hero: các banner "Hero" do quản trị cấu hình (ảnh, nơi mở khi bấm).
 // Tự chuyển chậm, dừng khi rê chuột hoặc đang dùng bàn phím trong khung và tắt khi hệ điều hành bật "giảm chuyển động".
 // Dùng chuột được: kéo ngang trên ảnh để sang slide, hai mũi tên hiện khi rê vào ảnh, bấm chấm để chọn slide, bấm ảnh để mở liên kết.
 
@@ -18,8 +18,7 @@ const AUTOPLAY_MS = 6500;
 const DRAG_THRESHOLD_PX = 50;
 
 export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlide?: (index: number) => void }) {
-  const slides = banners.slice(0, 5);
-  const count = slides.length;
+  const count = banners.length;
   const [index, setIndex] = useState(0);
   const [hovering, setHovering] = useState(false);
   const [dragging, setDragging] = useState(false);
@@ -82,7 +81,7 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
     }
   };
 
-  const current = slides[index];
+  const current = banners[index];
   const href = current.linkUrl ? safeHref(current.linkUrl) : null;
 
   return (
@@ -102,7 +101,7 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
         onPointerUp={endDrag}
         onPointerCancel={endDrag}
       >
-        {slides.map((banner, slideIndex) => {
+        {banners.map((banner, slideIndex) => {
           const active = slideIndex === index;
           return (
             <div
@@ -113,22 +112,19 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
               aria-hidden={!active}
               className={`absolute inset-0 transition-opacity duration-500 motion-reduce:transition-none ${active ? "opacity-100" : "pointer-events-none opacity-0"}`}
             >
-              <picture>
-                {banner.mobileImage ? <source media="(max-width: 639px)" srcSet={banner.mobileImage} /> : null}
-                <SmartImage
-                  src={banner.image}
-                  widths={[480, 800, 1200, 1600]}
-                  sizes="(max-width: 1023px) 100vw, 60vw"
-                  alt=""
-                  width={960}
-                  height={600}
-                  draggable={false}
-                  className="h-full w-full object-cover"
-                  loading={slideIndex === 0 ? "eager" : "lazy"}
-                  fetchPriority={slideIndex === 0 ? "high" : "auto"}
-                  decoding="async"
-                />
-              </picture>
+              <SmartImage
+                src={banner.image}
+                widths={[480, 800, 1200, 1600]}
+                sizes="(max-width: 1023px) 100vw, 60vw"
+                alt=""
+                width={960}
+                height={540}
+                draggable={false}
+                className="h-full w-full object-cover"
+                loading={slideIndex === 0 ? "eager" : "lazy"}
+                fetchPriority={slideIndex === 0 ? "high" : "auto"}
+                decoding="async"
+              />
             </div>
           );
         })}
@@ -175,7 +171,7 @@ export function HomeHeroSlider({ banners, onSlide }: { banners: Banner[]; onSlid
       <div className="px-4 pb-2 pt-1 sm:px-5">
         {count > 1 ? (
           <ul className="flex items-center justify-center gap-1.5" aria-label="Chọn slide">
-            {slides.map((banner, dotIndex) => (
+            {banners.map((banner, dotIndex) => (
               <li key={banner.id}>
                 <button
                   type="button"

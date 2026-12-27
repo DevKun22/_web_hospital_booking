@@ -31,7 +31,6 @@ type HomePageConfigValue = {
     doctors: HomePageSectionConfig;
     packages: HomePageSectionConfig;
     articles: HomePageSectionConfig;
-    partners: HomePageSectionConfig;
   };
 };
 
@@ -77,13 +76,6 @@ const defaultHomePageConfig: HomePageConfigValue = {
       description: "Thông tin hữu ích để chủ động chăm sóc bản thân.",
       limit: 4,
     },
-    partners: {
-      enabled: true,
-      eyebrow: "Mạng lưới đồng hành",
-      title: "Kết nối hệ sinh thái chăm sóc sức khỏe",
-      description: "Các đơn vị hợp tác đã được cơ sở khám xác thực và công bố.",
-      limit: 12,
-    },
   },
 };
 
@@ -96,7 +88,6 @@ type HomePageConfigInput = {
     doctors?: Partial<HomePageSectionConfig>;
     packages?: Partial<HomePageSectionConfig>;
     articles?: Partial<HomePageSectionConfig>;
-    partners?: Partial<HomePageSectionConfig>;
   };
 };
 
@@ -141,10 +132,6 @@ const normalize = (
       articles: {
         ...defaultHomePageConfig.sections.articles,
         ...asRecord(sections.articles as Prisma.JsonValue),
-      } as HomePageSectionConfig,
-      partners: {
-        ...defaultHomePageConfig.sections.partners,
-        ...asRecord(sections.partners as Prisma.JsonValue),
       } as HomePageSectionConfig,
     },
   };
@@ -203,10 +190,6 @@ class HomePageConfigService {
         articles: {
           ...current.value.sections.articles,
           ...input.sections?.articles,
-        },
-        partners: {
-          ...current.value.sections.partners,
-          ...input.sections?.partners,
         },
       },
     } as unknown as Prisma.JsonValue);

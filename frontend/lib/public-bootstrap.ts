@@ -24,12 +24,10 @@ export type PublicBootstrapSnapshot = {
 
 // Nơi duy nhất ghép phản hồi bootstrap thành dữ liệu cho giao diện.
 export function toPublicHomeData(bootstrap: PublicBootstrap): PublicHomeData {
-  const banners = bootstrap.banners || [];
   return {
     settings: bootstrap.siteSettings,
     homeConfig: bootstrap.homeConfig,
-    heroBanners: banners.filter((banner) => banner.position === "HOME_HERO"),
-    partnerBanners: banners.filter((banner) => banner.position === "HOME_PARTNER"),
+    heroBanners: bootstrap.banners || [],
     departments: bootstrap.departments,
     doctors: bootstrap.doctors,
     packages: bootstrap.packages,

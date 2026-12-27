@@ -3,15 +3,10 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { queryKeys } from "@/lib/query-keys";
-import type { Banner, DashboardFAQ, HomePageConfigRecord, SiteSettingsRecord } from "@/lib/types";
+import type { DashboardBannerList, DashboardFAQ, HomePageConfigRecord, SiteSettingsRecord } from "@/lib/types";
 
 type ListResponse<T> = {
   items: T[];
-};
-
-export type DashboardBannerFilters = {
-  position?: string;
-  isActive?: string;
 };
 
 export type DashboardFAQFilters = {
@@ -25,15 +20,8 @@ export const fetchDashboardSiteSettings = () =>
 export const fetchDashboardHomePageConfig = () =>
   apiRequest<HomePageConfigRecord>("/dashboard/homepage-config");
 
-export const fetchDashboardBanners = async (
-  filters: DashboardBannerFilters,
-) => {
-  const result = await apiRequest<ListResponse<Banner>>("/dashboard/banners", {
-    query: filters,
-  });
-
-  return result.items || [];
-};
+export const fetchDashboardBanners = () =>
+  apiRequest<DashboardBannerList>("/dashboard/banners");
 
 export const fetchDashboardFAQs = async (filters: DashboardFAQFilters) => {
   const result = await apiRequest<ListResponse<DashboardFAQ>>("/dashboard/faqs", {
@@ -65,15 +53,11 @@ export function useDashboardHomePageConfig(enabled: boolean) {
   });
 }
 
-export function useDashboardBanners(
-  filters: DashboardBannerFilters,
-  enabled: boolean,
-) {
+export function useDashboardBanners(enabled: boolean) {
   return useQuery({
-    queryKey: queryKeys.dashboardBanners(filters),
-    queryFn: () => fetchDashboardBanners(filters),
+    queryKey: queryKeys.dashboardBanners,
+    queryFn: fetchDashboardBanners,
     enabled,
-    placeholderData: keepPreviousData,
     staleTime: 30_000,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,

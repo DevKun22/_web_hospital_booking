@@ -2,20 +2,17 @@ import { Router } from "express";
 import {
   createDashboardBannerHandler,
   deleteDashboardBannerHandler,
-  getDashboardBannerHandler,
   listDashboardBannersHandler,
-  listPublicBannersHandler,
+  reorderDashboardBannersHandler,
   updateDashboardBannerHandler,
 } from "../controllers/banner.controller.js";
 import { authDashboard, requirePermission } from "../middlewares/auth.middleware.js";
 import { validate } from "../middlewares/validate.middleware.js";
 import {
   createBannerSchema,
+  reorderBannersSchema,
   updateBannerSchema,
 } from "../validations/siteConfig.validation.js";
-
-export const publicBannerRouter = Router();
-publicBannerRouter.get("/", listPublicBannersHandler);
 
 export const dashboardBannerRouter = Router();
 dashboardBannerRouter.use(authDashboard);
@@ -24,10 +21,11 @@ dashboardBannerRouter.get(
   requirePermission("content.manage"),
   listDashboardBannersHandler,
 );
-dashboardBannerRouter.get(
-  "/:id",
+dashboardBannerRouter.put(
+  "/order",
   requirePermission("content.manage"),
-  getDashboardBannerHandler,
+  validate(reorderBannersSchema),
+  reorderDashboardBannersHandler,
 );
 dashboardBannerRouter.post(
   "/",
