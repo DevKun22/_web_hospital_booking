@@ -1,3 +1,5 @@
+import PublicSearchService from "./search/search.service.js";
+import { createFoldedMatcher } from "../utils/textSearch.js";
 import type { Prisma } from "../../generated/prisma/client.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
@@ -73,13 +75,16 @@ class ArticleService {
   // ---- Công khai ----
 
   async listPublic(query: { category?: string; departmentId?: string; search?: string; skip: number; limit: number }) {
+    // Tìm không phân biệt dấu, cùng cách với danh mục bác sĩ và gói khám.
+    const matches = createFoldedMatcher(query.search);
+    const matched = matches
+      ? (await prisma.article.findMany({ where: { status: "PUBLISHED" }, select: { id: true, title: true, summary: true } })).filter((row) => matches([row.title, row.summary]))
+      : null;
     const where: Prisma.ArticleWhereInput = {
       status: "PUBLISHED",
       ...(query.category ? { category: query.category } : {}),
       ...(query.departmentId ? { departmentId: query.departmentId } : {}),
-      ...(query.search
-        ? { OR: [{ title: { contains: query.search, mode: "insensitive" } }, { summary: { contains: query.search, mode: "insensitive" } }] }
-        : {}),
+      ...(matched ? { id: { in: matched.map((row) => row.id) } } : {}),
     };
     const [items, total, categories] = await Promise.all([
       prisma.article.findMany({ where, select: publicListSelect, orderBy: { publishedAt: "desc" }, skip: query.skip, take: query.limit }),
@@ -280,8 +285,9 @@ class ArticleService {
     });
   }
 
-  /** Cập nhật kho tri thức của chatbot ngay (chỉ đoạn đổi mới được nhúng lại); lỗi không làm hỏng thao tác lưu bài. */
+  /** Cập nhật ô tìm kiếm và kho tri thức của chatbot ngay (chỉ đoạn đổi mới được nhúng lại); lỗi không làm hỏng thao tác lưu bài. */
   private refreshKnowledge() {
+    PublicSearchService.invalidateIndex();
     runInBackground("article knowledge sync", () => KnowledgeService.sync());
   }
 

@@ -30,21 +30,26 @@ export function HighlightText({
   query: string;
   className?: string;
 }) {
-  const normalizedQuery = normalizeText(query.trim());
-  if (!text || normalizedQuery.length < 2) return text;
+  const phrase = normalizeText(query.trim());
+  if (!text || phrase.length < 2) return text;
 
   const { chars, normalized, map } = buildNormalizedIndex(text);
   const segments: Array<{ text: string; matched: boolean }> = [];
-  let normalizedCursor = 0;
   let originalCursor = 0;
 
-  while (normalizedCursor < normalized.length) {
-    const foundAt = normalized.indexOf(normalizedQuery, normalizedCursor);
-    if (foundAt === -1) break;
+  // Có cả cụm thì tô cả cụm; không thì tô từng từ đứng riêng ("huyết áp cao" tô "huyết áp").
+  const words = phrase.split(/[^\p{L}\p{N}]+/u).filter((word) => word.length >= 2);
+  const pattern = normalized.includes(phrase)
+    ? new RegExp(phrase.replace(/[.*+?^${}()|[\]\\]/g, "\\$&"), "g")
+    : words.length ? new RegExp(`(?<![\\p{L}\\p{N}])(?:${words.join("|")})(?:[^\\p{L}\\p{N}]+(?:${words.join("|")}))*(?![\\p{L}\\p{N}])`, "gu") : null;
+
+  for (const match of pattern ? normalized.matchAll(pattern) : []) {
+    const foundAt = match.index;
+    const length = match[0].length;
 
     const originalStart = map[foundAt] ?? originalCursor;
     const originalEnd =
-      (map[foundAt + normalizedQuery.length - 1] ?? originalStart) + 1;
+      (map[foundAt + length - 1] ?? originalStart) + 1;
 
     if (originalStart > originalCursor) {
       segments.push({
@@ -59,7 +64,6 @@ export function HighlightText({
     });
 
     originalCursor = originalEnd;
-    normalizedCursor = foundAt + normalizedQuery.length;
   }
 
   if (!segments.length) return text;

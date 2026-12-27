@@ -25,6 +25,17 @@ test("the number of terms is capped and empty input yields no terms", () => {
   assert.equal(parseSearchText("").tsQuery, "");
 });
 
+test("giới tính bác sĩ, từ đang gõ dở và các từ để tìm mục gần nhất", () => {
+  for (const [text, gender, tokens] of [["bác sĩ nữ", "FEMALE", []], ["bác sĩ da liễu nữ", "FEMALE", ["da", "lieu"]], ["bs tim mạch nam", "MALE", ["tim", "mach"]], ["khám phụ nữ", null, ["kham", "phu", "nu"]], ["bác sĩ Nam", null, ["nam"]]] as const) {
+    const parsed = parseSearchText(text);
+    assert.deepEqual([parsed.gender, parsed.tokens], [gender, [...tokens]], text);
+  }
+  assert.equal(parseSearchText("khoa nhi").wholeQuery, "khoa & nhi");
+  assert.equal(parseSearchText("tim ma").wholeQuery, "");
+  const near = parseSearchText("khám mắt cho bé");
+  assert.deepEqual([near.nearTokens, near.nearMinimum], [["kham", "mat", "be"], 2]);
+});
+
 test("chữ xưng hô trước tên chỉ cho biết đang tìm bác sĩ, không phải từ khóa", () => {
   for (const text of ["bs tâm", "Bác sĩ Tâm", "ThS.BS Tâm", "BS.CKII Tâm"]) {
     const parsed = parseSearchText(text);

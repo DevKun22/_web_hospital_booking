@@ -9,7 +9,8 @@ export type PublicSearchType =
   | "department"
   | "doctor"
   | "package"
-  | "faq";
+  | "faq"
+  | "article";
 
 export type PublicSearchFilters = {
   q?: string;
@@ -34,8 +35,17 @@ export type PublicSearchResponse = {
   items: PublicSearchItem[];
   /** Tổng số mục khớp của từng loại, kể cả phần chưa hiện. */
   totals?: Partial<Record<PublicSearchItem["type"], number>>;
+  /** Không mục nào chứa đủ mọi từ, đây là các mục khớp nhiều từ nhất. */
+  near?: boolean;
   source: "empty" | "postgres";
 };
+
+export const NEAR_RESULTS_NOTE = "Không có mục khớp đủ, đây là các mục gần nhất.";
+const FEW_RESULTS = 3;
+
+/** Kết quả ít hoặc chưa khớp đủ thì mời hỏi Kun tiếp, để một từ khóa hẹp không dẫn người dùng tới một nơi duy nhất. */
+export const shouldOfferKun = (response: PublicSearchResponse) =>
+  Boolean(response.near) || Object.values(response.totals ?? {}).reduce((sum, total) => sum + total, 0) <= FEW_RESULTS;
 
 export const fetchPublicSearch = (filters: PublicSearchFilters) =>
   apiRequest<PublicSearchResponse>("/search", {

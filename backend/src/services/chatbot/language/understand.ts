@@ -123,6 +123,14 @@ const doctorGenderAt = ({ words, spoken, accented }: Heard, message: string) => 
   });
 };
 
+/** Giới tính bác sĩ được hỏi trong câu ("bác sĩ da liễu nữ"), dùng chung cho Kun và ô tìm kiếm; null khi không hỏi. */
+export const askedDoctorGender = (message: string): "MALE" | "FEMALE" | null => {
+  const heard = wordsOf(message);
+  const index = doctorGenderAt(heard, message);
+  if (index < 0) return null;
+  return heard.words[index] === "nu" ? "FEMALE" : "MALE";
+};
+
 export const understand = (message: string): Understanding => {
   const heard = wordsOf(message);
   const { words } = heard;

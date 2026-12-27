@@ -4,7 +4,7 @@ import { buildNoIndexMetadata } from "@/lib/seo";
 
 export const metadata: Metadata = buildNoIndexMetadata({
   title: "Tìm kiếm",
-  description: "Tìm kiếm chuyên khoa, bác sĩ, gói khám và câu hỏi thường gặp.",
+  description: "Tìm kiếm chuyên khoa, bác sĩ, gói khám, hỏi đáp và bài viết.",
   follow: true,
 });
 
