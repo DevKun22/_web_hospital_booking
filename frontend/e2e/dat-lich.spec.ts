@@ -349,7 +349,8 @@ test("icon kính lúp mở khung tìm kiếm gọn: gõ ra kết quả, Enter sa
   await expect(box.getByRole("region", { name: "Chuyên khoa" }).getByRole("button", { name: "Da liễu" })).toBeVisible();
   await expect(page.locator("html")).toHaveClass(/public-modal-open/);
   await box.getByRole("searchbox").fill("da");
-  await expect(box.getByRole("region", { name: "Chuyên khoa" }).getByRole("link", { name: /Da liễu/ })).toBeVisible();
+  await expect(box.getByRole("button", { name: /^Chuyên khoa \d/ })).toBeVisible();
+  await expect(box.getByRole("link", { name: /Da liễu/ }).first()).toBeVisible();
   await page.keyboard.press("ArrowDown");
   await page.keyboard.press("ArrowDown");
   await box.getByRole("searchbox").fill("khongco");
