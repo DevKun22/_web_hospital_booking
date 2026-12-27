@@ -36,5 +36,5 @@ export function CheckedField({ label, value, onChange, check, saved, hint, requi
 }
 
 export function InsuranceCodeField({ value, onChange }: { value: string; onChange: (value: string) => void }) {
-  return <CheckedField label="Mã thẻ BHYT" required value={value} onChange={onChange} check={insuranceCodeError} maxLength={50} hint="Nhập như trên thẻ. Quầy tiếp nhận sẽ đối chiếu thẻ khi bạn đến khám." />;
+  return <CheckedField label="Mã thẻ BHYT" required value={value} onChange={onChange} check={insuranceCodeError} maxLength={50} hint="Nhập như trên thẻ: 2 chữ và 13 số, hoặc 10 hay 12 số." />;
 }

@@ -233,28 +233,3 @@ class AppInfoRow extends StatelessWidget {
     );
   }
 }
-
-/// Dòng công tắc trong khối thông tin (BHYT).
-class AppInfoSwitchRow extends StatelessWidget {
-  const AppInfoSwitchRow({
-    super.key,
-    required this.title,
-    required this.value,
-    required this.onChanged,
-  });
-
-  final String title;
-  final bool value;
-  final ValueChanged<bool>? onChanged;
-
-  @override
-  Widget build(BuildContext context) => ConstrainedBox(
-    constraints: const BoxConstraints(minHeight: AppSize.fieldHeight),
-    child: SwitchListTile(
-      contentPadding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-      title: Text(title, style: Theme.of(context).textTheme.bodyLarge),
-      value: value,
-      onChanged: onChanged,
-    ),
-  );
-}

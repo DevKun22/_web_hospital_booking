@@ -1,5 +1,5 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:hospital_booking_mobile/features/profile/presentation/widgets/profile_summary_widgets.dart';
+import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 
 void main() {
   test('che giữa mã BHYT, chỉ để lại 3 ký tự đầu và cuối', () {

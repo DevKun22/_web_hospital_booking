@@ -1,10 +1,10 @@
+import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_zone.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
-import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/dependents/application/dependent_profiles_controller.dart';
@@ -21,7 +21,7 @@ class DependentsScreen extends ConsumerWidget {
     return Scaffold(
       appBar: AppBar(
         leading: const AppRouteBackButton(fallbackLocation: '/profile'),
-        title: const Text('Hồ sơ người thân'),
+        title: const Text('Người thân'),
       ),
       floatingActionButton: state.items.isEmpty
           ? null
@@ -33,7 +33,7 @@ class DependentsScreen extends ConsumerWidget {
                   ? null
                   : () => context.push('/dependents/new'),
               icon: const Icon(Icons.person_add_alt_1_outlined),
-              label: const Text('Thêm hồ sơ'),
+              label: const Text('Thêm người thân'),
             ),
       body: SafeArea(
         child: RefreshIndicator(
@@ -115,64 +115,82 @@ class _DependentCard extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
+    final missing = dependent.missingInfo;
     return AppSurfaceCard(
       padding: const EdgeInsets.all(AppSpacing.sm),
       onTap: disabled ? null : onOpen,
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          CircleAvatar(
-            radius: 22,
-            backgroundColor: tint.background,
-            child: Text(
-              dependent.fullName.isEmpty
-                  ? '?'
-                  : dependent.fullName.substring(0, 1).toUpperCase(),
-              style: text.titleSmall?.copyWith(color: tint.foreground),
-            ),
-          ),
-          const SizedBox(width: AppSpacing.sm),
-          Expanded(
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              children: [
-                Text(
-                  dependent.fullName,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: text.titleSmall,
+          Row(
+            children: [
+              CircleAvatar(
+                radius: 22,
+                backgroundColor: tint.background,
+                child: Text(
+                  dependent.fullName.isEmpty
+                      ? '?'
+                      : dependent.fullName.substring(0, 1).toUpperCase(),
+                  style: text.titleSmall?.copyWith(color: tint.foreground),
                 ),
-                const SizedBox(height: AppSpacing.xxs),
-                Wrap(
-                  spacing: AppSpacing.xs,
-                  runSpacing: 4,
-                  crossAxisAlignment: WrapCrossAlignment.center,
+              ),
+              const SizedBox(width: AppSpacing.sm),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    AppPill(
-                      label: dependent.relationship.label,
-                      tint: (
-                        background: tint.background,
-                        foreground: tint.foreground,
-                      ),
+                    Text(
+                      dependent.fullName,
+                      maxLines: 2,
+                      overflow: TextOverflow.ellipsis,
+                      style: text.titleSmall,
                     ),
-                    if (dependent.dateOfBirth != null)
-                      Text(
-                        formatDateVi(dependent.dateOfBirth!),
-                        style: text.bodySmall?.copyWith(color: colors.muted),
-                      ),
-                    if (dependent.hasBhyt)
-                      AppPill(
-                        label: 'Có BHYT',
-                        tint: (
-                          background: colors.infoContainer,
-                          foreground: colors.info,
-                        ),
-                      ),
+                    Text(
+                      dependent.summary,
+                      style: text.bodySmall?.copyWith(color: colors.muted),
+                    ),
+                    const SizedBox(height: AppSpacing.xxs),
+                    AppPill(
+                      label: missing.isEmpty
+                          ? 'Đủ thông tin'
+                          : 'Thiếu ${missing.join(', ')}',
+                      tint: missing.isEmpty
+                          ? (
+                              background: colors.successContainer,
+                              foreground: colors.success,
+                            )
+                          : (
+                              background: colors.warningContainer,
+                              foreground: colors.warning,
+                            ),
+                    ),
                   ],
                 ),
-              ],
-            ),
+              ),
+              Icon(Icons.chevron_right_outlined, color: colors.muted),
+            ],
           ),
-          Icon(Icons.chevron_right_outlined, color: colors.muted),
+          const SizedBox(height: AppSpacing.xs),
+          Wrap(
+            spacing: AppSpacing.xs,
+            children: [
+              FilledButton(
+                key: ValueKey('dependent-book-${dependent.id}'),
+                onPressed: disabled
+                    ? null
+                    : () => openBookingFromCurrentRoute(
+                        context,
+                        '/booking?dependentId=${dependent.id}',
+                      ),
+                child: const Text('Đặt lịch'),
+              ),
+              if (missing.isNotEmpty)
+                OutlinedButton(
+                  onPressed: disabled ? null : onOpen,
+                  child: const Text('Bổ sung'),
+                ),
+            ],
+          ),
         ],
       ),
     );

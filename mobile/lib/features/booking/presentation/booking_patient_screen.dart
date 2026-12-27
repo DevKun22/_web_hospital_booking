@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
 import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/booking_patient_form_model.dart';
@@ -26,7 +27,10 @@ import 'package:hospital_booking_mobile/features/booking/presentation/widgets/bo
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_compact_selection_card.dart';
 
 class BookingPatientScreen extends ConsumerStatefulWidget {
-  const BookingPatientScreen({super.key});
+  const BookingPatientScreen({super.key, this.dependentId});
+
+  /// Người thân đã chọn sẵn từ màn Người thân; null là đặt cho bản thân.
+  final String? dependentId;
 
   @override
   ConsumerState<BookingPatientScreen> createState() =>
@@ -49,6 +53,20 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
     final user = ref.read(authControllerProvider).user;
     final profile = ref.read(patientProfileControllerProvider).profile;
     _applyPrefill(BookingPatientPrefill.from(user: user, profile: profile));
+    if (user != null && widget.dependentId != null) {
+      unawaited(_preselectDependent(widget.dependentId!));
+    }
+  }
+
+  Future<void> _preselectDependent(String id) async {
+    await ref.read(dependentProfilesControllerProvider.notifier).load();
+    if (!mounted || _selectedDependent != null) return;
+    final person = ref
+        .read(dependentProfilesControllerProvider)
+        .items
+        .where((item) => item.id == id)
+        .firstOrNull;
+    if (person != null) _applyDependent(person);
   }
 
   @override

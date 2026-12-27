@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/person_health.dart';
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
 
 enum DependentRelationship {
@@ -36,7 +37,7 @@ class DependentProfile {
     this.allergies,
     this.medicalHistory,
     this.familyHistory,
-    this.consentConfirmedAt,
+    this.consentVersion,
   });
 
   factory DependentProfile.fromJson(Map<String, dynamic> json) =>
@@ -56,9 +57,7 @@ class DependentProfile {
         allergies: jsonNullableString(json['allergies']),
         medicalHistory: jsonNullableString(json['medicalHistory']),
         familyHistory: jsonNullableString(json['familyHistory']),
-        consentConfirmedAt: DateTime.tryParse(
-          json['consentConfirmedAt']?.toString() ?? '',
-        ),
+        consentVersion: jsonNullableString(json['consentVersion']),
       );
 
   final String id;
@@ -76,8 +75,30 @@ class DependentProfile {
   final String? allergies;
   final String? medicalHistory;
   final String? familyHistory;
-  final DateTime? consentConfirmedAt;
+  final String? consentVersion;
+
+  /// Đã đồng ý lưu thông tin sức khỏe; "v1" mới chỉ là xác nhận quyền quản lý hồ sơ.
+  bool get hasHealthConsent => consentVersion == currentHealthConsentVersion;
+
+  /// Hai mục cần có trước khi đặt lịch cho người này.
+  List<String> get missingInfo => [
+    if (dateOfBirth == null) 'ngày sinh',
+    if (gender == null) 'giới tính',
+  ];
+
+  /// "Con · 7 tuổi · Nữ"
+  String get summary => [
+    relationship.label,
+    ?ageLabel(dateOfBirth),
+    if (gender != null) personGenderLabel(gender!),
+  ].join(' · ');
 }
+
+String personGenderLabel(String value) => switch (value) {
+  'MALE' => 'Nam',
+  'FEMALE' => 'Nữ',
+  _ => 'Khác',
+};
 
 class DependentProfileDraft {
   const DependentProfileDraft({

@@ -63,18 +63,16 @@ void main() {
       final profile = await repository.getProfile();
       final updated = await repository.updateProfile({
         'phone': '0987654321',
-        'height': 171.0,
+        'address': 'Số 2',
       });
 
       expect(profile.dateOfBirth, '1995-05-20');
       expect(profile.gender, PatientGender.male);
-      expect(profile.height, 170);
-      expect(profile.weight, 65.5);
       expect(updated.fullName, 'Nguyễn Văn Bình');
       expect(requests.map((request) => request.method), ['GET', 'PATCH']);
       expect(Map<String, dynamic>.from(requests.last.data as Map), {
         'phone': '0987654321',
-        'height': 171.0,
+        'address': 'Số 2',
       });
 
       dio.close(force: true);

@@ -14,13 +14,9 @@ export type PatientUser = {
     hasBHYT?: boolean;
     healthInsuranceCode?: string | null;
     registeredHospital?: string | null;
-    bloodType?: string | null;
-    height?: number | null;
-    weight?: number | null;
     allergies?: string | null;
     medicalHistory?: string | null;
     familyHistory?: string | null;
-    bloodPressure?: string | null;
     healthConsentVersion?: string | null;
   } | null;
 };
@@ -175,6 +171,7 @@ export type PatientDependent = {
   allergies?: string | null;
   medicalHistory?: string | null;
   familyHistory?: string | null;
+  consentVersion?: string;
 };
 
 export type PatientSession = {

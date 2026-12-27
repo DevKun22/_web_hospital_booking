@@ -14,7 +14,6 @@ class TextEditResult {
 
 /// Bảng sửa riêng một ô chữ: tiêu đề, một ô gõ, nút Hủy và Lưu. Trả null khi hủy.
 /// [validator] nhận chuỗi đã cắt; ô để trống chỉ hợp lệ khi [allowEmpty].
-/// [consentText] khác null thì hiện ô tick đồng ý và bắt buộc tick khi ô có nội dung.
 Future<TextEditResult?> showTextEditSheet(
   BuildContext context, {
   required String title,
@@ -30,7 +29,6 @@ Future<TextEditResult?> showTextEditSheet(
   bool allowEmpty = true,
   String? hint,
   String? Function(String value)? validator,
-  String? consentText,
 }) => showAppSheet<TextEditResult>(
   context: context,
   isScrollControlled: true,
@@ -49,7 +47,6 @@ Future<TextEditResult?> showTextEditSheet(
     allowEmpty: allowEmpty,
     hint: hint,
     validator: validator,
-    consentText: consentText,
   ),
 );
 
@@ -68,7 +65,6 @@ class _TextEditSheet extends StatefulWidget {
     this.maxLength,
     this.hint,
     this.validator,
-    this.consentText,
   });
 
   final String title;
@@ -84,7 +80,6 @@ class _TextEditSheet extends StatefulWidget {
   final bool allowEmpty;
   final String? hint;
   final String? Function(String value)? validator;
-  final String? consentText;
 
   @override
   State<_TextEditSheet> createState() => _TextEditSheetState();
@@ -95,8 +90,6 @@ class _TextEditSheetState extends State<_TextEditSheet> {
     text: widget.initial ?? '',
   );
   final _formKey = GlobalKey<FormState>();
-  bool _consented = false;
-  String? _consentError;
 
   @override
   void dispose() {
@@ -106,12 +99,7 @@ class _TextEditSheetState extends State<_TextEditSheet> {
 
   void _submit() {
     if (_formKey.currentState?.validate() != true) return;
-    final text = _controller.text.trim();
-    if (widget.consentText != null && text.isNotEmpty && !_consented) {
-      setState(() => _consentError = 'Cần đồng ý để lưu nội dung này.');
-      return;
-    }
-    Navigator.of(context).pop(TextEditResult(text, consented: _consented));
+    Navigator.of(context).pop(TextEditResult(_controller.text.trim()));
   }
 
   @override
@@ -170,24 +158,6 @@ class _TextEditSheetState extends State<_TextEditSheet> {
                       ? (_) => _submit()
                       : null,
                 ),
-                if (widget.consentText != null) ...[
-                  CheckboxListTile(
-                    key: const ValueKey('health-consent-checkbox'),
-                    contentPadding: EdgeInsets.zero,
-                    controlAffinity: ListTileControlAffinity.leading,
-                    value: _consented,
-                    onChanged: (value) => setState(() {
-                      _consented = value ?? false;
-                      _consentError = null;
-                    }),
-                    title: Text(widget.consentText!, style: text.bodySmall),
-                  ),
-                  if (_consentError != null)
-                    Text(
-                      _consentError!,
-                      style: text.bodySmall?.copyWith(color: colors.danger),
-                    ),
-                ],
                 const SizedBox(height: AppSpacing.sm),
                 Row(
                   children: [

@@ -25,7 +25,7 @@ for (const width of [390, 1280]) {
     await page.getByLabel("Địa chỉ").fill("Địa chỉ mới");
     await page.getByRole("button", { name: /^Lưu/ }).click();
     await expect.poll(() => sent.length).toBe(1);
-    expect(sent[0]).toEqual({ address: "Địa chỉ mới", hasBHYT: false, healthInsuranceCode: null, registeredHospital: null });
+    expect(sent[0]).toEqual({ address: "Địa chỉ mới" });
 
     await page.getByLabel(/^Họ và tên/).fill("q".repeat(20));
     await page.getByLabel("CCCD/Định danh").fill("123");

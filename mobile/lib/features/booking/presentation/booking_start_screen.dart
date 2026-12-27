@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_for_person.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'dart:async';
 import 'package:flutter/material.dart';
@@ -34,6 +35,7 @@ class BookingStartScreen extends ConsumerStatefulWidget {
     this.browseSlots = false,
     this.continueKun = false,
     this.returnTo,
+    this.dependentId,
   });
 
   final String? packageId;
@@ -45,6 +47,9 @@ class BookingStartScreen extends ConsumerStatefulWidget {
   final bool browseSlots;
   final bool continueKun;
   final String? returnTo;
+
+  /// Người thân được đặt lịch hộ, mang từ màn Người thân.
+  final String? dependentId;
 
   @override
   ConsumerState<BookingStartScreen> createState() => _BookingStartScreenState();
@@ -87,6 +92,22 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
     }
   }
 
+  String get _patientLocation => widget.dependentId == null
+      ? '/booking/patient'
+      : '/booking/patient?dependentId=${widget.dependentId}';
+
+  /// Bỏ người thân đã chọn sẵn, giữ nguyên các lựa chọn khác.
+  void _clearDependent() {
+    final uri = GoRouterState.of(context).uri;
+    final query = {...uri.queryParameters}..remove('dependentId');
+    context.go(
+      Uri(
+        path: uri.path,
+        queryParameters: query.isEmpty ? null : query,
+      ).toString(),
+    );
+  }
+
   void _applyRoutePreset() {
     final version = ++_presetVersion;
     Future<void>.microtask(() async {
@@ -122,7 +143,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                               context,
                             ).routeInformationProvider.value.uri.path ==
                             '/booking') {
-                      unawaited(context.push('/booking/patient'));
+                      unawaited(context.push(_patientLocation));
                     } else {
                       _reveal(_slotKey);
                     }
@@ -298,6 +319,11 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                     : 'Xác thực',
               ),
               const SizedBox(height: AppSpacing.md),
+              if (widget.dependentId != null)
+                BookingForPerson(
+                  dependentId: widget.dependentId!,
+                  onClear: _clearDependent,
+                ),
               if (submission.pending != null &&
                   submission.status != BookingSubmissionStatus.success) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -457,7 +483,10 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
       ),
       bottomNavigationBar: state.selectedSlot == null
           ? null
-          : BookingStickySummary(state: state),
+          : BookingStickySummary(
+              state: state,
+              onContinue: () => context.push(_patientLocation),
+            ),
     );
     final returnTo = widget.returnTo;
     if (returnTo == null) return content;

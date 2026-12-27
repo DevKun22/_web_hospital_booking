@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/person_health.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -158,6 +159,11 @@ void main() {
       await _open(tester, const ProfileHealthScreen(), _profile(), saved);
 
       await _tapRow(tester, 'row-allergies');
+      await tester.tap(find.byKey(const ValueKey('edit-sheet-save')));
+      await tester.pumpAndSettle();
+      expect(find.text('Chọn Không có hoặc Có.'), findsOneWidget);
+      await tester.tap(find.text('Có'));
+      await tester.pumpAndSettle();
       await tester.enterText(
         find.byKey(const ValueKey('edit-sheet-field')),
         'Penicillin',
@@ -207,5 +213,68 @@ void main() {
         {'allergies': 'Penicillin, Aspirin'},
       ]);
     });
+
+    testWidgets('chọn Không có thì lưu thẳng, bỏ khai thì xóa', (tester) async {
+      final saved = <Map<String, Object?>>[];
+      await _open(
+        tester,
+        const ProfileHealthScreen(),
+        _profile(
+          allergies: 'Penicillin',
+          consentVersion: currentHealthConsentVersion,
+        ),
+        saved,
+      );
+      expect(find.text('Chưa khai'), findsNWidgets(2));
+      expect(find.text('Nhóm máu'), findsNothing);
+
+      await _tapRow(tester, 'row-allergies');
+      await tester.tap(find.text('Không có'));
+      await tester.tap(find.byKey(const ValueKey('edit-sheet-save')));
+      await tester.pumpAndSettle();
+      await _tapRow(tester, 'row-allergies');
+      await tester.tap(find.byKey(const ValueKey('health-clear')));
+      await tester.pumpAndSettle();
+
+      expect(saved, [
+        {'allergies': 'Không có'},
+        {'allergies': null},
+      ]);
+    });
   });
+
+  testWidgets(
+    'thẻ BHYT: mã sai chưa lưu, đúng thì lưu một lần cả nơi đăng ký',
+    (tester) async {
+      final saved = <Map<String, Object?>>[];
+      await _open(tester, const ProfileHealthScreen(), _profile(), saved);
+
+      await _tapRow(tester, 'insurance-edit');
+      await tester.enterText(
+        find.byKey(const ValueKey('insurance-code')),
+        '12',
+      );
+      await tester.tap(find.byKey(const ValueKey('edit-sheet-save')));
+      await tester.pumpAndSettle();
+      expect(saved, isEmpty);
+
+      await tester.enterText(
+        find.byKey(const ValueKey('insurance-code')),
+        'DN4010123456789',
+      );
+      await tester.enterText(
+        find.byKey(const ValueKey('insurance-hospital')),
+        'Trạm y tế mẫu',
+      );
+      await tester.tap(find.byKey(const ValueKey('edit-sheet-save')));
+      await tester.pumpAndSettle();
+      expect(saved, [
+        {
+          'hasBHYT': true,
+          'healthInsuranceCode': 'DN4010123456789',
+          'registeredHospital': 'Trạm y tế mẫu',
+        },
+      ]);
+    },
+  );
 }

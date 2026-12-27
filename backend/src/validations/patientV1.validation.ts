@@ -88,19 +88,7 @@ const dependentFields = {
   allergies: optionalText("Dị ứng", LIMIT.allergies),
   medicalHistory: optionalText("Tiền sử bệnh", LIMIT.clinical),
   familyHistory: optionalText("Tiền sử gia đình", LIMIT.clinical),
-};
-
-const validateDependentInsurance = (
-  value: { hasBHYT?: boolean; healthInsuranceCode?: string | null },
-  ctx: z.RefinementCtx,
-) => {
-  if (value.hasBHYT === true && !value.healthInsuranceCode?.trim()) {
-    ctx.addIssue({
-      code: "custom",
-      path: ["healthInsuranceCode"],
-      message: "Mã thẻ BHYT là bắt buộc khi người thân có BHYT",
-    });
-  }
+  healthConsent: z.boolean().optional(),
 };
 
 export const patientDependentCreateSchema = z
@@ -109,8 +97,7 @@ export const patientDependentCreateSchema = z
     consentConfirmed: z.literal(true, {
       error: "Bạn cần xác nhận quyền quản lý hồ sơ người thân",
     }),
-  })
-  .superRefine(validateDependentInsurance);
+  });
 
 export const patientDependentUpdateSchema = z
   .object({
@@ -120,8 +107,7 @@ export const patientDependentUpdateSchema = z
   })
   .refine((value) => Object.keys(value).length > 0, {
     message: "Cần ít nhất một trường để cập nhật",
-  })
-  .superRefine(validateDependentInsurance);
+  });
 
 // Xác nhận xóa tài khoản: mã thử thách vừa cấp và OTP 6 số gửi tới email của tài khoản.
 export const patientAccountDeletionConfirmSchema = z.object({

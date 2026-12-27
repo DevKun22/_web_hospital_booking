@@ -27,7 +27,7 @@ class ProfileMenuGroups extends ConsumerWidget {
     final lock = ref.watch(appLockControllerProvider);
     final missing = [
       if (profile.hasBhyt && profile.healthInsuranceCode == null) 'mã thẻ',
-      if (!profile.hasHealthInfo) 'chỉ số sức khỏe',
+      if (!profile.hasHealthInfo) 'dị ứng và tiền sử',
     ];
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,

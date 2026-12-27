@@ -102,7 +102,7 @@ void main() {
       ),
     );
     expect(find.text('Đã có 0/6 mục, bổ sung thêm'), findsOneWidget);
-    expect(find.text('Thiếu mã thẻ, chỉ số sức khỏe'), findsOneWidget);
+    expect(find.text('Thiếu mã thẻ, dị ứng và tiền sử'), findsOneWidget);
     final arrows = find.byIcon(Icons.chevron_right_outlined);
     final rights = {
       for (var i = 0; i < arrows.evaluate().length; i += 1)
@@ -122,7 +122,7 @@ void main() {
         phone: '0900000000',
         cccd: '001',
         address: 'Số 1',
-        bloodType: 'O',
+        allergies: 'Không có',
       ),
     );
     expect(find.text('Thông tin cá nhân'), findsOneWidget);
