@@ -172,7 +172,7 @@ class PublicSearchService {
     const respond = (rows: SearchRow[], near = false): SearchResponse => ({
       items: rows.map(toResult).sort((left, right) => right.score! - left.score!),
       totals: Object.fromEntries(rows.map((row) => [row.type, Number(row.total)])),
-      near,
+      near: near && rows.length > 0,
       source: "postgres",
     });
 

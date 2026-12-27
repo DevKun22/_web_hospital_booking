@@ -32,6 +32,7 @@ test("giới tính bác sĩ, từ đang gõ dở và các từ để tìm mục 
   }
   assert.equal(parseSearchText("khoa nhi").wholeQuery, "khoa & nhi");
   assert.equal(parseSearchText("tim ma").wholeQuery, "");
+  assert.deepEqual(parseSearchText("khám tổng quát giá bao nhiêu").nearTokens, ["kham", "tong", "quat"]);
   const near = parseSearchText("khám mắt cho bé");
   assert.deepEqual([near.nearTokens, near.nearMinimum], [["kham", "mat", "be"], 2]);
 });

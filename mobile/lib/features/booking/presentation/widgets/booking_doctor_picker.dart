@@ -19,7 +19,7 @@ Future<void> showBookingDoctorPicker(
   String? selectedId,
   String? initialDepartmentId,
   String? lockedDepartmentId,
-}) => showBookingPickerSheet(
+}) => showBookingPicker(
   context,
   (sheetContext, scrollController) => _DoctorPicker(
     doctors: doctors,

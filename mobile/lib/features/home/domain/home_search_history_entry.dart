@@ -37,4 +37,4 @@ class HomeSearchHistoryEntry {
   };
 }
 
-enum HomeSearchHistoryKind { department, doctor, medicalPackage }
+enum HomeSearchHistoryKind { department, doctor, medicalPackage, article }

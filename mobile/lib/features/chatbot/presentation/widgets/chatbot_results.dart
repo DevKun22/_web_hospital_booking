@@ -347,7 +347,19 @@ class ChatbotFeedbackRow extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = Theme.of(context).colorScheme;
-    final liked = feedback == ChatbotFeedback.helpful;
+    final thanks = Text(
+      'Cảm ơn Quý khách.',
+      style: Theme.of(
+        context,
+      ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
+    );
+    // Đã khen thì chỉ còn lời cảm ơn; đã chê thì còn đổi hoặc bỏ được.
+    if (feedback == ChatbotFeedback.helpful) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
+        child: thanks,
+      );
+    }
     final disliked = feedback?.isDislike ?? false;
     Widget button(
       String key,
@@ -371,7 +383,7 @@ class ChatbotFeedbackRow extends StatelessWidget {
       children: [
         button(
           'chatbot-feedback-helpful',
-          liked,
+          false,
           ChatbotFeedback.helpful,
           'Câu trả lời hữu ích',
           Icons.thumb_up_outlined,
@@ -383,13 +395,7 @@ class ChatbotFeedbackRow extends StatelessWidget {
           'Câu trả lời chưa đúng',
           Icons.thumb_down_outlined,
         ),
-        if (feedback != null && feedback != ChatbotFeedback.notHelpful)
-          Text(
-            'Cảm ơn Quý khách.',
-            style: Theme.of(
-              context,
-            ).textTheme.labelSmall?.copyWith(color: colors.onSurfaceVariant),
-          ),
+        if (feedback != null && feedback != ChatbotFeedback.notHelpful) thanks,
       ],
     );
   }

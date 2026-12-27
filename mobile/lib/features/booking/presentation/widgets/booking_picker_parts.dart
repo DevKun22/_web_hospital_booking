@@ -1,28 +1,63 @@
 import 'dart:math' as math;
 
 import 'package:flutter/material.dart';
-import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_show_more.dart';
 
-Future<void> showBookingPickerSheet(
+/// Danh sách dài mở kín màn hình: màn đặt lịch phía sau không phải vẽ lại theo từng nhịp cuộn.
+Future<void> showBookingPicker(
   BuildContext context,
   Widget Function(BuildContext, ScrollController) builder,
-) => showAppSheet<void>(
-  context: context,
-  isScrollControlled: true,
-  useRootNavigator: true,
-  useSafeArea: true,
-  backgroundColor: context.colors.canvas,
-  builder: (sheetContext) => DraggableScrollableSheet(
-    expand: false,
-    initialChildSize: 0.92,
-    minChildSize: 0.5,
-    maxChildSize: 0.95,
-    builder: (_, scrollController) => builder(sheetContext, scrollController),
+) => Navigator.of(context, rootNavigator: true).push<void>(
+  MaterialPageRoute(
+    fullscreenDialog: true,
+    builder: (_) => _BookingPickerPage(builder: builder),
   ),
 );
+
+class _BookingPickerPage extends StatefulWidget {
+  const _BookingPickerPage({required this.builder});
+
+  final Widget Function(BuildContext, ScrollController) builder;
+
+  @override
+  State<_BookingPickerPage> createState() => _BookingPickerPageState();
+}
+
+class _BookingPickerPageState extends State<_BookingPickerPage> {
+  final _scroll = ScrollController();
+
+  @override
+  void dispose() {
+    _scroll.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+    backgroundColor: context.colors.canvas,
+    body: SafeArea(
+      child: Column(
+        children: [
+          Align(
+            alignment: Alignment.centerRight,
+            child: Padding(
+              padding: const EdgeInsets.only(right: AppSpacing.xs),
+              child: IconButton(
+                key: const Key('booking-picker-close'),
+                tooltip: 'Đóng',
+                onPressed: () => Navigator.of(context).maybePop(),
+                icon: const Icon(Icons.close_outlined),
+              ),
+            ),
+          ),
+          Expanded(child: widget.builder(context, _scroll)),
+        ],
+      ),
+    ),
+  );
+}
 
 class BookingSearchField extends StatelessWidget {
   const BookingSearchField({
