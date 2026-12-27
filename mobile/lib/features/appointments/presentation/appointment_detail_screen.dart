@@ -15,6 +15,8 @@ import 'package:go_router/go_router.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_error_banner.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointments_controller.dart';
+import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
+import 'package:hospital_booking_mobile/features/appointments/domain/appointment_guide.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_preparation_card.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
@@ -75,11 +77,25 @@ class AppointmentDetailScreen extends ConsumerWidget {
 
             final completed =
                 appointment.status == PatientAppointmentStatus.completed;
+            final guide = appointment.guide;
+            final phase = guide?.phase;
+            final waiting = phase == AppointmentPhase.waiting;
+            final reschedule = waiting
+                ? appointment.rescheduleAt(DateTime.now())
+                : RescheduleAvailability.none;
             final details = <Widget>[
               AppointmentStatusHeader(appointment: appointment),
               if (appointment.needsVisitCode) ...[
                 const SizedBox(height: AppSpacing.sm),
                 AppointmentVisitActions(appointment: appointment),
+              ] else if (guide?.action case final action?
+                  when action.kind != 'VISIT_CODE') ...[
+                const SizedBox(height: AppSpacing.sm),
+                FilledButton(
+                  key: const Key('appointment-main-action'),
+                  onPressed: () => _openAction(context, appointment, action),
+                  child: Text(action.label),
+                ),
               ],
               if (notificationType != null) ...[
                 const SizedBox(height: AppSpacing.md),
@@ -98,19 +114,26 @@ class AppointmentDetailScreen extends ConsumerWidget {
                 ),
               ],
               const SizedBox(height: AppSpacing.md),
-              VisitTodosSection(related: appointment.related),
+              // Còn đúng một việc thì lời nhắc và nút phía trên đã nói đủ.
+              if ((appointment.related?.todos.length ?? 0) > 1)
+                VisitTodosSection(related: appointment.related),
               RelatedLinksSection(
                 related: appointment.related,
                 current: RelatedScreen.appointment,
               ),
               if (!completed) ...[
-                const SizedBox(height: AppSpacing.md),
-                AppointmentJourneyTimeline(status: appointment.status),
+                if (guide != null && guide.steps.isNotEmpty) ...[
+                  const SizedBox(height: AppSpacing.md),
+                  AppointmentJourneyTimeline(
+                    steps: guide.steps,
+                    currentIndex: guide.currentStep,
+                  ),
+                ],
                 const SizedBox(height: AppSpacing.md),
                 AppointmentInformationCard(appointment: appointment),
               ],
               if (userId != null &&
-                  AppointmentPreparationCard.supports(appointment.status)) ...[
+                  (guide?.preparation.isNotEmpty ?? false)) ...[
                 const SizedBox(height: AppSpacing.md),
                 AppointmentPreparationCard(
                   key: ValueKey('preparation-${appointment.id}'),
@@ -118,8 +141,10 @@ class AppointmentDetailScreen extends ConsumerWidget {
                   appointment: appointment,
                 ),
               ],
-              // Có hóa đơn thì số tiền thật nằm ở "Hồ sơ lần khám".
-              if (appointment.related?.invoiceId == null) ...[
+              // Có hóa đơn thì số tiền thật nằm ở "Hồ sơ lần khám"; lịch không còn hiệu lực thì không nói chi phí.
+              if (appointment.related?.invoiceId == null &&
+                  !completed &&
+                  phase != AppointmentPhase.closed) ...[
                 const SizedBox(height: AppSpacing.md),
                 AppointmentPriceInformation(appointment: appointment),
               ],
@@ -131,15 +156,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
                   children: [Text(appointment.reason!)],
                 ),
               ],
-              if (appointment.cancelledReason != null) ...[
-                const SizedBox(height: AppSpacing.md),
-                AppointmentInfoCard(
-                  title: 'Thông tin hủy lịch',
-                  icon: Icons.cancel_outlined,
-                  children: [Text(appointment.cancelledReason!)],
-                ),
-              ],
-              ...switch (appointment.rescheduleAt(DateTime.now())) {
+              ...switch (reschedule) {
                 RescheduleAvailability.open => [
                   const SizedBox(height: AppSpacing.lg),
                   FilledButton.icon(
@@ -223,6 +240,35 @@ class AppointmentDetailScreen extends ConsumerWidget {
           },
         ),
       ),
+    );
+  }
+
+  void _openAction(
+    BuildContext context,
+    PatientAppointment appointment,
+    AppointmentGuideAction action,
+  ) {
+    final path = switch (action.kind) {
+      'INVOICE' => '/invoices/${action.targetId}',
+      'PRESCRIPTION' => '/prescriptions/${action.targetId}',
+      'RECORD' => '/medical-records/${action.targetId}',
+      'APPOINTMENT' => '/appointments/${action.targetId}',
+      _ => null,
+    };
+    if (path != null) {
+      unawaited(context.push<void>(path));
+      return;
+    }
+    openBookingFromCurrentRoute(
+      context,
+      Uri(
+        path: '/booking',
+        queryParameters: {
+          'departmentId': ?appointment.departmentId,
+          'doctorId': ?appointment.doctorId,
+          'packageId': ?appointment.packageId,
+        },
+      ).toString(),
     );
   }
 

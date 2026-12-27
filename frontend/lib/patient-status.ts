@@ -25,8 +25,6 @@ export const APPOINTMENT_STATUS: Record<string, StatusDisplay> = {
   NO_SHOW: { label: "Không đến khám", style: GRAY },
 };
 
-export const APPOINTMENT_PROGRESS = ["PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS", "COMPLETED"];
-
 // "Đã đổi lịch" là bản ghi cũ đã được thay bằng lịch mới nên không còn hiệu lực (máy chủ cũng không cho hủy).
 export const ACTIVE_APPOINTMENT_STATUSES = new Set(["PENDING_OTP", "PENDING_CONFIRM", "CONFIRMED", "CHECKED_IN", "IN_PROGRESS"]);
 export const CANCELLED_APPOINTMENT_STATUSES = new Set(["CANCELLED_BY_PATIENT", "CANCELLED_BY_DOCTOR", "CANCELLED_BY_ADMIN", "RESCHEDULED"]);

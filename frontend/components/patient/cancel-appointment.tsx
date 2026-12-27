@@ -20,7 +20,7 @@ export function CancelAppointment({ id }: { id: string }) {
 
   if (!open) {
     return (
-      <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 items-center rounded-lg px-3 text-sm font-semibold text-[var(--public-danger)] hover:bg-[var(--public-danger-soft)]">
+      <button type="button" onClick={() => setOpen(true)} className="inline-flex min-h-11 w-full items-center justify-center rounded-lg px-3 text-sm font-semibold text-[var(--public-danger)] hover:bg-[var(--public-danger-soft)]">
         Hủy lịch
       </button>
     );

@@ -2,6 +2,7 @@ import 'package:hospital_booking_mobile/core/state/related_records.dart';
 import 'package:hospital_booking_mobile/core/formatters/professional_name_formatter.dart';
 
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
+import 'package:hospital_booking_mobile/features/appointments/domain/appointment_guide.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/core/state/patient_list_page.dart';
 
@@ -61,31 +62,8 @@ enum PatientAppointmentStatus {
       ? 'Đã đến, chưa ghi nhận khám xong'
       : 'Chưa ghi nhận đến khám';
 
-  String get guidance => switch (this) {
-    PatientAppointmentStatus.pendingOtp =>
-      'Lịch chưa hoàn tất xác thực OTP và có thể tự hết hạn.',
-    PatientAppointmentStatus.pendingConfirm =>
-      'Cơ sở khám đang kiểm tra và sẽ xác nhận lịch của bạn.',
-    PatientAppointmentStatus.confirmed => 'Vui lòng đến sớm để làm thủ tục.',
-    PatientAppointmentStatus.checkedIn =>
-      'Bạn đã được tiếp nhận. Vui lòng chờ hướng dẫn tại cơ sở khám.',
-    PatientAppointmentStatus.inProgress => 'Buổi khám đang được thực hiện.',
-    PatientAppointmentStatus.completed =>
-      'Buổi khám đã xong. Kết quả sẽ xuất hiện khi được công bố.',
-    PatientAppointmentStatus.rescheduled =>
-      'Lịch này đã được đổi sang lịch mới. Xem lịch mới trong danh sách.',
-    PatientAppointmentStatus.cancelledByPatient =>
-      'Lịch đã được hủy theo yêu cầu của bạn.',
-    PatientAppointmentStatus.cancelledByDoctor =>
-      'Bác sĩ đã hủy lịch. Vui lòng đặt lịch khác hoặc liên hệ cơ sở khám.',
-    PatientAppointmentStatus.cancelledByAdmin =>
-      'Cơ sở khám đã hủy lịch. Vui lòng liên hệ để được hỗ trợ.',
-    PatientAppointmentStatus.noShow => 'Lịch được ghi nhận là không đến khám.',
-    PatientAppointmentStatus.unknown =>
-      'Trạng thái đang được đồng bộ từ cơ sở khám.',
-  };
-
   bool get canCancel =>
+      this == PatientAppointmentStatus.pendingOtp ||
       this == PatientAppointmentStatus.pendingConfirm ||
       this == PatientAppointmentStatus.confirmed;
 
@@ -115,6 +93,7 @@ enum RescheduleAvailability { open, expired, used, none }
 class PatientAppointment {
   const PatientAppointment({
     this.related,
+    this.guide,
     required this.id,
     required this.bookingCode,
     required this.appointmentDate,
@@ -129,6 +108,7 @@ class PatientAppointment {
     this.doctorAvatar,
     this.specialization,
     this.departmentId,
+    this.packageId,
     this.packageName,
     this.reason,
     this.estimatedPrice = 0,
@@ -153,6 +133,9 @@ class PatientAppointment {
 
   final RelatedRecords? related;
 
+  /// Lời nhắc và nút chính theo trạng thái; máy chủ chỉ gửi ở màn chi tiết.
+  final AppointmentGuide? guide;
+
   factory PatientAppointment.fromJson(Map<String, dynamic> json) {
     final doctor = jsonMap(json['doctor']);
     final doctorUser = jsonMap(doctor['user']);
@@ -161,6 +144,7 @@ class PatientAppointment {
     final facility = jsonMap(json['facility']);
     return PatientAppointment(
       related: RelatedRecords.fromJson(json['related']),
+      guide: AppointmentGuide.fromJson(json['guide']),
       id: jsonString(json['id']),
       bookingCode: jsonString(json['bookingCode']),
       appointmentDate: jsonDateOnly(jsonString(json['appointmentDate'])),
@@ -178,6 +162,7 @@ class PatientAppointment {
       specialization: jsonNullableString(doctor['specialization']),
       departmentId: jsonNullableString(department['id']),
       departmentName: jsonNullableString(department['name']) ?? '',
+      packageId: jsonNullableString(package['id']),
       packageName: jsonNullableString(package['name']),
       reason: jsonNullableString(json['reason']),
       estimatedPrice: jsonNumber(json['estimatedPrice']),
@@ -217,6 +202,7 @@ class PatientAppointment {
   final String? specialization;
   final String? departmentId;
   final String departmentName;
+  final String? packageId;
   final String? packageName;
   final String? reason;
   final double estimatedPrice;
@@ -286,12 +272,6 @@ class PatientAppointment {
           status == PatientAppointmentStatus.confirmed);
 
   String get statusLabel => status.labelAt(activeUntil, DateTime.now());
-
-  String get statusGuidance => related?.recordId != null
-      ? 'Kết quả khám đã có trong "Hồ sơ lần khám".'
-      : isOverdue
-      ? 'Lịch đã qua giờ khám. Nếu bạn đã đến khám, vui lòng liên hệ cơ sở khám để được ghi nhận.'
-      : status.guidance;
 
   DateTime? get scheduledStart => _scheduledDateTime(startTime);
 

@@ -10,6 +10,7 @@ import AppointmentService, { HEALTH_CONSENT_VERSION } from "./appointment.servic
 import PolicyService from "./policy.service.js";
 import PatientReschedule from "./appointment/patientReschedule.js";
 import { activeUntilOf } from "../utils/appointmentValidity.js";
+import { appointmentGuideOf } from "../utils/appointmentGuide.js";
 import { cancelDeadlineOf } from "../utils/cancelDeadline.js";
 import { findOngoingOnlinePayment, withRefundInProgress } from "./invoice.shared.js";
 import InvoiceMedicineService from "./invoiceMedicine.service.js";
@@ -400,10 +401,20 @@ class PatientPortalService {
   async getAppointment(patientId: string, id: string) {
     const item = await PatientAppointmentReadRepository.findById(patientId, id);
     if (!item) throw new AppError("Không tìm thấy lịch hẹn", 404);
-    const { patientCancelCutoffHours } = await PolicyService.get();
+    const [{ patientCancelCutoffHours }, related, movedTo, arrival] = await Promise.all([
+      PolicyService.get(),
+      visitSummaryOf(patientId, item.id),
+      item.status === "RESCHEDULED"
+        ? prisma.appointment.findFirst({ where: { rescheduledFromId: item.id, patientId }, orderBy: { createdAt: "desc" }, select: { id: true, appointmentDate: true, startTime: true } })
+        : null,
+      item.status === "CHECKED_IN"
+        ? prisma.auditLog.findFirst({ where: { targetType: "APPOINTMENT", targetId: item.id, action: "APPOINTMENT_CHECKED_IN" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } })
+        : null,
+    ]);
     return {
       ...item,
-      related: await visitSummaryOf(patientId, item.id),
+      related,
+      guide: appointmentGuideOf(item, { checkedInAt: arrival?.createdAt ?? null, movedTo, recordId: related.recordId, todos: related.todos }),
       activeUntil: activeUntilOf(item),
       cancelDeadline: cancelDeadlineOf(item, patientCancelCutoffHours),
       reschedule: await PatientReschedule.stateOf(item),

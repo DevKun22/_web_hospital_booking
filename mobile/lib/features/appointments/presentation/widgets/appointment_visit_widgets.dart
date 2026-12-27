@@ -4,7 +4,6 @@ import 'package:hospital_booking_mobile/core/widgets/visit_code.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:hospital_booking_mobile/features/notifications/presentation/notification_type_visuals.dart';
-import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_status_visuals.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointment_device_actions.dart';
@@ -13,34 +12,25 @@ import 'package:hospital_booking_mobile/features/notifications/domain/patient_no
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
 
 class AppointmentJourneyTimeline extends StatelessWidget {
-  const AppointmentJourneyTimeline({super.key, required this.status});
+  const AppointmentJourneyTimeline({
+    super.key,
+    required this.steps,
+    required this.currentIndex,
+  });
 
-  final PatientAppointmentStatus status;
+  final List<String> steps;
+  final int currentIndex;
+
+  static const _icons = [
+    Icons.event_available_outlined,
+    Icons.verified_outlined,
+    Icons.qr_code_scanner_outlined,
+    Icons.medical_services_outlined,
+    Icons.task_alt_outlined,
+  ];
 
   @override
   Widget build(BuildContext context) {
-    final cancelled =
-        status == PatientAppointmentStatus.cancelledByPatient ||
-        status == PatientAppointmentStatus.cancelledByDoctor ||
-        status == PatientAppointmentStatus.cancelledByAdmin ||
-        status == PatientAppointmentStatus.noShow ||
-        status == PatientAppointmentStatus.rescheduled;
-    final currentIndex = switch (status) {
-      PatientAppointmentStatus.pendingOtp ||
-      PatientAppointmentStatus.pendingConfirm => 0,
-      PatientAppointmentStatus.confirmed => 1,
-      PatientAppointmentStatus.checkedIn => 2,
-      PatientAppointmentStatus.inProgress => 3,
-      PatientAppointmentStatus.completed => 4,
-      _ => 0,
-    };
-    const steps = [
-      ('Đặt lịch', Icons.event_available_outlined),
-      ('Xác nhận', Icons.verified_outlined),
-      ('Tiếp nhận', Icons.qr_code_scanner_outlined),
-      ('Khám', Icons.medical_services_outlined),
-      ('Khám xong', Icons.task_alt_outlined),
-    ];
     return Card(
       margin: EdgeInsets.zero,
       child: Padding(
@@ -55,77 +45,73 @@ class AppointmentJourneyTimeline extends StatelessWidget {
               ),
             ),
             const SizedBox(height: AppSpacing.md),
-            if (cancelled)
-              AppStatusBadge(
-                label: status.label,
-                tone: AppStatusTone.danger,
-                icon: status.icon,
-              )
-            else
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  for (var index = 0; index < steps.length; index++)
-                    Expanded(
-                      child: Column(
-                        children: [
-                          Row(
-                            children: [
-                              if (index > 0)
-                                Expanded(
-                                  child: Container(
-                                    height: 2,
-                                    color: index <= currentIndex
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Theme.of(
-                                            context,
-                                          ).colorScheme.outlineVariant,
-                                  ),
+            Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                for (var index = 0; index < steps.length; index++)
+                  Expanded(
+                    child: Column(
+                      children: [
+                        Row(
+                          children: [
+                            if (index > 0)
+                              Expanded(
+                                child: Container(
+                                  height: 2,
+                                  color: index <= currentIndex
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.outlineVariant,
                                 ),
-                              CircleAvatar(
-                                radius: 15,
-                                backgroundColor: index <= currentIndex
-                                    ? Theme.of(context).colorScheme.primary
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.surfaceContainerHighest,
-                                foregroundColor: index <= currentIndex
-                                    ? Theme.of(context).colorScheme.onPrimary
-                                    : Theme.of(
-                                        context,
-                                      ).colorScheme.onSurfaceVariant,
-                                child: Icon(steps[index].$2, size: 16),
                               ),
-                              if (index < steps.length - 1)
-                                Expanded(
-                                  child: Container(
-                                    height: 2,
-                                    color: index < currentIndex
-                                        ? Theme.of(context).colorScheme.primary
-                                        : Theme.of(
-                                            context,
-                                          ).colorScheme.outlineVariant,
-                                  ),
+                            CircleAvatar(
+                              radius: 15,
+                              backgroundColor: index <= currentIndex
+                                  ? Theme.of(context).colorScheme.primary
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.surfaceContainerHighest,
+                              foregroundColor: index <= currentIndex
+                                  ? Theme.of(context).colorScheme.onPrimary
+                                  : Theme.of(
+                                      context,
+                                    ).colorScheme.onSurfaceVariant,
+                              child: Icon(
+                                _icons[index % _icons.length],
+                                size: 16,
+                              ),
+                            ),
+                            if (index < steps.length - 1)
+                              Expanded(
+                                child: Container(
+                                  height: 2,
+                                  color: index < currentIndex
+                                      ? Theme.of(context).colorScheme.primary
+                                      : Theme.of(
+                                          context,
+                                        ).colorScheme.outlineVariant,
                                 ),
-                            ],
-                          ),
-                          const SizedBox(height: AppSpacing.xs),
-                          Text(
-                            steps[index].$1,
-                            textAlign: TextAlign.center,
-                            maxLines: 2,
-                            style: Theme.of(context).textTheme.labelSmall
-                                ?.copyWith(
-                                  fontWeight: index == currentIndex
-                                      ? AppFontWeight.strong
-                                      : AppFontWeight.medium,
-                                ),
-                          ),
-                        ],
-                      ),
+                              ),
+                          ],
+                        ),
+                        const SizedBox(height: AppSpacing.xs),
+                        Text(
+                          steps[index],
+                          textAlign: TextAlign.center,
+                          maxLines: 2,
+                          style: Theme.of(context).textTheme.labelSmall
+                              ?.copyWith(
+                                fontWeight: index == currentIndex
+                                    ? AppFontWeight.strong
+                                    : AppFontWeight.medium,
+                              ),
+                        ),
+                      ],
                     ),
-                ],
-              ),
+                  ),
+              ],
+            ),
           ],
         ),
       ),

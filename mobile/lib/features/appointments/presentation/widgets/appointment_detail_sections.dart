@@ -4,6 +4,7 @@ import 'package:hospital_booking_mobile/features/appointments/presentation/appoi
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/features/appointments/domain/appointment_guide.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 
 class AppointmentStatusHeader extends StatelessWidget {
@@ -69,7 +70,7 @@ class AppointmentStatusHeader extends StatelessWidget {
                     ].where((part) => part.isNotEmpty).join(' · '),
                     ?appointment.facilityName,
                   ],
-                  appointment.statusGuidance,
+                  ?appointment.guide?.message,
                 ])
                   Text(
                     line,
@@ -138,7 +139,13 @@ class AppointmentInformationCard extends StatelessWidget {
           label: 'Chuyên môn',
           value: appointment.specialization!,
         ),
-      if (appointment.hasBhyt)
+      if (appointment.hasBhyt &&
+          appointment.guide?.phase != AppointmentPhase.closed &&
+          (appointment.guide?.phase != AppointmentPhase.done ||
+              const {
+                'VERIFIED',
+                'REJECTED',
+              }.contains(appointment.insuranceStatus)))
         _DetailRow(
           icon: Icons.health_and_safety_outlined,
           label: 'Thẻ BHYT',

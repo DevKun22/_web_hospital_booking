@@ -3,7 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointment_preparation_controller.dart';
 import 'package:hospital_booking_mobile/features/appointments/data/appointment_preparation_store.dart';
-import 'package:hospital_booking_mobile/features/appointments/domain/appointment_preparation.dart';
+import 'package:hospital_booking_mobile/features/appointments/domain/appointment_guide.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/appointment_preparation_card.dart';
 
@@ -17,24 +17,38 @@ const _appointment = PatientAppointment(
   doctorName: 'BS. Nguyễn Văn An',
   departmentName: 'Tim mạch',
   finalAmount: 250000,
+  guide: AppointmentGuide(
+    phase: AppointmentPhase.waiting,
+    message: 'Còn 2 ngày.',
+    preparation: [
+      (id: 'a', title: 'Giấy tờ', description: 'CCCD'),
+      (id: 'b', title: 'Mã khám', description: 'Mở sẵn'),
+      (id: 'c', title: 'Hồ sơ cũ', description: 'Nếu có'),
+      (id: 'd', title: 'Đến sớm', description: 'Làm thủ tục'),
+    ],
+  ),
 );
 
 void main() {
-  test(
-    'adds the health-insurance item only when the appointment uses BHYT',
-    () {
-      final withoutBhyt = buildAppointmentPreparationItems(hasBhyt: false);
-      final withBhyt = buildAppointmentPreparationItems(hasBhyt: true);
-
-      expect(withoutBhyt, hasLength(4));
-      expect(
-        withoutBhyt,
-        isNot(contains(AppointmentPreparationItem.healthInsurance)),
-      );
-      expect(withBhyt, hasLength(5));
-      expect(withBhyt, contains(AppointmentPreparationItem.healthInsurance));
-    },
-  );
+  test('mục cần chuẩn bị lấy nguyên từ máy chủ, thiếu thì để trống', () {
+    final guide = AppointmentGuide.fromJson({
+      'phase': 'WAITING',
+      'message': 'Còn 2 ngày.',
+      'action': null,
+      'progress': {
+        'steps': ['Đặt lịch', 'Xác nhận'],
+        'current': 1,
+      },
+      'preparation': [
+        {'id': 'a', 'title': 'Giấy tờ', 'description': 'CCCD'},
+      ],
+    })!;
+    expect(guide.preparation.single.title, 'Giấy tờ');
+    expect(guide.steps, hasLength(2));
+    expect(guide.action, isNull);
+    expect(AppointmentGuide.fromJson(null), isNull);
+    expect(AppointmentGuide.fromJson({'phase': 'LA'}), isNull);
+  });
 
   test('keeps completed items isolated by patient and appointment', () async {
     final store = MemoryAppointmentPreparationStore();

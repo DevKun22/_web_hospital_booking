@@ -2,8 +2,10 @@ import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/features/appointments/application/appointments_controller.dart';
 import 'package:hospital_booking_mobile/features/appointments/data/appointments_repository.dart';
+import 'package:hospital_booking_mobile/features/appointments/domain/appointment_guide.dart';
 import 'package:hospital_booking_mobile/features/appointments/domain/patient_appointment.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_detail_screen.dart';
 import 'package:hospital_booking_mobile/features/auth/application/auth_controller.dart';
@@ -30,6 +32,15 @@ final _appointment = PatientAppointment(
   reason: 'Khám định kỳ',
   estimatedPrice: 250000,
   finalAmount: 250000,
+  guide: _waitingGuide,
+);
+
+const _waitingGuide = AppointmentGuide(
+  phase: AppointmentPhase.waiting,
+  message: 'Còn 2 ngày. Đưa mã khám khi đến quầy tiếp nhận.',
+  action: (kind: 'VISIT_CODE', label: 'Mã khám', targetId: null),
+  steps: ['Đặt lịch', 'Xác nhận', 'Tiếp nhận', 'Khám', 'Khám xong'],
+  currentStep: 1,
 );
 
 class _AuthenticatedController extends AuthController {
@@ -171,6 +182,7 @@ void main() {
       'status': 'CONFIRMED',
       'doctor': {'id': 'd1'},
       'reschedule': {'remaining': 2, 'deadline': '2099-01-01T00:00:00.000Z'},
+      'guide': {'phase': 'WAITING', 'message': 'Còn thời gian.'},
     });
     expect(open.rescheduleAt(DateTime.now()), RescheduleAvailability.open);
     expect(
@@ -238,6 +250,79 @@ void main() {
 
     expect(find.text('Yêu cầu hủy lịch'), findsNothing);
   });
+
+  for (final (status, phase, label, target) in [
+    ('CANCELLED_BY_DOCTOR', 'CLOSED', 'Đặt lại lịch', '/booking'),
+    ('RESCHEDULED', 'CLOSED', 'Xem lịch mới', '/appointments/n1'),
+    ('COMPLETED', 'DONE', 'Mở hóa đơn', '/invoices/i1'),
+  ]) {
+    testWidgets('$status: một lời nhắc, nút "$label" mở đúng nơi', (
+      tester,
+    ) async {
+      final item = PatientAppointment.fromJson({
+        'id': 'x1',
+        'bookingCode': 'BK-X1',
+        'status': status,
+        'finalAmount': 250000,
+        'doctor': {'id': 'd1'},
+        'department': {'id': 'k1', 'name': 'Khoa thử'},
+        'guide': {
+          'phase': phase,
+          'message': 'Lời nhắc thử',
+          'action': {
+            'kind': switch (label) {
+              'Đặt lại lịch' => 'REBOOK',
+              'Xem lịch mới' => 'APPOINTMENT',
+              _ => 'INVOICE',
+            },
+            'label': label,
+            'targetId': target.split('/').last,
+          },
+          'progress': null,
+          'preparation': <Object>[],
+        },
+      });
+      var opened = '';
+      Widget page(GoRouterState state) {
+        opened = state.uri.toString();
+        return const Scaffold();
+      }
+
+      final router = GoRouter(
+        initialLocation: '/start',
+        routes: [
+          GoRoute(
+            path: '/start',
+            builder: (_, _) =>
+                const AppointmentDetailScreen(appointmentId: 'x1'),
+          ),
+          for (final path in ['/booking', '/appointments/:id', '/invoices/:id'])
+            GoRoute(path: path, builder: (_, state) => page(state)),
+        ],
+      );
+      addTearDown(router.dispose);
+      await tester.pumpWidget(
+        ProviderScope(
+          overrides: [
+            authControllerProvider.overrideWith(_AuthenticatedController.new),
+            appointmentsRepositoryProvider.overrideWithValue(
+              _RescheduleRepository(item),
+            ),
+          ],
+          child: MaterialApp.router(routerConfig: router),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(find.text('Lời nhắc thử'), findsOneWidget);
+      expect(find.text('Chi phí dự kiến'), findsNothing);
+      expect(find.text('Hành trình lịch khám'), findsNothing);
+      expect(find.byKey(const Key('appointment-show-qr')), findsNothing);
+      await tester.tap(find.text(label));
+      await tester.pumpAndSettle();
+      expect(opened, startsWith(target));
+      if (target == '/booking') expect(opened, contains('doctorId=d1'));
+    });
+  }
 
   testWidgets(
     'explains that a notification event can differ from current status',
