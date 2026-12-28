@@ -52,30 +52,39 @@ test("menu trên điện thoại cũng dừng nền, mở xong đóng lại thì
   expect(await pageState(page)).toMatchObject({ frozen: false, locked: false });
 });
 
-test("khung tìm kiếm trên máy tính: lăn chuột thì trang phía sau đứng yên, nền tối vẫn sát thanh đầu trang", async ({ page }) => {
+test("khung tìm kiếm trên máy tính: mở dưới nút kính lúp, cuộn trang thì tự ẩn và giữ từ đang gõ", async ({ page }) => {
   await page.setViewportSize({ width: 1440, height: 900 });
   await page.route("**/api/nguoi-kham/phien", (route) => route.fulfill({ json: { success: true, data: null } }));
+  await page.route("**/search?*", (route) => route.fulfill({ json: { success: true, data: { items: [], totals: {}, source: "postgres" } } }));
   await page.goto("/");
   await expect(page.locator('header a[aria-haspopup="dialog"]')).toBeVisible();
   const before = await pageState(page);
-  await page.locator("header").getByRole("button", { name: /^Tìm bác sĩ/ }).first().click();
+  const button = page.locator("header").getByRole("button", { name: /^Tìm bác sĩ/ }).first();
   const dialog = page.getByRole("dialog", { name: "Tìm kiếm" });
+  const input = dialog.getByRole("searchbox");
+  await button.click();
   await expect(dialog).toBeVisible();
-  const gap = () =>
-    page.evaluate(() => {
-      const backdrop = document.getElementById("public-header-search")!.previousElementSibling!;
-      return Math.round(backdrop.getBoundingClientRect().top - document.querySelector("header")!.getBoundingClientRect().bottom);
-    });
-  expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
-  // Lăn chuột cả ở nền tối lẫn trong khung.
-  for (const [x, y] of [[60, 700], [720, 300]]) {
-    await page.mouse.move(x, y);
-    await page.mouse.wheel(0, 700);
-  }
+  await expect(button).toHaveAttribute("data-wide", "false"); // chỉ còn một ô để gõ
   await page.waitForTimeout(300);
-  expect(await page.evaluate(() => window.scrollY)).toBe(0);
-  expect(Math.abs(await gap())).toBeLessThanOrEqual(1);
-  expect(await pageState(page)).toEqual({ ...before, frozen: true, locked: true });
+  const [icon, panel] = await Promise.all([button.boundingBox(), dialog.boundingBox()]);
+  expect(Math.abs(icon!.x + icon!.width - (panel!.x + panel!.width))).toBeLessThanOrEqual(2);
+  expect(panel!.y - (icon!.y + icon!.height)).toBeLessThan(40);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/tim-moi-1440.png` });
+  await input.fill("tim");
+  // Nhích nhẹ chưa ẩn, cuộn thật mới ẩn; mở lại còn nguyên từ đang gõ.
+  await page.mouse.move(60, 700);
+  await page.mouse.wheel(0, 10);
+  await page.waitForTimeout(300);
+  await expect(dialog).toBeVisible();
+  await page.mouse.wheel(0, 300);
+  await expect(dialog).toHaveCount(0);
+  expect(await page.evaluate(() => window.scrollY)).toBeGreaterThan(100);
+  await button.click();
+  await expect(input).toHaveValue("tim");
+  // Tự đóng thì bắt đầu lại từ đầu.
   await page.keyboard.press("Escape");
+  await expect(dialog).toHaveCount(0);
   expect(await pageState(page)).toEqual(before);
+  await button.click();
+  await expect(input).toHaveValue("");
 });

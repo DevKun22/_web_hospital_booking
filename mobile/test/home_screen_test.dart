@@ -453,7 +453,7 @@ void main() {
     await tester.tap(find.byKey(const Key('home-search-clear')));
     await tester.pumpAndSettle();
     expect(find.text('Chuyên khoa'), findsWidgets);
-    expect(find.byType(ActionChip), findsWidgets);
+    expect(find.byType(ListTile), findsWidgets);
   });
 
   testWidgets('home search shows recent keywords and removes one', (

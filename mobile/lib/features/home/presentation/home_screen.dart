@@ -110,10 +110,7 @@ class _HomeScreenState extends ConsumerState<HomeScreen> {
         ? ref.read(homeContentControllerProvider.notifier).refresh
         : () => showHomeSearch(
             context,
-            departments: [
-              for (final item in content.departments)
-                (id: item.id, name: item.name),
-            ],
+            departments: content.departments,
             history: ref.read(homeSearchHistoryStoreProvider),
           );
     void openAsk() => unawaited(context.push<void>('/chatbot'));

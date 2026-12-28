@@ -16,6 +16,7 @@ const GAP_PX = 8;
  * Ô nở hết khoảng trống tới sát mục bên trái, không đẩy hay che mục nào; không đủ chỗ cho dòng chữ thì giữ nguyên icon.
  */
 export function HeaderSearchButton({ hint, open, peek, onToggle, onPreload }: { hint: string; open: boolean; peek: boolean; onToggle: () => void; onPreload: () => void }) {
+  // Khung tìm đang mở thì ô nở thu lại, để chỉ còn một chỗ gõ.
   const buttonRef = useRef<HTMLButtonElement | null>(null);
   const pillRef = useRef<HTMLSpanElement | null>(null);
   const usedRef = useRef(false);
@@ -75,7 +76,7 @@ export function HeaderSearchButton({ hint, open, peek, onToggle, onPreload }: { 
       aria-label="Tìm bác sĩ, chuyên khoa, gói khám"
       aria-expanded={open}
       aria-controls="public-header-search"
-      data-wide={wide}
+      data-wide={wide && !open}
       className="search-peek relative h-11 w-11 shrink-0 rounded-lg text-[var(--public-text-soft)] hover:text-[var(--public-primary)]"
     >
       <span ref={pillRef} className="search-peek__pill absolute right-0 top-0 flex h-11 items-center justify-between whitespace-nowrap rounded-lg bg-[var(--public-primary-soft)] pl-3.5 text-sm font-medium text-[var(--public-ink)]">

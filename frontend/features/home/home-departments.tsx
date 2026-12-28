@@ -3,6 +3,7 @@
 import Link from "next/link";
 import type { CSSProperties } from "react";
 import { Sparkles } from "lucide-react";
+import { departmentSigns } from "@/lib/department-signs";
 import { openPublicChatbot } from "@/lib/public-ui-events";
 import type { PublicHomeData } from "@/components/public/public-home-types";
 import { HomeSectionHeading, Skeleton } from "./home-parts";
@@ -13,10 +14,9 @@ type Department = PublicHomeData["departments"][number];
 
 // Cả thẻ là một liên kết: tên khoa và các dấu hiệu hay gặp để người khám tự nhận ra khoa cần tới.
 function DepartmentTile({ department }: { department: Department }) {
-  const signs = (department.symptomKeywords || []).filter(Boolean).slice(0, 3).join(", ") || department.triageDescription || department.description || "";
   return <Link prefetch={false} href={department.slug ? `/chuyen-khoa/${department.slug}` : `/bac-si?departmentId=${department.id}`} className={`${styles.card} ${styles.department}`}>
     <h3>{department.name}</h3>
-    <p className={styles.muted}>{signs.charAt(0).toUpperCase() + signs.slice(1)}</p>
+    <p className={styles.muted}>{departmentSigns(department)}</p>
   </Link>;
 }
 

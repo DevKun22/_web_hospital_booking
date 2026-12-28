@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
+import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:hospital_booking_mobile/features/home/application/home_search_provider.dart';
 import 'package:hospital_booking_mobile/features/home/data/home_search_history_store.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_search_result.dart';
@@ -46,8 +47,12 @@ void main() {
           ),
           home: HomeSearchScreen(
             departments: const [
-              (id: 'k1', name: 'Khoa nhi'),
-              (id: 'k2', name: 'Khoa tim mạch'),
+              CatalogDepartment(id: 'k1', name: 'Khoa nhi'),
+              CatalogDepartment(
+                id: 'k2',
+                name: 'Khoa tim mạch',
+                symptomKeywords: ['đau ngực', 'hồi hộp', 'tim đập nhanh', 'x'],
+              ),
             ],
             history: history,
             onSelected: opened.add,
@@ -58,6 +63,8 @@ void main() {
     await tester.pumpAndSettle();
     expect(find.text('da liễu'), findsOneWidget);
 
+    expect(find.text('Đau ngực, hồi hộp, tim đập nhanh'), findsOneWidget);
+    expect(find.byIcon(Icons.monitor_heart_outlined), findsOneWidget);
     await tester.tap(find.text('Khoa tim mạch'));
     await tester.tap(find.text('Chưa biết khám khoa nào? Hỏi Kun'));
     expect(opened, ['/departments/k2', '/chatbot']);

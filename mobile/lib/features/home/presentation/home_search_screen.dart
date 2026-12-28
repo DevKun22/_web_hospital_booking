@@ -5,7 +5,10 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/errors/swallowed_error.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_topic_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:hospital_booking_mobile/features/home/application/home_search_provider.dart';
 import 'package:hospital_booking_mobile/features/home/data/home_search_history_store.dart';
 import 'package:hospital_booking_mobile/features/home/domain/home_search_result.dart';
@@ -14,7 +17,7 @@ import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_
 /// Mở màn tìm kiếm phủ cả thanh dưới; chọn một mục thì đóng màn tìm rồi mở mục đó.
 void showHomeSearch(
   BuildContext context, {
-  required List<({String id, String name})> departments,
+  required List<CatalogDepartment> departments,
   required HomeSearchHistoryStore history,
 }) {
   final navigator = Navigator.of(context, rootNavigator: true);
@@ -43,7 +46,7 @@ class HomeSearchScreen extends ConsumerStatefulWidget {
   });
 
   /// Các chuyên khoa đang có theo thứ tự ở trang chủ, bấm là mở.
-  final List<({String id, String name})> departments;
+  final List<CatalogDepartment> departments;
   final HomeSearchHistoryStore history;
   final ValueChanged<String> onSelected;
 
@@ -289,24 +292,24 @@ class _HomeSearchScreenState extends ConsumerState<HomeSearchScreen> {
           child: const Text('Xem tất cả'),
         ),
       ),
-      Padding(
-        padding: const EdgeInsets.symmetric(horizontal: AppSpacing.md),
-        child: Wrap(
-          spacing: AppSpacing.xs,
-          children: [
-            for (final item in widget.departments.take(_departments))
-              ActionChip(
-                label: Text(item.name),
-                onPressed: () => widget.onSelected(
-                  '/departments/${Uri.encodeComponent(item.id)}',
-                ),
-              ),
-          ],
+      for (final item in widget.departments.take(_departments))
+        ListTile(
+          leading: AppEntityMark(
+            name: item.name,
+            icon: packageIcon(item.name),
+            size: AppTileSize.sm,
+          ),
+          title: Text(item.name, maxLines: 1, overflow: TextOverflow.ellipsis),
+          subtitle: item.signs.isEmpty
+              ? null
+              : Text(item.signs, maxLines: 1, overflow: TextOverflow.ellipsis),
+          onTap: () =>
+              widget.onSelected('/departments/${Uri.encodeComponent(item.id)}'),
         ),
-      ),
     ],
     HomeSearchAskKun(
       label: 'Chưa biết khám khoa nào? Hỏi Kun',
+      note: 'Mô tả dấu hiệu, Kun gợi ý khoa phù hợp',
       onTap: () => widget.onSelected('/chatbot'),
     ),
   ];
