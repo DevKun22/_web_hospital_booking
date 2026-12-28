@@ -13,7 +13,7 @@ Khóa luận tốt nghiệp: *Xây dựng website hệ thống đặt lịch kh�
 
 > Đây là sản phẩm học tập: dữ liệu là dữ liệu mẫu, thanh toán chạy ở môi trường thử nghiệm của VNPay, không dùng tiền thật.
 
-**Mục lục:** [Điểm nổi bật](#điểm-nổi-bật) · [Chức năng](#chức-năng-theo-vai-trò) · [Kiến trúc](#kiến-trúc-và-công-nghệ) · [Chạy thử](#chạy-trên-máy-cá-nhân) · [Kiểm thử](#kiểm-thử-và-ci) · [Bảo mật](#phân-quyền-và-bảo-vệ-dữ-liệu) · [Triển khai](#triển-khai) · [Hạn chế](#hạn-chế-và-hướng-phát-triển)
+**Mục lục:** [Điểm nổi bật](#điểm-nổi-bật) · [Chức năng](#chức-năng-theo-vai-trò) · [Kiến trúc](#kiến-trúc-và-công-nghệ) · [Chạy thử](#chạy-trên-máy-cá-nhân) · [Kiểm thử và CI/CD](#kiểm-thử-và-cicd) · [Bảo mật](#phân-quyền-và-bảo-vệ-dữ-liệu) · [Triển khai](#triển-khai) · [Hạn chế](#hạn-chế-và-hướng-phát-triển)
 
 ## Điểm nổi bật
 
@@ -106,7 +106,7 @@ Chạy trên máy thật, máy ảo và đóng gói: xem [mobile/README.md](mobi
 
 **Dữ liệu mẫu:** `seed:clinic` tạo tài khoản nhân sự, chuyên khoa, bác sĩ, gói khám, thuốc và lịch làm việc, dùng chung mật khẩu `SEED_PASSWORD`. Muốn có thêm người khám, lịch khám và hóa đơn thì chạy tiếp `ALLOW_LOAD_SEED=true npm run seed:load`.
 
-## Kiểm thử và CI
+## Kiểm thử và CI/CD
 
 ```bash
 cd backend  && npm run test:all      # cần TEST_DATABASE_URL riêng, tên có chữ "test"
@@ -120,7 +120,28 @@ cd mobile   && flutter analyze && flutter test
 | Website | 211 kiểm thử đơn vị đạt, thêm kiểm thử trình duyệt bằng Playwright |
 | Ứng dụng | 630 kiểm thử đạt |
 
-Mỗi pull request phải qua CI ([phase0.yml](.github/workflows/phase0.yml)): chặn tệp bí mật, kiểm tra kiểu, chạy kiểm thử và build. Chỉ phần bị thay đổi mới chạy.
+```mermaid
+flowchart LR
+  PR["Pull request"] --> Guard["Chặn tệp bí mật<br/>xác định phần bị đổi"]
+  subgraph CI["CI: GitHub Actions"]
+    Guard --> BE["Máy chủ<br/>kiểu, kiểm thử với PostgreSQL<br/>và Redis, build"]
+    Guard --> FE["Website<br/>kiểu, lint, kiểm thử, build,<br/>Playwright"]
+    Guard --> MB["Ứng dụng<br/>analyze, kiểm thử,<br/>build APK"]
+    BE --> V{"verify"}
+    FE --> V
+    MB --> V
+  end
+  V -->|"đạt"| Main["Gộp vào main"]
+  subgraph CD["CD: tự triển khai"]
+    Main --> Vercel["Vercel<br/>website"]
+    Main --> Render["Render<br/>migration, build,<br/>chạy API"]
+  end
+  Main -.->|"thủ công"| APK["APK Android<br/>GitHub Releases"]
+```
+
+- **CI** ([phase0.yml](.github/workflows/phase0.yml)): pull request chỉ chạy phần bị thay đổi; sau khi gộp, `main` chạy lại đủ ba phần.
+- **CD:** Vercel và Render theo dõi `main` và tự triển khai; Render chỉ chạy khi thư mục `backend` thay đổi, áp dụng migration trước khi build.
+- **Ứng dụng:** CI dựng thử APK để bắt lỗi; bản phát hành được ký trên máy cá nhân rồi đăng lên [Releases](https://github.com/DevKun22/_web_hospital_booking/releases), vì khóa ký không đưa lên Git.
 
 ## Phân quyền và bảo vệ dữ liệu
 
