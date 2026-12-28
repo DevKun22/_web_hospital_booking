@@ -59,7 +59,7 @@ export const buildKnowledgeDocs = async (): Promise<KnowledgeDoc[]> => {
         serviceFee: true,
         isBHYTSupport: true,
         department: { select: { name: true } },
-        items: { select: { name: true, included: true }, orderBy: { order: "asc" } },
+        items: { select: { name: true, price: true, included: true }, orderBy: { order: "asc" } },
       },
       take: 500,
     }),

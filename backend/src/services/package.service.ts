@@ -9,6 +9,7 @@ import { createSlug } from "../utils/slug.js";
 import MediaAssetService from "./mediaAsset.service.js";
 import { publicCompletePackageWhere } from "./publicCatalogEligibility.js";
 import { normalizeOptionalString } from "../utils/text.js";
+import { packageCost } from "../utils/packageCost.js";
 
 type PackageItemInput = {
   name: string;
@@ -138,13 +139,6 @@ const publicPackageCache = new TtlCache<
   Prisma.PackageGetPayload<{ select: typeof publicPackageSelect }>[]
 >(1, 30_000);
 
-const getIncludedItemsTotal = (
-  items?: { price: number; included: boolean }[],
-) =>
-  items
-    ?.filter((item) => item.included)
-    .reduce((total, item) => total + item.price, 0) || 0;
-
 const withFinalPrice = <
   T extends {
     basePrice: number;
@@ -154,14 +148,13 @@ const withFinalPrice = <
 >(
   item: T,
 ) => {
-  const includedItemsTotal = getIncludedItemsTotal(item.items);
-  const packageBasePrice = includedItemsTotal || item.basePrice;
+  const cost = packageCost(item);
 
   return {
     ...item,
-    basePrice: packageBasePrice,
-    includedItemsTotal,
-    finalPrice: packageBasePrice + item.serviceFee,
+    basePrice: cost.packagePrice,
+    includedItemsTotal: cost.includedItemsTotal,
+    finalPrice: cost.total,
   };
 };
 

@@ -7,9 +7,9 @@ import { doctorDisplayName, doctorInitial } from "@/lib/doctor";
 import { formatCurrency } from "@/lib/format";
 import { SmartImage } from "@/components/ui/smart-image";
 
-const MODES: { value: Exclude<ServiceMode, "">; label: string }[] = [
-  { value: "DOCTOR_ONLY", label: "Khám theo bác sĩ" },
-  { value: "PACKAGE", label: "Khám theo gói" },
+const MODES: { value: Exclude<ServiceMode, "">; label: string; hint: string }[] = [
+  { value: "DOCTOR_ONLY", label: "Khám theo bác sĩ", hint: "Trả phí khám của bác sĩ bạn chọn" },
+  { value: "PACKAGE", label: "Khám theo gói", hint: "Trả một giá cho cả gói, đã gồm khám bác sĩ" },
 ];
 
 export function ServiceStep({ flow, loading }: { flow: BookingFlow; loading: boolean }) {
@@ -44,8 +44,8 @@ export function ServiceStep({ flow, loading }: { flow: BookingFlow; loading: boo
       {selection.departmentId ? (
         <fieldset className="min-w-0">
           <GroupLabel>Hình thức khám</GroupLabel>
-          <div className="mt-1.5 grid grid-cols-2 rounded-lg border border-[var(--public-border)] p-1" role="group">
-            {MODES.map(({ value, label }) => {
+          <div className="mt-1.5 grid grid-cols-2 gap-2" role="group">
+            {MODES.map(({ value, label, hint }) => {
               const active = selection.serviceMode === value;
               return (
                 <button
@@ -53,11 +53,12 @@ export function ServiceStep({ flow, loading }: { flow: BookingFlow; loading: boo
                   type="button"
                   aria-pressed={active}
                   onClick={() => change({ serviceMode: value, packageId: "" })}
-                  className={`min-h-11 rounded-md px-3 text-sm font-semibold transition-colors ${
-                    active ? "bg-[var(--public-solid)] text-white" : "text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]"
+                  className={`flex flex-col rounded-lg border-2 px-3 py-2.5 text-left transition-colors ${
+                    active ? "border-[var(--public-primary)] bg-[var(--public-primary-soft)]" : "border-[var(--public-border)] hover:bg-[var(--public-surface-muted)]"
                   }`}
                 >
-                  {label}
+                  <span className="block text-sm font-semibold text-[var(--public-ink)]">{label}</span>
+                  <span className="mt-0.5 block text-xs leading-5 text-[var(--public-text-soft)]">{hint}</span>
                 </button>
               );
             })}
@@ -94,7 +95,8 @@ export function ServiceStep({ flow, loading }: { flow: BookingFlow; loading: boo
 
       {selection.serviceMode && !needsPackage ? (
         <fieldset className="min-w-0">
-          <GroupLabel>{selection.serviceMode === "PACKAGE" ? "Bác sĩ tiếp nhận gói" : "Bác sĩ"}</GroupLabel>
+          <GroupLabel>{selection.serviceMode === "PACKAGE" ? "Bác sĩ khám trong gói" : "Bác sĩ"}</GroupLabel>
+          {selection.serviceMode === "PACKAGE" ? <p className="mt-0.5 text-xs leading-5 text-[var(--public-muted)]">Chọn bác sĩ nào giá gói cũng không đổi.</p> : null}
           <ChoiceList
             key={selection.departmentId}
             label="Bác sĩ"
@@ -130,14 +132,13 @@ export function ServiceStep({ flow, loading }: { flow: BookingFlow; loading: boo
                   </span>
                   {selection.serviceMode === "DOCTOR_ONLY" ? (
                     <span className="shrink-0 text-sm font-semibold tabular-nums text-[var(--public-primary-dark)]">{formatCurrency(item.consultationFee)}</span>
-                  ) : null}
+                  ) : (
+                    <span className="shrink-0 rounded-lg bg-[var(--public-success-soft)] px-2 py-0.5 text-xs font-medium text-[var(--public-success)]">Đã gồm<span className="hidden sm:inline"> trong gói</span></span>
+                  )}
                   <span className="choice-row__mark" aria-hidden="true" />
                 </label>
             )}
           </ChoiceList>
-          {selection.serviceMode === "PACKAGE" ? (
-            <p className="mt-1.5 text-xs leading-5 text-[var(--public-muted)]">Khám theo gói không tính phí khám riêng của bác sĩ; giá tạm tính theo gói.</p>
-          ) : null}
         </fieldset>
       ) : null}
     </StepFrame>

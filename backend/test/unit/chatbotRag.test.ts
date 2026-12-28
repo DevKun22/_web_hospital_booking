@@ -127,7 +127,7 @@ test("dựng đoạn tri thức: đủ thông tin nghiệp vụ và băm ổn đ
   assert.match(doctor.content, /18 năm/);
   assert.equal(doctor.url, "/bac-si/nguyen-minh-hung");
 
-  const pack = packageDoc({ id: "p", name: "Gói A", slug: null, summary: null, description: null, note: null, audience: ["Người trên 40 tuổi"], resultTime: "Trong ngày", faq: [{ question: "Có cần nhịn ăn không?", answer: "Nên nhịn ăn 8 giờ." }, { question: "x" }], basePrice: 800000, serviceFee: 50000, isBHYTSupport: true, department: null, items: [{ name: "Điện tim", included: true }, { name: "CT", included: false }] });
+  const pack = packageDoc({ id: "p", name: "Gói A", slug: null, summary: null, description: null, note: null, audience: ["Người trên 40 tuổi"], resultTime: "Trong ngày", faq: [{ question: "Có cần nhịn ăn không?", answer: "Nên nhịn ăn 8 giờ." }, { question: "x" }], basePrice: 800000, serviceFee: 50000, isBHYTSupport: true, department: null, items: [{ name: "Điện tim", price: 0, included: true }, { name: "CT", price: 0, included: false }] });
   assert.match(pack.content, /850\.000 đồng/);
   assert.equal(pack.url, null);
   assert.match(pack.content, /Điện tim/);

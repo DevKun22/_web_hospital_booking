@@ -1,3 +1,4 @@
+import { packageCost } from "../../utils/packageCost.js";
 import PolicyService from "../policy.service.js";
 import { emailUnavailableError } from "../emailAvailability.js";
 import BookingProbeGuard from "../bookingProbeGuard.js";
@@ -201,13 +202,8 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
       throw new AppError("Khung giờ không khả dụng", 409, "SLOT_UNAVAILABLE");
     }
 
-    const packageIncludedItemsTotal =
-      packageItem?.items
-        .filter((item) => item.included)
-        .reduce((total, item) => total + item.price, 0) || 0;
-    const estimatedPrice = packageItem
-      ? packageIncludedItemsTotal || packageItem.basePrice
-      : doctor.consultationFee;
+    // Khám theo gói thì trả giá gói, không cộng phí khám của bác sĩ.
+    const estimatedPrice = packageItem ? packageCost(packageItem).packagePrice : doctor.consultationFee;
     const serviceFee = packageItem?.serviceFee ?? 0;
     const bhytDiscount = 0;
     const finalAmount = estimatedPrice + serviceFee - bhytDiscount;

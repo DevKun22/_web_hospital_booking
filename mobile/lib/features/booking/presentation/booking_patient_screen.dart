@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:hospital_booking_mobile/core/widgets/app_visit_cost.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_form.dart';
 import 'package:hospital_booking_mobile/core/formatters/person_fields.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/booking_patient_form_model.dart';
@@ -201,10 +202,26 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
                 doctorName: selectedDoctor.displayName,
                 departmentName: selectedDoctor.departmentName,
                 packageName: selectedPackage?.name,
-                packagePrice: selectedPackage?.finalPrice,
                 date: selectedSlot.date,
                 time:
                     '${formatTimeShort(selectedSlot.startTime)} – ${formatTimeShort(selectedSlot.endTime)}',
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              Card(
+                child: Padding(
+                  padding: const EdgeInsets.all(AppSpacing.md),
+                  child: AppVisitCost(
+                    packageName: selectedPackage?.name,
+                    doctorName: selectedDoctor.displayName,
+                    price:
+                        selectedPackage?.basePrice ??
+                        selectedDoctor.consultationFee,
+                    serviceFee: selectedPackage?.serviceFee ?? 0,
+                    total:
+                        selectedPackage?.finalPrice ??
+                        selectedDoctor.consultationFee,
+                  ),
+                ),
               ),
               const SizedBox(height: AppSpacing.lg),
               Text(
@@ -344,9 +361,6 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
                         onChanged: (value) =>
                             setState(() => _termsAccepted = value),
                       ),
-                priceLabel: selectedPackage == null
-                    ? 'Chi phí dự kiến'
-                    : 'Giá gói',
                 price: formatVnd(
                   selectedPackage?.finalPrice ?? selectedDoctor.consultationFee,
                 ),

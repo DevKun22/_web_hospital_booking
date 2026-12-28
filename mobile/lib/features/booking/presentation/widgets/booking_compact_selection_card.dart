@@ -11,13 +11,11 @@ class BookingCompactSelectionCard extends StatelessWidget {
     required this.date,
     required this.time,
     this.packageName,
-    this.packagePrice,
   });
 
   final String doctorName;
   final String departmentName;
   final String? packageName;
-  final double? packagePrice;
   final String date;
   final String time;
 
@@ -40,11 +38,6 @@ class BookingCompactSelectionCard extends StatelessWidget {
                       color: Theme.of(context).colorScheme.primary,
                     ),
                   ),
-                  if (packagePrice != null)
-                    Text(
-                      formatVnd(packagePrice!),
-                      style: Theme.of(context).textTheme.labelMedium,
-                    ),
                   const SizedBox(height: AppSpacing.xxs),
                 ],
                 Text(doctorName, style: Theme.of(context).textTheme.titleSmall),

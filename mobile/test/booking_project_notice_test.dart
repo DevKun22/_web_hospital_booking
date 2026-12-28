@@ -25,7 +25,6 @@ void main() {
                   isBusy: false,
                   isSubmitting: false,
                   onSubmit: () {},
-                  priceLabel: 'Giá gói',
                   price: '500.000 đ',
                   skipsOtp: skipsOtp,
                 ),

@@ -10,6 +10,7 @@ import 'package:hospital_booking_mobile/features/booking/presentation/widgets/bo
 
 /// Bảng chọn bác sĩ: tìm theo tên hoặc chuyên khoa, lọc theo chuyên khoa, tải thêm khi cuộn.
 /// [lockedDepartmentId] khác null khi gói khám đã định chuyên khoa.
+/// [inPackage]: đang chọn bác sĩ cho một gói, phí khám đã nằm trong giá gói nên không hiện phí riêng.
 Future<void> showBookingDoctorPicker(
   BuildContext context, {
   required List<CatalogDoctor> doctors,
@@ -19,6 +20,7 @@ Future<void> showBookingDoctorPicker(
   String? selectedId,
   String? initialDepartmentId,
   String? lockedDepartmentId,
+  bool inPackage = false,
 }) => showBookingPicker(
   context,
   (sheetContext, scrollController) => _DoctorPicker(
@@ -28,6 +30,7 @@ Future<void> showBookingDoctorPicker(
     selectedId: selectedId,
     initialDepartmentId: initialDepartmentId,
     lockedDepartmentId: lockedDepartmentId,
+    inPackage: inPackage,
     scrollController: scrollController,
     onSelected: (id) {
       Navigator.of(sheetContext).pop();
@@ -46,6 +49,7 @@ class _DoctorPicker extends StatefulWidget {
     this.selectedId,
     this.initialDepartmentId,
     this.lockedDepartmentId,
+    this.inPackage = false,
   });
 
   final List<CatalogDoctor> doctors;
@@ -56,6 +60,7 @@ class _DoctorPicker extends StatefulWidget {
   final String? selectedId;
   final String? initialDepartmentId;
   final String? lockedDepartmentId;
+  final bool inPackage;
 
   @override
   State<_DoctorPicker> createState() => _DoctorPickerState();
@@ -133,6 +138,11 @@ class _DoctorPickerState extends State<_DoctorPicker> {
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text('Chọn bác sĩ', style: text.titleMedium),
+              if (widget.inPackage)
+                Text(
+                  'Chọn bác sĩ nào giá gói cũng không đổi.',
+                  style: text.bodySmall?.copyWith(color: context.colors.muted),
+                ),
               const SizedBox(height: AppSpacing.xs),
               BookingSearchField(
                 hint: 'Tìm tên bác sĩ hoặc chuyên khoa',
@@ -178,6 +188,7 @@ class _DoctorPickerState extends State<_DoctorPicker> {
               emptyMessage: 'Không tìm thấy bác sĩ phù hợp. Thử từ khóa khác.',
               itemBuilder: (context, doctor) => _DoctorTile(
                 doctor: doctor,
+                inPackage: widget.inPackage,
                 selected: doctor.id == widget.selectedId,
                 onTap: () => widget.onSelected(doctor.id),
               ),
@@ -192,11 +203,13 @@ class _DoctorPickerState extends State<_DoctorPicker> {
 class _DoctorTile extends StatelessWidget {
   const _DoctorTile({
     required this.doctor,
+    required this.inPackage,
     required this.selected,
     required this.onTap,
   });
 
   final CatalogDoctor doctor;
+  final bool inPackage;
   final bool selected;
   final VoidCallback onTap;
 
@@ -250,9 +263,15 @@ class _DoctorTile extends StatelessWidget {
                       runSpacing: 4,
                       children: [
                         BookingMiniChip(
-                          label: formatVnd(doctor.consultationFee),
-                          background: colors.primarySoft,
-                          foreground: colors.primaryDark,
+                          label: inPackage
+                              ? 'Đã gồm trong gói'
+                              : formatVnd(doctor.consultationFee),
+                          background: inPackage
+                              ? colors.successContainer
+                              : colors.primarySoft,
+                          foreground: inPackage
+                              ? colors.success
+                              : colors.primaryDark,
                         ),
                         if (doctor.experience != null)
                           BookingMiniChip(

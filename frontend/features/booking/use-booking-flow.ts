@@ -8,7 +8,7 @@ import {
   bookingFailureCode,
   bookingNeedsOtp,
   createInitialDraft,
-  estimateAmount,
+  estimateCost,
   todayInVietnam,
   type BookingCatalog,
   type PendingAppointment,
@@ -443,7 +443,7 @@ export function useBookingFlow(catalog: BookingCatalog) {
     skipsOtp: !bookingNeedsOtp(Boolean(patient), selection.dependentId),
     holdSeconds,
     resendCooldown,
-    amount: estimateAmount(selection, catalog),
+    cost: estimateCost(selection, catalog),
     actions: { choosePerson, addDependent, continueFromService, continueFromSchedule, goToStep, openReview, closeReview, editEmail, submitDetails, verifyOtp, resendOtp, abandonPending, startNewBooking, finish },
   };
 }

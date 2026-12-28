@@ -1,6 +1,7 @@
 import type { Appointment, DoctorProfile, MedicalPackage } from "@/lib/types";
 import type { PublicDepartment } from "@/components/public/public-home-types";
 import type { PublicSlot } from "@/lib/public-slots-query";
+import { doctorDisplayName } from "@/lib/doctor";
 
 // Ba bước trên trang. Kiểm tra, nhập mã OTP và kết quả nằm trong hộp thoại mở từ bước thông tin.
 export type BookingStep = "service" | "schedule" | "details";
@@ -199,15 +200,15 @@ export const packagesFor = (catalog: BookingCatalog, departmentId: string) =>
     ? catalog.packages.filter((item) => !item.department?.id || item.department.id === departmentId)
     : catalog.packages;
 
-// Giá tạm tính: theo gói khi chọn gói, theo phí khám của bác sĩ khi khám theo bác sĩ.
-export const estimateAmount = (selection: BookingSelection, catalog: BookingCatalog) => {
+// Chi phí tạm tính: theo gói khi chọn gói (không cộng phí khám của bác sĩ), theo phí khám của bác sĩ khi khám theo bác sĩ.
+export const estimateCost = (selection: BookingSelection, catalog: BookingCatalog) => {
+  const doctor = catalog.doctors.find((item) => item.id === selection.doctorId);
+  const doctorName = doctor ? doctorDisplayName(doctor) : "";
   if (selection.serviceMode === "PACKAGE") {
-    return catalog.packages.find((item) => item.id === selection.packageId)?.finalPrice || 0;
+    const pack = catalog.packages.find((item) => item.id === selection.packageId);
+    return pack ? { packageName: pack.name, doctorName, price: pack.basePrice, serviceFee: pack.serviceFee, total: pack.finalPrice } : null;
   }
-  if (selection.serviceMode === "DOCTOR_ONLY") {
-    return catalog.doctors.find((item) => item.id === selection.doctorId)?.consultationFee || 0;
-  }
-  return 0;
+  return selection.serviceMode === "DOCTOR_ONLY" && doctor ? { doctorName, price: doctor.consultationFee, total: doctor.consultationFee } : null;
 };
 
 /**

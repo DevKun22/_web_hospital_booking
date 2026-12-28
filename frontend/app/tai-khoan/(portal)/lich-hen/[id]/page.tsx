@@ -10,10 +10,12 @@ import { PatientPageError, PatientPageLoading } from "@/components/patient/patie
 import { PATHS, RelatedLinks, VisitTodos } from "@/components/patient/related-links";
 import { RescheduleDialog } from "@/components/patient/reschedule-dialog";
 import { VisitCodeButton } from "@/components/patient/visit-code";
+import { VisitCost } from "@/components/public/visit-cost";
 import { usePatientAppointment } from "@/features/portal/hooks";
 import { cancelState, isOverdueAppointment, rescheduleState } from "@/lib/appointment-time";
 import { formatVietnamDateTime } from "@/lib/date";
-import { formatMoney, formatWeekdayDate } from "@/lib/format";
+import { doctorDisplayName } from "@/lib/doctor";
+import { formatWeekdayDate } from "@/lib/format";
 import { patientInsuranceText } from "@/lib/health-insurance";
 import type { AppointmentGuide, PatientAppointment } from "@/lib/patient-portal-types";
 import { appointmentStatusDisplay } from "@/lib/patient-status";
@@ -123,13 +125,9 @@ export default function AppointmentDetailPage() {
             {showEstimate ? (
               <section aria-labelledby="chi-phi" className={CARD}>
                 <h2 id="chi-phi" className="text-base font-bold">Chi phí dự kiến</h2>
-                <dl className="mt-3 space-y-2 text-sm">
-                  <div className="flex justify-between gap-3"><dt className="text-[var(--public-muted)]">Phí khám</dt><dd className="font-semibold tabular-nums">{formatMoney(item.estimatedPrice)}</dd></div>
-                  {item.serviceFee ? <div className="flex justify-between gap-3"><dt className="text-[var(--public-muted)]">Phí dịch vụ</dt><dd className="font-semibold tabular-nums">{formatMoney(item.serviceFee)}</dd></div> : null}
-                  {item.bhytDiscount ? <div className="flex justify-between gap-3"><dt className="text-[var(--public-muted)]">Hỗ trợ BHYT</dt><dd className="font-semibold tabular-nums">-{formatMoney(item.bhytDiscount)}</dd></div> : null}
-                  <div className="flex justify-between gap-3 border-t border-[var(--public-divider)] pt-2"><dt className="font-semibold">Tạm tính</dt><dd className="text-base font-bold tabular-nums text-[var(--public-primary)]">{formatMoney(item.finalAmount)}</dd></div>
-                </dl>
-                <p className="mt-2 text-xs text-[var(--public-muted)]">Số tiền có thể thay đổi theo chỉ định thực tế tại cơ sở khám.</p>
+                <div className="mt-3">
+                  <VisitCost packageName={item.package?.name} doctorName={doctorDisplayName(item.doctor)} price={item.estimatedPrice ?? item.finalAmount} serviceFee={item.serviceFee} bhytDiscount={item.bhytDiscount} total={item.finalAmount} />
+                </div>
               </section>
             ) : null}
           </aside>

@@ -1,4 +1,5 @@
 import { prisma } from "../../config/prisma.js";
+import { packageCost } from "../../utils/packageCost.js";
 import { toDateOnly } from "../../utils/time.js";
 import type { ChatBookingDraft, ChatbotDraftSummary } from "./chatbot.types.js";
 
@@ -13,7 +14,7 @@ export const buildDraftSummary = async (draft: ChatBookingDraft): Promise<Chatbo
       ? prisma.department.findUnique({ where: { id: draft.departmentId }, select: { id: true, name: true } })
       : null,
     draft.packageId
-      ? prisma.package.findUnique({ where: { id: draft.packageId }, select: { id: true, name: true, basePrice: true, serviceFee: true } })
+      ? prisma.package.findUnique({ where: { id: draft.packageId }, select: { id: true, name: true, basePrice: true, serviceFee: true, items: { select: { price: true, included: true } } } })
       : null,
     draft.doctorId
       ? prisma.doctorProfile.findUnique({
@@ -34,7 +35,7 @@ export const buildDraftSummary = async (draft: ChatBookingDraft): Promise<Chatbo
 
   return {
     department: department ?? undefined,
-    package: pack ? { id: pack.id, name: pack.name, price: pack.basePrice + pack.serviceFee } : undefined,
+    package: pack ? { id: pack.id, name: pack.name, price: packageCost(pack).total } : undefined,
     doctor: doctor
       ? {
           id: doctor.id,

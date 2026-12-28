@@ -1,3 +1,4 @@
+import { packageCost } from "../../utils/packageCost.js";
 import { TtlCache } from "../../utils/ttlCache.js";
 import { prisma } from "../../config/prisma.js";
 import type { Prisma } from "../../../generated/prisma/client.js";
@@ -310,11 +311,7 @@ class ChatbotContextService {
       itemCount: item.items.filter((packageItem) => packageItem.included).length,
       resultTime: item.resultTime,
       supportsInsurance: item.isBHYTSupport,
-      finalPrice:
-        (item.items
-          .filter((packageItem) => packageItem.included)
-          .reduce((total, packageItem) => total + packageItem.price, 0) ||
-          item.basePrice) + item.serviceFee,
+      finalPrice: packageCost(item).total,
     }));
   }
 

@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { describe, it } from "node:test";
-import { bookingFailureCode, bookingFailureHints, createInitialDraft, createInitialState, estimateAmount, type BookingCatalog, type BookingSlot } from "@/features/booking/model";
+import { visitCostLines } from "@/lib/visit-cost";
+import { bookingFailureCode, bookingFailureHints, createInitialDraft, createInitialState, estimateCost, type BookingCatalog, type BookingSlot } from "@/features/booking/model";
 import { buildDependentPatch, buildProfilePrefill, buildSelfPatch, hasUrlPrefill, resolveUrlPrefill } from "@/features/booking/prefill";
 import { bookingReducer } from "@/features/booking/reducer";
 import {
@@ -295,7 +296,7 @@ describe("prefill", () => {
   const catalog = {
     departments: [{ id: "d1", name: "Tim mạch" }],
     doctors: [{ id: "dr1", department: { id: "d1" }, consultationFee: 250000, user: { fullName: "BS A" } }],
-    packages: [{ id: "p1", department: { id: "d1" }, finalPrice: 900000 }],
+    packages: [{ id: "p1", name: "Gói tim", department: { id: "d1" }, basePrice: 870000, serviceFee: 30000, finalPrice: 900000 }],
   } as unknown as BookingCatalog;
 
   it("chỉ nhận mã có trong danh mục và suy ra chuyên khoa", () => {
@@ -317,9 +318,12 @@ describe("prefill", () => {
   });
 
   it("tính giá tạm tính theo hình thức khám", () => {
-    assert.equal(estimateAmount({ ...readySelection }, catalog), 250000);
-    assert.equal(estimateAmount({ ...readySelection, serviceMode: "PACKAGE", packageId: "p1" }, catalog), 900000);
-    assert.equal(estimateAmount({ ...readySelection, serviceMode: "" }, catalog), 0);
+    assert.equal(estimateCost({ ...readySelection }, catalog)?.total, 250000);
+    const pack = estimateCost({ ...readySelection, serviceMode: "PACKAGE", packageId: "p1" }, catalog);
+    assert.equal(pack?.total, 900000);
+    // Theo gói: bác sĩ ghi "Đã gồm", không bao giờ hiện phí khám riêng 250.000 đ.
+    assert.deepEqual(visitCostLines(pack!).map((line) => [line.label, line.included ?? false]), [["Gói tim", false], ["Khám với BS A", true], ["Phí dịch vụ", false]]);
+    assert.equal(estimateCost({ ...readySelection, serviceMode: "" }, catalog), null);
   });
 
   it("tự điền hồ sơ chỉ vào ô còn trống", () => {

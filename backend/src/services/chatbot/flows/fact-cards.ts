@@ -1,5 +1,6 @@
 import { prisma } from "../../../config/prisma.js";
 import type { ChatbotFactCard, ChatFocus } from "../chatbot.types.js";
+import { packageCost } from "../../../utils/packageCost.js";
 import { money } from "../rag/chunker.js";
 
 // Thẻ thông tin có cấu trúc (giá, hạng mục, phí khám) đứng cạnh câu trả lời về một gói khám hoặc bác sĩ. Số liệu đọc thẳng từ dữ liệu
@@ -10,11 +11,11 @@ const SHOWN_ITEMS = 3;
 const packageCard = async (id: string): Promise<ChatbotFactCard | null> => {
   const pack = await prisma.package.findFirst({
     where: { id, isActive: true },
-    select: { id: true, name: true, basePrice: true, serviceFee: true, resultTime: true, items: { select: { name: true, included: true } } },
+    select: { id: true, name: true, basePrice: true, serviceFee: true, resultTime: true, items: { select: { name: true, price: true, included: true } } },
   });
   if (!pack) return null;
   const included = pack.items.filter((item) => item.included).map((item) => item.name);
-  const rows: ChatbotFactCard["rows"] = [{ label: "Giá", value: money(pack.basePrice + pack.serviceFee) }];
+  const rows: ChatbotFactCard["rows"] = [{ label: "Giá", value: money(packageCost(pack).total) }, { label: "Khám bác sĩ", value: "Đã gồm trong giá" }];
   if (included.length > 0) rows.push({ label: "Hạng mục", value: `${included.length} hạng mục` });
   if (pack.resultTime?.trim()) rows.push({ label: "Có kết quả", value: pack.resultTime.trim() });
   const shown = included.slice(0, SHOWN_ITEMS).join(", ");
