@@ -13,6 +13,10 @@ abstract interface class AppPreferences {
   Future<void> dismissSetupPrompts(DateTime at);
   Future<int> setupPromptAsks(String step);
   Future<void> setSetupPromptAsks(String step, int count);
+
+  /// Lần gần nhất người dùng chọn "Để sau" ở khung báo có bản mới.
+  Future<DateTime?> updatePromptDismissedAt();
+  Future<void> dismissUpdatePrompt(DateTime at);
 }
 
 class SharedAppPreferences implements AppPreferences {
@@ -24,6 +28,7 @@ class SharedAppPreferences implements AppPreferences {
       'notification_permission_requested_v1';
   static const _appLockEnabledKey = 'app_lock_enabled_v1';
   static const _setupPromptsDismissedKey = 'setup_prompts_dismissed_at_v1';
+  static const _updatePromptDismissedKey = 'update_prompt_dismissed_at_v1';
   final SharedPreferencesAsync _preferences;
 
   @override
@@ -67,6 +72,17 @@ class SharedAppPreferences implements AppPreferences {
   @override
   Future<void> setSetupPromptAsks(String step, int count) =>
       _preferences.setInt('setup_prompt_asks_v1_$step', count);
+
+  @override
+  Future<DateTime?> updatePromptDismissedAt() async => DateTime.tryParse(
+    await _preferences.getString(_updatePromptDismissedKey) ?? '',
+  );
+
+  @override
+  Future<void> dismissUpdatePrompt(DateTime at) => _preferences.setString(
+    _updatePromptDismissedKey,
+    at.toUtc().toIso8601String(),
+  );
 }
 
 class MemoryAppPreferences implements AppPreferences {
@@ -118,4 +134,13 @@ class MemoryAppPreferences implements AppPreferences {
   @override
   Future<void> setSetupPromptAsks(String step, int count) async =>
       setupAsks[step] = count;
+
+  DateTime? updatePromptDismissed;
+
+  @override
+  Future<DateTime?> updatePromptDismissedAt() async => updatePromptDismissed;
+
+  @override
+  Future<void> dismissUpdatePrompt(DateTime at) async =>
+      updatePromptDismissed = at;
 }

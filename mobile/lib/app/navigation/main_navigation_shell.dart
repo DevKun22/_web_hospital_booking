@@ -7,6 +7,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/sync/patient_data_sync_coordinator.dart';
+import 'package:hospital_booking_mobile/features/app_update/app_update_sheet.dart';
 
 class MainNavigationHistoryController extends ChangeNotifier {
   static const _homeIndex = 0;
@@ -163,16 +164,19 @@ class _MainNavigationShellState extends ConsumerState<MainNavigationShell> {
       );
     }
 
-    return Scaffold(
-      body: SwipeBetweenTabs(
-        index: widget.navigationShell.currentIndex,
-        count: MainNavigationBranch.values.length,
-        onSelected: select,
-        child: widget.navigationShell,
-      ),
-      bottomNavigationBar: MainBottomNavigationBar(
-        currentIndex: widget.navigationShell.currentIndex,
-        onDestinationSelected: select,
+    return AppUpdatePrompt(
+      onFirstTab: widget.navigationShell.currentIndex == 0,
+      child: Scaffold(
+        body: SwipeBetweenTabs(
+          index: widget.navigationShell.currentIndex,
+          count: MainNavigationBranch.values.length,
+          onSelected: select,
+          child: widget.navigationShell,
+        ),
+        bottomNavigationBar: MainBottomNavigationBar(
+          currentIndex: widget.navigationShell.currentIndex,
+          onDestinationSelected: select,
+        ),
       ),
     );
   }
