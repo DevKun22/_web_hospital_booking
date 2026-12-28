@@ -138,6 +138,7 @@ Mỗi pull request phải qua CI ([phase0.yml](.github/workflows/phase0.yml)): c
 | API và việc nền | Render, thư mục `backend` | Build `npm install && npm run render:build`, chạy `npm run start` |
 | Cơ sở dữ liệu | Supabase (PostgreSQL) | Dùng chuỗi Session pooler; migration tự áp dụng khi build |
 | Redis | Upstash | Dùng `rediss://`, tách tài khoản cho hàng đợi |
+| Giám sát | Better Stack | Kiểm tra website mỗi 3 phút; máy chủ có `/health` và `/ready` để kiểm tra |
 
 Với `NODE_ENV=production`, máy chủ tự kiểm tra cấu hình và từ chối khởi động nếu thiếu khóa, dùng HTTP hoặc còn bật chế độ thử mã xác thực.
 
