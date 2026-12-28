@@ -20,6 +20,7 @@ import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
 import { applyFocus, withFocusName } from "./flows/follow-up.js";
 import SiteFactsFlow from "./flows/site-facts.flow.js";
+import { clarifyNameOutput } from "./flows/clarify-name.js";
 import InfoFlow, { isNoInformationOutput, noInformationOutput, noInformationRepeatOutput, withConversationTopic } from "./flows/info.flow.js";
 import {
   capabilitiesOutput,
@@ -36,6 +37,7 @@ import { asksWhereToStart, isSymptomOnly, saidSymptoms } from "./language/sympto
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
+import { isYes } from "./language/near-names.js";
 import { decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./language/understand.js";
 import { parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import ChatbotEntityResolver from "./retrieval/entity.resolver.js";
@@ -142,7 +144,12 @@ class ChatbotService {
     const mark = (stage: string) => {
       trace.stages[stage] = Date.now() - startedAt;
     };
-    const baseDraft = ChatbotDraftReducer.reduceAction(session.draft, input.action);
+    // "Đúng rồi" sau câu "ý Quý khách là Khoa tim mạch phải không": như bấm nút xác nhận. Câu khác thì bỏ mục vừa hỏi.
+    const asked = session.draft.focus?.asked ? session.draft.focus : null;
+    if (asked && !input.action && isYes(input.message)) {
+      input.action = { type: `VIEW_${asked.type.toUpperCase()}`, payload: { [`${asked.type}Id`]: asked.id, departmentId: asked.type === "department" ? asked.id : asked.departmentId } };
+    }
+    const baseDraft = ChatbotDraftReducer.reduceAction(asked ? { ...session.draft, focus: undefined } : session.draft, input.action);
 
     let asksDoctorGender = false;
     const finish = (outcome: Outcome) =>
@@ -394,6 +401,17 @@ class ChatbotService {
     const draftBeforeReduce =
       (dateTimePatch.date || dateTimePatch.timePeriod) && !dateTimePatch.preferredTime ? { ...baseDraft, preferredTime: undefined } : baseDraft;
     let draft = ChatbotDraftReducer.reduce(draftBeforeReduce, { ...resolved.patch, ...dateTimePatch }, nlu.correction);
+    // Người dùng gọi một tên Kun không nhận ra: hỏi lại, không lờ đi và không lấy khoa của câu trước thay vào.
+    const namesNothing = operationSource !== "ACTION" && !resolved.patch.departmentId && !resolved.patch.doctorId && !resolved.patch.packageId && !nlu.entities.symptoms.length;
+    if (namesNothing && (spec.handler === "BOOKING" || spec.handler === "FALLBACK")) {
+      const found = await ChatbotEntityResolver.unrecognized(input.message, nlu.entities);
+      if (found && "exact" in found) {
+        Object.assign(resolved.patch, found.exact);
+        draft = ChatbotDraftReducer.reduce(draft, found.exact, { clearFields: [] });
+      } else if (found && (found.unclear.items.length || spec.handler === "BOOKING")) {
+        return finish({ output: clarifyNameOutput(found.unclear, draft), source: "SYSTEM" });
+      }
+    }
     if (operationSource !== "ACTION") draft = applyFocus(draft, operation, resolved.patch);
     const repeated = session.lastMessage !== null && foldVietnamese(session.lastMessage) === foldVietnamese(input.message);
 
@@ -483,7 +501,9 @@ class ChatbotService {
 
     // Xin khám mà đã biết khoa hoặc bác sĩ và ngày giờ: tra giờ trống luôn, để biết ngay ngày đó còn chỗ hay không.
     const knowsPlace = Boolean(draft.departmentId || draft.doctorId) && !draft.packageId;
-    const asksDay = !fromAction && knowsPlace && (input.nlu.operation === "START_BOOKING" ? input.asksTime || Boolean(draft.date) : input.nlu.operation === "SEARCH_DEPARTMENT" && input.asksTime);
+    // Bấm chọn khoa khi đã nói ngày: cũng đưa giờ trống của ngày đó, không bắt nói lại.
+    const choseForDay = fromAction && Boolean(draft.departmentId && draft.date) && ["VIEW_DEPARTMENT", "SELECT_DEPARTMENT"].includes(input.input.action?.type ?? "");
+    const asksDay = choseForDay || !fromAction && knowsPlace && (input.nlu.operation === "START_BOOKING" ? input.asksTime || Boolean(draft.date) : input.nlu.operation === "SEARCH_DEPARTMENT" && input.asksTime);
     const intent = triage ? "SYMPTOM_TRIAGE" : asksDay ? "AVAILABLE_SLOT_LOOKUP" : operationToIntent(input.nlu.operation, draft, input.nlu);
     const context = await ChatbotContextService.load(intent, draft);
     const output = BookingFlow.resolve({
@@ -491,7 +511,7 @@ class ChatbotService {
       detectedIntent: intent,
       context,
       draft,
-      action: input.input.action,
+      action: choseForDay ? undefined : input.input.action,
       nlu: input.nlu,
       triageRecommendation: triage,
     });

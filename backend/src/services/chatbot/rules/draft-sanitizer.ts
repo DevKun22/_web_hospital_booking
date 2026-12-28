@@ -22,6 +22,7 @@ const cleanFocus = (focus?: ChatFocus): ChatFocus | undefined => {
     id: focus.id.trim(),
     name: focus.name.trim().slice(0, 120),
     departmentId: typeof focus.departmentId === "string" && focus.departmentId.trim() ? focus.departmentId.trim() : undefined,
+    ...(focus.asked === true ? { asked: true } : {}),
   };
 };
 

@@ -134,7 +134,7 @@ const DEPARTMENT_OPERATIONS = new Set<ChatOperation>(["SEARCH_DOCTOR", "SEARCH_S
  */
 export const applyFocus = (draft: ChatBookingDraft, operation: ChatOperation, resolved: Partial<ChatBookingDraft>): ChatBookingDraft => {
   const focus = draft.focus;
-  if (!focus) return draft;
+  if (!focus || focus.asked) return draft;
   let patch: Partial<ChatBookingDraft> | null = null;
   if (focus.type === "doctor" && DOCTOR_OPERATIONS.has(operation) && !draft.doctorId && !resolved.doctorId) {
     patch = { doctorId: focus.id, departmentId: focus.departmentId };
