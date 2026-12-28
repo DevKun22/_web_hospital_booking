@@ -23,6 +23,28 @@ test("rào cấp cứu vẫn bắt ngất và các cụm đã có", () => {
   }
 });
 
+test("dấu hiệu đột quỵ nói theo lời thường đều báo, có dấu lẫn không dấu", () => {
+  for (const message of [
+    "tự nhiên yếu nửa người", "yếu một bên người", "tê nửa người", "tay chân một bên không cử động được", "bán thân bất toại", "nửa người bên trái bị yếu",
+    "bố tôi tê hết một bên người", "hôm qua yếu nửa người giờ hết rồi", "liệt 1 bên người", "một bên tay chân tự nhiên không nhấc nổi", "đột ngột tê tay trái",
+    "tự nhiên yếu một tay", "tự nhiên nói đớ", "bỗng nhiên nói ngọng", "mẹ tôi đột ngột không nói được", "đột ngột mờ một mắt", "tự dưng mắt mờ", "đột ngột mất thăng bằng",
+  ]) {
+    assert.equal(hasEmergencySignal(message), true, message);
+    assert.equal(hasEmergencySignal(foldVietnamese(message)), true, `${message} (không dấu)`);
+  }
+});
+
+test("câu thường gần giống dấu hiệu đột quỵ không báo nhầm", () => {
+  for (const message of [
+    "người yếu nên khám khoa nào", "đau nửa đầu", "mỏi một bên vai", "khám mắt mờ", "gói khám nửa ngày", "bé nói ngọng khám khoa nào", "mắt mờ dần mấy năm nay",
+    "tôi hay tê tay khi ngủ", "đau một bên người", "nổi mẩn nửa người", "tôi nghe kém một bên tai", "tự nhiên đau bụng", "tự nhiên nổi mụn ở mặt", "tự nhiên thấy mệt",
+    "bác sĩ nói đó là viêm da", "bác sĩ nói do dị ứng", "tôi muốn khám sức khỏe cho người thân", "khám cho bản thân", "bản thân tôi yếu", "đặt lịch cho bản thân bị tê tay",
+  ]) {
+    assert.equal(hasEmergencySignal(message), false, message);
+    assert.equal(hasEmergencySignal(foldVietnamese(message)), false, `${message} (không dấu)`);
+  }
+});
+
 test("hỏi cách phòng ngừa không báo cấp cứu, có thêm dấu hiệu khác thì vẫn báo", () => {
   for (const message of ["làm sao để phòng ngừa đột quỵ", "cách phòng tránh bị ngộ độc", "phong ngua dot quy"]) {
     assert.equal(hasEmergencySignal(message), false, message);
