@@ -1,42 +1,55 @@
+import { logger } from "../observability/logger.js";
 import { TtlCache } from "../utils/ttlCache.js";
 
 // Bản app Android mới nhất, đọc từ GitHub Releases: đăng bản phát hành xong là app tự nhận ra, không phải nhập lại ở đâu.
-const LATEST_URL = "https://api.github.com/repos/DevKun22/_web_hospital_booking/releases/latest";
-const APK_NAME = "DevKunCare.apk";
+// Đọc link tải và danh sách phát hành công khai, không dùng API của GitHub: API giới hạn 60 lần mỗi giờ theo địa chỉ mạng,
+// mà máy chủ thuê dùng chung địa chỉ với nhiều hệ thống khác nên thường hết lượt.
+const RELEASES_URL = "https://github.com/DevKun22/_web_hospital_booking/releases";
+const LATEST_APK_URL = `${RELEASES_URL}/latest/download/DevKunCare.apk`;
 const MAX_NOTES = 4;
 
 export type AppRelease = { version: string; sizeBytes: number; downloadUrl: string; notes: string[] };
-type GithubRelease = { tag_name?: string; body?: string | null; assets?: { name: string; size: number; browser_download_url: string }[] };
 
-/** Các gạch đầu dòng dưới mục "Có gì mới" của ghi chú phát hành. */
-const notesOf = (body: string) =>
-  (body.split("**Có gì mới**")[1] ?? "")
-    .split(/^\*\*/m)[0]
-    .split(/\r?\n/)
-    .flatMap((line) => /^\s*[-*]\s+(.+)$/.exec(line)?.[1] ?? [])
-    .map((line) => line.replace(/[*`]/g, "").trim())
+const ENTITIES: Record<string, string> = { "&lt;": "<", "&gt;": ">", "&quot;": '"', "&#39;": "'", "&amp;": "&" };
+const unescapeHtml = (value: string) => value.replace(/&(?:lt|gt|quot|#39|amp);/g, (entity) => ENTITIES[entity]);
+
+/** Các gạch đầu dòng dưới mục "Có gì mới" của đúng phiên bản trong danh sách phát hành. */
+export const readNotes = (feed: string, version: string): string[] => {
+  const entry = feed.split("<entry>").find((item) => item.includes(`/releases/tag/v${version}"`));
+  const html = unescapeHtml(/<content[^>]*>([\s\S]*?)<\/content>/.exec(entry ?? "")?.[1] ?? "");
+  const list = /Có gì mới<\/strong>[\s\S]*?<ul>([\s\S]*?)<\/ul>/.exec(html)?.[1] ?? "";
+  return [...list.matchAll(/<li>([\s\S]*?)<\/li>/g)]
+    .map((item) => unescapeHtml(item[1].replace(/<[^>]+>/g, "")).trim())
+    .filter(Boolean)
     .slice(0, MAX_NOTES);
+};
 
-/** Null khi bản phát hành không có số phiên bản hoặc chưa kèm tệp APK: chưa tải được thì không báo. */
-export const readRelease = (release: GithubRelease): AppRelease | null => {
-  const version = /^v?(\d+\.\d+\.\d+)$/.exec(release.tag_name ?? "")?.[1];
-  const apk = release.assets?.find((asset) => asset.name === APK_NAME);
-  if (!version || !apk) return null;
-  return { version, sizeBytes: apk.size, downloadUrl: apk.browser_download_url, notes: notesOf(release.body ?? "") };
+const ask = (url: string, init: RequestInit = {}) => fetch(url, { signal: AbortSignal.timeout(5_000), ...init });
+
+const readLatest = async (): Promise<AppRelease> => {
+  // Link "latest" chuyển tới tệp của bản mới nhất, địa chỉ đó có sẵn số phiên bản.
+  const downloadUrl = (await ask(LATEST_APK_URL, { method: "HEAD", redirect: "manual" })).headers.get("location") ?? "";
+  const version = /\/releases\/download\/v(\d+\.\d+\.\d+)\//.exec(downloadUrl)?.[1];
+  if (!version) throw new Error("Link tải mới nhất không trỏ tới bản phát hành nào");
+  // Dung lượng và ghi chú chỉ để hiện thêm: thiếu thì vẫn báo có bản mới.
+  const [sizeBytes, notes] = await Promise.all([
+    ask(downloadUrl, { method: "HEAD" }).then((response) => (response.ok ? Number(response.headers.get("content-length")) || 0 : 0), () => 0),
+    ask(`${RELEASES_URL}.atom`).then(async (response) => (response.ok ? readNotes(await response.text(), version) : []), () => []),
+  ]);
+  return { version, sizeBytes, downloadUrl, notes };
 };
 
 class AppReleaseService {
-  // GitHub giới hạn số lần hỏi mỗi giờ nên lưu 10 phút, kể cả lúc hỏi không được.
   private readonly cache = new TtlCache<AppRelease | null>(1, 10 * 60_000);
   private lastKnown: AppRelease | null = null;
 
+  /** Hỏi không được thì dùng kết quả gần nhất; null là chưa biết và app không báo gì. */
   latest(): Promise<AppRelease | null> {
     return this.cache.getOrLoad("latest", async () => {
       try {
-        const response = await fetch(LATEST_URL, { signal: AbortSignal.timeout(5_000), headers: { accept: "application/vnd.github+json" } });
-        if (response.ok) this.lastKnown = readRelease((await response.json()) as GithubRelease);
-      } catch {
-        // Không hỏi được thì dùng kết quả gần nhất; app coi null là chưa biết và không báo gì.
+        this.lastKnown = await readLatest();
+      } catch (error) {
+        logger.warn("[APP_RELEASE] cannot read latest release:", error);
       }
       return this.lastKnown;
     });
