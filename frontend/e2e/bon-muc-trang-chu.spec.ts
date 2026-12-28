@@ -232,35 +232,49 @@ test("cuộn tới đâu hiện tới đó, mỗi phần một lần", async ({ 
 });
 
 for (const width of [390, 1280]) {
-  test(`quy trình bốn bước: cuộn tới mới chạy từ bước 1, mỗi lúc nổi một bước, rời đi thì dừng, ở ${width}px`, async ({ page }) => {
+  test(`quy trình bốn bước: cuộn tới mới chạy từ bước 1, vạch chạm là mốc bùng ngay, rời đi thì dừng, ở ${width}px`, async ({ page }) => {
     await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
     await page.emulateMedia({ reducedMotion: "no-preference" });
     await page.goto("/");
     const section = page.locator("#quy-trinh");
     const list = section.locator("ol");
     const now = section.locator(".flow-now");
-    const show = () => list.evaluate((element) => window.scrollTo({ top: element.getBoundingClientRect().top + scrollY - 250, behavior: "instant" }));
+    const place = (fromTop: number) => list.evaluate((element, offset) => window.scrollTo({ top: element.getBoundingClientRect().top + scrollY - offset, behavior: "instant" }), fromTop);
+    const show = () => place(250);
     const opacities = () => now.evaluateAll((nodes) => nodes.map((node) => Math.round(Number(getComputedStyle(node).opacity) * 10) / 10));
     const clock = () => list.evaluate((element) => Number(element.getAnimations({ subtree: true })[0]?.currentTime ?? -1));
     const seek = (time: number) => list.evaluate((element, value) => element.getAnimations({ subtree: true }).forEach((animation) => { animation.pause(); animation.currentTime = value; }), time);
     await expect(section.locator("[data-reveal]")).toHaveCount(0); // phần này không hiện dần khi cuộn
     await expect(list).toHaveAttribute("data-run", "false");
     expect(await opacities()).toEqual([0, 0, 0, 0]);
+    await place((width === 390 ? 844 : 800) - 130); // mới ló ở mép dưới thì chưa chạy
+    await page.waitForTimeout(400);
+    await expect(list).toHaveAttribute("data-run", "false");
     await show();
     await expect(list).toHaveAttribute("data-run", "true");
-    await expect.poll(opacities, { timeout: 2_000 }).toEqual([1, 0, 0, 0]);
-    // Tua tới giữa từng bước, cả vòng sau: luôn đúng một bước nổi.
-    for (const round of [0, 9600]) for (const step of [0, 1, 2, 3]) {
-      await seek(round + step * 2400 + 1200);
-      expect(await opacities(), `bước ${step + 1}, vòng ${round / 9600 + 1}`).toEqual([0, 1, 2, 3].map((index) => (index === step ? 1 : 0)));
-      if (round === 0 && process.env.SHOT_DIR) await list.screenshot({ path: `${process.env.SHOT_DIR}/qt-${width}-${step + 1}.png` });
+    expect((await opacities())[0]).toBe(1); // mốc 1 sáng ngay, không chờ
+    // Tua tới sát lúc vạch chạm từng mốc, cả vòng sau: trước đó mốc chưa sáng, chạm là sáng đủ và vạch kế tiếp đã chạy.
+    const moved = () => section.locator(".flow-line > i").evaluateAll((lines) => lines.map((line) => { const box = line.getBoundingClientRect(); const track = line.parentElement!.getBoundingClientRect(); return Math.round(100 * Math.max((box.right - track.left) / track.width * Number(track.width > track.height), (box.bottom - track.top) / track.height * Number(track.height > track.width))); }));
+    for (const round of [0, 7100]) for (const step of [0, 1, 2, 3]) {
+      const touch = round + step * 1500;
+      if (step) {
+        await seek(touch - 40);
+        expect(await opacities(), `sát mốc ${step + 1}`).toEqual([0, 1, 2, 3].map((index) => (index < step ? 1 : 0)));
+        expect((await moved())[step - 1]).toBeGreaterThan(94);
+      }
+      await seek(touch + 130);
+      expect(await opacities(), `vừa chạm mốc ${step + 1}, vòng ${round ? 2 : 1}`).toEqual([0, 1, 2, 3].map((index) => (index <= step ? 1 : 0)));
+      if (step < 3) expect((await moved())[step]).toBeGreaterThan(5);
+      if (round === 0 && process.env.SHOT_DIR) await section.screenshot({ path: `${process.env.SHOT_DIR}/qt-${width}-${step + 1}.png` });
     }
     // Rời đi thì dừng, quay lại chạy từ bước 1.
     await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
     await expect(list).toHaveAttribute("data-run", "false");
     await show();
     await expect(list).toHaveAttribute("data-run", "true");
-    expect(await clock()).toBeLessThan(2_000);
+    // Lượt trước đã bị tua và tạm dừng; đang chạy với đồng hồ nhỏ nghĩa là lượt mới bắt đầu lại từ bước 1.
+    expect(await list.evaluate((element) => element.getAnimations({ subtree: true })[0].playState)).toBe("running");
+    expect(await clock()).toBeLessThan(5_000);
     // Ẩn tab cũng dừng.
     await page.evaluate(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
     await expect(list).toHaveAttribute("data-run", "false");

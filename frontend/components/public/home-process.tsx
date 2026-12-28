@@ -21,12 +21,13 @@ export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title
     if (!list || typeof IntersectionObserver === "undefined") return;
     let inView = false;
     const update = () => setRunning(inView && !document.hidden);
-    // Thấy nửa hàng thì bắt đầu, khuất hẳn mới dừng, để cuộn nhích qua lại không làm chạy lại từ đầu. Trừ phần thanh đầu trang che.
+    // Thấy nửa hàng thì bắt đầu, khuất hẳn mới dừng, để cuộn nhích qua lại không làm chạy lại từ đầu. Trừ phần thanh đầu trang che
+    // và một phần năm phía dưới: trên màn hình cao, hàng này ló sẵn ở mép dưới khi người xem còn ở ảnh lớn.
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.intersectionRatio >= 0.5) inView = true;
       else if (!entry.isIntersecting) inView = false;
       update();
-    }, { threshold: [0, 0.5], rootMargin: "-80px 0px 0px" });
+    }, { threshold: [0, 0.5], rootMargin: "-80px 0px -20%" });
     observer.observe(list);
     document.addEventListener("visibilitychange", update);
     return () => {
@@ -48,7 +49,7 @@ export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title
               <li key={step.title} style={{ "--flow-step": index } as CSSProperties} className={`relative flex items-center gap-4 md:flex-col md:gap-3 ${last ? "" : "pb-7 md:pb-0"}`}>
                 <span aria-hidden="true" className="flow-node h-12 w-12 md:h-14 md:w-14">
                   <Icon className="h-6 w-6" strokeWidth={1.75} />
-                  <i className="flow-now"><Icon className="h-6 w-6" strokeWidth={1.75} /></i>
+                  <i className="flow-now" style={{ animationName: `flow-fill-${index + 1}` }}><Icon className="h-6 w-6" strokeWidth={1.75} /></i>
                 </span>
                 {last ? null : <span aria-hidden="true" className="flow-line"><i style={{ animationName: `flow-line-${index + 1}` }} /></span>}
                 <div className="min-w-0">
