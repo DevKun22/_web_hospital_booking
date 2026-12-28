@@ -160,6 +160,34 @@ test("tên và CCCD vô nghĩa: báo tại ô, chưa mở bước nhận mã", a
   await expect(dialog(page)).toHaveCount(0);
 });
 
+test("điện thoại: tích đồng ý lưu thông tin sức khỏe thì phần hồ sơ y tế không tự thu lại", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await control(page, { createMode: "ok-guest" });
+  await page.goto(`/dat-lich?departmentId=${doctorA.department.id}&doctorId=${doctorA.id}`);
+  await reachDetails(page);
+  await page.getByLabel("Họ và tên").fill("Khách Thử");
+  await page.getByLabel("Email").fill("khach.thu@example.test");
+  await page.getByLabel("Số điện thoại").fill("0912345678");
+  const toggle = page.getByRole("button", { name: /Hồ sơ y tế và BHYT/ });
+  await toggle.click();
+  await page.getByLabel("Dị ứng").fill("Hải sản");
+  await toggle.click();
+  await expect(toggle).toHaveAttribute("aria-expanded", "false");
+  // Bấm gửi khi chưa đồng ý: phần này mở ra; tích xong thì đứng yên tại chỗ, không rơi xuống chân trang.
+  await page.getByRole("button", { name: "Xem lại và nhận mã" }).click();
+  const consent = page.locator("#healthConsent");
+  await expect(consent).toHaveAttribute("aria-invalid", "true");
+  await expect(consent).toBeInViewport();
+  await consent.check();
+  await page.waitForTimeout(400);
+  await expect(consent).toBeChecked();
+  await expect(consent).toBeInViewport();
+  await expect(toggle).toHaveAttribute("aria-expanded", "true");
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/dong-y-suc-khoe.png` });
+  await page.getByRole("button", { name: "Xem lại và nhận mã" }).click();
+  await expect(dialog(page).getByRole("heading", { name: "Kiểm tra trước khi nhận mã" })).toBeVisible();
+});
+
 async function guestToOtp(page: Page) {
   await guestToDialog(page);
   await dialog(page).locator("#booking-terms").check();
