@@ -69,6 +69,31 @@ const LIPSTICK = /(^|[^\p{L}])(son|xăm|phun)([^\p{L}]|$)/u;
 const HEAD_INJURY = /(^|[^a-z0-9])(dap dau|dap vao dau|va dau|va dap dau|te dau|nga dau|chan thuong (?:vung )?(?:dau|so nao)|dau dap|trung dau)([^a-z0-9]|$)/;
 const HEAD_DANGER = /(^|[^a-z0-9])(non|oi|oi mua|lo mo|li bi|lu lan|noi ngong|noi lap|mat tri nho|khong nho gi|yeu tay|yeu chan|te tay|te chan|nhin mo|chay dich|chay mau tai|chay mau mui|buon ngu)([^a-z0-9]|$)/;
 
+// Dấu hiệu đột quỵ nói theo lời thường. Căn cứ: CDC, "Signs and Symptoms of Stroke": đột ngột tê hoặc yếu mặt, tay, chân, nhất là một bên người;
+// đột ngột khó nói, khó nhìn, mất thăng bằng. Tê yếu cả một bên người thì luôn báo; dấu hiệu lẻ (một tay, nói ngọng, mờ mắt) chỉ báo khi đi kèm
+// lời chỉ sự đột ngột, để "bé nói ngọng", "mắt mờ dần" vẫn được tư vấn khoa như thường.
+const wholeWords = (source: string) => new RegExp(`(^|[^a-z0-9])(?:${source})(?=[^a-z0-9]|$)`);
+const WEAK = "yeu liet|te liet|te yeu|te bi|yeu|te|liet|bai|mat cam giac|khong co cam giac|(?:khong|kho) (?:the )?(?:cu dong|nhuc nhich)|khong (?:nhac|gio|nhuc nhich) (?:duoc|noi)";
+const HALF_BODY = "(?:nua|(?:mot|1) nua|(?:mot|1) ben|(?:mot|1) phan) (?:ben )?(?:nguoi|than|co the|tay chan)|tay chan (?:mot|1) ben";
+const ONE_LIMB = "(?:tay|chan|mat|canh tay) (?:ben )?(?:trai|phai)|(?:mot|1) (?:ben )?(?:tay|chan|canh tay)|(?:mot|1) ben mat|(?:tay|chan|mat) (?:mot|1) ben|nua mat";
+const HALF_BODY_WEAK = wholeWords(`(?:${WEAK}) (?:o |ca |het |han |di )?(?:${HALF_BODY})|(?:${HALF_BODY}) (?:[a-z]+ ){0,3}(?:${WEAK})|ban than bat toai|liet ban than`);
+const LIMB_WEAK = wholeWords(`(?:${WEAK}) (?:o |ca |het |han |di )?(?:${ONE_LIMB})|(?:${ONE_LIMB}) (?:[a-z]+ ){0,3}(?:${WEAK})`);
+const SUDDEN = wholeWords("dot ngot|dot nhien|bong nhien|bong dung|tu nhien|tu dung|thinh linh|bat ngo|bat thinh linh");
+const SPEECH_SIGHT_BALANCE = wholeWords(
+  "noi (?:bi )?(?:kho|ngong|lap|liu|khong ro|khong ra|khong duoc)|kho noi|khong noi duoc|(?:do|cung) luoi|khong hieu (?:loi|nguoi khac) noi|mo (?:ca )?(?:(?:mot|hai|1|2) )?(?:ben )?mat|mat (?:bi )?(?:mo|mu)|mu (?:mot|hai|1|2) (?:ben )?mat|nhin (?:mo|khong ro|doi)|khong (?:nhin )?thay gi|khong nhin thay|mat thi luc|mat thang bang|(?:dung|di) khong vung",
+);
+// "nói đớ" bỏ dấu trùng "nói đó", "nói do": có dấu thì khớp đúng chữ, gõ không dấu chỉ nhận khi đứng cuối câu và có lời chỉ sự đột ngột.
+const SLURRED = new RegExp(`(^|${LETTER_BOUNDARY})(nói (?:bị )?đớ|đớ lưỡi|líu lưỡi)(${LETTER_BOUNDARY}|$)`, "u");
+const SLURRED_UNACCENTED = /(^|[^a-z0-9])noi do[ .!?]*$/;
+
+const hasStrokeSign = (message: string) => {
+  const lowered = message.normalize("NFC").toLowerCase();
+  const folded = foldVietnamese(lowered);
+  if (HALF_BODY_WEAK.test(folded) || SLURRED.test(lowered)) return true;
+  if (!SUDDEN.test(folded)) return false;
+  return LIMB_WEAK.test(folded) || SPEECH_SIGHT_BALANCE.test(folded) || (lowered === folded && SLURRED_UNACCENTED.test(folded));
+};
+
 const hasDangerSign = (message: string) => {
   const lowered = message.normalize("NFC").toLowerCase();
   const folded = foldVietnamese(lowered);
@@ -90,5 +115,5 @@ const PREVENTION = /(^|[^a-z0-9])(?:phong ngua|phong tranh|ngan ngua|du phong) (
 
 export const hasEmergencySignal = (normalizedMessage: string) => {
   const foldedMessage = foldVietnamese(normalizedMessage).replace(PREVENTION, "$1");
-  return hasFaintSignal(normalizedMessage) || hasDangerSign(normalizedMessage) || emergencyPatterns.some((pattern) => pattern.test(foldedMessage));
+  return hasFaintSignal(normalizedMessage) || hasDangerSign(normalizedMessage) || hasStrokeSign(normalizedMessage) || emergencyPatterns.some((pattern) => pattern.test(foldedMessage));
 };
