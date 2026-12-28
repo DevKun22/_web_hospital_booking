@@ -514,3 +514,47 @@ test("giờ khám gợi ý: đủ mọi giờ còn trống trong ngày của bá
   assert.equal(group.slotMinutes, 30);
   assert.equal(mine[0].consultationFee, fixture.doctorOne.consultationFee);
 });
+
+test("tên khoa nói nhầm: Kun hỏi lại, không lấy khoa của câu trước; đồng ý thì ra giờ của ngày đã nói", async () => {
+  const day = futureDate(9);
+  const label = day.split("-").reverse().join("/");
+  const heart = await prisma.department.create({ data: { name: "Khoa tim mạch", slug: `khoa-tim-mach-${Date.now()}` } });
+  await prisma.doctorProfile.update({ where: { id: fixture.doctorOne.id }, data: { departmentId: heart.id } });
+  await prisma.doctorTimeSlot.createMany({ data: [{ doctorId: fixture.doctorOne.id, date: dateOnly(day), startTime: "09:10", endTime: "09:40" }] });
+  ChatbotContextService.invalidate();
+  try {
+    // Câu trước nói về khoa khác, rồi AI không nhận ra tên khoa.
+    const first = (await ask("Chọn chuyên khoa", { action: { type: "SELECT_DEPARTMENT", payload: { departmentId: fixture.department.id } } })).body.data;
+    fakeNlu("SEARCH_SLOT");
+    const asked = (await ask(`ngày ${label} hoa tiêm có lịch không`, { sessionId: first.sessionId })).body.data;
+    assert.ok(asked.reply.includes("Kun chưa chắc “hoa tiêm”") && asked.reply.includes(`Khoa tim mạch, ngày ${label}`), asked.reply);
+    assert.deepEqual(asked.suggestedActions.map((item: { label: string }) => item.label), ["Đúng, Khoa tim mạch", "Chọn khoa khác"]);
+    assert.ok(!asked.results?.length);
+    assert.equal(asked.draftSummary?.department ?? null, null);
+
+    // Đồng ý bằng nút hoặc bằng lời đều không cần AI.
+    geminiAdapter.generateReply = async () => assert.fail("không được gọi AI");
+    const said = (await ask("đúng rồi", { sessionId: asked.sessionId })).body.data;
+    assert.equal(said.state, "CHOOSING_SLOT");
+    assert.ok(said.reply.includes("Khoa tim mạch còn giờ trống") && said.reply.includes(label), said.reply);
+    const slots = said.results.find((group: { type: string }) => group.type === "slots");
+    assert.ok(slots.items.every((item: { date: string }) => item.date === day));
+
+    // Không giống khoa nào: nói rõ và mời chọn, không đưa lịch của mọi khoa.
+    fakeNlu("SEARCH_SLOT");
+    const none = (await ask(`ngày ${label} khoa răng có lịch không`)).body.data;
+    assert.ok(none.reply.includes("Kun chưa tìm thấy “khoa răng”"), none.reply);
+    assert.deepEqual(none.suggestedActions.map((item: { label: string }) => item.label), ["Xem các khoa", "Kể triệu chứng"]);
+    // Chưa đồng ý mà hỏi tiếp thì không tự lấy khoa vừa hỏi.
+    const again = (await ask(`ngày ${label} hoa tiêm có lịch không`)).body.data;
+    const other = (await ask(`ngày ${label} có lịch không`, { sessionId: again.sessionId })).body.data;
+    assert.equal(other.draftSummary?.department ?? null, null);
+    // Bấm nút xác nhận cho kết quả như nói "đúng rồi".
+    const pressed = (await ask("Đúng, Khoa tim mạch", { sessionId: again.sessionId, action: again.suggestedActions[0] })).body.data;
+    assert.equal(pressed.state, "CHOOSING_SLOT");
+  } finally {
+    await prisma.doctorProfile.update({ where: { id: fixture.doctorOne.id }, data: { departmentId: fixture.department.id } });
+    await prisma.department.delete({ where: { id: heart.id } });
+    ChatbotContextService.invalidate();
+  }
+});

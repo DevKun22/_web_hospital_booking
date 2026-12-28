@@ -122,6 +122,8 @@ export type ChatFocus = {
   id: string;
   name: string;
   departmentId?: string;
+  /** Kun mới hỏi "ý Quý khách là ... phải không", chưa được xác nhận: chỉ dùng khi người dùng đồng ý, không tự điền. */
+  asked?: boolean;
 };
 
 export type ChatBookingDraft = {
