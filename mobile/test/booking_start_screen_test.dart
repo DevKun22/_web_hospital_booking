@@ -263,7 +263,7 @@ void main() {
       ),
     );
 
-    expect(find.text('Theo gói khám'), findsOneWidget);
+    expect(find.text('Khám theo gói'), findsOneWidget);
     expect(find.text('Gói tim mạch'), findsWidgets);
     expect(find.text('850.000 đ'), findsWidgets);
     expect(find.byKey(const ValueKey('booking-pick-package')), findsOneWidget);

@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_visit_cost.dart';
 import 'package:hospital_booking_mobile/core/formatters/health_insurance.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/appointment_status_visuals.dart';
@@ -176,32 +177,15 @@ class AppointmentPriceInformation extends StatelessWidget {
     title: 'Chi phí dự kiến',
     icon: Icons.payments_outlined,
     children: [
-      if (appointment.estimatedPrice > 0)
-        _PriceRow(
-          label: 'Phí khám',
-          value: formatVnd(appointment.estimatedPrice),
-        ),
-      if (appointment.serviceFee > 0)
-        _PriceRow(
-          label: 'Phí dịch vụ',
-          value: formatVnd(appointment.serviceFee),
-        ),
-      if (appointment.bhytDiscount > 0)
-        _PriceRow(
-          label: 'Hỗ trợ BHYT',
-          value: '-${formatVnd(appointment.bhytDiscount)}',
-        ),
-      _PriceRow(
-        label: 'Tạm tính',
-        value: formatVnd(appointment.finalAmount),
-        emphasized: true,
-      ),
-      const SizedBox(height: AppSpacing.xs),
-      Text(
-        'Số tiền có thể thay đổi theo chỉ định thực tế tại cơ sở khám.',
-        style: Theme.of(context).textTheme.bodySmall?.copyWith(
-          color: Theme.of(context).colorScheme.onSurfaceVariant,
-        ),
+      AppVisitCost(
+        packageName: appointment.packageName,
+        doctorName: appointment.doctorName,
+        price: appointment.estimatedPrice > 0
+            ? appointment.estimatedPrice
+            : appointment.finalAmount,
+        serviceFee: appointment.serviceFee,
+        bhytDiscount: appointment.bhytDiscount,
+        total: appointment.finalAmount,
       ),
     ],
   );
@@ -295,37 +279,6 @@ class _DetailRow extends StatelessWidget {
         const SizedBox(height: AppSpacing.xs),
       ],
     ],
-  );
-}
-
-class _PriceRow extends StatelessWidget {
-  const _PriceRow({
-    required this.label,
-    required this.value,
-    this.emphasized = false,
-  });
-
-  final String label;
-  final String value;
-  final bool emphasized;
-
-  @override
-  Widget build(BuildContext context) => Padding(
-    padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-    child: Row(
-      children: [
-        Expanded(child: Text(label)),
-        Text(
-          value,
-          style: Theme.of(context).textTheme.bodyLarge?.copyWith(
-            color: emphasized ? Theme.of(context).colorScheme.primary : null,
-            fontWeight: emphasized
-                ? AppFontWeight.strong
-                : AppFontWeight.strong,
-          ),
-        ),
-      ],
-    ),
   );
 }
 

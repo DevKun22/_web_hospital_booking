@@ -209,6 +209,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
       selectedId: state.selection.doctorId,
       initialDepartmentId: state.selection.departmentId,
       lockedDepartmentId: state.selectedPackage?.departmentId,
+      inPackage: state.selectedPackage != null,
       onSelected: (id) {
         unawaited(
           controller.selectDoctor(id).then((_) {
@@ -406,7 +407,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                             ? 'Chọn gói khám trước'
                             : null)
                       : '${state.selectedDoctor!.departmentName} · '
-                            '${formatVnd(state.selectedDoctor!.consultationFee)}',
+                            '${isPackageMode ? 'Đã gồm trong gói' : formatVnd(state.selectedDoctor!.consultationFee)}',
                   leading: state.selectedDoctor == null
                       ? null
                       : BookingDoctorAvatar(

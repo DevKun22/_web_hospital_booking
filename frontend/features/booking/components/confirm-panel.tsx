@@ -1,18 +1,18 @@
 import { useState } from "react";
 import { Info, Loader2 } from "lucide-react";
 import { TermsConsent } from "@/components/public/terms-consent";
+import { VisitCost } from "@/components/public/visit-cost";
 import { useBookingSummaryData } from "@/features/booking/components/booking-summary";
 import { DialogError } from "@/features/booking/components/dialog-error";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { PROJECT_BOOKING_NOTICE } from "@/lib/brand";
 import { doctorDisplayName } from "@/lib/doctor";
-import { formatCurrency } from "@/lib/format";
 
 // Xem lại trước khi giữ khung giờ: sai email thì mã gửi nhầm chỗ, nên email được nêu riêng và sửa được ngay.
 export function ConfirmPanel({ flow }: { flow: BookingFlow }) {
   const { state, dispatch, actions, termsRequired, skipsOtp } = flow;
   const { draft, submitting } = state;
-  const { department, doctor, pack, when, amount } = useBookingSummaryData(flow);
+  const { department, doctor, pack, when, cost } = useBookingSummaryData(flow);
   const [triedWithoutTerms, setTriedWithoutTerms] = useState(false);
   const termsInvalid = termsRequired && triedWithoutTerms && !draft.termsAccepted;
 
@@ -31,7 +31,6 @@ export function ConfirmPanel({ flow }: { flow: BookingFlow }) {
     ["Dịch vụ", [department?.name, pack?.name].filter(Boolean).join(" · ")],
     ["Thời gian", when],
     ["Nơi khám", state.slot?.facility?.name ?? ""],
-    ["Tạm tính", amount ? formatCurrency(amount) : ""],
   ];
 
   return (
@@ -44,6 +43,7 @@ export function ConfirmPanel({ flow }: { flow: BookingFlow }) {
           </div>
         ))}
       </dl>
+      {cost ? <div className="border-t border-[var(--public-divider)] pt-3"><VisitCost {...cost} /></div> : null}
 
       <div className="flex items-center justify-between gap-3 rounded-lg bg-[var(--public-surface-muted)] px-3 py-1.5 text-sm">
         <p className="min-w-0 py-1.5">

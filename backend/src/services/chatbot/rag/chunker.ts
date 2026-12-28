@@ -1,3 +1,4 @@
+import { packageCost } from "../../../utils/packageCost.js";
 import { createHash } from "node:crypto";
 import { createSlug } from "../../../utils/slug.js";
 import { articleTextForKun } from "../../../utils/articleText.js";
@@ -122,7 +123,7 @@ export const packageDoc = (pack: {
   serviceFee: number;
   isBHYTSupport: boolean;
   department: { name: string } | null;
-  items: { name: string; included: boolean }[];
+  items: { name: string; price: number; included: boolean }[];
 }): KnowledgeDoc => {
   const included = pack.items.filter((item) => item.included).map((item) => item.name);
   return {
@@ -134,7 +135,7 @@ export const packageDoc = (pack: {
       `Gói khám ${pack.name}${pack.department ? `, thuộc chuyên khoa ${pack.department.name}` : ""}.`,
       pack.summary,
       pack.description,
-      `Giá: ${money(pack.basePrice + pack.serviceFee)}.`,
+      `Giá: ${money(packageCost(pack).total)}, đã gồm phí dịch vụ và khám bác sĩ.`,
       included.length > 0 && `Hạng mục gồm: ${included.join(", ")}.`,
       pack.isBHYTSupport && "Gói có hỗ trợ bảo hiểm y tế.",
       pack.note && `Lưu ý: ${pack.note}`,

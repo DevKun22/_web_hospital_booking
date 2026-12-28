@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_filter_tabs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_visit_cost.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
@@ -18,6 +19,59 @@ CatalogDoctor _doctor(String id, String name, String departmentId) =>
     );
 
 void main() {
+  testWidgets('chọn bác sĩ trong gói: ghi đã gồm, không hiện phí riêng', (
+    tester,
+  ) async {
+    await tester.pumpWidget(
+      MaterialApp(
+        home: Builder(
+          builder: (context) => TextButton(
+            onPressed: () => showBookingDoctorPicker(
+              context,
+              doctors: [_doctor('a', 'Đỗ Quang Huy', 'd1')],
+              departments: const [CatalogDepartment(id: 'd1', name: 'Da liễu')],
+              pageSize: 8,
+              lockedDepartmentId: 'd1',
+              inPackage: true,
+              onSelected: (_) {},
+            ),
+            child: const Text('mở'),
+          ),
+        ),
+      ),
+    );
+    await tester.tap(find.text('mở'));
+    await tester.pumpAndSettle();
+    expect(find.text('Đã gồm trong gói'), findsOneWidget);
+    expect(find.textContaining('250.000'), findsNothing);
+  });
+
+  testWidgets('bảng chi phí tách từng khoản theo gói và theo bác sĩ', (
+    tester,
+  ) async {
+    Future<void> show(Widget child) =>
+        tester.pumpWidget(MaterialApp(home: Scaffold(body: child)));
+    await show(
+      const AppVisitCost(
+        packageName: 'Gói tim mạch',
+        doctorName: 'BS An',
+        price: 780000,
+        serviceFee: 30000,
+        total: 810000,
+      ),
+    );
+    expect(find.text('Gói tim mạch'), findsOneWidget);
+    expect(find.text('Khám với BS An'), findsOneWidget);
+    expect(find.text('Đã gồm'), findsOneWidget);
+    expect(find.textContaining('810.000'), findsOneWidget);
+
+    await show(
+      const AppVisitCost(doctorName: 'BS An', price: 330000, total: 330000),
+    );
+    expect(find.text('Đã gồm'), findsNothing);
+    expect(find.textContaining('330.000'), findsNWidgets(2));
+  });
+
   testWidgets('bảng chọn bác sĩ tìm không dấu và lọc theo chuyên khoa', (
     tester,
   ) async {

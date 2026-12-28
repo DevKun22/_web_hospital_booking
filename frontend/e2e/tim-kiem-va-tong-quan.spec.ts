@@ -78,7 +78,7 @@ test("điện thoại: nút tìm mở khung tìm toàn màn hình, không thấy
   await expect(clear).toBeHidden();
 });
 
-test("nút tìm ở trang chủ tự nở một lần rồi thu lại, không đẩy mục khác", async ({ page }) => {
+test("nút tìm ở trang chủ tự nở lặp lại, không đẩy mục khác; đã bấm tìm thì thôi nở", async ({ page }) => {
   await page.setViewportSize({ width: 1520, height: 800 });
   await page.goto("/");
   const button = page.locator("header").first().getByRole("button", { name: "Tìm bác sĩ, chuyên khoa, gói khám" });
@@ -89,13 +89,15 @@ test("nút tìm ở trang chủ tự nở một lần rồi thu lại, không đ
   expect(await book.boundingBox()).toEqual(before);
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/tim-no.png` });
   await expect(button).toHaveAttribute("data-wide", "false", { timeout: 6_000 });
-  await page.reload();
-  await page.waitForTimeout(4000);
-  await expect(button).toHaveAttribute("data-wide", "false");
+  await expect(button).toHaveAttribute("data-wide", "true", { timeout: 15_000 });
   await button.hover();
   await expect(button).toHaveAttribute("data-wide", "true");
   await button.click();
   await expect(page.locator("#public-header-search")).toBeVisible();
+  await page.mouse.move(5, 700);
+  await page.reload();
+  await page.waitForTimeout(4000);
+  await expect(button).toHaveAttribute("data-wide", "false");
 });
 
 const appointment = (id: string, status: string, day: number) => {

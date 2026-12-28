@@ -17,14 +17,12 @@ class BookingPatientSubmitSection extends StatelessWidget {
     required this.isBusy,
     required this.isSubmitting,
     required this.onSubmit,
-    required this.priceLabel,
     required this.price,
     this.skipsOtp = false,
     this.termsConsent,
   });
 
-  /// Dòng giá cố định trên nút đặt lịch, vd. "Chi phí dự kiến".
-  final String priceLabel;
+  /// Tổng tạm tính, luôn nằm cạnh nút đặt lịch.
   final String price;
 
   final ApiException? error;
@@ -141,7 +139,7 @@ class BookingPatientSubmitSection extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 Text(
-                  priceLabel,
+                  'Tạm tính',
                   style: text.labelMedium?.copyWith(color: colors.muted),
                 ),
                 Text(

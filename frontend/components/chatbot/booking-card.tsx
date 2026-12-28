@@ -15,7 +15,7 @@ export function BookingCard({ summary, onContinue }: { summary?: ChatbotDraftSum
       </p>
       <p className="text-xs text-[var(--public-text-soft)]">Chưa giữ chỗ</p>
       <p className="truncate text-xs text-[var(--public-text-soft)]">
-        {doctor.departmentName} · Phí khám {formatCurrency(doctor.fee)}
+        {summary.package ? `${summary.package.name} · ${formatCurrency(summary.package.price)}` : `${doctor.departmentName} · Phí khám ${formatCurrency(doctor.fee)}`}
       </p>
       <button
         type="button"

@@ -25,7 +25,7 @@ const pack = packageDoc({
   serviceFee: 10_000,
   isBHYTSupport: true,
   department: { name: "Khoa tim mạch" },
-  items: [{ name: "Điện tim ECG", included: true }, { name: "Siêu âm tim", included: true }],
+  items: [{ name: "Điện tim ECG", price: 0, included: true }, { name: "Siêu âm tim", price: 0, included: true }],
 });
 const replyTo = (doc: KnowledgeDoc, question: string) =>
   extractiveAnswer([{ chunk: { id: "1", embedding: null, ...doc }, score: 1, coverage: 1, similarity: 0.9 }], question)?.reply ?? "";
@@ -36,7 +36,7 @@ test("không có AI: giới thiệu gói khám gọn, không chép cả đoạn,
 });
 
 test("không có AI: hỏi điều gì thì trả đúng điều đó", () => {
-  assert.equal(replyTo(pack, "gói khám tim mạch giá bao nhiêu"), "Gói khám tim mạch. Giá: 810.000 đồng.");
+  assert.equal(replyTo(pack, "gói khám tim mạch giá bao nhiêu"), "Gói khám tim mạch. Giá: 810.000 đồng, đã gồm phí dịch vụ và khám bác sĩ.");
   assert.equal(replyTo(pack, "Gói khám tim mạch gồm những hạng mục nào?"), "Gói khám tim mạch. Gói gồm: Điện tim ECG, Siêu âm tim.");
   assert.match(replyTo(pack, "gói khám tim mạch nên mang theo gì"), /Danh sách thuốc đang dùng/);
   const department = departmentDoc({ id: "k1", name: "Khoa tim mạch", slug: "tim-mach", description: "Khám tim mạch.", triageDescription: null, symptomKeywords: ["đau ngực"] });

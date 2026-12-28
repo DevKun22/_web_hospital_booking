@@ -451,3 +451,25 @@ test("danh sách bác sĩ khi đặt lịch hiện từng đợt theo số quả
   await search.fill(doctors[1].user.fullName);
   await expect(list.getByRole("radio")).toHaveCount(1);
 });
+
+for (const width of [390, 1280]) {
+  test(`đặt theo gói ở ${width}px: bác sĩ ghi đã gồm, tóm tắt tách từng khoản, không cộng phí khám`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await signIn(page);
+    const pack = fixture.data.packages.find((item) => fixture.data.doctors.some((doctor) => doctor.department.id === item.department?.id))!;
+    const doctor = fixture.data.doctors.find((item) => item.department.id === pack.department?.id)!;
+    await page.goto(`/dat-lich?packageId=${pack.id}&doctorId=${doctor.id}`);
+    await expect(page.getByRole("button", { name: /Khám theo gói/ })).toHaveAttribute("aria-pressed", "true");
+    const row = page.getByRole("radiogroup", { name: /Bác sĩ/ }).locator("label", { hasText: doctor.user.fullName });
+    await expect(row.getByText(/^Đã gồm/)).toBeVisible();
+    await expect(row).not.toContainText("250.000");
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/goi-chon-${width}.png`, fullPage: true });
+    await reachDetails(page);
+    await page.getByRole("button", { name: "Xem lại và đặt lịch" }).click();
+    const box = dialog(page);
+    await expect(box.getByText(`Khám với`, { exact: false })).toBeVisible();
+    await expect(box.getByText("Đã gồm", { exact: true })).toBeVisible();
+    await expect(box.getByText("Chưa gồm thuốc và chỉ định thêm ngoài gói, nếu có.")).toBeVisible();
+    if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/goi-xem-lai-${width}.png` });
+  });
+}
