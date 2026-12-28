@@ -140,7 +140,9 @@ export type PatientInvoice = {
   paymentReference?: string | null;
   paidAt?: string | null;
   /** Giao dịch online còn dở, chỉ có ở màn chi tiết. */
-  onlinePayment?: { id: string; provider: string; transactionCode: string; underReview: boolean } | null;
+  onlinePayment?: { id: string; provider: string; transactionCode: string; underReview: boolean; expiredAt: string } | null;
+  /** Khoản trả thừa (trả trùng, không khớp hóa đơn) được hoàn riêng; lời báo do máy chủ soạn, app dùng chung. */
+  surplusPayments?: Array<{ id: string; transactionCode: string; amount: number; state: "WAITING" | "PROCESSING" | "REFUNDED"; title: string; note: string; refundedAt: string | null }>;
   createdAt: string;
   appointment: { id?: string; bookingCode: string; patientName?: string; dependentProfileId?: string | null; appointmentDate?: string; startTime?: string; endTime?: string; department: { name: string }; doctor?: { title: string | null; user: { fullName: string } }; package?: { name: string } | null };
   items?: Array<{ id: string; description: string; quantity: number; unitPrice: number; amount: number }>;

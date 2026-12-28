@@ -4,6 +4,18 @@ import type { Appointment, InsuranceRouteType, Invoice, InvoiceStatus, PaymentMe
 
 // Hóa đơn: nhãn, tùy chọn và phép tính thuần (tiền, BHYT) tách khỏi trang để kiểm thử được.
 export type InvoiceAction = "pay" | "cancel" | "refund" | "adjust";
+/** Khoản trả thừa chưa hoàn xong của hóa đơn, hoàn riêng và không đổi trạng thái hóa đơn. */
+export type InvoicePayment = Invoice["paymentTransactions"][number];
+export const openSurplusPayments = (invoice: Invoice) => invoice.paymentTransactions.filter((payment) => payment.surplusReason && !payment.refundedAt);
+export const surplusLabel = (payment: InvoicePayment): { text: string; tone: DsTone } | null => {
+  if (!payment.surplusReason) return null;
+  const name = payment.surplusReason === "DUPLICATE" ? "Trả trùng" : "Không khớp hóa đơn";
+  if (payment.refundedAt) return { text: `${name}, đã hoàn`, tone: "good" };
+  return payment.refundAttemptedAt ? { text: `${name}, chờ VNPay hoàn`, tone: "bad" } : { text: `${name}, chờ hoàn`, tone: "bad" };
+};
+export const surplusActionLabel = (payment: InvoicePayment) =>
+  payment.refundAttemptedAt ? "Ghi kết quả hoàn" : payment.surplusReason === "DUPLICATE" ? "Hoàn khoản trùng" : "Hoàn khoản thừa";
+
 export type InsuranceForm = {
   eligibleAmount: string;
   coverageRate: string;

@@ -29,17 +29,21 @@ class InvoicePaymentState {
     this.isCreating = false,
     this.isChecking = false,
     this.stillWaiting = false,
+    this.unopened = false,
     this.errorMessage,
   });
 
   final PatientPaymentTransaction? transaction;
   final bool isCreating;
 
-  /// Người dùng vừa bấm kiểm tra hoặc thanh toán tiếp; lần hỏi định kỳ chạy ngầm không bật cờ này.
+  /// Người dùng vừa bấm kiểm tra; lần hỏi định kỳ chạy ngầm không bật cờ này.
   final bool isChecking;
 
   /// Đã bấm kiểm tra mà cổng vẫn chưa gửi kết quả.
   final bool stillWaiting;
+
+  /// Giao dịch đã tạo nhưng máy không mở được trang thanh toán.
+  final bool unopened;
   final String? errorMessage;
 
   bool get isPending => transaction?.status == PatientPaymentStatus.pending;
@@ -49,6 +53,7 @@ class InvoicePaymentState {
     PatientPaymentTransaction? transaction,
     bool? isChecking,
     bool? stillWaiting,
+    bool? unopened,
     String? errorMessage,
     bool clearError = false,
   }) => InvoicePaymentState(
@@ -56,6 +61,7 @@ class InvoicePaymentState {
     isCreating: isCreating,
     isChecking: isChecking ?? this.isChecking,
     stillWaiting: stillWaiting ?? this.stillWaiting,
+    unopened: unopened ?? this.unopened,
     errorMessage: clearError ? null : errorMessage ?? this.errorMessage,
   );
 }
@@ -73,7 +79,9 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
   final String invoiceId;
 
   static const _pollInterval = Duration(seconds: 5);
-  static const _maxWait = Duration(minutes: 15);
+
+  /// Máy chủ giữ một giao dịch mở 10 phút; hỏi thêm một chút để nhận được lúc hết hạn.
+  static const _maxWait = Duration(minutes: 11);
 
   Timer? _timer;
   DateTime? _pollStartedAt;
@@ -162,19 +170,13 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
           );
       if (!ref.mounted) return;
       state = InvoicePaymentState(transaction: payment);
-      try {
-        await _open(payment);
-      } on ApiException catch (error) {
-        // Giao dịch đã tạo: giữ lại để người dùng bấm "Thanh toán tiếp".
-        if (ref.mounted) {
-          state = state.copyWith(errorMessage: error.message);
-          _startPolling();
-        }
-        return;
-      }
+      await _openOrReport(payment);
       if (ref.mounted) _startPolling();
     } on ApiException catch (error) {
-      if (ref.mounted) state = InvoicePaymentState(errorMessage: error.message);
+      if (!ref.mounted) return;
+      state = InvoicePaymentState(errorMessage: error.message);
+      // Bị từ chối thường vì nơi khác vừa mở thanh toán hoặc vừa trả xong: tải lại để hiện đúng tình trạng.
+      ref.invalidate(invoiceDetailProvider(invoiceId));
     } catch (error) {
       logSwallowedError('invoice_payment_controller', error);
       if (!ref.mounted) return;
@@ -184,17 +186,23 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
     }
   }
 
-  /// Vào lại cổng khi người dùng bỏ dở. Mỗi mã giao dịch VNPay chỉ mở được một lần, nên hỏi kết quả trước (có thể vừa
-  /// trả xong), còn chờ thì xin mã mới như web thay vì mở link cũ.
-  Future<void> reopen() async {
+  /// Lần trước không mở được cổng nên đường dẫn chưa dùng: mở lại đúng giao dịch đó, không tạo giao dịch thứ hai.
+  Future<void> openAgain() async {
     final current = state.transaction;
-    if (current == null || !state.isPending || state.isChecking) return;
-    state = state.copyWith(isChecking: true, clearError: true);
-    // Chưa biết đã trả hay chưa (mất mạng) thì không mở giao dịch thứ hai.
-    final answered = await _lookup();
-    if (!ref.mounted) return;
-    state = state.copyWith(isChecking: false);
-    if (answered && state.isPending) await start(current.provider);
+    if (current == null || !state.unopened) return;
+    state = state.copyWith(clearError: true);
+    await _openOrReport(current);
+  }
+
+  Future<void> _openOrReport(PatientPaymentTransaction payment) async {
+    try {
+      await _open(payment);
+      if (ref.mounted) state = state.copyWith(unopened: false);
+    } on ApiException catch (error) {
+      if (ref.mounted) {
+        state = state.copyWith(errorMessage: error.message, unopened: true);
+      }
+    }
   }
 
   Future<void> _open(PatientPaymentTransaction payment) async {

@@ -164,6 +164,39 @@ class PatientEventNotificationService {
     );
   }
 
+  /** Khoản tiền cổng đã nhận nhưng không ghi được vào hóa đơn: báo ngay để người khám yên tâm và không trả thêm. */
+  createSurplusReceived(input: InvoiceEventInput & { paymentId: string; duplicate: boolean }, client: DatabaseClient) {
+    return NotificationService.create(
+      {
+        userId: input.userId,
+        type: "PAYMENT_REFUNDED",
+        title: input.duplicate ? "Bạn đã trả hai lần" : "Có khoản tiền chưa khớp hóa đơn",
+        body: `Cơ sở khám sẽ hoàn lại ${formatCurrency(input.finalAmount)} đã nhận thêm cho hóa đơn ${input.invoiceCode}.`,
+        entityType: "INVOICE",
+        entityId: input.invoiceId,
+        payload: { invoiceCode: input.invoiceCode, bookingCode: input.bookingCode, refundPendingAmount: input.finalAmount },
+        dedupeKey: `payment:${input.paymentId}:surplus`,
+      },
+      client,
+    );
+  }
+
+  createSurplusRefunded(input: InvoiceEventInput & { paymentId: string }, client: DatabaseClient) {
+    return NotificationService.create(
+      {
+        userId: input.userId,
+        type: "PAYMENT_REFUNDED",
+        title: "Đã hoàn khoản trả thừa",
+        body: `Cơ sở khám đã hoàn ${formatCurrency(input.finalAmount)} trả thừa cho hóa đơn ${input.invoiceCode}.`,
+        entityType: "INVOICE",
+        entityId: input.invoiceId,
+        payload: { invoiceCode: input.invoiceCode, bookingCode: input.bookingCode, refundedAmount: input.finalAmount },
+        dedupeKey: `payment:${input.paymentId}:surplus-refunded`,
+      },
+      client,
+    );
+  }
+
   // Tiền thuốc đã thu mà không được cấp: báo ngay cho người khám biết sẽ được hoàn.
   createMedicineRefundPending(
     input: InvoiceEventInput & { prescriptionId: string },

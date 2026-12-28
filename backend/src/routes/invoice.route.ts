@@ -11,6 +11,9 @@ import {
   recordMedicineRefundHandler,
   refundInvoiceHandler,
   refundInvoiceViaVnpayHandler,
+  recordSurplusRefundHandler,
+  refundSurplusViaVnpayHandler,
+  releaseSurplusRefundHandler,
   releaseVnpayRefundHandler,
   updateInvoiceHandler,
 } from "../controllers/invoice.controller.js";
@@ -22,6 +25,7 @@ import {
   payInvoiceSchema,
   refundInvoiceSchema,
   refundInvoiceViaVnpaySchema,
+  refundSurplusSchema,
   offsetMedicineRefundSchema,
   refundMedicineSchema,
   updateInvoiceSchema,
@@ -83,6 +87,17 @@ router.delete(
   requirePermission("invoice.refund"),
   releaseVnpayRefundHandler,
 );
+
+// Hoàn riêng một khoản trả thừa (trả trùng, không khớp hóa đơn): hóa đơn giữ nguyên trạng thái.
+router
+  .route("/:id/payments/:paymentId/refund")
+  .all(requirePermission("invoice.refund"))
+  .patch(validate(refundSurplusSchema), recordSurplusRefundHandler);
+router
+  .route("/:id/payments/:paymentId/refund/vnpay")
+  .all(requirePermission("invoice.refund"))
+  .post(refundSurplusViaVnpayHandler)
+  .delete(releaseSurplusRefundHandler);
 
 // Hoàn một phần tiền thuốc không được cấp: xem các dòng chờ hoàn và ghi nhận đã hoàn.
 router.get(

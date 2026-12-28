@@ -16,18 +16,19 @@ class _FakeRepository implements PatientPaymentRepository {
   PatientPaymentStatus status;
   int created = 0;
 
-  /// Mỗi lần tạo cho một mã và link riêng, như máy chủ thật.
-  bool newCodeEachTime = false;
-  ApiException? lookupError;
+  /// Số lần máy chủ từ chối tạo giao dịch.
+  int refused = 0;
+  DateTime? expiredAt;
+  ApiException? createError;
 
   PatientPaymentTransaction _tx() => PatientPaymentTransaction(
-    id: newCodeEachTime ? 'pay-$created' : 'pay-1',
+    id: 'pay-1',
     provider: 'VNPAY',
     status: status,
     amount: 250000,
     transactionCode: 'TX1',
-    paymentUrl:
-        'https://sandbox.example/pay${newCodeEachTime ? '-$created' : ''}',
+    paymentUrl: 'https://sandbox.example/pay',
+    expiredAt: expiredAt,
   );
 
   @override
@@ -36,16 +37,16 @@ class _FakeRepository implements PatientPaymentRepository {
     required String provider,
     required String idempotencyKey,
   }) async {
+    if (createError case final error?) {
+      refused += 1;
+      throw error;
+    }
     created += 1;
     return _tx();
   }
 
   @override
-  Future<PatientPaymentTransaction> getById(String paymentId) async {
-    final error = lookupError;
-    if (error != null) throw error;
-    return _tx();
-  }
+  Future<PatientPaymentTransaction> getById(String paymentId) async => _tx();
 
   @override
   Future<PatientPaymentCapabilities> getCapabilities() async =>
@@ -87,19 +88,21 @@ PatientInvoice _invoice(PatientPaymentTransaction? ongoing) => PatientInvoice(
 ProviderContainer _container(
   _FakeRepository repo, {
   List<Uri>? opened,
-  bool canOpen = true,
+  bool Function()? canOpen,
   bool ongoing = false,
+  bool Function()? ongoingWhen,
 }) {
   final container = ProviderContainer(
     overrides: [
       patientPaymentRepositoryProvider.overrideWithValue(repo),
       invoiceDetailProvider.overrideWith(
-        (ref, id) async => _invoice(ongoing ? repo._tx() : null),
+        (ref, id) async =>
+            _invoice(ongoingWhen?.call() ?? ongoing ? repo._tx() : null),
       ),
       invoicesControllerProvider.overrideWith(_NoInvoices.new),
       paymentUrlLauncherProvider.overrideWithValue((uri) async {
         opened?.add(uri);
-        return canOpen;
+        return canOpen?.call() ?? true;
       }),
     ],
   );
@@ -124,42 +127,69 @@ void main() {
     expect(repo.created, 1);
   });
 
-  test('bỏ dở rồi mở lại cổng: lấy mã mới, không mở lại link cũ', () async {
-    final repo = _FakeRepository(PatientPaymentStatus.pending)
-      ..newCodeEachTime = true;
-    final opened = <Uri>[];
-    final container = _container(repo, opened: opened);
-    final provider = invoicePaymentProvider('inv-1');
-    final sub = container.listen(provider, (_, _) {});
-    addTearDown(sub.close);
-    final notifier = container.read(provider.notifier);
+  test(
+    'nơi khác đang mở thanh toán: báo lý do rồi theo giao dịch đang mở, không tạo thêm',
+    () async {
+      final repo = _FakeRepository(PatientPaymentStatus.pending)
+        ..createError = const ApiException(
+          kind: ApiErrorKind.conflict,
+          code: 'ONLINE_PAYMENT_OPEN',
+          message: 'Hóa đơn đang có một giao dịch thanh toán mở.',
+        );
+      final opened = <Uri>[];
+      final container = _container(
+        repo,
+        opened: opened,
+        ongoingWhen: () => repo.refused > 0,
+      );
+      final provider = invoicePaymentProvider('inv-1');
+      final sub = container.listen(provider, (_, _) {});
+      addTearDown(sub.close);
+      await container.read(invoiceDetailProvider('inv-1').future);
+      expect(container.read(provider).isPending, isFalse);
 
-    await notifier.start('VNPAY');
-    await notifier.reopen();
-    expect(opened.map((uri) => uri.path), ['/pay-1', '/pay-2']);
+      await container.read(provider.notifier).start('VNPAY');
+      await container.read(invoiceDetailProvider('inv-1').future);
+      await Future<void>.delayed(const Duration(milliseconds: 10));
+      expect(container.read(provider).isPending, isTrue);
+      expect(repo.created, 0);
+      expect(opened, isEmpty);
+    },
+  );
 
-    // Mất mạng, chưa biết đã trả hay chưa: giữ giao dịch, không tạo thêm.
-    repo.lookupError = const ApiException(
-      kind: ApiErrorKind.network,
-      code: 'NETWORK',
-      message: 'Mất kết nối',
-    );
-    await notifier.reopen();
-    expect(repo.created, 2);
-    expect(container.read(provider).isPending, isTrue);
-
-    // Hóa ra đã trả xong thì báo thành công, không mở cổng nữa.
-    repo
-      ..lookupError = null
-      ..status = PatientPaymentStatus.success;
-    await notifier.reopen();
-    expect(repo.created, 2);
-    expect(opened, hasLength(2));
-    expect(
-      container.read(provider).transaction?.status,
-      PatientPaymentStatus.success,
-    );
-  });
+  testWidgets(
+    'đang mở thanh toán: đếm lùi, không mời trả thêm, chữ lớn không vỡ',
+    (tester) async {
+      final repo = _FakeRepository(PatientPaymentStatus.pending)
+        ..expiredAt = DateTime.now().add(const Duration(minutes: 8));
+      final container = _container(repo, ongoing: true);
+      await tester.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: MediaQuery(
+              data: const MediaQueryData(
+                size: Size(360, 800),
+                textScaler: TextScaler.linear(2),
+              ),
+              child: Scaffold(
+                bottomNavigationBar: InvoicePayBar(invoice: _invoice(null)),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 50));
+      expect(find.text('Đang mở thanh toán ở trang VNPay'), findsOneWidget);
+      expect(find.textContaining(RegExp(r'^[78]:[0-5]\d$')), findsOneWidget);
+      expect(find.textContaining('Thanh toán online'), findsNothing);
+      expect(find.text('Mở trang thanh toán'), findsNothing);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox.shrink());
+      container.dispose();
+    },
+  );
 
   test('mở lại màn thấy giao dịch còn dở máy chủ báo kèm hóa đơn', () async {
     final repo = _FakeRepository(PatientPaymentStatus.pending);
@@ -262,17 +292,42 @@ void main() {
     },
   );
 
-  test(
-    'không mở được cổng thì vẫn giữ giao dịch vừa tạo để trả tiếp',
-    () async {
-      final repo = _FakeRepository(PatientPaymentStatus.pending);
-      final container = _container(repo, canOpen: false);
-      final provider = invoicePaymentProvider('inv-6');
-      final sub = container.listen(provider, (_, _) {});
-      addTearDown(sub.close);
-      await container.read(provider.notifier).start('VNPAY');
-      expect(container.read(provider).isPending, isTrue);
-      expect(container.read(provider).errorMessage, isNotNull);
-    },
-  );
+  test('không mở được cổng thì mở lại đúng giao dịch vừa tạo', () async {
+    final repo = _FakeRepository(PatientPaymentStatus.pending);
+    final opened = <Uri>[];
+    var canOpen = false;
+    final container = _container(repo, opened: opened, canOpen: () => canOpen);
+    final provider = invoicePaymentProvider('inv-6');
+    final sub = container.listen(provider, (_, _) {});
+    addTearDown(sub.close);
+    final notifier = container.read(provider.notifier);
+    await notifier.start('VNPAY');
+    expect(container.read(provider).isPending, isTrue);
+    expect(container.read(provider).unopened, isTrue);
+    expect(container.read(provider).errorMessage, isNotNull);
+
+    canOpen = true;
+    await notifier.openAgain();
+    expect(container.read(provider).unopened, isFalse);
+    expect(container.read(provider).errorMessage, isNull);
+    expect(opened.toSet(), hasLength(1));
+    expect(repo.created, 1);
+  });
+
+  test('khoản trả thừa đọc nguyên lời báo của máy chủ', () {
+    final invoice = PatientInvoice.fromJson(const {
+      'id': 'i1',
+      'status': 'PAID',
+      'surplusPayments': [
+        {
+          'transactionCode': 'PAY-2',
+          'title': 'Bạn đã trả hai lần',
+          'note': 'Cơ sở khám sẽ hoàn lại.',
+          'refundedAt': null,
+        },
+      ],
+    });
+    expect(invoice.surplusPayments.single.title, 'Bạn đã trả hai lần');
+    expect(invoice.surplusPayments.single.refundedAt, isNull);
+  });
 }

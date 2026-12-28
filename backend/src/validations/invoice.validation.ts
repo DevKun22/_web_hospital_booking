@@ -95,6 +95,16 @@ export const offsetMedicineRefundSchema = z.object({
   expectedCollect: z.number().int().min(0),
 });
 
+// Hoàn riêng khoản trả thừa: luôn cần chứng từ, vì hóa đơn không đổi trạng thái để đối chiếu.
+export const refundSurplusSchema = z.object({
+  method: z.enum(["VNPAY", "CASH"], "Vui lòng chọn cách trả lại tiền"),
+  reference: z
+    .string("Vui lòng nhập mã hoàn tiền hoặc số phiếu chi")
+    .trim()
+    .min(3, "Mã hoàn tiền cần ít nhất 3 ký tự")
+    .max(100, "Mã hoàn tiền tối đa 100 ký tự"),
+});
+
 export const refundInvoiceViaVnpaySchema = z.object({
   refundReason: refundInvoiceSchema.shape.refundReason,
 });

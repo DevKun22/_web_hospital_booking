@@ -10,10 +10,12 @@ export function InvoiceMoneySummary({ invoice }: { invoice: Invoice }) {
       : 0;
   const due = invoice.amountDue ?? 0;
   const refund = invoice.refundPendingAmount ?? 0;
+  // Khoản trả thừa cũng là tiền phải trả lại, nhưng hoàn riêng nên không tính vào phần bù trừ bên dưới.
+  const surplus = invoice.paymentTransactions.filter((item) => item.surplusReason && !item.refundedAt).reduce((sum, item) => sum + item.amount, 0);
   const tiles = [
     { id: "collected", label: "Đã thu", value: collected, tone: "good" },
     { id: "due", label: "Còn phải thu", value: due, tone: "warn" },
-    { id: "refund", label: invoice.refundInProgress ? "Chờ VNPay hoàn" : "Chờ hoàn", value: invoice.refundInProgress?.amount ?? refund, tone: "bad" },
+    { id: "refund", label: invoice.refundInProgress ? "Chờ VNPay hoàn" : "Chờ hoàn", value: (invoice.refundInProgress?.amount ?? refund) + surplus, tone: "bad" },
   ];
 
   return (

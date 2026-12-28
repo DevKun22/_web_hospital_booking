@@ -47,7 +47,7 @@ const invoiceRows = async (patientId: string): Promise<Row[]> => {
       id: item.id, kind: "invoice", day, at: timeOf(item.createdAt), relative: Boolean(item.appointment?.dependentProfileId), status, amount, title, subtitle: [note, code].filter(Boolean).join(" · "),
     });
     const whole = `hóa đơn ${money(item.finalAmount)}`;
-    const waiting = [extra > 0 ? `còn trả thêm ${money(extra)}` : "", refund > 0 ? `đang chờ hoàn ${money(refund)}` : "", item.refundInProgress ? "đang hoàn qua VNPay" : ""].filter(Boolean).join(", ");
+    const waiting = [extra > 0 ? `còn trả thêm ${money(extra)}` : "", refund > 0 ? `đang chờ hoàn ${money(refund)}` : "", item.refundInProgress ? "đang hoàn qua VNPay" : "", ...item.surplusPayments.filter((row) => row.state !== "REFUNDED").map((row) => `chờ hoàn ${money(row.amount)} trả thừa`)].filter(Boolean).join(", ");
     return [
       ...(item.status === "UNPAID" ? [row("UNPAID", item.finalAmount, `Cần trả ${money(item.finalAmount)}`, "")] : []),
       ...(extra > 0 ? [row("UNPAID", extra, `Cần trả thêm ${money(extra)}`, `Tiền thuốc bổ sung, trả tại quầy, ${whole}`)] : []),

@@ -491,6 +491,12 @@ export type Invoice = {
     amount: number;
     transactionCode: string;
     providerOrderId: string | null;
+    /** Cổng đã nhận tiền nhưng không ghi vào hóa đơn: trả trùng, hoặc hóa đơn không còn chờ đúng số tiền đó. */
+    surplusReason: "DUPLICATE" | "UNAPPLIED" | null;
+    refundMethod: PaymentMethod | null;
+    refundReference: string | null;
+    refundAttemptedAt: string | null;
+    refundedAt: string | null;
     paidAt: string | null;
     expiredAt: string;
     createdAt: string;

@@ -39,6 +39,8 @@ export const invoicesAwaitingRefundSql = Prisma.sql`
   JOIN "Invoice" inv ON inv."id" = s."invoiceId" AND inv."status" = 'PAID' AND inv."refundRequestId" IS NULL
   UNION
   SELECT "id" FROM "Invoice" WHERE "status" = 'PAID' AND "refundRequestId" IS NOT NULL
+  UNION
+  SELECT "invoiceId" FROM "PaymentTransaction" WHERE "surplusReason" IS NOT NULL AND "refundedAt" IS NULL
 `;
 
 class InvoiceMedicineService {
@@ -411,7 +413,7 @@ class InvoiceMedicineService {
     });
   }
 
-  /** Mã các hóa đơn còn tiền chờ hoàn: tiền thuốc không được cấp, hoặc yêu cầu gửi VNPay chưa có kết quả. */
+  /** Mã các hóa đơn còn tiền chờ hoàn: tiền thuốc không được cấp, khoản trả thừa, hoặc yêu cầu gửi VNPay chưa có kết quả. */
   async invoiceIdsAwaitingRefund() {
     const rows = await prisma.$queryRaw<{ id: string }[]>(invoicesAwaitingRefundSql);
     return rows.map((row) => row.id);

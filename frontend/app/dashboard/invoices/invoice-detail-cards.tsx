@@ -1,13 +1,13 @@
 "use client";
 
-import { DsKeyValue, DsStatusPill } from "@/components/ds";
+import { DsButton, DsKeyValue, DsStatusPill } from "@/components/ds";
 import { InvoiceMoneySummary } from "@/components/dashboard/invoice-money-summary";
 import { MedicineLineNote } from "@/components/dashboard/medicine-line-note";
 import { SupplementPanel } from "@/components/dashboard/supplement-panel";
 import { formatVietnamDateTime } from "@/lib/date";
 import { formatCurrency } from "@/lib/format";
 import type { Invoice } from "@/lib/types";
-import { insuranceRouteLabel, paymentLabel, transactionStatusLabel, transactionTone } from "./invoice-model";
+import { insuranceRouteLabel, paymentLabel, surplusActionLabel, surplusLabel, transactionStatusLabel, transactionTone, type InvoicePayment } from "./invoice-model";
 
 // Nội dung chỉ đọc của khung chi tiết hóa đơn: khoản thu, tiêu chuẩn BHYT, thông tin thanh toán và các giao dịch trực tuyến.
 
@@ -15,10 +15,13 @@ export function InvoiceDetailCards({
   invoice,
   canCollect,
   onChanged,
+  onRefundSurplus,
 }: {
   invoice: Invoice;
   canCollect: boolean;
   onChanged: () => Promise<void>;
+  /** Có quyền hoàn tiền mới truyền vào. */
+  onRefundSurplus?: (payment: InvoicePayment) => void;
 }) {
   return (
     <>
@@ -124,7 +127,9 @@ export function InvoiceDetailCards({
             <h3>Giao dịch trực tuyến</h3>
           </div>
           {invoice.paymentTransactions.length ? (
-            invoice.paymentTransactions.map((transaction) => (
+            invoice.paymentTransactions.map((transaction) => {
+              const surplus = surplusLabel(transaction);
+              return (
               <div key={transaction.id} className="ds-labrow">
                 <div className="ds-labrow__main">
                   <strong>
@@ -135,10 +140,15 @@ export function InvoiceDetailCards({
                     Tạo lúc {formatVietnamDateTime(transaction.createdAt)} · hết hạn {formatVietnamDateTime(transaction.expiredAt)}
                   </small>
                   {transaction.providerOrderId ? <small>Mã nhà cung cấp: {transaction.providerOrderId}</small> : null}
+                  {transaction.refundedAt ? <small>Đã hoàn {formatVietnamDateTime(transaction.refundedAt)} · mã {transaction.refundReference}</small> : null}
+                  {surplus && !transaction.refundedAt && onRefundSurplus ? (
+                    <DsButton variant="primary" style={{ marginTop: 8, justifySelf: "start" }} onClick={() => onRefundSurplus(transaction)}>{surplusActionLabel(transaction)}</DsButton>
+                  ) : null}
                 </div>
-                <DsStatusPill tone={transactionTone[transaction.status]}>{transactionStatusLabel[transaction.status]}</DsStatusPill>
+                <DsStatusPill tone={surplus?.tone ?? transactionTone[transaction.status]}>{surplus?.text ?? transactionStatusLabel[transaction.status]}</DsStatusPill>
               </div>
-            ))
+              );
+            })
           ) : (
             <p style={{ margin: 0, padding: 14, color: "var(--ds-muted)" }}>Chưa có giao dịch trực tuyến.</p>
           )}
