@@ -73,8 +73,9 @@ test("hỏi giá gói khám và chính sách: lấy từ dữ liệu nghiệp v�
   const card = price.body.data.facts?.[0];
   assert.equal(card?.kind, "package");
   assert.equal(card?.title, "Gói Tim Mạch Nâng Cao");
-  assert.deepEqual(card?.rows.slice(0, 2), [
+  assert.deepEqual(card?.rows.slice(0, 3), [
     { label: "Giá", value: "1.250.000 đồng" },
+    { label: "Khám bác sĩ", value: "Đã gồm trong giá" },
     { label: "Hạng mục", value: "2 hạng mục" },
   ]);
   assert.equal(card?.note, "Siêu âm tim, Điện tâm đồ");
