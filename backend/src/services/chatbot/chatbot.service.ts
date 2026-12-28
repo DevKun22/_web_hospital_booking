@@ -37,7 +37,7 @@ import { asksWhereToStart, isSymptomOnly, saidSymptoms } from "./language/sympto
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
-import { isProperName, isVagueSymptom, isYes, readNames, strangeWords, withoutNames, type Mention } from "./language/name-reader.js";
+import { isProperName, isVagueSymptom, isYes, readNames, strangeWords, withoutNames } from "./language/name-reader.js";
 import { asksForSlot, decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./language/understand.js";
 import { impossibleDate, parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import { buildDoctorResults } from "./flows/booking.builders.js";
