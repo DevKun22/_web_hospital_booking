@@ -2,11 +2,12 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { CalendarDays, ChevronRight, RefreshCw } from "lucide-react";
+import { ChevronRight, ClipboardCheck, RefreshCw, Stethoscope, UserX, Wallet, type LucideIcon } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { DsButton, DsEmptyState, DsNotice, DsPageHeader, DsPanel } from "@/components/ds";
 import { ExportCsvButton } from "@/components/dashboard/export-csv-button";
-import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
+import { PeriodPicker } from "@/components/overview/period-picker";
+import { RollingNumber } from "@/components/overview/rolling-number";
 import { useAuth } from "@/lib/auth";
 import { useOperationsOverview } from "@/lib/dashboard-overview-query";
 import { formatVietnamDate, getVietnamDateInput } from "@/lib/date";
@@ -18,7 +19,6 @@ import {
   formatDecimal,
   formatRate,
   formatShortMoney,
-  lastDays,
   noShowRate,
   slotRate,
   thisMonth,
@@ -39,7 +39,7 @@ const PAYMENTS: Record<PaymentMethod, { label: string; color: string }> = {
   OTHER: { label: "Khác", color: "var(--ds-muted)" },
 };
 
-const formatNumber = (value: number) => new Intl.NumberFormat("vi-VN").format(value);
+const formatNumber = (value: number) => new Intl.NumberFormat("vi-VN").format(Math.round(value));
 const shortDay = (date: string) => formatVietnamDate(date).slice(0, 5);
 const rangeLabel = ({ from, to }: DayRange) => (from === to ? formatVietnamDate(from) : `${shortDay(from)} đến ${formatVietnamDate(to)}`);
 
@@ -69,10 +69,13 @@ function Change({ value, unit, upIsGood = true }: { value: number | null; unit: 
 
 const pointsBetween = (current: number | null, previous: number | null) => (current === null || previous === null ? null : current - previous);
 
-function Metric({ label, hint, value, change, note }: { label: string; hint: string; value: ReactNode; change: ReactNode; note: ReactNode }) {
+function Metric({ icon: Icon, tone, label, hint, value, change, note }: { icon: LucideIcon; tone: "good" | "accent" | "teal" | "warn"; label: string; hint: string; value: ReactNode; change: ReactNode; note: ReactNode }) {
   return (
-    <div className="ds-kpi">
-      <dt title={hint}>{label}</dt>
+    <div className="ds-kpi" data-tone={tone}>
+      <dt title={hint}>
+        {label}
+        <Icon aria-hidden="true" />
+      </dt>
       <dd className="ds-num">{value}</dd>
       <dd className="ds-kpi__more">
         {change}
@@ -89,30 +92,38 @@ function Metrics({ data }: { data: OperationsOverviewData | null }) {
   return (
     <dl className="ds-kpis" aria-label="Chỉ số trong kỳ">
       <Metric
+        icon={Wallet}
+        tone="good"
         label="Đã thu"
         hint="Tiền nhận trong kỳ, tính theo ngày trả tiền"
-        value={now ? <span title={formatCurrency(now.collected)}>{formatShortMoney(now.collected)}</span> : <Pending />}
+        value={now ? <span title={formatCurrency(now.collected)}><RollingNumber value={now.collected} format={formatShortMoney} /></span> : <Pending />}
         change={now && before ? <Change value={changePercent(now.collected, before.collected)} unit="%" /> : pending}
         note={now ? `Còn ${formatShortMoney(now.collected - now.refunded)} sau khi hoàn` : <Pending width={130} />}
       />
       <Metric
+        icon={Stethoscope}
+        tone="accent"
         label="Lượt khám xong"
         hint="Lịch có ngày khám trong kỳ và đã khám xong"
-        value={now ? formatNumber(now.completed) : <Pending />}
+        value={now ? <RollingNumber value={now.completed} format={formatNumber} /> : <Pending />}
         change={now && before ? <Change value={changePercent(now.completed, before.completed)} unit="%" /> : pending}
         note={now ? `${formatNumber(now.people)} người, ${formatNumber(now.newPeople)} người khám lần đầu` : <Pending width={130} />}
       />
       <Metric
+        icon={ClipboardCheck}
+        tone="teal"
         label="Tỷ lệ khám xong"
         hint="Khám xong chia cho tổng khám xong, hủy và vắng; không tính lịch chưa tới lượt"
-        value={now ? formatRate(completionRate(now)) : <Pending />}
+        value={now ? <RollingNumber value={completionRate(now)} format={formatRate} /> : <Pending />}
         change={now && before ? <Change value={pointsBetween(completionRate(now), completionRate(before))} unit=" điểm" /> : pending}
         note={now ? `${formatNumber(now.cancelled)} lượt hủy` : <Pending width={90} />}
       />
       <Metric
+        icon={UserX}
+        tone="warn"
         label="Tỷ lệ vắng mặt"
         hint="Vắng chia cho tổng khám xong và vắng"
-        value={now ? formatRate(noShowRate(now)) : <Pending />}
+        value={now ? <RollingNumber value={noShowRate(now)} format={formatRate} /> : <Pending />}
         change={now && before ? <Change value={pointsBetween(noShowRate(now), noShowRate(before))} unit=" điểm" upIsGood={false} /> : pending}
         note={now ? `${formatNumber(now.noShow)} lượt không đến` : <Pending width={90} />}
       />
@@ -135,9 +146,9 @@ function Waiting({ data }: { data: OperationsOverviewData | null }) {
       <p className="ds-hint" style={{ margin: "0 0 8px" }}>Việc đang chờ, tính mọi ngày</p>
       <div className="ds-waiting">
         {tiles.map((tile) => (
-          <Link key={tile.id} href={tile.href} className={`ds-attn${tile.warn && tile.count ? " is-warn" : ""}`}>
+          <Link key={tile.id} href={tile.href} className={`ds-attn${tile.warn && tile.count ? " is-warn" : ""}`} data-tone={tile.warn ? undefined : "info"}>
             <span className="ds-attn__label">{tile.label}</span>
-            <strong className="ds-attn__value ds-num">{tile.count === undefined ? <Pending width={36} /> : formatNumber(tile.count)}</strong>
+            <strong className="ds-attn__value ds-num">{tile.count === undefined ? <Pending width={36} /> : <RollingNumber value={tile.count} format={formatNumber} />}</strong>
             <span className="ds-attn__note">{tile.count ? tile.note : null}</span>
             <ChevronRight aria-hidden="true" />
           </Link>
@@ -279,16 +290,8 @@ function SlotUse({ data }: { data: OperationsOverviewData | null }) {
   );
 }
 
-const PRESETS: { id: string; label: string; range: (today: string) => DayRange }[] = [
-  { id: "7", label: "7 ngày", range: (today) => lastDays(today, 7) },
-  { id: "30", label: "30 ngày", range: (today) => lastDays(today, 30) },
-  { id: "month", label: "Tháng này", range: thisMonth },
-];
-
 export function OperationsOverview() {
-  const [preset, setPreset] = useState("month");
   const [range, setRange] = useState(() => thisMonth(getVietnamDateInput()));
-  const [draft, setDraft] = useState(range);
 
   const query = useOperationsOverview(range);
   const data = query.data ?? null;
@@ -301,27 +304,7 @@ export function OperationsOverview() {
         description={`${rangeLabel(range)}${data ? `, so với ${rangeLabel(data.previousRange)}` : ""}`}
         actions={
           <div className="ds-overview-actions">
-            <div className="ds-seg" role="group" aria-label="Chọn khoảng thời gian">
-              {PRESETS.map((item) => (
-                <button
-                  key={item.id}
-                  type="button"
-                  aria-pressed={preset === item.id}
-                  onClick={() => {
-                    const next = item.range(getVietnamDateInput());
-                    setPreset(item.id);
-                    setRange(next);
-                    setDraft(next);
-                  }}
-                >
-                  {item.label}
-                </button>
-              ))}
-              <button type="button" aria-pressed={preset === "custom"} onClick={() => setPreset("custom")}>
-                <CalendarDays aria-hidden="true" />
-                Chọn ngày
-              </button>
-            </div>
+            <PeriodPicker value={range} onChange={setRange} />
             <DsButton onClick={() => void query.refetch()} disabled={query.isFetching} aria-label="Làm mới số liệu">
               <RefreshCw aria-hidden="true" />
             </DsButton>
@@ -330,26 +313,6 @@ export function OperationsOverview() {
       />
 
       <div className="ds-overview">
-        {preset === "custom" ? (
-          <form
-            className="ds-toolbar ds-period"
-            aria-label="Chọn ngày"
-            onSubmit={(event) => {
-              event.preventDefault();
-              setRange(draft);
-            }}
-          >
-            <label className="ds-period__field">
-              <span>Từ</span>
-              <VietnamDateInput value={draft.from} onChange={(from) => setDraft((value) => ({ ...value, from }))} ariaLabel="Từ ngày" className="ds-input" />
-            </label>
-            <label className="ds-period__field">
-              <span>Đến</span>
-              <VietnamDateInput value={draft.to} onChange={(to) => setDraft((value) => ({ ...value, to }))} ariaLabel="Đến ngày" className="ds-input" />
-            </label>
-            <DsButton type="submit" variant="primary" disabled={!draft.from || !draft.to || draft.from > draft.to}>Áp dụng</DsButton>
-          </form>
-        ) : null}
         {error ? <DsNotice tone="bad">{error}</DsNotice> : null}
         <Waiting data={data} />
         <Metrics data={data} />
