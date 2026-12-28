@@ -931,7 +931,7 @@ export type OperationsOverviewData = {
   waiting: { unpaidAmount: number; refundAmount: number; today: { total: number; completed: number } };
   current: PeriodSummary & { people: number; newPeople: number; slotsBooked: number; slotsOpen: number };
   previous: PeriodSummary;
-  daily: { date: string; completed: number; missed: number; collected: number }[];
+  daily: { date: string; completed: number; cancelled: number; noShow: number; collected: number }[];
   departments: { id: string; name: string; completed: number; missed: number }[];
   payments: { method: PaymentMethod; amount: number }[];
 };

@@ -2,7 +2,7 @@
 
 import { useState, type ReactNode } from "react";
 import Link from "next/link";
-import { ChevronRight, ClipboardCheck, RefreshCw, Stethoscope, UserX, Wallet, type LucideIcon } from "lucide-react";
+import { ArrowDown, ArrowUp, ChevronRight, ClipboardCheck, RefreshCw, Stethoscope, TriangleAlert, UserX, Wallet, type LucideIcon } from "lucide-react";
 import { Bar, BarChart, CartesianGrid, Cell, Pie, PieChart, ResponsiveContainer, Tooltip, XAxis, YAxis } from "recharts";
 import { DsButton, DsEmptyState, DsNotice, DsPageHeader, DsPanel } from "@/components/ds";
 import { ExportCsvButton } from "@/components/dashboard/export-csv-button";
@@ -16,13 +16,18 @@ import {
   changePercent,
   completionRate,
   departmentRows,
+  FLAT_PERCENT,
+  FLAT_POINTS,
   formatDecimal,
   formatRate,
   formatShortMoney,
   noShowRate,
   slotRate,
   thisMonth,
+  trendOf,
+  unusualDays,
   type DayRange,
+  type Trend,
 } from "@/lib/operations-overview";
 import type { OperationsOverviewData, PaymentMethod } from "@/lib/types";
 import { useWorkCounts } from "@/lib/use-work-counts";
@@ -48,22 +53,25 @@ const tooltipStyle = { background: "var(--ds-surface)", border: "1px solid var(-
 
 const Pending = ({ width = 72 }: { width?: number }) => <span className="ds-skel" style={{ display: "inline-block", width, height: "0.7em" }} aria-hidden="true" />;
 
-/** Mũi tên chỉ hướng, màu chỉ tốt hay xấu: vắng mặt tăng là xấu, tiền thu tăng là tốt. */
-function Change({ value, unit, upIsGood = true }: { value: number | null; unit: "%" | " điểm"; upIsGood?: boolean }) {
-  if (value === null) return <small>Kỳ trước chưa có số liệu</small>;
-  const rounded = Math.round(value * 10) / 10;
-  if (rounded === 0) return <small>Bằng kỳ trước</small>;
-  const up = rounded > 0;
+/** Mức thay đổi kèm chữ tốt hay xấu và số của kỳ trước, để đọc được mà không cần đoán màu. */
+function Change({ trend, unit, before }: { trend: Trend | null; unit: "%" | " điểm"; before: string }) {
+  if (!trend) return <small>Kỳ trước chưa có số liệu</small>;
+  const Arrow = trend.delta > 0 ? ArrowUp : ArrowDown;
   return (
-    <small>
-      <b className={up === upIsGood ? "is-good" : "is-bad"}>
-        <span aria-hidden="true">{up ? "▲" : "▼"} </span>
-        <span className="sr-only">{up ? "Tăng " : "Giảm "}</span>
-        {formatDecimal(Math.abs(rounded))}
-        {unit}
-      </b>{" "}
-      so với kỳ trước
-    </small>
+    <span className="ds-trend">
+      <b data-tone={trend.tone}>
+        {trend.delta !== 0 ? (
+          <>
+            <Arrow aria-hidden="true" />
+            <span className="sr-only">{trend.delta > 0 ? "Tăng " : "Giảm "}</span>
+            {formatDecimal(Math.abs(trend.delta))}
+            {unit} ·{" "}
+          </>
+        ) : null}
+        {trend.label}
+      </b>
+      <small>Kỳ trước {before}</small>
+    </span>
   );
 }
 
@@ -97,7 +105,7 @@ function Metrics({ data }: { data: OperationsOverviewData | null }) {
         label="Đã thu"
         hint="Tiền nhận trong kỳ, tính theo ngày trả tiền"
         value={now ? <span title={formatCurrency(now.collected)}><RollingNumber value={now.collected} format={formatShortMoney} /></span> : <Pending />}
-        change={now && before ? <Change value={changePercent(now.collected, before.collected)} unit="%" /> : pending}
+        change={now && before ? <Change trend={trendOf(changePercent(now.collected, before.collected), FLAT_PERCENT)} unit="%" before={formatShortMoney(before.collected)} /> : pending}
         note={now ? `Còn ${formatShortMoney(now.collected - now.refunded)} sau khi hoàn` : <Pending width={130} />}
       />
       <Metric
@@ -106,7 +114,7 @@ function Metrics({ data }: { data: OperationsOverviewData | null }) {
         label="Lượt khám xong"
         hint="Lịch có ngày khám trong kỳ và đã khám xong"
         value={now ? <RollingNumber value={now.completed} format={formatNumber} /> : <Pending />}
-        change={now && before ? <Change value={changePercent(now.completed, before.completed)} unit="%" /> : pending}
+        change={now && before ? <Change trend={trendOf(changePercent(now.completed, before.completed), FLAT_PERCENT)} unit="%" before={formatNumber(before.completed)} /> : pending}
         note={now ? `${formatNumber(now.people)} người, ${formatNumber(now.newPeople)} người khám lần đầu` : <Pending width={130} />}
       />
       <Metric
@@ -115,8 +123,8 @@ function Metrics({ data }: { data: OperationsOverviewData | null }) {
         label="Tỷ lệ khám xong"
         hint="Khám xong chia cho tổng khám xong, hủy và vắng; không tính lịch chưa tới lượt"
         value={now ? <RollingNumber value={completionRate(now)} format={formatRate} /> : <Pending />}
-        change={now && before ? <Change value={pointsBetween(completionRate(now), completionRate(before))} unit=" điểm" /> : pending}
-        note={now ? `${formatNumber(now.cancelled)} lượt hủy` : <Pending width={90} />}
+        change={now && before ? <Change trend={trendOf(pointsBetween(completionRate(now), completionRate(before)), FLAT_POINTS)} unit=" điểm" before={formatRate(completionRate(before))} /> : pending}
+        note={now ? `${formatNumber(now.completed)} xong, ${formatNumber(now.cancelled)} hủy, ${formatNumber(now.noShow)} vắng` : <Pending width={90} />}
       />
       <Metric
         icon={UserX}
@@ -124,8 +132,8 @@ function Metrics({ data }: { data: OperationsOverviewData | null }) {
         label="Tỷ lệ vắng mặt"
         hint="Vắng chia cho tổng khám xong và vắng"
         value={now ? <RollingNumber value={noShowRate(now)} format={formatRate} /> : <Pending />}
-        change={now && before ? <Change value={pointsBetween(noShowRate(now), noShowRate(before))} unit=" điểm" upIsGood={false} /> : pending}
-        note={now ? `${formatNumber(now.noShow)} lượt không đến` : <Pending width={90} />}
+        change={now && before ? <Change trend={trendOf(pointsBetween(noShowRate(now), noShowRate(before)), FLAT_POINTS, false)} unit=" điểm" before={formatRate(noShowRate(before))} /> : pending}
+        note={now && before ? `${formatNumber(now.noShow)} lượt không đến, kỳ trước ${formatNumber(before.noShow)}` : <Pending width={90} />}
       />
     </dl>
   );
@@ -158,11 +166,37 @@ function Waiting({ data }: { data: OperationsOverviewData | null }) {
   );
 }
 
+/** Ngày hủy, vắng quá nửa làm lệch số cả kỳ: nói rõ ngày nào và tỷ lệ vắng nếu không tính. */
+function UnusualDays({ data }: { data: OperationsOverviewData }) {
+  const { days, noShowWithout } = unusualDays(data.daily);
+  if (days.length === 0 || noShowWithout === null) return null;
+  const [day] = days;
+  const one = days.length === 1;
+  return (
+    <DsNotice tone="warn">
+      <TriangleAlert aria-hidden="true" className="ds-unusual__icon" />
+      <div>
+        {one
+          ? `Ngày ${shortDay(day.date)} ${day.completed ? `chỉ có ${formatNumber(day.completed)} lượt khám xong` : "không có lượt khám xong"}: ${formatNumber(day.noShow)} vắng, ${formatNumber(day.cancelled)} hủy.`
+          : `${days.length} ngày có quá nửa số lịch bị hủy hoặc vắng.`}{" "}
+        Không tính {one ? "ngày này" : "các ngày này"}, tỷ lệ vắng là {formatRate(noShowWithout)}.{" "}
+        <span className="ds-unusual__links">
+          {days.map((item) => (
+            <Link key={item.date} href={`/dashboard/appointments?date=${item.date}`}>
+              {one ? "Xem ngày này" : shortDay(item.date)}
+            </Link>
+          ))}
+        </span>
+      </div>
+    </DsNotice>
+  );
+}
+
 type DailyView = "visits" | "money";
 
 function Daily({ data }: { data: OperationsOverviewData | null }) {
   const [view, setView] = useState<DailyView>("visits");
-  const rows = (data?.daily ?? []).map((item) => ({ ...item, label: shortDay(item.date) }));
+  const rows = (data?.daily ?? []).map((item) => ({ ...item, missed: item.cancelled + item.noShow, label: shortDay(item.date) }));
   const empty = view === "visits" ? rows.every((row) => row.completed + row.missed === 0) : rows.every((row) => row.collected === 0);
   return (
     <DsPanel
@@ -315,6 +349,7 @@ export function OperationsOverview() {
       <div className="ds-overview">
         {error ? <DsNotice tone="bad">{error}</DsNotice> : null}
         <Waiting data={data} />
+        {data ? <UnusualDays data={data} /> : null}
         <Metrics data={data} />
         <Daily data={data} />
         <div className="ds-grid2">

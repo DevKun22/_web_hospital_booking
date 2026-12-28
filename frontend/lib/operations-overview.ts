@@ -73,6 +73,29 @@ export const slotRate = ({ slotsBooked, slotsOpen }: OperationsOverviewData["cur
 /** Thay đổi so với kỳ trước, tính bằng phần trăm; kỳ trước bằng 0 thì không so được. */
 export const changePercent = (current: number, previous: number) => (previous > 0 ? ((current - previous) / previous) * 100 : null);
 
+export type Trend = { delta: number; label: "Tốt lên" | "Xấu đi" | "Gần như cũ"; tone: "good" | "bad" | "flat" };
+/** Đổi ít hơn mức này thì coi như không đổi: 5% với số tiền, số lượt; 1 điểm với tỷ lệ. */
+export const FLAT_PERCENT = 5;
+export const FLAT_POINTS = 1;
+/** Hướng nói bằng dấu của `delta`, tốt hay xấu nói bằng chữ và màu: vắng mặt tăng là xấu đi. */
+export const trendOf = (value: number | null, flatBelow: number, upIsGood = true): Trend | null => {
+  if (value === null) return null;
+  const delta = Math.round(value * 10) / 10;
+  if (Math.abs(delta) < flatBelow) return { delta, label: "Gần như cũ", tone: "flat" };
+  return delta > 0 === upIsGood ? { delta, label: "Tốt lên", tone: "good" } : { delta, label: "Xấu đi", tone: "bad" };
+};
+
+/** Ngày có từ 10 lịch trở lên mà quá nửa bị hủy hoặc vắng: một ngày như vậy đủ kéo lệch cả kỳ. */
+const UNUSUAL_MIN_VISITS = 10;
+export const unusualDays = (daily: OperationsOverviewData["daily"]) => {
+  const missed = (day: Outcome) => day.cancelled + day.noShow;
+  const isUnusual = (day: Outcome) => day.completed + missed(day) >= UNUSUAL_MIN_VISITS && missed(day) > day.completed;
+  const days = daily.filter(isUnusual);
+  const rest = daily.filter((day) => !isUnusual(day));
+  const total = (key: keyof Outcome) => rest.reduce((sum, day) => sum + day[key], 0);
+  return { days, noShowWithout: noShowRate({ completed: total("completed"), cancelled: total("cancelled"), noShow: total("noShow") }) };
+};
+
 /** Khoa có tỷ lệ hủy, vắng cao hơn mức chung từ 3 điểm phần trăm trở lên thì cần chú ý. */
 const ATTENTION_POINTS = 3;
 export const departmentRows = (departments: OperationsOverviewData["departments"]) => {

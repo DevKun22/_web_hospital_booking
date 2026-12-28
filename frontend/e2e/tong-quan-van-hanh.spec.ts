@@ -12,7 +12,7 @@ const overview = {
   waiting: { unpaidAmount: 5591000, refundAmount: 1348000, today: { total: 28, completed: 2 } },
   current: { collected: 448741900, refunded: 5431000, completed: 1422, cancelled: 160, noShow: 107, people: 875, newPeople: 110, slotsBooked: 1422, slotsOpen: 1134 },
   previous: { collected: 467264300, refunded: 0, completed: 1549, cancelled: 191, noShow: 81 },
-  daily: visits.map(([completed, missed], index) => ({ date: `2026-12-${String(index + 1).padStart(2, "0")}`, completed, missed, collected: money[index] * 1e6 })),
+  daily: visits.map(([completed, missed], index) => ({ date: `2026-12-${String(index + 1).padStart(2, "0")}`, completed, ...(index === 27 ? { cancelled: 11, noShow: 28 } : { cancelled: missed, noShow: 0 }), collected: money[index] * 1e6 })),
   departments: names.map(([name, completed, missed]) => ({ id: name, name, completed, missed })),
   payments: [{ method: "VNPAY", amount: 205139100 }, { method: "CASH", amount: 122769000 }, { method: "BANK_TRANSFER", amount: 75768900 }, { method: "CARD", amount: 45064900 }],
 };
@@ -41,8 +41,12 @@ test("tổng quan: số đúng cách tính, đổi biểu đồ, và ô việc m
   await expect(metrics).toContainText("448,7 triệu", { timeout: 60_000 });
   await expect(metrics).toContainText("84,2%");
   await expect(metrics).toContainText("7,0%");
-  // Vắng tăng là xấu dù số đi lên; tiền thu giảm cũng là xấu.
-  await expect(metrics.locator(".is-bad")).toHaveCount(4);
+  // Màu luôn có chữ đi kèm: vắng tăng là xấu đi, đổi ít thì gần như cũ; số kỳ trước nằm ngay cạnh.
+  const trends = metrics.locator(".ds-trend");
+  await expect(trends).toHaveText([/Giảm 4,0% · Gần như cũKỳ trước 467,3 triệu/, /Giảm 8,2% · Xấu điKỳ trước 1\.549/, /Giảm 0,9 điểm · Gần như cũKỳ trước 85,1%/, /Tăng 2,0 điểm · Xấu điKỳ trước 5,0%/]);
+  const unusual = page.locator(".ds-notice--warn");
+  await expect(unusual).toContainText("Ngày 28/12 không có lượt khám xong: 28 vắng, 11 hủy.");
+  await expect(unusual.getByRole("link", { name: "Xem ngày này" })).toHaveAttribute("href", "/dashboard/appointments?date=2026-12-28");
   await expect(page.getByText("so với 01/11 đến 28/11/2026")).toBeVisible();
   await expect(page.locator(".ds-bars .is-bad")).toHaveCount(2);
   expect(calls.filter((call) => call.startsWith("/dashboard/statistics/overview"))).toHaveLength(1);
