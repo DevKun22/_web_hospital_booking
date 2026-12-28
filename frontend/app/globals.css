@@ -1380,12 +1380,30 @@ button:disabled {
   font-weight: 600;
 }
 
-.public-bottom-nav__item[data-active="true"]::before {
-  content: "";
+/* Vạch ngang sát mép trên, trượt sang mục đang chọn (giống app). */
+.public-bottom-nav__marker {
   position: absolute;
-  inset: -1px 25% auto 25%;
-  height: 2px;
+  inset: -1px auto auto 0;
+  width: 20%;
+  height: 3px;
+  pointer-events: none;
+  transition: transform 220ms cubic-bezier(0.2, 0, 0, 1);
+}
+
+.public-bottom-nav__marker::before {
+  content: "";
+  display: block;
+  width: 36px;
+  height: 100%;
+  margin-inline: auto;
+  border-radius: 0 0 3px 3px;
   background: var(--public-primary);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .public-bottom-nav__marker {
+    transition: none;
+  }
 }
 
 @media (max-width: 1023px) {

@@ -57,9 +57,9 @@ export default function PatientAppointmentsPage() {
         action={
           <div className="flex gap-2">
           <PatientRefreshButton refreshing={query.isFetching} onRefresh={() => query.refetch()} />
-          <Link href="/dat-lich" className="public-button-primary hidden min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold lg:inline-flex">
+          <Link href="/dat-lich" className="public-button-primary inline-flex min-h-11 items-center justify-center gap-2 rounded-lg px-4 text-sm font-semibold">
             <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-            Đặt lịch mới
+            Đặt lịch
           </Link>
           </div>
         }
@@ -96,7 +96,6 @@ export default function PatientAppointmentsPage() {
         <PatientEmptyState
           title={tab.empty}
           description={filter === "upcoming" ? "Lịch mới đặt sẽ xuất hiện ở đây ngay sau khi bạn xác thực OTP." : "Các lịch phù hợp sẽ tự xuất hiện ở đây khi có thay đổi."}
-          action={filter === "upcoming" ? <Link href="/dat-lich" className="public-button-primary inline-flex min-h-11 items-center rounded-lg px-4 text-sm font-semibold">Đặt lịch khám</Link> : undefined}
         />
       ) : (
         <ul className="divide-y divide-[var(--public-divider)] overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">

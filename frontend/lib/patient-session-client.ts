@@ -35,10 +35,11 @@ export function usePatientLookupLink() {
   return patientLookupLink(useKnownPatient());
 }
 
-export async function loadOptionalPatientSession({ signal }: { signal?: AbortSignal } = {}): Promise<PatientUser | null> {
+// Cố ý không nhận tín hiệu hủy: nhiều nơi cùng chờ một câu trả lời, một nơi gỡ khỏi trang không được làm hỏng câu hỏi của nơi khác.
+export async function loadOptionalPatientSession(): Promise<PatientUser | null> {
   try {
     // Khách trả `data: null` (200); 401 cũ vẫn được coi là chưa đăng nhập để tương thích.
-    return (await patientApiRequest<PatientUser | null>("/phien", { signal })).data ?? null;
+    return (await patientApiRequest<PatientUser | null>("/phien")).data ?? null;
   } catch (error) {
     if (error instanceof PatientApiError && error.status === 401) return null;
     throw error;

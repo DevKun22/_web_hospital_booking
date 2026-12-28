@@ -62,8 +62,7 @@ test("mở thẳng cổng: dữ liệu tải song song với hỏi phiên, và c
     answered = true;
     await route.fulfill({ json: envelope(user) });
   });
-  // Máy chủ dev dựng trang hai lần nên lần hỏi đầu bị hủy; chỉ đếm lần hỏi chạy trọn.
-  page.on("requestfinished", (request) => { if (request.url().endsWith("/api/nguoi-kham/phien")) sessionAsks += 1; });
+  page.on("request", (request) => { if (request.url().endsWith("/api/nguoi-kham/phien")) sessionAsks += 1; });
   await page.goto("/tai-khoan");
   await expect(page.getByRole("heading", { name: user.fullName })).toBeVisible({ timeout: 60_000 });
   await page.waitForTimeout(500);

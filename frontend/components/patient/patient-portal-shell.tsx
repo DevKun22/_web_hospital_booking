@@ -6,8 +6,8 @@ import { usePathname, useRouter } from "next/navigation";
 import { Bell, LogOut } from "lucide-react";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { DeferredChatbot } from "@/components/chatbot/deferred-chatbot";
+import { PatientBottomNav } from "@/components/patient/patient-bottom-nav";
 import { PatientPageLoading } from "@/components/patient/patient-page-ui";
-import { PublicBottomNav } from "@/components/public/public-bottom-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useUnreadNotificationCount } from "@/features/portal/hooks";
 import { isPortalPathActive, PORTAL_GROUPS, PORTAL_HOME, type PortalNavItem } from "@/features/portal/nav";
@@ -139,7 +139,7 @@ export function PatientPortalShell({ children }: { children: React.ReactNode }) 
         <main className="min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pt-8">{signedOut ? <PatientPageLoading label="Đang mở trang đăng nhập..." /> : children}</main>
       </div>
       <DeferredChatbot />
-      <PublicBottomNav />
+      <PatientBottomNav onLogout={() => void handleLogout()} />
     </div>
   );
 }
