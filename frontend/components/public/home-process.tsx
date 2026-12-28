@@ -2,64 +2,85 @@
 
 import Link from "next/link";
 import { useEffect, useRef, useState } from "react";
-import { ArrowRight } from "lucide-react";
+import { ArrowRight, CalendarClock, ClipboardList, MailCheck, Stethoscope } from "lucide-react";
 import { isModalOpen } from "@/lib/modal-freeze";
 
-// Mục quy trình ở trang chủ: bốn bước đặt lịch, vạch chạy lần lượt qua từng bước rồi lặp lại (cùng kiểu dáng với thanh bước đặt lịch).
-// Chỉ chạy khi mục đang nằm trong màn hình; chưa chạy hoặc máy bật giảm chuyển động thì cả bốn bước sáng sẵn.
-const STEP_MS = 1300;
-const HOLD_TICKS = 2;
 const STEPS = [
-  { title: "Chọn dịch vụ", text: "Bác sĩ hoặc gói khám" },
-  { title: "Chọn giờ", text: "Thấy trước chi phí" },
-  { title: "Điền thông tin", text: "Không cần tài khoản" },
-  { title: "Xác nhận", text: "Nhập mã gửi về email" },
+  { title: "Chọn dịch vụ", text: "Bác sĩ hoặc gói khám", icon: Stethoscope },
+  { title: "Chọn giờ", text: "Thấy trước chi phí", icon: CalendarClock },
+  { title: "Điền thông tin", text: "Không cần tài khoản", icon: ClipboardList },
+  { title: "Xác nhận", text: "Nhập mã gửi về email", icon: MailCheck },
 ] as const;
 
+// Một vòng: vạch chạy tới mốc nào thì mốc đó sáng và gợn sóng; đủ bốn mốc thì giữ yên, cả hàng mờ dần cùng lúc, nghỉ rồi chạy lại.
+// "lit" là mốc cuối đang sáng, "filled" là số vạch đã đầy, "ms" là thời gian giữ.
+type Frame = { lit: number; filled: number; ms: number; off?: boolean };
+const REST: Frame = { lit: STEPS.length - 1, filled: STEPS.length - 1, ms: 3000 };
+const FRAMES: Frame[] = [
+  { ...REST, off: true, ms: 800 },
+  { lit: -1, filled: 0, ms: 500 },
+  { lit: 0, filled: 0, ms: 1200 },
+  ...STEPS.slice(1).flatMap((_, index): Frame[] => [
+    { lit: index, filled: index + 1, ms: 550 },
+    { lit: index + 1, filled: index + 1, ms: index + 2 === STEPS.length ? REST.ms : 1200 },
+  ]),
+];
+
+/** Mục quy trình ở trang chủ. Chỉ chạy khi đang trong màn hình; chưa chạy hoặc máy bật giảm chuyển động thì cả bốn bước sáng sẵn. */
 export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title?: string }) {
   const listRef = useRef<HTMLOListElement | null>(null);
-  const [tick, setTick] = useState(STEPS.length - 1);
+  const [frame, setFrame] = useState<Frame | null>(null);
 
   useEffect(() => {
     const list = listRef.current;
     if (!list || window.matchMedia("(prefers-reduced-motion: reduce)").matches || typeof IntersectionObserver === "undefined") return;
     let timer = 0;
+    let index = -1;
+    const next = () => {
+      if (document.hidden || isModalOpen()) {
+        timer = window.setTimeout(next, 1000);
+        return;
+      }
+      index = (index + 1) % FRAMES.length;
+      setFrame(FRAMES[index]);
+      timer = window.setTimeout(next, FRAMES[index].ms);
+    };
     const observer = new IntersectionObserver(([entry]) => {
-      window.clearInterval(timer);
-      if (!entry.isIntersecting) return;
-      timer = window.setInterval(() => {
-        if (!document.hidden && !isModalOpen()) setTick((current) => (current + 1) % (STEPS.length + HOLD_TICKS));
-      }, STEP_MS);
+      window.clearTimeout(timer);
+      if (entry.isIntersecting) timer = window.setTimeout(next, 1200);
     }, { threshold: 0.4 });
     observer.observe(list);
     return () => {
-      window.clearInterval(timer);
+      window.clearTimeout(timer);
       observer.disconnect();
     };
   }, []);
 
+  const { lit, filled, off = false } = frame ?? REST;
   return (
     <section id="quy-trinh" aria-labelledby="process-title" className="bg-[var(--public-canvas)]">
-      <div className="ui-container py-7 sm:py-10">
-        <div className="flex items-start justify-between gap-4" data-reveal="rise">
-          <div>
-            <h2 id="process-title" className="text-xl font-semibold min-[380px]:whitespace-nowrap sm:text-[1.5625rem]">{title}</h2>
-            <span aria-hidden="true" className="mt-2.5 block h-[3px] w-[34px] rounded bg-[var(--dk-teal,var(--public-primary))]" />
-          </div>
-          <Link prefetch={false} href="/huong-dan/dat-lich" className="inline-flex min-h-11 shrink-0 items-center gap-2 text-sm font-semibold text-[var(--public-primary)] underline-offset-4 hover:underline">
-            Xem hướng dẫn<ArrowRight size={16} aria-hidden="true" />
-          </Link>
-        </div>
-        <ol ref={listRef} className="mt-4 grid sm:mt-6 lg:grid-cols-4" data-reveal-group="rise">
+      <div className="ui-container py-7 text-center sm:py-10">
+        <h2 id="process-title" className="text-xl font-semibold sm:text-[1.5625rem]">{title}</h2>
+        <span aria-hidden="true" className="mx-auto mt-2.5 block h-[3px] w-[34px] rounded bg-[var(--dk-teal,var(--public-primary))]" />
+        <ol ref={listRef} data-off={off} className="step-loop mx-auto mt-6 grid w-fit text-left md:mt-8 md:w-full md:max-w-5xl md:grid-cols-4 md:text-center">
           {STEPS.map((step, index) => {
             const last = index === STEPS.length - 1;
+            const on = index <= lit && !off;
+            const Icon = step.icon;
             return (
-              <li key={step.title} className={`relative flex items-start gap-3 lg:flex-col ${last ? "" : "pb-5 lg:pb-0"}`}>
-                <span aria-hidden="true" data-on={index <= tick} className="step-node flex h-9 w-9 shrink-0 items-center justify-center rounded-full border-2 border-[var(--public-border)] bg-[var(--public-surface)] text-sm font-semibold tabular-nums text-[var(--public-muted)] data-[on=true]:border-[var(--public-solid)] data-[on=true]:bg-[var(--public-solid)] data-[on=true]:text-white lg:h-11 lg:w-11 lg:text-base">{index + 1}</span>
+              <li key={step.title} className={`relative flex items-center gap-4 md:flex-col md:gap-3 ${last ? "" : "pb-7 md:pb-0"}`}>
+                <span
+                  aria-hidden="true"
+                  data-on={on}
+                  data-now={Boolean(frame) && on && index === lit}
+                  className="step-node flex h-12 w-12 shrink-0 items-center justify-center rounded-full border-2 border-[var(--public-border)] bg-[var(--public-surface)] text-[var(--public-muted)] data-[on=true]:border-[var(--public-solid)] data-[on=true]:bg-[var(--public-solid)] data-[on=true]:text-white md:h-14 md:w-14"
+                >
+                  <Icon className="h-6 w-6" strokeWidth={1.75} />
+                </span>
                 {last ? null : (
                   <>
-                    <span aria-hidden="true" data-done={index < tick} className="step-line step-line--down absolute bottom-1 left-[1.0625rem] top-10 w-[3px] bg-[var(--public-border)] lg:hidden"><i className="bg-[var(--public-solid)]" /></span>
-                    <span aria-hidden="true" data-done={index < tick} className="step-line absolute left-14 right-3 top-5 hidden h-[3px] bg-[var(--public-border)] lg:block"><i className="bg-[var(--public-solid)]" /></span>
+                    <span aria-hidden="true" data-done={index < filled} className="step-line step-line--down absolute bottom-1.5 left-[1.4375rem] top-[3.375rem] w-[3px] bg-[var(--public-border)] md:hidden"><i className="bg-[var(--public-solid)]" /></span>
+                    <span aria-hidden="true" data-done={index < filled} className="step-line absolute left-[calc(50%+2.375rem)] top-[1.625rem] hidden h-[3px] w-[calc(100%-4.75rem)] bg-[var(--public-border)] md:block"><i className="bg-[var(--public-solid)]" /></span>
                   </>
                 )}
                 <div className="min-w-0">
@@ -70,6 +91,9 @@ export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title
             );
           })}
         </ol>
+        <Link prefetch={false} href="/huong-dan/dat-lich" className="mt-4 inline-flex min-h-11 items-center gap-2 text-sm font-semibold text-[var(--public-primary)] underline-offset-4 hover:underline md:mt-5">
+          Xem hướng dẫn<ArrowRight size={16} aria-hidden="true" />
+        </Link>
       </div>
     </section>
   );
