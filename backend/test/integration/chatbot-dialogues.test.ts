@@ -65,6 +65,8 @@ many("khoa nhi mai còn chỗ không, mấy giờ mở cửa", { says: ["7h đ�
 many("bác sĩ Thể mai còn giờ không, có bảo hiểm y tế không", { says: ["bảo hiểm y tế"], slotsOf: "Phan Thị Thể" });
 many("so sánh giá khám bác sĩ Thể và bác sĩ Phượng", { says: ["Phan Thị Thể", "Hoàng Ngọc Phượng", "200.000"] }, "ASK_INFORMATION");
 many("bác sĩ Thể với bác sĩ Đạt ai khám rẻ hơn, giá bao nhiêu", { says: ["Phan Thị Thể", "Võ Hữu Đạt"] }, "ASK_INFORMATION");
+many("khám bác sĩ Thể bao nhiêu tiền", { says: ["Phan Thị Thể là 200.000"] }, "ASK_INFORMATION");
+many("phí khám khoa mắt bao nhiêu", { says: ["tại Khoa mắt là 200.000"] }, "ASK_INFORMATION");
 many("tôi bị đau lưng, mai còn lịch không", { says: ["Khoa cơ xương khớp"], slotsOf: "Khoa cơ xương khớp" }, "SEARCH_SLOT", { symptoms: ["đau lưng"] });
 
 many("mai khoa mắt và khoa nhi còn giờ không", { says: ["• Khoa mắt còn", "• Khoa nhi còn"] });
@@ -127,9 +129,12 @@ test("bộ câu thử lớn: tên rõ thì trả lời ngay, gần giống hoặ
           if (mode === "không AI") throw new Error("AI tạm ngừng");
           return JSON.stringify(item.ai);
         };
+        const before = calls;
         let sessionId: string | undefined;
         for (const message of item.before ?? []) sessionId = (await ChatbotService.handleMessage({ message, sessionId })).sessionId;
         const out = await ChatbotService.handleMessage({ message: item.say, sessionId });
+        // Đã gọi rõ tên và chỉ hỏi giờ trống, giá: đọc thẳng từ dữ liệu, không được chờ AI.
+        if (item.group === "Nhiều ý" && calls > before && /^(bác|khoa|khám bác|phí khám)/i.test(item.say) && !item.say.includes("sao")) wrong.push(`[${mode}] vẫn gọi AI | ${item.say}`);
         const row = score.get(item.group) ?? [0, 0, 0];
         row[2] += mode === "có AI" ? 1 : 0;
         if (judge(out, item.expect)) row[mode === "có AI" ? 1 : 0] += 1;

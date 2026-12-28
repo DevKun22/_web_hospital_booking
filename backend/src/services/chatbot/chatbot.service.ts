@@ -136,6 +136,8 @@ type Outcome = {
   personal?: boolean;
 };
 
+const ASKING_WORDS = new Set(["khong", "bao", "nhieu", "may"]);
+
 class ChatbotService {
   async handleMessage(rawInput: ChatbotRequestInput, actor: ChatbotActor = null): Promise<ChatbotResponse> {
     // Số điện thoại, email, số giấy tờ người dùng gõ vào khung chat được che ngay từ đầu: không lưu, không gửi cho dịch vụ AI.
@@ -257,16 +259,19 @@ class ChatbotService {
     const rest = names.length ? understand(said) : heard;
     const place = names.length > 0 || hasSelection(baseDraft);
     const asksSlot = place && asksForSlot(rest, asksTime || Boolean(wrongDay), SIDE_SUBJECTS);
-    if (!operation && asksSlot && !strangeWords(rest.unknown).length && names.every((item) => item.kind !== "package" && !(item.kind === "doctor" && item.status === "UNKNOWN" && isDescription(item)))) {
+    // "Còn giờ không, khám bao nhiêu tiền", "mấy giờ mở cửa": câu có ý phụ thì chữ dùng để hỏi ý đó không phải chữ lạ.
+    const asksMore = rest.subjects.some((key) => SIDE_SUBJECTS.includes(key));
+    const notUnderstood = strangeWords(asksMore ? rest.unknown.filter((word) => !ASKING_WORDS.has(word)) : rest.unknown);
+    if (!operation && asksSlot && !notUnderstood.length && names.every((item) => item.kind !== "package" && !(item.kind === "doctor" && item.status === "UNKNOWN" && isDescription(item)))) {
       operation = "SEARCH_SLOT";
       operationSource = "RULE";
     }
-    const compared = input.action ? null : await SideAnswersFlow.comparePrices(names, heard, baseDraft);
-    if (compared) {
+    const priced = input.action ? null : await SideAnswersFlow.prices(names, heard, said, baseDraft);
+    if (priced) {
       trace.operation = "SEARCH_DOCTOR";
       trace.operationSource = "RULE";
       trace.handler = "BOOKING";
-      return finish({ output: this.withResume(compared, baseDraft), source: "SYSTEM" });
+      return finish({ output: this.withResume(priced, baseDraft), source: "SYSTEM" });
     }
     if (!operation && isVagueSymptom(input.message)) {
       trace.operation = "SEARCH_DEPARTMENT";
