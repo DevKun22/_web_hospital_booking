@@ -1,7 +1,8 @@
 "use client";
 
 import { FormEvent, useState } from "react";
-import { Loader2, Star } from "lucide-react";
+import { RatingStar } from "@/components/ui/rating-star";
+import { Loader2 } from "lucide-react";
 import { useAppointmentReview, useSubmitReview } from "@/features/portal/hooks";
 
 const criteria = [
@@ -27,7 +28,7 @@ function StarInput({ value, onChange, label }: { value: number; onChange: (value
             onClick={() => onChange(score)}
             className="rounded-md p-1"
           >
-            <Star className={`h-6 w-6 ${score <= value ? "fill-[var(--public-warning)] text-[var(--public-warning)]" : "text-slate-300"}`} />
+            <RatingStar on={score <= value} className="h-6 w-6" />
           </button>
         ))}
       </div>

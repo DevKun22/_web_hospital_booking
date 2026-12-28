@@ -1,4 +1,6 @@
-import { ShieldCheck, Star } from "lucide-react";
+import { ShieldCheck } from "lucide-react";
+import { TopicMark } from "@/components/public/topic-mark";
+import { RatingStar } from "@/components/ui/rating-star";
 import Link from "next/link";
 import { EntityMark } from "@/components/public/entity-mark";
 import { SmartImage } from "@/components/ui/smart-image";
@@ -90,6 +92,8 @@ export function CatalogCard({ item, disabled, onAction }: { item: CatalogItem; d
         <div className="h-14 w-14 shrink-0 overflow-hidden rounded-md">
           {view.image ? (
             <SmartImage src={view.image} widths={[80, 160]} sizes="56px" alt="" width={56} height={56} className={`h-full w-full object-cover ${view.portrait ? "object-top" : ""}`} />
+          ) : item.type === "package" || item.type === "article" ? (
+            <TopicMark kind={item.type} topic={item.type === "article" ? item.category : item.departmentName} />
           ) : (
             <EntityMark name={item.type === "doctor" ? item.fullName : view.name} className="text-base" />
           )}
@@ -98,7 +102,7 @@ export function CatalogCard({ item, disabled, onAction }: { item: CatalogItem; d
           <p className="line-clamp-2 text-sm font-semibold leading-5 text-[var(--foreground)]">{view.name}</p>
           {view.rating?.count ? (
             <p>
-              <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-[var(--public-warning)] text-[var(--public-warning)]" aria-hidden="true" />
+              <RatingStar />
               <b className="font-semibold text-[var(--foreground)]">{view.rating.average.toFixed(1).replace(".", ",")}</b>
               <span className="sr-only"> sao</span> ({view.rating.count} đánh giá)
             </p>

@@ -44,4 +44,26 @@ void main() {
       findsOneWidget,
     );
   });
+
+  testWidgets('vào bước mới thì dấu tích của bước trước hiện dần', (
+    tester,
+  ) async {
+    Widget host({required bool reduced}) => MaterialApp(
+      home: MediaQuery(
+        data: MediaQueryData(disableAnimations: reduced),
+        child: Scaffold(
+          body: BookingJourneyIndicator(key: ValueKey(reduced), currentStep: 1),
+        ),
+      ),
+    );
+    await tester.pumpWidget(host(reduced: false));
+    expect(find.byIcon(Icons.check_outlined), findsNothing);
+    await tester.pumpAndSettle();
+    expect(find.byIcon(Icons.check_outlined), findsOneWidget);
+
+    // Máy bật giảm chuyển động: hiện ngay, không chạy.
+    await tester.pumpWidget(host(reduced: true));
+    expect(find.byIcon(Icons.check_outlined), findsOneWidget);
+    expect(tester.hasRunningAnimations, isFalse);
+  });
 }

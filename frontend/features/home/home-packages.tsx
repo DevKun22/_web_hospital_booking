@@ -1,4 +1,10 @@
+"use client";
+
+import { useState } from "react";
 import Link from "next/link";
+import { Check } from "lucide-react";
+import { TopicMark } from "@/components/public/topic-mark";
+import { SmartImage } from "@/components/ui/smart-image";
 import { formatCurrency } from "@/lib/format";
 import type { HomePageSectionConfig, MedicalPackage } from "@/lib/types";
 import { HomeSectionHeading, Skeleton } from "./home-parts";
@@ -6,19 +12,25 @@ import styles from "./home-sections.module.css";
 
 const SHOWN_ITEMS = 3;
 
+// Bấm chỗ nào trong thẻ cũng mở gói; riêng nút hạng mục nằm trên lớp liên kết đó nên chỉ mở thêm mục tại chỗ.
 function PackageTile({ item, highlight }: { item: MedicalPackage; highlight: boolean }) {
-  const names = (item.items || []).filter(entry => entry.included).map(entry => entry.name);
+  const [open, setOpen] = useState(false);
+  const names = (item.items || []).filter(entry => entry.included);
   const rest = names.length - SHOWN_ITEMS;
   return <article className={`${styles.card} ${styles.packageCard}`}>
-    {highlight ? <p className={styles.popular}>Nổi bật</p> : null}
-    <h3>{item.name}</h3>
+    <div className={styles.packageHead}>
+      <span className={styles.packageMark}>
+        {item.image ? <SmartImage src={item.image} widths={[80, 160]} sizes="48px" alt="" width={48} height={48} /> : <TopicMark kind="package" topic={item.department?.name} />}
+      </span>
+      <div><h3><Link prefetch={false} href={`/goi-kham/${item.slug || item.id}`}>{item.name}</Link></h3><p className={styles.muted}>{[item.department?.name, item.isBHYTSupport ? "Có hỗ trợ BHYT" : ""].filter(Boolean).join(" · ")}</p></div>
+      {highlight ? <p className={styles.popular}>Nổi bật</p> : null}
+    </div>
     <p className={styles.packagePrice}>{formatCurrency(item.finalPrice)}</p>
     <p className={styles.muted}>Đã gồm khám bác sĩ và phí dịch vụ</p>
-    <p className={styles.packageItems}>{names.length ? `${names.slice(0, SHOWN_ITEMS).join(", ")}${rest > 0 ? ` và ${rest} mục khác` : ""}` : item.summary || item.description}</p>
-    <div className={styles.packageFoot}>
-      <span className={styles.muted}>{item.isBHYTSupport ? "Có hỗ trợ BHYT" : ""}</span>
-      <Link prefetch={false} href={`/goi-kham/${item.slug || item.id}`} aria-label={`Xem gói: ${item.name}`}>Xem gói</Link>
-    </div>
+    {names.length ? <ul className={styles.packageItems} id={`goi-${item.id}`}>
+      {(open ? names : names.slice(0, SHOWN_ITEMS)).map(entry => <li key={entry.id}><Check size={16} aria-hidden="true" />{entry.name}</li>)}
+    </ul> : <p className={styles.packageItems}>{item.summary || item.description}</p>}
+    {rest > 0 ? <button type="button" className={styles.moreItems} aria-expanded={open} aria-controls={`goi-${item.id}`} onClick={() => setOpen(value => !value)}>{open ? "Thu gọn" : `+${rest} hạng mục`}</button> : null}
   </article>;
 }
 

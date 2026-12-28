@@ -1,5 +1,7 @@
 import Link from "next/link";
-import { Clock, ShieldCheck, Star } from "lucide-react";
+import { TopicMark } from "@/components/public/topic-mark";
+import { RatingStar } from "@/components/ui/rating-star";
+import { Clock, ShieldCheck } from "lucide-react";
 import { EntityCard } from "@/components/public/entity-card";
 import { doctorBookingAction, doctorDisplayName } from "@/lib/doctor";
 import { formatCurrency, formatShortDate } from "@/lib/format";
@@ -17,7 +19,7 @@ const SLOT_CHIP = "inline-flex min-h-11 min-w-max grow items-center justify-cent
 // Màu theo ý nghĩa, dùng chung mọi thẻ: xanh lá là sẵn sàng, vàng cam là sao và nổi bật, xanh dương là thông tin, xám là không có.
 const Rating = ({ value, count, extra }: { value: number; count: number; extra?: string }) => (
   <>
-    <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-[var(--public-warning)] text-[var(--public-warning)]" aria-hidden="true" />
+    <RatingStar />
     <b className="font-semibold text-[var(--public-ink)]">{value.toFixed(1)}</b>
     <span className="sr-only"> sao</span> ({count}){extra ? ` · ${extra}` : ""}
   </>
@@ -76,6 +78,7 @@ export function PackageEntityCard({ item }: { item: MedicalPackage }) {
       href={`/goi-kham/${item.slug || item.id}`}
       title={item.name}
       image={item.image}
+      fallback={<TopicMark kind="package" topic={item.department?.name} iconClassName="h-12 w-12" />}
       badges={
         <>
           {item.isPopular ? <span className="rounded-full bg-[var(--public-warning-soft)] px-2.5 py-0.5 text-[var(--public-warning)] shadow-sm">Nổi bật</span> : null}
@@ -127,6 +130,7 @@ export function ArticleEntityCard({ article }: { article: ArticleSummary }) {
       href={`/kien-thuc/${article.slug}`}
       title={article.title}
       image={article.coverImage}
+      fallback={<TopicMark kind="article" topic={article.category} iconClassName="h-12 w-12" />}
       tag={article.category || "Kiến thức sức khỏe"}
       meta={dateOf(article.publishedAt ?? article.reviewedAt)}
       highlight={article.reviewerName ? <span className="inline-flex items-center gap-1.5 font-normal text-[var(--public-success)]"><ShieldCheck className="h-4 w-4 shrink-0" aria-hidden="true" />Bác sĩ duyệt</span> : null}

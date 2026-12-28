@@ -4,11 +4,12 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_row.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_topic_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_zone.dart';
 import 'package:hospital_booking_mobile/features/packages/domain/medical_package.dart';
 
-/// Dòng gói khám cùng kiểu với chuyên khoa và bác sĩ: ảnh hoặc chữ viết tắt, tên, khoa hoặc mô tả, giá trọn gói và nhãn gọn; chạm để xem chi tiết và đặt.
+/// Dòng gói khám cùng kiểu với chuyên khoa và bác sĩ: ảnh hoặc biểu tượng theo khoa, tên, khoa hoặc mô tả, giá trọn gói và nhãn gọn; chạm để xem chi tiết và đặt.
 class PackageCatalogCard extends StatelessWidget {
   const PackageCatalogCard({required this.item, super.key});
 
@@ -27,7 +28,11 @@ class PackageCatalogCard extends StatelessWidget {
         }
       },
       semanticLabel: 'Gói ${item.name}, ${formatVnd(item.finalPrice)}',
-      leading: AppEntityMark(name: item.name, image: item.image),
+      leading: AppEntityMark(
+        name: item.name,
+        image: item.image,
+        icon: packageIcon(item.departmentName),
+      ),
       title: item.name,
       subtitle: subtitle,
       meta: Wrap(

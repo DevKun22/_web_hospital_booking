@@ -4,6 +4,7 @@ import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 
 /// Chỉ báo tiến trình nhiều bước: vòng tròn đánh số nối nhau bằng vạch, nhãn bên dưới.
 /// Bước đã qua hiện dấu tích, bước đang làm tô màu chính, bước sau viền nhạt.
+/// Sang bước mới thì vạch chạy đầy tới bước đó rồi vòng tròn mới sáng lên; quay lại thì rút về.
 /// [steps] chỉ gồm bước áp dụng cho luồng hiện tại (ví dụ ẩn OTP với người đã đăng nhập).
 class AppStepIndicator extends StatelessWidget {
   const AppStepIndicator({
@@ -18,118 +19,134 @@ class AppStepIndicator extends StatelessWidget {
   final int current;
 
   static const double _circle = 28;
+  static const _duration = Duration(milliseconds: 500);
 
   @override
   Widget build(BuildContext context) {
     final active = current.clamp(0, steps.length - 1);
-    final colors = context.colors;
-    final text = Theme.of(context).textTheme;
+    final duration = AppMotion.responsive(context, _duration);
+    // Mỗi bước đặt lịch là một màn riêng, nên lần dựng đầu cũng chạy từ bước liền trước tới bước hiện tại.
+    final from = duration == Duration.zero || active == 0 ? active : active - 1;
     return Semantics(
       label: 'Bước ${active + 1} trên ${steps.length}: ${steps[active]}',
       child: ExcludeSemantics(
-        child: Row(
-          crossAxisAlignment: CrossAxisAlignment.start,
+        child: TweenAnimationBuilder<double>(
+          tween: Tween(begin: from.toDouble(), end: active.toDouble()),
+          duration: duration,
+          curve: AppMotion.emphasized,
+          builder: (context, progress, _) => Row(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              for (var i = 0; i < steps.length; i++)
+                Expanded(child: _step(context, i, active, progress)),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+
+  Widget _step(BuildContext context, int i, int active, double progress) {
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    // Vạch giữa hai bước chia đôi cho hai cột: nửa phải của cột trước đầy trước, rồi tới nửa trái của cột sau.
+    double line(double start) => ((progress - start) * 2).clamp(0.0, 1.0);
+    return Column(
+      children: [
+        Row(
           children: [
-            for (var i = 0; i < steps.length; i++)
-              Expanded(
-                child: Column(
-                  children: [
-                    Row(
-                      children: [
-                        Expanded(
-                          child: _Line(
-                            visible: i > 0,
-                            reached: i <= active,
-                            color: colors.primary,
-                            idle: colors.border,
-                          ),
-                        ),
-                        _Dot(
-                          number: i + 1,
-                          done: i < active,
-                          current: i == active,
-                        ),
-                        Expanded(
-                          child: _Line(
-                            visible: i < steps.length - 1,
-                            reached: i < active,
-                            color: colors.primary,
-                            idle: colors.border,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: AppSpacing.xxs),
-                    Text(
-                      steps[i],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      textAlign: TextAlign.center,
-                      style: text.labelMedium?.copyWith(
-                        color: i <= active ? colors.primaryDark : colors.muted,
-                        fontWeight: i == active
-                            ? AppFontWeight.strong
-                            : AppFontWeight.regular,
-                      ),
-                    ),
-                  ],
-                ),
-              ),
+            Expanded(child: i == 0 ? const SizedBox() : _Line(line(i - 0.5))),
+            _Dot(
+              number: i + 1,
+              reached: i == 0 ? 1 : ((progress - i + 0.25) * 4).clamp(0.0, 1.0),
+              passed: ((progress - i) * 2).clamp(0.0, 1.0),
+            ),
+            Expanded(
+              child: i == steps.length - 1
+                  ? const SizedBox()
+                  : _Line(line(i.toDouble())),
+            ),
           ],
         ),
+        const SizedBox(height: AppSpacing.xxs),
+        Text(
+          steps[i],
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          textAlign: TextAlign.center,
+          style: text.labelMedium?.copyWith(
+            color: i <= active ? colors.primaryDark : colors.muted,
+            fontWeight: i == active
+                ? AppFontWeight.strong
+                : AppFontWeight.regular,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+/// Nửa vạch nối, đầy dần từ trái sang theo [fill] (0 tới 1).
+class _Line extends StatelessWidget {
+  const _Line(this.fill);
+
+  final double fill;
+
+  @override
+  Widget build(BuildContext context) {
+    final colors = context.colors;
+    return Container(
+      height: 2,
+      color: colors.border,
+      alignment: Alignment.centerLeft,
+      child: FractionallySizedBox(
+        widthFactor: fill,
+        heightFactor: 1,
+        child: ColoredBox(color: colors.primary),
       ),
     );
   }
 }
 
-class _Line extends StatelessWidget {
-  const _Line({
-    required this.visible,
+/// Vòng tròn của một bước: [reached] là mức sáng lên khi vạch chạy tới, [passed] là mức hiện dấu tích khi đã qua.
+class _Dot extends StatelessWidget {
+  const _Dot({
+    required this.number,
     required this.reached,
-    required this.color,
-    required this.idle,
+    required this.passed,
   });
 
-  final bool visible;
-  final bool reached;
-  final Color color;
-  final Color idle;
-
-  @override
-  Widget build(BuildContext context) => SizedBox(
-    height: AppStepIndicator._circle,
-    child: visible
-        ? Center(child: Container(height: 2, color: reached ? color : idle))
-        : null,
-  );
-}
-
-class _Dot extends StatelessWidget {
-  const _Dot({required this.number, required this.done, required this.current});
-
   final int number;
-  final bool done;
-  final bool current;
+  final double reached;
+  final double passed;
 
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final filled = done || current;
     return Container(
       width: AppStepIndicator._circle,
       height: AppStepIndicator._circle,
       alignment: Alignment.center,
       decoration: BoxDecoration(
         shape: BoxShape.circle,
-        color: filled ? colors.primary : colors.surface,
-        border: Border.all(color: filled ? colors.primary : colors.border),
+        color: Color.lerp(colors.surface, colors.primary, reached),
+        border: Border.all(
+          color: Color.lerp(colors.border, colors.primary, reached)!,
+        ),
       ),
-      child: done
-          ? Icon(Icons.check_outlined, size: 16, color: colors.onPrimary)
+      child: passed > 0
+          ? Transform.scale(
+              scale: 0.5 + passed / 2,
+              child: Icon(
+                Icons.check_outlined,
+                size: 16,
+                color: colors.onPrimary,
+              ),
+            )
           : Text(
               '$number',
               style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: current ? colors.onPrimary : colors.muted,
+                color: Color.lerp(colors.muted, colors.onPrimary, reached),
                 fontWeight: AppFontWeight.strong,
               ),
             ),

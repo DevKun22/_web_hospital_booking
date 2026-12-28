@@ -1,4 +1,5 @@
 import Link from "next/link";
+import { RatingStar } from "@/components/ui/rating-star";
 import { SmartImage } from "@/components/ui/smart-image";
 import { doctorBookingAction, doctorDisplayName, doctorInitial } from "@/lib/doctor";
 import { getPublicDoctorPath } from "@/lib/public-routes";
@@ -25,7 +26,7 @@ function HomeDoctorCard({ doctor, today }: { doctor: DoctorProfile; today: strin
       <div>
         <h3><Link href={profile}>{name}</Link></h3>
         <p className={styles.muted}>{[doctor.department.name, doctor.experience ? `${doctor.experience} năm kinh nghiệm` : ""].filter(Boolean).join(" · ")}</p>
-        {doctor.reviewSummary?.count ? <p className={styles.muted}>{doctor.reviewSummary.averageRating.toFixed(1).replace(".", ",")}/5 · {doctor.reviewSummary.count} đánh giá</p> : null}
+        {doctor.reviewSummary?.count ? <p className={styles.muted}><RatingStar className="mr-1 inline h-4 w-4 -translate-y-0.5" /><b className={styles.score}>{doctor.reviewSummary.averageRating.toFixed(1).replace(".", ",")}</b><span className="sr-only"> trên 5 sao</span> ({doctor.reviewSummary.count} đánh giá)</p> : null}
       </div>
     </div>
     <p className={styles.priceRow}><span>Phí khám</span><strong>{formatCurrency(doctor.consultationFee)}</strong></p>

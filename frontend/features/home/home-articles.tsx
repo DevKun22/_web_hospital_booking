@@ -1,19 +1,20 @@
 import Link from "next/link";
+import { TopicMark } from "@/components/public/topic-mark";
 import { ShieldCheck } from "lucide-react";
 import { SmartImage } from "@/components/ui/smart-image";
 import type { ArticleSummary, HomePageSectionConfig, PublicArticleList } from "@/lib/types";
 import { HomeSectionHeading } from "./home-parts";
 import styles from "./home-sections.module.css";
 
-// Bài chưa có ảnh thì không dựng khung ảnh rỗng: chữ là nội dung chính. Bấm chỗ nào trong thẻ cũng mở bài.
+// Bài chưa có ảnh thì hiện biểu tượng theo chủ đề. Bấm chỗ nào trong thẻ cũng mở bài.
 function ArticleTile({ article, lead = false }: { article: ArticleSummary; lead?: boolean }) {
   const published = article.publishedAt || article.reviewedAt;
   const date = published ? new Date(published).toLocaleDateString("vi-VN", { timeZone: "Asia/Ho_Chi_Minh" }) : "";
   const category = article.category || "Kiến thức sức khỏe";
   return <article className={`${styles.card} ${lead ? styles.leadArticle : styles.sideArticle}`}>
-    {article.coverImage ? <div className={lead ? styles.leadCover : styles.articleThumb}>
-      <SmartImage src={article.coverImage} widths={lead ? [480, 800, 1200] : [160, 320]} sizes={lead ? "(max-width: 767px) 90vw, 45vw" : "72px"} alt="" width={lead ? 800 : 160} height={lead ? 450 : 160} />
-    </div> : null}
+    <div className={lead ? styles.leadCover : styles.articleThumb} data-image={Boolean(article.coverImage)}>
+      {article.coverImage ? <SmartImage src={article.coverImage} widths={lead ? [480, 800, 1200] : [160, 320]} sizes={lead ? "(max-width: 767px) 90vw, 45vw" : "72px"} alt="" width={lead ? 800 : 160} height={lead ? 450 : 160} /> : <TopicMark kind="article" topic={article.category} iconClassName={lead ? "h-14 w-14" : "h-7 w-7"} />}
+    </div>
     <div className={styles.articleCopy}>
       {lead ? <p className={styles.kicker}>{category}</p> : null}
       <h3><Link prefetch={false} href={`/kien-thuc/${article.slug}`}>{article.title}</Link></h3>

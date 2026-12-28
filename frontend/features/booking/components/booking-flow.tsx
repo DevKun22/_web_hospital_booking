@@ -85,7 +85,7 @@ export function BookingFlow({ catalog, loading, hotline }: BookingFlowProps) {
             <span className="font-semibold text-white" aria-current="page">Đặt lịch khám</span>
           </nav>
           <h1 className="text-2xl font-bold tracking-tight text-white sm:text-3xl">Đặt lịch khám</h1>
-          <StepProgress step={state.step} onBrand onGo={actions.goToStep} />
+          <StepProgress step={state.step} onGo={actions.goToStep} />
         </div>
       </header>
 

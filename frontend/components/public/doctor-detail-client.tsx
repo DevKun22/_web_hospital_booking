@@ -1,6 +1,7 @@
 "use client";
 
-import { MapPin, Star } from "lucide-react";
+import { MapPin } from "lucide-react";
+import { RatingStar } from "@/components/ui/rating-star";
 import { TrustLine } from "@/components/public/catalog-content";
 import { DetailTabs, type DetailTab } from "@/components/public/detail-tabs";
 import { DoctorSlotCard } from "@/components/public/doctor-slot-card";
@@ -137,7 +138,7 @@ export function DoctorDetailClient({ doctor, initialDate, initialSlots }: Doctor
       <div className="flex flex-wrap items-baseline justify-between gap-2">
         <h2 className="text-xl font-bold">Đánh giá gần đây từ người khám</h2>
         <p className="inline-flex items-center gap-1.5 text-base font-semibold">
-          <Star className="h-4 w-4 fill-[var(--public-warning)] text-[var(--public-warning)]" aria-hidden="true" />
+          <RatingStar className="h-4 w-4" />
           {summary.averageRating.toFixed(1)} <span className="font-normal text-[var(--public-muted)]">({summary.count} đánh giá)</span>
         </p>
       </div>

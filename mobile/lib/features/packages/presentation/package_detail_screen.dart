@@ -1,6 +1,7 @@
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_topic_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -89,7 +90,7 @@ class _PackageDetailBody extends StatelessWidget {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           AppDetailHero(
-            placeholderIcon: Icons.inventory_2_outlined,
+            placeholderIcon: packageIcon(packageItem.departmentName),
             onBack: () => AppDetailHero.popOrGo(context, '/home'),
             image: resizedNetworkImage(
               context,

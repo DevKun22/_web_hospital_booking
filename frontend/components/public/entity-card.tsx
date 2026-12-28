@@ -8,9 +8,10 @@ type EntityCardProps = {
   /** Đích của cả thẻ (liên kết kéo giãn phủ toàn thẻ qua tiêu đề). */
   href: string;
   title: string;
-  /** Ảnh 16:10 ở đầu thẻ; chưa có ảnh thì hiện chữ viết tắt theo `fallbackName` (mặc định là tiêu đề). */
+  /** Ảnh 16:10 ở đầu thẻ; chưa có ảnh thì hiện `fallback`, không có nữa thì chữ viết tắt theo `fallbackName` (mặc định là tiêu đề). */
   image?: string | null;
   fallbackName?: string;
+  fallback?: ReactNode;
   /** Nhãn nhỏ đè lên góc ảnh (Nổi bật, Hỗ trợ BHYT). */
   badges?: ReactNode;
   /** Nhãn danh mục đứng trên tiêu đề (bài viết). */
@@ -34,14 +35,14 @@ type EntityCardProps = {
 
 // Khung thẻ chung của mọi danh sách (trang chủ và các trang danh mục: chuyên khoa, bác sĩ, gói khám, bài viết): ảnh trên, tên 1 đến 2 dòng, một dòng phụ, một dòng nổi bật, một nút.
 // Các thẻ cùng hàng cao bằng nhau (hàng cuộn ngang và lưới đều kéo giãn), nên nút luôn nằm ở đáy thẻ.
-export function EntityCard({ href, title, image, fallbackName, badges, tag, meta, metaLines = 1, subline, portrait = false, compact = false, chips, highlight, cta }: EntityCardProps) {
+export function EntityCard({ href, title, image, fallbackName, fallback, badges, tag, meta, metaLines = 1, subline, portrait = false, compact = false, chips, highlight, cta }: EntityCardProps) {
   return (
     <div className={`group relative flex ${compact ? "" : "h-full"} flex-col overflow-hidden rounded-2xl border border-[var(--public-border)] bg-[var(--public-surface)] transition-colors hover:border-[var(--public-primary)] motion-reduce:transition-none`}>
       <div className={`relative overflow-hidden bg-[var(--public-primary-soft)] ${compact ? "aspect-video max-h-40" : portrait ? `${image ? MEDIA_RATIO.person : "aspect-[5/2] sm:aspect-[4/3]"} max-h-52` : MEDIA_RATIO.wide}`}>
         {image ? (
           <SmartImage src={image} widths={[320, 480, 800]} sizes="(max-width: 639px) 76vw, (max-width: 1023px) 40vw, 25vw" alt="" width={480} height={portrait ? 360 : 270} className={`h-full w-full object-cover ${portrait ? "object-top" : ""}`} />
         ) : (
-          <EntityMark name={fallbackName || title} className="text-3xl" />
+          fallback ?? <EntityMark name={fallbackName || title} className="text-3xl" />
         )}
         {badges ? <p className="absolute left-2 top-2 flex flex-wrap gap-1.5 text-xs font-medium">{badges}</p> : null}
       </div>

@@ -261,6 +261,7 @@ class CatalogMedicalPackage {
     this.slug,
     this.summary,
     this.image,
+    this.departmentName,
   });
 
   factory CatalogMedicalPackage.fromJson(Map<String, dynamic> json) =>
@@ -275,6 +276,7 @@ class CatalogMedicalPackage {
             jsonNullableString(json['summary']) ??
             jsonNullableString(json['description']),
         image: jsonNullableString(json['image']),
+        departmentName: jsonNullableString(jsonMap(json['department'])['name']),
       );
 
   final String id;
@@ -282,6 +284,7 @@ class CatalogMedicalPackage {
   final String? slug;
   final String? summary;
   final String? image;
+  final String? departmentName;
   final double finalPrice;
   final bool isPopular;
   final bool isBhytSupport;
@@ -292,6 +295,7 @@ class CatalogMedicalPackage {
     'slug': slug,
     'summary': summary,
     'image': image,
+    if (departmentName != null) 'department': {'name': departmentName},
     'finalPrice': finalPrice,
     'isPopular': isPopular,
     'isBHYTSupport': isBhytSupport,
