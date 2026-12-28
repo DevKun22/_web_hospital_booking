@@ -140,7 +140,7 @@ for (const width of [390, 1280]) {
     await page.setViewportSize({ width, height: 900 });
     await page.context().addCookies([{ name: "hb_patient_access", value: "e2e-access-token", url: "http://localhost:3200" }]);
     let data: unknown = overview;
-    await page.route("**/api/nguoi-kham/tong-quan", (route) => route.fulfill({ json: { success: true, data } }));
+    await page.route("**/api/nguoi-kham/portal/tong-quan", (route) => route.fulfill({ json: { success: true, data } }));
     await page.goto("/tai-khoan");
     const pay = page.getByRole("link", { name: /Cần thanh toán \(2 hóa đơn\)/ });
     await expect(pay).toContainText("250.000");

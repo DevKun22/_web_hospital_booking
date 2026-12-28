@@ -33,9 +33,15 @@ test("hai tab mở cổng người khám cùng lúc chỉ xoay phiên một lầ
     await route.continue();
   });
 
+  const renewed = [page, second].map((tab) => tab.waitForResponse(
+    (response) => response.url().endsWith("/api/nguoi-kham/phien") && response.status() === 200,
+    { timeout: 60_000 },
+  ));
   await Promise.all([page.goto("/tai-khoan/lich-hen"), second.goto("/tai-khoan/hoa-don")]);
   await expect(page.getByRole("heading", { name: "Lịch hẹn", exact: true })).toBeVisible({ timeout: 45_000 });
   await expect(second.getByRole("heading", { name: "Hóa đơn", exact: true })).toBeVisible({ timeout: 45_000 });
+  // Khung và tiêu đề hiện trước khi phiên làm mới xong, nên chờ tới lúc lượt làm mới đã qua ở cả hai tab.
+  await Promise.all(renewed);
   expect(await refreshCount(page)).toBe(1);
   expect((await context.cookies()).find((cookie) => cookie.name === REFRESH_COOKIE)?.value).toBe("e2e-renewed-refresh");
 });

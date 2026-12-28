@@ -3,9 +3,10 @@
 import { useEffect, useState } from "react";
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
-import { Bell, Loader2, LogOut } from "lucide-react";
+import { Bell, LogOut } from "lucide-react";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { DeferredChatbot } from "@/components/chatbot/deferred-chatbot";
+import { PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { PublicBottomNav } from "@/components/public/public-bottom-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { useUnreadNotificationCount } from "@/features/portal/hooks";
@@ -45,7 +46,7 @@ export function PatientPortalShell({ children }: { children: React.ReactNode }) 
   const pathname = usePathname();
   const { user, loading, logout, sessionUnavailable, refreshUser } = usePatientAuth();
   const [retrying, setRetrying] = useState(false);
-  const unread = useUnreadNotificationCount(Boolean(user)).data ?? 0;
+  const unread = useUnreadNotificationCount(loading || Boolean(user)).data ?? 0;
 
   useEffect(() => {
     // Chưa kiểm tra được phiên (mất mạng, máy chủ lỗi) thì chưa đưa về đăng nhập: người dùng có thể vẫn đang đăng nhập.
@@ -78,16 +79,8 @@ export function PatientPortalShell({ children }: { children: React.ReactNode }) 
     );
   }
 
-  if (loading || !user) {
-    return (
-      <main className="public-site flex min-h-screen items-center justify-center bg-[var(--public-canvas)] text-[var(--public-ink)]">
-        <p className="flex items-center gap-3 text-sm font-semibold text-[var(--public-text-soft)]" role="status">
-          <Loader2 className="h-5 w-5 animate-spin text-[var(--public-primary)]" aria-hidden="true" />
-          Đang kiểm tra phiên đăng nhập...
-        </p>
-      </main>
-    );
-  }
+  // Đang hỏi phiên thì vẫn dựng khung và để trang tải dữ liệu song song (máy chủ tự từ chối nếu chưa đăng nhập), không bắt chờ hai lượt nối nhau.
+  const signedOut = !loading && !user;
 
   const handleLogout = async () => {
     await logout();
@@ -130,8 +123,8 @@ export function PatientPortalShell({ children }: { children: React.ReactNode }) 
           </nav>
 
           <div className="mt-3 border-t border-[var(--public-divider)] pt-3">
-            <p className="truncate px-3 text-sm font-semibold">{user.fullName}</p>
-            <p className="truncate px-3 text-xs text-[var(--public-muted)]">{user.phone || user.email}</p>
+            <p className="truncate px-3 text-sm font-semibold">{user?.fullName}</p>
+            <p className="truncate px-3 text-xs text-[var(--public-muted)]">{user?.phone || user?.email}</p>
             <div className="mt-2 flex items-center gap-1">
               <ThemeToggle />
               <button type="button" onClick={handleLogout} className="flex min-h-11 flex-1 items-center gap-2 rounded-lg px-3 text-sm font-semibold text-[var(--public-text-soft)] hover:bg-[var(--public-danger-soft)] hover:text-[var(--public-danger)]">
@@ -143,7 +136,7 @@ export function PatientPortalShell({ children }: { children: React.ReactNode }) 
         </aside>
 
         {/* Chừa đáy để nút Kun nổi không đè lên dòng cuối của trang. */}
-        <main className="min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pt-8">{children}</main>
+        <main className="min-w-0 px-4 pb-24 pt-5 sm:px-6 lg:px-8 lg:pt-8">{signedOut ? <PatientPageLoading label="Đang mở trang đăng nhập..." /> : children}</main>
       </div>
       <DeferredChatbot />
       <PublicBottomNav />

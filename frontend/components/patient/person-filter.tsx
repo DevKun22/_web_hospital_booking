@@ -6,7 +6,7 @@ import { useCallback, useMemo, useState } from "react";
 export type PersonOption = readonly [key: string, name: string];
 
 // Gom những người xuất hiện trong danh sách; "Bản thân" luôn đứng đầu.
-export function collectPeople<T>(items: T[], keyOf: (item: T) => string, nameOf: (item: T) => string): PersonOption[] {
+function collectPeople<T>(items: T[], keyOf: (item: T) => string, nameOf: (item: T) => string): PersonOption[] {
   const map = new Map<string, string>();
   for (const item of items) if (!map.has(keyOf(item))) map.set(keyOf(item), nameOf(item));
   return [...map.entries()].sort(([a], [b]) => Number(a !== "") - Number(b !== ""));

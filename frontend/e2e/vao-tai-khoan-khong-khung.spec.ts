@@ -46,3 +46,27 @@ test("khách bấm Tài khoản ở thanh dưới thì vào thẳng trang đăng
   await link.click();
   await expect(page).toHaveURL(/\/tai-khoan\/dang-nhap\?next=/);
 });
+
+test("mở thẳng cổng: dữ liệu tải song song với hỏi phiên, và chỉ hỏi phiên một lần", async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.context().addCookies([{ name: "hb_patient_access", value: "e2e-access-token", url: "http://localhost:3200" }]);
+  let answered = false;
+  let sessionAsks = 0;
+  let overviewBeforeSession = false;
+  await page.route("**/api/nguoi-kham/portal/tong-quan", (route) => {
+    overviewBeforeSession ||= !answered;
+    return route.fulfill({ json: envelope({ upcoming: { total: 0, items: [] }, todos: { total: 0, items: [] }, lastVisit: { item: null } }) });
+  });
+  await page.route("**/api/nguoi-kham/phien", async (route) => {
+    await new Promise((resolve) => setTimeout(resolve, 1_500));
+    answered = true;
+    await route.fulfill({ json: envelope(user) });
+  });
+  // Máy chủ dev dựng trang hai lần nên lần hỏi đầu bị hủy; chỉ đếm lần hỏi chạy trọn.
+  page.on("requestfinished", (request) => { if (request.url().endsWith("/api/nguoi-kham/phien")) sessionAsks += 1; });
+  await page.goto("/tai-khoan");
+  await expect(page.getByRole("heading", { name: user.fullName })).toBeVisible({ timeout: 60_000 });
+  await page.waitForTimeout(500);
+  expect(overviewBeforeSession).toBe(true);
+  expect(sessionAsks).toBe(1);
+});
