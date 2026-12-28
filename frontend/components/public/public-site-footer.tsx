@@ -1,5 +1,6 @@
 import { Clock3, Mail, Phone } from "lucide-react";
 import Link from "next/link";
+import { AppDownload } from "@/components/public/app-download";
 import { BrandLogo } from "@/components/branding/brand-logo";
 import { FooterLookupLink } from "@/components/public/footer-lookup-link";
 import { FooterFacilities } from "@/components/public/footer-facilities";
@@ -112,6 +113,7 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
               ))}
             </ul>
           ) : null}
+          <AppDownload />
         </div>
 
         {LINK_GROUPS.map((group) => (
