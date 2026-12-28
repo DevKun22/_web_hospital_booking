@@ -1,3 +1,4 @@
+import { RatingStar } from "@/components/ui/rating-star";
 import type { Metadata } from "next";
 import { notFound, permanentRedirect } from "next/navigation";
 import { cache } from "react";
@@ -115,7 +116,7 @@ export default async function PublicDoctorDetailPage({ params }: PageProps) {
           <div className="flex flex-wrap gap-2 text-sm font-medium">
             <span className="rounded-full border border-white/50 px-3 py-1">{specialtyLine}</span>
             {doctor.experience ? <span className="rounded-full border border-white/50 px-3 py-1">{doctor.experience} năm kinh nghiệm</span> : null}
-            {doctor.reviewSummary?.count ? <span className="rounded-full border border-white/50 px-3 py-1">★ {doctor.reviewSummary.averageRating.toFixed(1)} ({doctor.reviewSummary.count})</span> : null}
+            {doctor.reviewSummary?.count ? <span className="rounded-full border border-white/50 px-3 py-1"><RatingStar />{doctor.reviewSummary.averageRating.toFixed(1)} ({doctor.reviewSummary.count})</span> : null}
             <span className="rounded-full border border-white/50 px-3 py-1">Phí khám {formatCurrency(doctor.consultationFee)}</span>
           </div>
         </div>

@@ -9,6 +9,7 @@ import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
 import 'package:hospital_booking_mobile/features/catalog/presentation/widgets/department_tile.dart';
 import 'package:hospital_booking_mobile/features/catalog/presentation/widgets/doctor_catalog_card.dart';
 import 'package:hospital_booking_mobile/features/catalog/presentation/widgets/package_catalog_card.dart';
+import 'package:hospital_booking_mobile/features/home/presentation/widgets/home_doctor_strip.dart';
 import 'package:hospital_booking_mobile/features/packages/domain/medical_package.dart';
 
 const _scales = [1.0, 1.3, 1.6, 2.0];
@@ -204,4 +205,12 @@ void main() {
       expect(tester.takeException(), isNull);
     });
   }
+
+  testWidgets('sao ở thẻ bác sĩ trang chủ dùng màu vàng chung', (tester) async {
+    await tester.pumpWidget(_host(1, const HomeDoctorStrip(items: [_doctor])));
+    final line = tester.widget<Text>(find.textContaining('★ 4,8 · 350.000'));
+    final star = (line.textSpan! as TextSpan).children!.first as TextSpan;
+    expect(star.text, '★ ');
+    expect(star.style?.color, AppPalette.star);
+  });
 }

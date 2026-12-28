@@ -36,7 +36,7 @@ class _DoctorCard extends StatelessWidget {
         ? null
         : widthResizedNetworkImage(context, url, logicalWidth: 128);
     final rating = doctor.reviewCount > 0
-        ? '★ ${doctor.averageRating.toStringAsFixed(1).replaceAll('.', ',')}'
+        ? doctor.averageRating.toStringAsFixed(1).replaceAll('.', ',')
         : null;
     final meta = [
       ?rating,
@@ -88,8 +88,17 @@ class _DoctorCard extends StatelessWidget {
               style: text.bodySmall?.copyWith(color: colors.muted),
             ),
             if (meta.isNotEmpty)
-              Text(
-                meta,
+              Text.rich(
+                TextSpan(
+                  children: [
+                    if (rating != null)
+                      const TextSpan(
+                        text: '★ ',
+                        style: TextStyle(color: AppPalette.star),
+                      ),
+                    TextSpan(text: meta),
+                  ],
+                ),
                 textAlign: TextAlign.center,
                 style: text.labelMedium?.copyWith(color: colors.primaryDark),
               ),
