@@ -80,8 +80,8 @@ class InvoicePaymentController extends Notifier<InvoicePaymentState> {
 
   static const _pollInterval = Duration(seconds: 5);
 
-  /// Máy chủ giữ một giao dịch mở 10 phút; hỏi thêm một chút để nhận được lúc hết hạn.
-  static const _maxWait = Duration(minutes: 11);
+  /// Máy chủ giữ một giao dịch mở 5 phút; hỏi thêm một chút để nhận được lúc hết hạn.
+  static const _maxWait = Duration(minutes: 6);
 
   Timer? _timer;
   DateTime? _pollStartedAt;

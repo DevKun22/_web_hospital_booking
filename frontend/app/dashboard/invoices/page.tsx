@@ -26,7 +26,7 @@ import {
   PrintableInvoice,
 } from "@/components/dashboard/printable-documents";
 import { apiRequest } from "@/lib/api";
-import { useOpenFromLink } from "@/lib/use-open-from-link";
+import { useListViewFromLink, useOpenFromLink } from "@/lib/use-open-from-link";
 import { useVisitCodeScan } from "@/lib/use-visit-code-scan";
 import { useAuth } from "@/lib/auth";
 import {
@@ -172,6 +172,10 @@ export default function InvoicesPage() {
   };
 
   useOpenFromLink<Invoice>("/dashboard/invoices", openDetail, setError);
+  useListViewFromLink(({ queue }) => {
+    setStatus(queue);
+    setPage(1);
+  });
 
   const { input: scanInput, submit: submitScan } = useVisitCodeScan<Invoice>({
     find: async (code) => {

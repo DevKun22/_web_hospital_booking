@@ -27,7 +27,7 @@ import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { hasAppointmentStarted } from "@/lib/appointment-time";
 import { appointmentStatusLabel, appointmentStatusTone } from "@/lib/appointment-status";
 import { apiRequest } from "@/lib/api";
-import { useOpenFromLink } from "@/lib/use-open-from-link";
+import { useListViewFromLink, useOpenFromLink } from "@/lib/use-open-from-link";
 import { useVisitCodeScan } from "@/lib/use-visit-code-scan";
 import { completeExam } from "@/lib/exam-completion-guard";
 import { examRecordHref } from "@/lib/exam-navigation";
@@ -168,6 +168,11 @@ export default function AppointmentsPage() {
   };
 
   useOpenFromLink<Appointment>("/dashboard/appointments", openDetail, setError);
+  useListViewFromLink((view) => {
+    setStatus(view.queue);
+    setDate(view.date);
+    setPage(1);
+  });
 
   const { input: scanInput, submit: submitScan } = useVisitCodeScan<Appointment>({
     find: async (code) => {
