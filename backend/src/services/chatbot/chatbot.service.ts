@@ -19,6 +19,7 @@ import DoctorFilterFlow from "./flows/doctor-filter.flow.js";
 import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
 import { applyFocus, withFocusName } from "./flows/follow-up.js";
+import SideAnswersFlow, { SIDE_SUBJECTS } from "./flows/side-answers.flow.js";
 import SiteFactsFlow from "./flows/site-facts.flow.js";
 import { clarifyNameOutput, impossibleDateOutput, vagueSymptomOutput } from "./flows/clarify-name.js";
 import InfoFlow, { isNoInformationOutput, noInformationOutput, noInformationRepeatOutput, withConversationTopic } from "./flows/info.flow.js";
@@ -37,7 +38,7 @@ import { asksWhereToStart, isSymptomOnly, saidSymptoms } from "./language/sympto
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
-import { isProperName, isVagueSymptom, isYes, readNames, strangeWords, withoutNames } from "./language/name-reader.js";
+import { isDescription, isSaid, isVagueSymptom, isYes, readNames, strangeWords, withoutNames, type Mention } from "./language/name-reader.js";
 import { asksForSlot, decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./language/understand.js";
 import { impossibleDate, parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import { buildDoctorResults } from "./flows/booking.builders.js";
@@ -118,6 +119,13 @@ const isCombinable = (primary: ChatOperation, secondary: ChatOperation | null | 
   if (!secondary || secondary === primary) return false;
   const handlers = new Set([intentSpecOf(primary).handler, intentSpecOf(secondary).handler]);
   return handlers.has("INFO") && handlers.has("BOOKING") && handlers.size === 2;
+};
+
+/** Tên AI đọc được trong câu nhưng danh mục không có mục nào khớp. */
+const unresolvedName = (entities: NLUResult["entities"], patch: Partial<ChatBookingDraft>, names: Mention[], message: string): UnclearName | null => {
+  const missing = (kind: "doctor" | "department", name: string | null | undefined, id: unknown) =>
+    name && !id && !names.some((item) => item.kind === kind) && isSaid(name, message) ? { kind, heard: name, status: "UNKNOWN" as const, items: [] } : null;
+  return missing("doctor", entities.doctorName, patch.doctorId) ?? missing("department", entities.departmentName, patch.departmentId);
 };
 
 type Outcome = {
@@ -248,10 +256,17 @@ class ChatbotService {
     const wrongDay = input.action ? null : impossibleDate(input.message);
     const rest = names.length ? understand(said) : heard;
     const place = names.length > 0 || hasSelection(baseDraft);
-    const asksSlot = place && asksForSlot(rest, asksTime || Boolean(wrongDay));
-    if (!operation && asksSlot && !strangeWords(rest.unknown).length && names.every((item) => item.kind !== "package" && !(item.kind === "doctor" && item.status === "UNKNOWN" && !isProperName(item)))) {
+    const asksSlot = place && asksForSlot(rest, asksTime || Boolean(wrongDay), SIDE_SUBJECTS);
+    if (!operation && asksSlot && !strangeWords(rest.unknown).length && names.every((item) => item.kind !== "package" && !(item.kind === "doctor" && item.status === "UNKNOWN" && isDescription(item)))) {
       operation = "SEARCH_SLOT";
       operationSource = "RULE";
+    }
+    const compared = input.action ? null : await SideAnswersFlow.comparePrices(names, heard, baseDraft);
+    if (compared) {
+      trace.operation = "SEARCH_DOCTOR";
+      trace.operationSource = "RULE";
+      trace.handler = "BOOKING";
+      return finish({ output: this.withResume(compared, baseDraft), source: "SYSTEM" });
     }
     if (!operation && isVagueSymptom(input.message)) {
       trace.operation = "SEARCH_DEPARTMENT";
@@ -361,6 +376,11 @@ class ChatbotService {
     if (operationSource === "NLU") {
       nlu.operation = settleDoctorOrSlot(nlu.operation, heard, { time: asksTime, doctorName: Boolean(nlu.entities.doctorName) });
     }
+    // Kể triệu chứng rồi hỏi luôn giờ trống mà chưa có khoa: phải gợi ý khoa trước, không đưa lịch của mọi khoa.
+    if (nlu.operation === "SEARCH_SLOT" && !input.action && !names.length && !hasSelection(baseDraft) && !nlu.entities.departmentName && !nlu.entities.doctorName) {
+      const symptoms = nlu.entities.symptoms.length ? nlu.entities.symptoms : saidSymptoms(await ChatbotContextService.getDepartments(), input.message, false);
+      if (symptoms.length) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", entities: { ...nlu.entities, symptoms } };
+    }
     operation = nlu.operation;
     // Mở màn: ưu tiên mục đọc được chắc chắn, rồi tới mục AI chọn trong danh sách; không có mục nào thì coi như không tìm thấy.
     const screens: SubjectKey[] = operation !== "OPEN_SCREEN" ? [] : operationSource === "RULE" ? (rule?.subjects ?? []) : nlu.entities.screen ? [nlu.entities.screen] : [];
@@ -440,8 +460,13 @@ class ChatbotService {
     // Phần yếu nhất của câu quyết định cách trả lời: tên chưa chắc hoặc ngày sai thì hỏi lại, không lờ đi và không lấy lựa chọn cũ thay vào.
     if (operationSource !== "ACTION" && (spec.handler === "BOOKING" || spec.handler === "FALLBACK")) {
       if (settled.unclear && !(settled.unclear.status === "UNKNOWN" && (spec.handler === "FALLBACK" || nlu.entities.symptoms.length))) {
-        return finish({ output: await this.askName(settled.unclear, draft), source: "SYSTEM" });
+        const asked = await this.askName(settled.unclear, draft);
+        const each = settled.unclear.status === "SEVERAL" && operation === "SEARCH_SLOT" ? await this.slotsOfEach(settled.unclear, draft, nlu, input.message) : "";
+        return finish({ output: await SideAnswersFlow.add(each ? { ...asked, reply: `${each}\n\n${asked.reply}` } : asked, heard), source: "SYSTEM" });
       }
+      // Kiểm tra cuối trước khi đưa lịch: người dùng có gọi một nơi hay một người mà chưa tìm ra thì hỏi lại, không lặng lẽ đưa lịch của tất cả.
+      const lost = unresolvedName(nlu.entities, resolved.patch, names, input.message);
+      if (lost && spec.handler === "BOOKING" && !nlu.entities.symptoms.length) return finish({ output: await this.askName(lost, draft), source: "SYSTEM" });
       if (wrongDay && !parsed.date) return finish({ output: impossibleDateOutput(wrongDay, applyFocus(draft, operation, resolved.patch)), source: "SYSTEM" });
     }
     // Câu mới có gọi tên thì không lấy chủ đề của câu trước.
@@ -490,7 +515,7 @@ class ChatbotService {
     if (asksMissingScreen) {
       return finish({ output: this.withResume(screenNotFoundOutput(draft, rule?.operation === "OPEN_SCREEN" ? rule.subjects : [], Boolean(actor)), draft), source: "FALLBACK" });
     }
-    const booking = await this.runBooking({ input, draft, nlu: { ...nlu, operation: bookingOperation }, operationSource, asksTime, aiUnavailable, model: settings.model, trace });
+    const booking = await this.runBooking({ input, draft, nlu: { ...nlu, operation: bookingOperation }, operationSource, asksTime: asksTime || heard.available, aiUnavailable, model: settings.model, trace });
     mark("booking");
 
     if (booking && infoOutcome) {
@@ -501,10 +526,29 @@ class ChatbotService {
         sourceIds: infoOutcome.sourceIds,
       });
     }
-    if (booking) return finish(booking);
+    if (booking) {
+      const described = names.find((item) => item.kind === "doctor" && item.status === "UNKNOWN");
+      const output = described ? { ...booking.output, reply: `Kun chưa lọc được theo “${described.heard}”. ${booking.output.reply}` } : booking.output;
+      return finish({ ...booking, output: input.action ? output : await SideAnswersFlow.add(output, heard) });
+    }
     if (infoOutcome) return finish(infoOutcome);
     const fallback = repeated ? noInformationRepeatOutput(draft) : fallbackOutput(draft, aiUnavailable, input.message);
     return finish({ output: this.withResume(fallback, draft), source: "FALLBACK" });
+  }
+
+  /** Hỏi giờ của vài khoa hoặc bác sĩ trong một câu: nói luôn nơi nào còn chỗ, rồi mới mời chọn. */
+  private async slotsOfEach(unclear: UnclearName, draft: ChatBookingDraft, nlu: NLUResult, message: string): Promise<string> {
+    const lines = await Promise.all(
+      unclear.items.slice(0, 3).map(async (item) => {
+        const own = ChatbotDraftReducer.reduce(draft, {}, { clearFields: ["department"] });
+        const place = unclear.kind === "doctor" ? { ...own, doctorId: item.id, departmentId: item.departmentId } : { ...own, departmentId: item.id };
+        const context = await ChatbotContextService.load("AVAILABLE_SLOT_LOOKUP", place);
+        const output = BookingFlow.resolve({ message, detectedIntent: "AVAILABLE_SLOT_LOOKUP", context, draft: place, nlu });
+        // Bỏ lời mời chọn giờ ở cuối vì các giờ chưa được bày ra.
+        return output?.state === "CHOOSING_SLOT" ? `• ${output.reply.replace(/[.,]?\s*Quý khách (chọn|xem)[^]*$/, "")}.` : "";
+      }),
+    );
+    return lines.every(Boolean) ? lines.join("\n") : "";
   }
 
   /** Hỏi lại tên chưa chắc; nhiều bác sĩ trùng tên thì đưa thẻ để phân biệt theo khoa. */
@@ -521,7 +565,7 @@ class ChatbotService {
     draft: ChatBookingDraft;
     nlu: NLUResult;
     operationSource: OperationSource | null;
-    /** Câu này có nói ngày, giờ hoặc buổi. */
+    /** Câu này có nói ngày, giờ, buổi hoặc hỏi còn chỗ. */
     asksTime: boolean;
     aiUnavailable: boolean;
     model?: string;

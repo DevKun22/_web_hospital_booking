@@ -34,10 +34,10 @@ const loadChunks = async (): Promise<RetrievedChunk[]> => {
 };
 
 class SiteFactsFlow {
-  /** null: không hỏi giờ hay địa chỉ, hoặc cơ sở chưa khai thông tin đó. */
-  async answer(heard: Understanding, draft: ChatBookingDraft, message: string): Promise<{ output: AIChatbotOutput; sourceIds: string[] } | null> {
-    const asked = askedSiteFacts(heard);
-    if (!asked.length) return null;
+  /** Từng câu về giờ làm việc, địa chỉ và đoạn nguồn đã dùng; mục cơ sở chưa khai thì ghi ở `missing`. */
+  async lines(asked: SubjectKey[]): Promise<{ parts: string[]; used: RetrievedChunk[]; missing: boolean }> {
+    const keys = asked.filter((key) => SITE_FACTS.has(key));
+    if (!keys.length) return { parts: [], used: [], missing: false };
     const site = (await SiteSettingsService.get()).value as { hospitalName?: string | null; address?: string | null; workingHours?: string | null };
     const place = site.hospitalName?.trim() || "cơ sở khám";
     const chunks = await loadChunks();
@@ -45,9 +45,13 @@ class SiteFactsFlow {
     const schedule = chunks.find((item) => item.chunk.sourceId === "booking-schedule");
     const used = contact ? [contact] : [];
     const parts: string[] = [];
-    for (const key of asked) {
+    let missing = false;
+    for (const key of keys) {
       const value = key === "HOURS" ? site.workingHours : site.address?.trim() || (await FacilityService.publicAddress());
-      if (!value?.trim()) return null;
+      if (!value?.trim()) {
+        missing = true;
+        continue;
+      }
       parts.push(`${key === "HOURS" ? "Giờ làm việc" : "Địa chỉ"} của ${place}: ${oneLine(value)}.`);
       const closed = key === "HOURS" ? schedule?.chunk.content.split("\n").find((line) => line.includes("không có lịch khám đặt online")) : undefined;
       if (closed && schedule) {
@@ -55,6 +59,15 @@ class SiteFactsFlow {
         used.push(schedule);
       }
     }
+    return { parts, used, missing };
+  }
+
+  /** null: không hỏi giờ hay địa chỉ, hoặc cơ sở chưa khai thông tin đó. */
+  async answer(heard: Understanding, draft: ChatBookingDraft, message: string): Promise<{ output: AIChatbotOutput; sourceIds: string[] } | null> {
+    const asked = askedSiteFacts(heard);
+    if (!asked.length) return null;
+    const { parts, used, missing } = await this.lines(asked);
+    if (missing) return null;
     const sourceIds = used.map((item) => item.chunk.id);
     const sources = await toSources(used, sourceIds);
     return {

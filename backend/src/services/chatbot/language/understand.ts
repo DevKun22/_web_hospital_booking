@@ -1,5 +1,5 @@
 import type { ChatOperation } from "../chatbot.types.js";
-import { foldVietnamese } from "../rules/text-normalizer.js";
+import { fitOf, readWords, type Words } from "./words.js";
 import { AVAILABILITY, isAmbiguous, PHRASES, subjectOf, type Act, type Period, type Phrase, type SubjectKey, type Tag, type Talk } from "./lexicon.js";
 
 // Bộ hiểu câu duy nhất của Kun, chạy ngay khi nhận câu hỏi (sau bước che thông tin cá nhân và rào cấp cứu):
@@ -35,24 +35,13 @@ export type Understanding = {
   doctorGender: boolean;
   /** Từ không có trong từ điển. */
   unknown: string[];
+  /** Theo từng chữ trong câu: độ dài cụm từ điển đã hiểu chữ đó, 0 là chưa hiểu, 0.5 là mới đoán theo âm gần giống. */
+  cover: number[];
   /** Có cụm được hiểu nhờ nghe gần giống. */
   guessed: boolean;
 };
 
-/** Từ khác nhau chỉ ở dấu nên phải đổi trước khi bỏ dấu ("đợi" khác "đổi"). */
-const SYNONYMS: Record<string, string> = { đợi: "chờ", trờ: "chờ", đả: "đã" };
-/** Câu gõ không dấu: "doi" đứng trước các từ này là "đợi", không phải "đổi". */
-const WAIT_BEFORE = new Set(["hoan", "cap", "thanh", "kham"]);
-
-const wordsOf = (message: string) => {
-  const raw = message.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? [];
-  const accented = raw.some((word) => foldVietnamese(word) !== word);
-  const spoken = raw.map((word) => SYNONYMS[word] ?? word);
-  const folded = spoken.map(foldVietnamese);
-  const words = folded.map((word, index) => (word === "doi" && raw[index] === "doi" && WAIT_BEFORE.has(folded[index + 1] ?? "") ? "cho" : word));
-  return { words, spoken, accented };
-};
-type Heard = ReturnType<typeof wordsOf>;
+type Heard = Words;
 
 /** Hai từ lệch đúng một chữ cái (thêm, bớt hoặc thay). */
 const oneLetterApart = (a: string, b: string) => {
@@ -68,10 +57,11 @@ const GUESS_MIN_LETTERS = 3;
 const KNOWN_WORDS = new Set(PHRASES.flatMap((phrase) => phrase.words));
 const matchesAt = ({ words, spoken, accented }: Heard, index: number, phrase: Phrase) => {
   if (!phrase.words.every((word, offset) => words[index + offset] === word)) return false;
-  if (!accented) return !isAmbiguous(phrase);
-  // Câu có dấu: cụm dễ nhầm phải đúng cả dấu; riêng từ gõ thiếu dấu trong câu có dấu vẫn được nhận.
-  const said = spoken.slice(index, index + phrase.words.length).join(" ");
-  return !phrase.spoken || phrase.spoken.has(said) || (said === phrase.words.join(" ") && !isAmbiguous(phrase));
+  // Cụm dễ nhầm: chữ nào có gõ dấu thì phải đúng dấu, chữ thiếu dấu vẫn nhận ("con tôi", "con toi").
+  if (!phrase.spoken) return true;
+  const said = spoken.slice(index, index + phrase.words.length);
+  if (accented && phrase.spoken.has(said.join(" "))) return true;
+  return !isAmbiguous(phrase) && [...phrase.spoken].some((form) => form.split(" ").every((word, offset) => fitOf(said[offset], word) !== null && fitOf(said[offset], word) !== "MARK"));
 };
 
 /** Cụm nghe gần giống: đúng một từ lệch một chữ cái, và từ đó không phải từ Kun đã biết ("chuyển khoản" không thành "chuyên khoa"). */
@@ -125,23 +115,25 @@ const doctorGenderAt = ({ words, spoken, accented }: Heard, message: string) => 
 
 /** Giới tính bác sĩ được hỏi trong câu ("bác sĩ da liễu nữ"), dùng chung cho Kun và ô tìm kiếm; null khi không hỏi. */
 export const askedDoctorGender = (message: string): "MALE" | "FEMALE" | null => {
-  const heard = wordsOf(message);
+  const heard = readWords(message);
   const index = doctorGenderAt(heard, message);
   if (index < 0) return null;
   return heard.words[index] === "nu" ? "FEMALE" : "MALE";
 };
 
 export const understand = (message: string): Understanding => {
-  const heard = wordsOf(message);
+  const heard = readWords(message);
   const { words } = heard;
   const tags: Tag[] = [];
   const free: number[] = [];
   const fillers = new Set<number>();
   const refused = new Set<Act>();
+  const cover: number[] = words.map(() => 0);
   for (let index = 0; index < words.length; ) {
     const phrase = PHRASES.find((item) => matchesAt(heard, index, item));
     if (phrase) {
       tags.push(...phrase.tags);
+      cover.fill(phrase.words.length, index, index + phrase.words.length);
       if (isRefused(words, index)) for (const tag of phrase.tags.filter(isTag("act"))) refused.add(tag.key);
       // Từ đệm một chữ vẫn có thể là phần đầu của một cụm nghe nhầm ("chờ" + "hoàng").
       if (phrase.words.length === 1 && phrase.tags.every((tag) => tag.type === "filler")) {
@@ -170,6 +162,7 @@ export const understand = (message: string): Understanding => {
     });
     if (!candidate) continue;
     tags.push(...candidate.tags);
+    cover[index] = 0.5;
     unknown = unknown.filter((position) => position !== index);
     guessed = true;
   }
@@ -184,6 +177,7 @@ export const understand = (message: string): Understanding => {
   }
   const gender = doctorGenderAt(heard, message);
   // Đã hiểu từ này nên không còn là chữ lạ; "nam hay nữ" thì hiểu cả hai.
+  if (gender >= 0) words.forEach((word, index) => { if (word === "nu" || word === "nam") cover[index] ||= 1; });
   if (gender >= 0) unknown = unknown.filter((index) => !["nu", "nam"].includes(words[index]));
   const has = (type: Tag["type"]) => tags.some((tag) => tag.type === type);
   const negated = hasNegation(words);
@@ -204,6 +198,7 @@ export const understand = (message: string): Understanding => {
     available: AVAILABILITY.some((phrase) => ` ${words.join(" ")} `.includes(` ${phrase} `)),
     doctorGender: gender >= 0,
     unknown: unknown.map((index) => words[index]).filter((word) => word !== "khong" || negated),
+    cover,
     guessed,
   };
 };
@@ -229,10 +224,14 @@ export const settleDoctorOrSlot = (operation: ChatOperation, heard: Understandin
 };
 
 /** Câu chỉ để hỏi giờ khám: có nói ngày giờ hoặc hỏi còn chỗ, không kèm việc hay mục nào khác. */
-export const asksForSlot = (u: Understanding, saysTime: boolean) =>
-  (saysTime || u.available) &&
-  !u.general && !u.refused.length && !u.acts.length && !u.statuses.length && !u.count && !u.aboutMe && !u.latest && !u.doctorGender &&
-  u.subjects.every((key) => key === "DOCTOR" || key === "DEPARTMENT" || key === "APPOINTMENT");
+export const asksForSlot = (u: Understanding, saysTime: boolean, side: readonly SubjectKey[] = []) => {
+  // Kèm ý phụ ("còn giờ không, khám bao nhiêu tiền") thì phải hỏi rõ còn chỗ; chỉ nói ngày thì có thể đang hỏi riêng ý phụ.
+  const extra = u.subjects.filter((key) => side.includes(key));
+  const acts = extra.includes("ADDRESS") ? u.acts.filter((act) => act !== "WHERE") : u.acts;
+  return (extra.length ? u.available : saysTime || u.available) &&
+  (!u.general || extra.includes("PRICE")) && !u.refused.length && !acts.length && !u.statuses.length && !u.count && !u.aboutMe && !u.latest && !u.doctorGender &&
+  u.subjects.every((key) => key === "DOCTOR" || key === "DEPARTMENT" || key === "APPOINTMENT" || extra.includes(key));
+};
 
 export type Decision = {
   operation: ChatOperation;

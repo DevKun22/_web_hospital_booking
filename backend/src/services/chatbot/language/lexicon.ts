@@ -126,7 +126,7 @@ export const SUBJECTS = {
     title: "Bác sĩ",
     group: "CATALOG",
     description: "danh sách bác sĩ",
-    phrases: ["bác sĩ", "đội ngũ bác sĩ"],
+    phrases: ["bác sĩ", "bs", "thầy thuốc", "đội ngũ bác sĩ"],
     operation: "SEARCH_DOCTOR",
     screen: { kind: "doctor", web: "/bac-si", app: "/doctors" },
   },
@@ -189,7 +189,7 @@ export const SUBJECTS = {
     description: "cách thanh toán",
     phrases: ["thanh toán", "vnpay", "chuyển khoản", "thẻ ngân hàng", "mất phí", "phí"],
   },
-  PRICE: { title: "Giá khám", group: "INFO", description: "giá khám", phrases: ["giá", "giá bao nhiêu", "bảng giá", "giá khám", "bao nhiêu tiền"] },
+  PRICE: { title: "Giá khám", group: "INFO", description: "giá khám", phrases: ["giá", "giá bao nhiêu", "bảng giá", "giá khám", "bao nhiêu tiền", "phí khám", "chi phí", "chi phí khám", "tiền khám bao nhiêu"] },
   HOURS: {
     title: "Giờ làm việc",
     group: "INFO",
