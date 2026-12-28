@@ -3,7 +3,9 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_dialogs.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_info_list.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
+import 'package:hospital_booking_mobile/features/app_update/app_update_sheet.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_auth_controller.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_push_card.dart';
 
@@ -73,6 +75,8 @@ class DoctorAccountScreen extends ConsumerWidget {
                 ],
               ),
             ),
+            const SizedBox(height: AppSpacing.md),
+            const AppInfoCard(children: [AppVersionRow()]),
             const SizedBox(height: AppSpacing.lg),
             AppPrimaryButton(
               label: 'Đăng xuất',

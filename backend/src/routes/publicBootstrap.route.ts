@@ -1,8 +1,9 @@
 import { Router } from "express";
-import { getPublicBootstrapHandler } from "../controllers/publicBootstrap.controller.js";
+import { getAppVersionHandler, getPublicBootstrapHandler } from "../controllers/publicBootstrap.controller.js";
 
 const router = Router();
 
 router.get("/bootstrap", getPublicBootstrapHandler);
+router.get("/app-version", getAppVersionHandler);
 
 export default router;

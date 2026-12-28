@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/core/lifecycle/foreground_poller.dart';
+import 'package:hospital_booking_mobile/features/app_update/app_update_sheet.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_data_refresh.dart';
 import 'package:hospital_booking_mobile/features/doctor/application/doctor_notifications_controller.dart';
 
@@ -70,16 +71,21 @@ class DoctorShellState extends ConsumerState<DoctorShell> {
   @override
   Widget build(BuildContext context) {
     final shell = widget.navigationShell;
-    return Scaffold(
-      body: shell,
-      bottomNavigationBar: NavigationBar(
-        selectedIndex: shell.currentIndex,
-        onDestinationSelected: (index) =>
-            shell.goBranch(index, initialLocation: index == shell.currentIndex),
-        destinations: [
-          for (final item in DoctorShell._destinations)
-            NavigationDestination(icon: Icon(item.icon), label: item.label),
-        ],
+    return AppUpdatePrompt(
+      onFirstTab: shell.currentIndex == 0,
+      child: Scaffold(
+        body: shell,
+        bottomNavigationBar: NavigationBar(
+          selectedIndex: shell.currentIndex,
+          onDestinationSelected: (index) => shell.goBranch(
+            index,
+            initialLocation: index == shell.currentIndex,
+          ),
+          destinations: [
+            for (final item in DoctorShell._destinations)
+              NavigationDestination(icon: Icon(item.icon), label: item.label),
+          ],
+        ),
       ),
     );
   }

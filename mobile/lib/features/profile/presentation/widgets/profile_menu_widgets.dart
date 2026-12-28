@@ -6,6 +6,7 @@ import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_info_list.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_status.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
+import 'package:hospital_booking_mobile/features/app_update/app_update_sheet.dart';
 import 'package:hospital_booking_mobile/features/security/application/app_lock_controller.dart';
 import 'package:hospital_booking_mobile/features/notifications/application/push_notifications_controller.dart';
 import 'package:hospital_booking_mobile/features/notifications/domain/push_permission_status.dart';
@@ -83,6 +84,7 @@ class ProfileMenuGroups extends ConsumerWidget {
               trailingText: profileNotificationStatus(pushState),
               onTap: () => context.push('/notification-settings'),
             ),
+            const AppVersionRow(),
           ],
         ),
         AppInfoSection(
@@ -203,7 +205,7 @@ class ProfileMenuRow extends StatelessWidget {
                   value: toggle,
                   onChanged: switchBusy ? null : onSwitch,
                 )
-              else if (!danger)
+              else if (!danger && onTap != null)
                 Icon(Icons.chevron_right_outlined, color: colors.muted),
             ],
           ),
