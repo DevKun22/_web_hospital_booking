@@ -1,6 +1,6 @@
 "use client";
 
-import { useState } from "react";
+import { useId, useState } from "react";
 import { AlertCircle } from "lucide-react";
 import { todayInVietnam } from "@/features/booking/model";
 import { validateDetailFields, type DetailField } from "@/features/booking/validation";
@@ -39,9 +39,11 @@ function FieldError({ id, message }: { id: string; message?: string }) {
 }
 
 function TextField({ label, value, onChange, onBlur, rows, wide, fieldId, error, maxLength, numeric }: TextFieldProps) {
-  const messageId = fieldId ? `${fieldId}-message` : undefined;
+  const ownId = useId();
+  const inputId = fieldId ?? ownId;
+  const messageId = `${inputId}-message`;
   const common = {
-    id: fieldId,
+    id: inputId,
     value,
     onChange: (event: { target: { value: string } }) => onChange(event.target.value),
     onBlur,
@@ -53,9 +55,9 @@ function TextField({ label, value, onChange, onBlur, rows, wide, fieldId, error,
   };
   return (
     <div className={wide ? "md:col-span-2" : ""}>
-      <label htmlFor={fieldId} className={LABEL}>{label}</label>
+      <label htmlFor={inputId} className={LABEL}>{label}</label>
       {rows ? <textarea {...common} rows={rows} /> : <input {...common} />}
-      {messageId ? <FieldError id={messageId} message={error} /> : null}
+      <FieldError id={messageId} message={error} />
     </div>
   );
 }
@@ -63,12 +65,18 @@ function TextField({ label, value, onChange, onBlur, rows, wide, fieldId, error,
 // Phần hồ sơ y tế và BHYT: thu gọn mặc định, nhập thêm khi cần.
 export function HealthSection({ flow }: { flow: BookingFlow }) {
   const { draft, touched, submitAttempts } = flow.state;
-  const [open, setOpen] = useState(false);
   // Lỗi chỉ hiện ở ô đã rời đi hoặc sau khi bấm gửi; có lỗi sau khi gửi thì mở phần này để người dùng thấy ngay.
   const errors = validateDetailFields(draft, todayInVietnam());
   const errorOf = (key: DetailField) => (touched.includes(key) || submitAttempts > 0 ? errors[key] : undefined);
   const touch = (key: DetailField) => () => flow.dispatch({ type: "field_touched", field: key });
   const hasVisibleError = submitAttempts > 0 && Boolean(errors.dateOfBirth || errors.cccd || errors.healthInsuranceCode || errors.healthConsent);
+  // Bấm gửi mà phần này có lỗi thì mở và giữ mở: sửa xong lỗi không tự thu lại, nếu không trang ngắn đi và người dùng rơi xuống chân trang.
+  const [open, setOpen] = useState(hasVisibleError);
+  const [seenAttempts, setSeenAttempts] = useState(submitAttempts);
+  if (seenAttempts !== submitAttempts) {
+    setSeenAttempts(submitAttempts);
+    if (hasVisibleError) setOpen(true);
+  }
   const expanded = open || hasVisibleError;
   const set = (patch: Partial<BookingDraft>) => flow.dispatch({ type: "draft_changed", patch });
   const declared = hasHealthDeclaration(draft);
@@ -77,7 +85,7 @@ export function HealthSection({ flow }: { flow: BookingFlow }) {
     <section className="overflow-hidden rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)]">
       <button
         type="button"
-        onClick={() => setOpen((current) => !current)}
+        onClick={() => setOpen(hasVisibleError || !expanded)}
         aria-expanded={expanded}
         className="flex min-h-16 w-full items-center justify-between gap-3 px-4 py-3 text-left transition-colors hover:bg-[var(--public-surface-muted)]"
       >
