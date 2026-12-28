@@ -9,7 +9,7 @@ import {
 } from "../utils/csvExport.js";
 import { isLowStock } from "../utils/stockBatch.js";
 import { getVietnamNowParts, toDateOnly } from "../utils/time.js";
-import DashboardStatisticsService from "./dashboardStatistics.service.js";
+import OperationsOverviewService from "./operationsOverview.service.js";
 
 // Xuất báo cáo CSV cho dashboard. Nguyên tắc: chỉ các cột vận hành cần cho đối soát, không đưa họ tên,
 // số điện thoại hay nội dung y tế của người được khám vào tệp xuất.
@@ -102,22 +102,14 @@ class DataExportService {
     );
   }
 
-  // Dùng lại số liệu của trang thống kê để báo cáo luôn khớp với biểu đồ.
-  async revenue(input: Range) {
-    const report = await DashboardStatisticsService.getRevenue({ from: input.from, to: input.to });
-    const rows: CsvCell[][] = report.daily.map((day) => [
-      day.date,
-      day.collectedAmount,
-      day.refundedAmount,
-      day.netAmount,
-    ]);
-    rows.push([
-      "Tổng",
-      report.metrics.collectedAmount,
-      report.metrics.refundedAmount,
-      report.metrics.netAmount,
-    ]);
-    return finish(["Ngày", "Đã thu", "Hoàn tiền", "Thực thu"], rows);
+  // Dùng lại số liệu của trang Tổng quan để báo cáo luôn khớp với biểu đồ.
+  async revenue(range: { fromText: string; toText: string }) {
+    const { daily, total } = await OperationsOverviewService.revenue({ from: range.fromText, to: range.toText });
+    const cells = (row: typeof total): CsvCell[] => [row.collected, row.refunded, row.net];
+    return finish(
+      ["Ngày", "Đã thu", "Hoàn tiền", "Còn lại"],
+      [...daily.map((day): CsvCell[] => [day.date, ...cells(day)]), ["Tổng", ...cells(total)]],
+    );
   }
 
   async auditLogs(input: Range & { action?: string }) {

@@ -28,7 +28,7 @@ import { generateUniqueCode } from "../utils/uniqueCode.js";
 import { logger } from "../observability/logger.js";
 
 // Hạn này cũng gửi cho VNPAY, và là thời gian hóa đơn bị khóa để nơi khác không mở thêm giao dịch.
-const PAYMENT_EXPIRES_MINUTES = 10;
+const PAYMENT_EXPIRES_MINUTES = 5;
 // Bấm đúp thì nhận lại chính giao dịch vừa tạo thay vì báo đang khóa.
 const PAYMENT_DOUBLE_CLICK_MS = 5 * 1000;
 // Chỉ đối soát giao dịch đã treo đủ lâu để Return URL/IPN bình thường kịp tới trước.

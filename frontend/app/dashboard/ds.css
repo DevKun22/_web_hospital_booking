@@ -29,6 +29,12 @@
   --ds-bad: #b8322a;
   --ds-bad-soft: #fbe4e1;
 
+  /* Màu biểu đồ, theo thứ tự đã kiểm tra cho người khó phân biệt màu. */
+  --ds-chart-1: #257de0;
+  --ds-chart-2: #f47230;
+  --ds-chart-3: #00b894;
+  --ds-chart-4: #f2a600;
+
   --ds-focus: #0369a1;
   --ds-radius: 8px;
   --ds-radius-sm: 6px;
@@ -450,7 +456,6 @@
 
 /* ---- Tổng quan vận hành ---- */
 .ds .ds-period { border: 1px solid var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-surface); gap: 8px; }
-.ds .ds-period__sep { width: 1px; align-self: stretch; background: var(--ds-line); margin: 0 4px; }
 .ds .ds-period__field { display: inline-flex; align-items: center; gap: 6px; font-size: 12px; color: var(--ds-muted); }
 .ds .ds-period__field .ds-input { width: 132px; }
 .ds .ds-attn-grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(190px, 1fr)); gap: 12px; }
@@ -460,12 +465,6 @@
 .ds .ds-attn__label { font-size: 12px; color: var(--ds-muted); font-weight: 500; }
 .ds .ds-attn.is-warn .ds-attn__label { color: var(--ds-warn); }
 .ds .ds-attn__value { font-size: 26px; line-height: 1.1; font-weight: 600; letter-spacing: -0.02em; }
-.ds .ds-stats { display: grid; grid-template-columns: repeat(auto-fit, minmax(170px, 1fr)); gap: 0; margin: 0; }
-.ds .ds-stats > div { padding: 2px 16px; border-left: 1px solid var(--ds-line); min-width: 0; }
-.ds .ds-stats > div:first-child { border-left: 0; padding-left: 0; }
-.ds .ds-stats dt { font-size: 12px; color: var(--ds-muted); font-weight: 500; }
-.ds .ds-stats dd { margin: 2px 0 0; font-size: 20px; font-weight: 600; letter-spacing: -0.01em; overflow-wrap: anywhere; }
-.ds .ds-stats small { display: block; color: var(--ds-muted); font-size: 12px; }
 .ds .ds-grid2 { display: grid; grid-template-columns: repeat(auto-fit, minmax(min(100%, 440px), 1fr)); gap: 16px; align-items: start; }
 
 /* ---- Khung làm việc rộng: danh sách thu hẹp, chi tiết chiếm phần còn lại ---- */
@@ -689,3 +688,48 @@
 .faq-diff ins { font-weight: 600; text-decoration: none; }
 /* Tab trong hộp thoại cuộn theo nội dung; kiểu dính của trang sẽ che mất phần đầu. */
 [role="dialog"] .ds-tabs { position: static; }
+
+/* ---- Tổng quan vận hành ---- */
+.ds .ds-overview { display: grid; gap: 16px; }
+.ds .ds-overview > * { min-width: 0; }
+.ds .ds-overview-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.ds .ds-waiting { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.ds .ds-waiting .ds-attn { position: relative; padding-right: 32px; }
+.ds .ds-waiting .ds-attn > svg { position: absolute; right: 10px; top: 50%; width: 16px; height: 16px; margin-top: -8px; color: var(--ds-muted); }
+.ds .ds-attn__note { min-height: 16px; font-size: 12px; line-height: 16px; color: var(--ds-muted); }
+.ds .ds-kpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin: 0; }
+.ds .ds-kpi { min-width: 0; padding: 14px 16px; border: 1px solid var(--ds-line); border-radius: var(--ds-radius); background: var(--ds-surface); }
+.ds .ds-kpi dt { font-size: 13px; color: var(--ds-muted); font-weight: 500; }
+.ds .ds-kpi dd { margin: 4px 0 6px; font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
+.ds .ds-kpi dd.ds-kpi__more { margin: 0; font-size: 12px; font-weight: 400; letter-spacing: 0; }
+.ds .ds-kpi small { display: block; font-size: 12px; line-height: 1.5; color: var(--ds-muted); }
+.ds .ds-kpi b { font-weight: 600; }
+.ds .ds-overview .is-good { color: var(--ds-good); }
+.ds .ds-overview .is-bad { color: var(--ds-bad); font-weight: 600; }
+.ds .ds-legend { display: flex; flex-wrap: wrap; gap: 4px 16px; margin-bottom: 8px; font-size: 12px; color: var(--ds-muted); }
+.ds .ds-legend i, .ds .ds-share i { display: inline-block; width: 10px; height: 10px; margin-right: 6px; border-radius: 2px; }
+.ds .ds-bars { width: 100%; border-collapse: collapse; font-size: 13px; }
+.ds .ds-bars th, .ds .ds-bars td { padding: 5px 0; text-align: left; font-weight: 400; }
+.ds .ds-bars thead th { font-size: 12px; color: var(--ds-muted); }
+.ds .ds-bars tbody th { width: 38%; padding-right: 10px; }
+.ds .ds-bars .ds-num { width: 1%; padding-left: 12px; text-align: right; white-space: nowrap; }
+.ds .ds-bars thead th:last-child { padding-left: 12px; text-align: right; white-space: nowrap; }
+.ds .ds-bars__track span { display: block; height: 14px; min-width: 2px; border-radius: 0 4px 4px 0; background: var(--ds-chart-1); }
+.ds .ds-share { display: flex; flex-wrap: wrap; align-items: center; justify-content: center; gap: 24px; }
+.ds .ds-share__ring { width: 180px; height: 180px; }
+.ds .ds-share ul { display: grid; flex: 1; min-width: 220px; gap: 10px; margin: 0; padding: 0; list-style: none; font-size: 13px; }
+.ds .ds-share li { display: grid; grid-template-columns: auto minmax(0, 1fr) auto 84px; align-items: center; }
+.ds .ds-share li b { font-weight: 600; }
+.ds .ds-share li small { font-size: 12px; text-align: right; color: var(--ds-muted); }
+.ds .ds-slotuse { display: flex; flex-wrap: wrap; align-items: center; gap: 8px 16px; font-size: 13px; }
+.ds .ds-slotuse__bar { flex: 1; min-width: 160px; height: 10px; overflow: hidden; border-radius: 5px; background: var(--ds-accent-soft); }
+.ds .ds-slotuse__bar span { display: block; height: 100%; background: var(--ds-chart-1); }
+@media (max-width: 900px) {
+  .ds .ds-waiting, .ds .ds-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 8px; }
+  .ds .ds-waiting .ds-attn, .ds .ds-kpi { padding: 10px 12px; }
+  .ds .ds-kpi dd { font-size: 20px; }
+}
+@media (max-width: 480px) {
+  .ds .ds-overview-actions .ds-seg button { padding: 0 8px; }
+  .ds .ds-overview-actions > .ds-btn { padding-inline: 10px; }
+}
