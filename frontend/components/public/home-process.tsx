@@ -21,12 +21,13 @@ export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title
     if (!list || typeof IntersectionObserver === "undefined") return;
     let inView = false;
     const update = () => setRunning(inView && !document.hidden);
-    // Thấy nửa hàng thì bắt đầu, khuất hẳn mới dừng, để cuộn nhích qua lại không làm chạy lại từ đầu. Trừ phần thanh đầu trang che.
+    // Thấy nửa hàng thì bắt đầu, khuất hẳn mới dừng, để cuộn nhích qua lại không làm chạy lại từ đầu. Trừ phần thanh đầu trang che
+    // và một phần năm phía dưới: trên màn hình cao, hàng này ló sẵn ở mép dưới khi người xem còn ở ảnh lớn.
     const observer = new IntersectionObserver(([entry]) => {
       if (entry.intersectionRatio >= 0.5) inView = true;
       else if (!entry.isIntersecting) inView = false;
       update();
-    }, { threshold: [0, 0.5], rootMargin: "-80px 0px 0px" });
+    }, { threshold: [0, 0.5], rootMargin: "-80px 0px -20%" });
     observer.observe(list);
     document.addEventListener("visibilitychange", update);
     return () => {

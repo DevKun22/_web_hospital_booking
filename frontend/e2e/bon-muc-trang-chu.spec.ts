@@ -239,13 +239,17 @@ for (const width of [390, 1280]) {
     const section = page.locator("#quy-trinh");
     const list = section.locator("ol");
     const now = section.locator(".flow-now");
-    const show = () => list.evaluate((element) => window.scrollTo({ top: element.getBoundingClientRect().top + scrollY - 250, behavior: "instant" }));
+    const place = (fromTop: number) => list.evaluate((element, offset) => window.scrollTo({ top: element.getBoundingClientRect().top + scrollY - offset, behavior: "instant" }), fromTop);
+    const show = () => place(250);
     const opacities = () => now.evaluateAll((nodes) => nodes.map((node) => Math.round(Number(getComputedStyle(node).opacity) * 10) / 10));
     const clock = () => list.evaluate((element) => Number(element.getAnimations({ subtree: true })[0]?.currentTime ?? -1));
     const seek = (time: number) => list.evaluate((element, value) => element.getAnimations({ subtree: true }).forEach((animation) => { animation.pause(); animation.currentTime = value; }), time);
     await expect(section.locator("[data-reveal]")).toHaveCount(0); // phần này không hiện dần khi cuộn
     await expect(list).toHaveAttribute("data-run", "false");
     expect(await opacities()).toEqual([0, 0, 0, 0]);
+    await place((width === 390 ? 844 : 800) - 130); // mới ló ở mép dưới thì chưa chạy
+    await page.waitForTimeout(400);
+    await expect(list).toHaveAttribute("data-run", "false");
     await show();
     await expect(list).toHaveAttribute("data-run", "true");
     await expect.poll(opacities, { timeout: 2_000 }).toEqual([1, 0, 0, 0]);
