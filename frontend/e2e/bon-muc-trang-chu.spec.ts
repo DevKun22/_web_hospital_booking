@@ -231,37 +231,52 @@ test("cuộn tới đâu hiện tới đó, mỗi phần một lần", async ({ 
   expect(await item.evaluate(el => getComputedStyle(el).opacity)).toBe("1");
 });
 
-test("quy trình bốn bước tự chạy lần lượt rồi lặp lại; giảm chuyển động thì đứng yên", async ({ page }) => {
-  await page.setViewportSize({ width: 1280, height: 800 });
-  await page.emulateMedia({ reducedMotion: "no-preference" });
-  await page.goto("/");
-  const section = page.locator("#quy-trinh");
-  const lit = section.locator('.step-node[data-on="true"]');
-  const wave = section.locator('.step-node[data-now="true"]');
-  await expect(section.locator("[data-reveal]")).toHaveCount(0); // phần này không hiện dần khi cuộn
-  await expect(lit).toHaveCount(4);
-  await section.locator("ol").scrollIntoViewIfNeeded();
-  for (const round of [1, 2]) {
-    await expect(lit, `tắt cả hàng, vòng ${round}`).toHaveCount(0, { timeout: 12_000 });
-    await expect(wave).toHaveCount(1, { timeout: 4_000 });
-    if (round === 1 && process.env.SHOT_DIR) { await page.waitForTimeout(350); await section.locator("ol").screenshot({ path: `${process.env.SHOT_DIR}/qt-song.png` }); }
-    await expect(lit).toHaveCount(2, { timeout: 5_000 });
-    if (round === 1 && process.env.SHOT_DIR) { await page.waitForTimeout(450); await section.screenshot({ path: `${process.env.SHOT_DIR}/qt-1280.png` }); }
-    await expect(lit).toHaveCount(4, { timeout: 6_000 });
-  }
-  // Căn giữa: tâm của mốc đầu và mốc cuối cách đều hai bên.
-  const [first, last] = await Promise.all([section.locator(".step-node").first().boundingBox(), section.locator(".step-node").last().boundingBox()]);
-  expect(Math.abs(first!.x + (last!.x + last!.width) - 1280)).toBeLessThan(20);
-  await page.emulateMedia({ reducedMotion: "reduce" });
-  await page.reload();
-  await section.locator("ol").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(2500);
-  await expect(lit).toHaveCount(4);
-  await expect(wave).toHaveCount(0);
-  await page.setViewportSize({ width: 390, height: 844 });
-  if (process.env.SHOT_DIR) await section.screenshot({ path: `${process.env.SHOT_DIR}/qt-390.png` });
-  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
-});
+for (const width of [390, 1280]) {
+  test(`quy trình bốn bước: cuộn tới mới chạy từ bước 1, mỗi lúc nổi một bước, rời đi thì dừng, ở ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: width === 390 ? 844 : 800 });
+    await page.emulateMedia({ reducedMotion: "no-preference" });
+    await page.goto("/");
+    const section = page.locator("#quy-trinh");
+    const list = section.locator("ol");
+    const now = section.locator(".flow-now");
+    const show = () => list.evaluate((element) => window.scrollTo({ top: element.getBoundingClientRect().top + scrollY - 250, behavior: "instant" }));
+    const opacities = () => now.evaluateAll((nodes) => nodes.map((node) => Math.round(Number(getComputedStyle(node).opacity) * 10) / 10));
+    const clock = () => list.evaluate((element) => Number(element.getAnimations({ subtree: true })[0]?.currentTime ?? -1));
+    const seek = (time: number) => list.evaluate((element, value) => element.getAnimations({ subtree: true }).forEach((animation) => { animation.pause(); animation.currentTime = value; }), time);
+    await expect(section.locator("[data-reveal]")).toHaveCount(0); // phần này không hiện dần khi cuộn
+    await expect(list).toHaveAttribute("data-run", "false");
+    expect(await opacities()).toEqual([0, 0, 0, 0]);
+    await show();
+    await expect(list).toHaveAttribute("data-run", "true");
+    await expect.poll(opacities, { timeout: 2_000 }).toEqual([1, 0, 0, 0]);
+    // Tua tới giữa từng bước, cả vòng sau: luôn đúng một bước nổi.
+    for (const round of [0, 9600]) for (const step of [0, 1, 2, 3]) {
+      await seek(round + step * 2400 + 1200);
+      expect(await opacities(), `bước ${step + 1}, vòng ${round / 9600 + 1}`).toEqual([0, 1, 2, 3].map((index) => (index === step ? 1 : 0)));
+      if (round === 0 && process.env.SHOT_DIR) await list.screenshot({ path: `${process.env.SHOT_DIR}/qt-${width}-${step + 1}.png` });
+    }
+    // Rời đi thì dừng, quay lại chạy từ bước 1.
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: "instant" }));
+    await expect(list).toHaveAttribute("data-run", "false");
+    await show();
+    await expect(list).toHaveAttribute("data-run", "true");
+    expect(await clock()).toBeLessThan(2_000);
+    // Ẩn tab cũng dừng.
+    await page.evaluate(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
+    await expect(list).toHaveAttribute("data-run", "false");
+    // Căn giữa: tâm của mốc đầu và mốc cuối cách đều hai bên.
+    const [first, last] = await Promise.all([section.locator(".flow-node").first().boundingBox(), section.locator(".flow-node").last().boundingBox()]);
+    if (width === 1280) expect(Math.abs(first!.x + (last!.x + last!.width) - 1280)).toBeLessThan(20);
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    await page.reload();
+    await show();
+    await expect(list).toHaveAttribute("data-run", "true");
+    expect(await clock()).toBe(-1);
+    expect(await opacities()).toEqual([0, 0, 0, 0]);
+    if (process.env.SHOT_DIR) await section.screenshot({ path: `${process.env.SHOT_DIR}/qt-${width}-yen.png` });
+    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  });
+}
 
 for (const width of [390, 1280]) {
   test(`gói khám mở thêm hạng mục tại chỗ, chưa có ảnh thì có biểu tượng ở ${width}px`, async ({ page }) => {
