@@ -1,17 +1,15 @@
 "use client";
 
 import Link from "next/link";
-import { CalendarPlus, ChevronRight, FileHeart, LogOut, Pill, ReceiptText, type LucideIcon } from "lucide-react";
+import { CalendarPlus, ChevronRight, FileHeart, Pill, ReceiptText, type LucideIcon } from "lucide-react";
 import { DateBlock, doctorLine, StatusChip, timeRange } from "@/components/patient/appointment-parts";
 import { PersonName } from "@/components/patient/person-tag";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { visitLinkHref } from "@/components/patient/related-links";
-import { usePortalOverview, useUnreadNotificationCount } from "@/features/portal/hooks";
-import { PORTAL_GROUPS } from "@/features/portal/nav";
+import { usePortalOverview } from "@/features/portal/hooks";
 import { formatMoney, formatShortDate } from "@/lib/format";
 import { usePatientAuth } from "@/lib/patient-auth";
 import type { OverviewTodo } from "@/lib/patient-portal-types";
-import { useRouter } from "next/navigation";
 import { VisitCodeButton } from "@/components/patient/visit-code";
 import { appointmentNeedsCode } from "@/lib/visit-code";
 import { isOverdueAppointment } from "@/lib/appointment-time";
@@ -39,10 +37,8 @@ function SectionFailed({ name, onRetry }: { name: string; onRetry: () => void })
 
 // Tổng quan trả lời ba câu: lịch tới là khi nào, còn việc gì phải làm, lần khám gần nhất ra sao. Phần không có gì thì ẩn.
 export default function PatientPortalPage() {
-  const router = useRouter();
-  const { user, logout } = usePatientAuth();
+  const { user } = usePatientAuth();
   const query = usePortalOverview();
-  const unread = useUnreadNotificationCount(true).data ?? 0;
 
   if (query.isLoading) return <PatientPageLoading label="Đang tải tổng quan..." />;
   if (query.isError || !query.data) {
@@ -53,11 +49,6 @@ export default function PatientPortalPage() {
   const [upcoming, ...laterUpcoming] = upcomingPart?.items ?? [];
   const retry = () => void query.refetch();
 
-  const handleLogout = async () => {
-    await logout();
-    router.replace("/tai-khoan/dang-nhap");
-  };
-
   return (
     <div className="space-y-7">
       <header className="flex items-end justify-between gap-3">
@@ -65,10 +56,13 @@ export default function PatientPortalPage() {
           <p className="text-sm text-[var(--public-muted)]">Xin chào</p>
           <h1 className="truncate text-2xl font-bold tracking-tight">{user?.fullName ?? "\u00a0"}</h1>
         </div>
-        <Link href="/dat-lich" className="public-button-primary hidden min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-semibold sm:inline-flex">
-          <CalendarPlus className="h-4 w-4" aria-hidden="true" />
-          Đặt lịch mới
-        </Link>
+        {/* Chưa có lịch thì nút Đặt lịch nằm ngay trong ô "Lịch khám tiếp theo". */}
+        {upcomingPart && !upcoming ? null : (
+          <Link href="/dat-lich" className="public-button-primary inline-flex min-h-11 shrink-0 items-center gap-2 rounded-lg px-4 text-sm font-semibold">
+            <CalendarPlus className="h-4 w-4" aria-hidden="true" />
+            Đặt lịch
+          </Link>
+        )}
       </header>
 
       <section aria-labelledby="upcoming-heading">
@@ -183,31 +177,6 @@ export default function PatientPortalPage() {
           )}
         </section>
       ) : null}
-
-      <nav aria-label="Các mục trong tài khoản" className="lg:hidden">
-        <ul className="grid grid-cols-3 gap-2">
-          {PORTAL_GROUPS.flatMap((group) => group.items).map((item) => {
-            const Icon = item.icon;
-            const count = item.showUnread ? unread : 0;
-            return (
-              <li key={item.href}>
-                <Link href={item.href} className="flex h-full min-h-20 flex-col items-center justify-center gap-1.5 rounded-xl border border-[var(--public-border)] bg-[var(--public-surface)] px-1 py-2.5 text-center text-xs font-semibold leading-tight hover:bg-[var(--public-surface-muted)]">
-                  <span className="relative">
-                    <Icon className="h-6 w-6 text-[var(--public-primary)]" aria-hidden="true" />
-                    {count > 0 ? <span className="absolute -right-3.5 -top-1.5 min-w-5 rounded-full bg-[var(--public-danger)] px-1 text-[11px] font-bold leading-5 tabular-nums text-white">{count > 99 ? "99+" : count}<span className="sr-only"> mục đang chờ</span></span> : null}
-                  </span>
-                  {item.shortLabel ?? item.label}
-                </Link>
-              </li>
-            );
-          })}
-        </ul>
-      </nav>
-
-      <button type="button" onClick={handleLogout} className="lg:hidden flex min-h-12 w-full items-center justify-center gap-2 rounded-lg border border-[var(--public-border)] text-sm font-semibold text-[var(--public-danger)] hover:bg-[var(--public-danger-soft)]">
-        <LogOut className="h-4 w-4" aria-hidden="true" />
-        Đăng xuất
-      </button>
     </div>
   );
 }

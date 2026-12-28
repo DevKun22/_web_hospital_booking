@@ -36,7 +36,6 @@ export function MobileSheet({ open, onClose, title, children }: { open: boolean;
         aria-label={title}
         className="mobile-sheet absolute inset-x-0 bottom-0 max-h-[85dvh] overflow-y-auto rounded-t-2xl border-t border-[var(--public-border)] bg-[var(--public-surface)] px-4 pb-[calc(1rem+env(safe-area-inset-bottom))] pt-2 text-[var(--public-ink)] shadow-2xl"
       >
-        <div className="mx-auto mb-1 h-1 w-9 rounded-full bg-[var(--public-border)]" aria-hidden="true" />
         <div className="flex items-center justify-between">
           <h2 className="text-base font-semibold">{title}</h2>
           <button

@@ -38,10 +38,10 @@ for (const width of [390, 1280]) {
     const launcher = page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ });
     await expect(launcher).toBeVisible();
     if (width < 1024) {
-      const nav = await page.getByRole("navigation", { name: "Điều hướng chính" }).boundingBox();
+      const nav = await page.getByRole("navigation", { name: "Điều hướng tài khoản" }).boundingBox();
       const button = await launcher.boundingBox();
       expect(button!.y + button!.height).toBeLessThanOrEqual(nav!.y);
-      await page.getByRole("button", { name: /Dịch vụ/ }).click();
+      await page.getByRole("button", { name: "Cá nhân" }).click();
       await expect(page.locator(".kun-launcher")).toBeHidden();
       await page.keyboard.press("Escape");
       await expect(launcher).toBeVisible();
