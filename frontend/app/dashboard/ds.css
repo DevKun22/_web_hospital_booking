@@ -700,7 +700,14 @@
 .ds .ds-kpi dd { margin: 4px 0 6px; font-size: 24px; line-height: 1.2; font-weight: 600; letter-spacing: -0.01em; }
 .ds .ds-kpi dd.ds-kpi__more { margin: 0; font-size: 12px; font-weight: 400; letter-spacing: 0; }
 .ds .ds-kpi small { display: block; font-size: 12px; line-height: 1.5; color: var(--ds-muted); }
-.ds .ds-kpi b { font-weight: 600; }
+.ds .ds-trend { display: flex; flex-wrap: wrap; align-items: center; gap: 4px 8px; margin-bottom: 6px; }
+.ds .ds-trend b { display: inline-flex; align-items: center; padding: 2px 8px; border-radius: var(--ds-radius-sm); background: var(--ds-sunken); color: var(--ds-muted); font-weight: 600; white-space: pre; }
+.ds .ds-trend b[data-tone="good"] { background: var(--ds-good-soft); color: var(--ds-good); }
+.ds .ds-trend b[data-tone="bad"] { background: var(--ds-bad-soft); color: var(--ds-bad); }
+.ds .ds-trend b svg { width: 13px; height: 13px; margin-right: 2px; }
+.ds .ds-unusual__icon { flex: none; width: 18px; height: 18px; color: var(--ds-warn); }
+.ds .ds-unusual__links { display: inline-flex; flex-wrap: wrap; gap: 4px 12px; }
+.ds .ds-unusual__links a { color: var(--ds-accent); font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
 /* Mỗi chỉ số một màu nhẹ ở biểu tượng; rê chuột thì viền và nền đổi theo màu đó. */
 .ds .ds-kpi { --tone: var(--ds-accent); --tone-soft: var(--ds-accent-soft); transition: border-color 0.18s ease, background-color 0.18s ease; }
 .ds .ds-kpi[data-tone="good"] { --tone: var(--ds-good); --tone-soft: var(--ds-good-soft); }

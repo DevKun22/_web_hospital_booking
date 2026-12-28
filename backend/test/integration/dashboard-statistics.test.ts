@@ -50,10 +50,10 @@ test("tổng quan: tiền theo ngày nhận, trừ đủ khoản hoàn, so với
   assert.deepEqual(current, { collected: 520000, refunded: 240000, completed: 3, cancelled: 1, noShow: 1, people: 2, newPeople: 1 });
   assert.deepEqual(data.previous, { collected: 100000, refunded: 0, completed: 1, cancelled: 0, noShow: 0 });
   assert.deepEqual(data.daily, [
-    { date: "2026-03-01", completed: 0, missed: 0, collected: 0 },
-    { date: "2026-03-02", completed: 1, missed: 0, collected: 300000 },
-    { date: "2026-03-03", completed: 2, missed: 2, collected: 220000 },
-    { date: "2026-03-04", completed: 0, missed: 0, collected: 0 },
+    { date: "2026-03-01", completed: 0, cancelled: 0, noShow: 0, collected: 0 },
+    { date: "2026-03-02", completed: 1, cancelled: 0, noShow: 0, collected: 300000 },
+    { date: "2026-03-03", completed: 2, cancelled: 1, noShow: 1, collected: 220000 },
+    { date: "2026-03-04", completed: 0, cancelled: 0, noShow: 0, collected: 0 },
   ]);
   assert.deepEqual(data.payments, [{ method: "VNPAY", amount: 300000 }, { method: "CASH", amount: 220000 }]);
   assert.deepEqual(data.departments.map((item: { completed: number; missed: number }) => [item.completed, item.missed]), [[3, 2]]);

@@ -128,7 +128,7 @@ class OperationsOverviewService {
       previous: summary(previous),
       daily: daysOf(range).map((date) => {
         const seen = currentVisits.filter((row) => row.day === date);
-        return { date, completed: sum(seen, (row) => row.completed), missed: missedOf(seen), collected: sum(currentMoney.filter((row) => row.day === date), (row) => row.collected) };
+        return { date, completed: sum(seen, (row) => row.completed), cancelled: sum(seen, (row) => row.cancelled), noShow: sum(seen, (row) => row.noShow), collected: sum(currentMoney.filter((row) => row.day === date), (row) => row.collected) };
       }),
       departments: departments
         .map(({ id, name }) => {
