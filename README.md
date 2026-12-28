@@ -132,6 +132,7 @@ flowchart TB
     MB --> V
   end
   V -->|"đạt"| Main["Gộp vào main"]
+  Main -.->|"thủ công"| APK["APK Android<br/>GitHub Releases"]
   subgraph CD["CD: tự triển khai"]
     Vercel["Vercel<br/>website"]
     Render["Render<br/>build và chạy API"]
@@ -140,7 +141,6 @@ flowchart TB
   end
   Main --> Vercel
   Main --> Render
-  Main -.->|"thủ công"| APK["APK Android<br/>GitHub Releases"]
 ```
 
 - **CI** ([phase0.yml](.github/workflows/phase0.yml)): pull request chỉ chạy phần bị thay đổi; sau khi gộp, `main` chạy lại đủ ba phần.
