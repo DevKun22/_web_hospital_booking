@@ -1,31 +1,10 @@
 "use client";
 
-import { useQuery } from "@tanstack/react-query";
+import { keepPreviousData, useQuery } from "@tanstack/react-query";
 import { apiRequest } from "@/lib/api";
 import { liveQuery } from "@/lib/live-query";
 import { queryKeys } from "@/lib/query-keys";
-import type {
-  Appointment,
-  DashboardAppointmentStatistics,
-  DashboardDepartmentStatistics,
-  DashboardDoctorStatistics,
-  DashboardRevenueStatistics,
-  DashboardStatisticsOverview,
-  MedicalRecord,
-} from "@/lib/types";
-
-export type DashboardStatisticsFilters = {
-  from?: string;
-  to?: string;
-};
-
-export type DashboardStatisticsData = {
-  overview: DashboardStatisticsOverview;
-  appointments: DashboardAppointmentStatistics;
-  revenue: DashboardRevenueStatistics;
-  doctors: DashboardDoctorStatistics;
-  departments: DashboardDepartmentStatistics;
-};
+import type { Appointment, MedicalRecord, OperationsOverviewData } from "@/lib/types";
 
 export type UnfinishedRecord = Pick<MedicalRecord, "id" | "gaps"> & {
   appointment: Pick<MedicalRecord["appointment"], "bookingCode" | "appointmentDate" | "patientName">;
@@ -39,13 +18,6 @@ export type DoctorDashboardData = {
   counts: { overdue: number; draftRecords: number; unfinished: number; freeSlots: number };
 };
 
-export const fetchDashboardStatistics = async (
-  filters: DashboardStatisticsFilters,
-): Promise<DashboardStatisticsData> =>
-  apiRequest<DashboardStatisticsData>("/dashboard/statistics/workspace", {
-    query: filters,
-  });
-
 export const fetchDoctorDashboardOverview = async (
   date: string,
 ): Promise<DoctorDashboardData> =>
@@ -53,14 +25,12 @@ export const fetchDoctorDashboardOverview = async (
     query: { date },
   });
 
-export function useDashboardStatistics(
-  filters: DashboardStatisticsFilters,
-  enabled: boolean,
-) {
+export function useOperationsOverview(range: { from: string; to: string }) {
   return useQuery({
-    queryKey: queryKeys.dashboardStatistics(filters),
-    queryFn: () => fetchDashboardStatistics(filters),
-    enabled,
+    queryKey: queryKeys.dashboardStatistics(range),
+    queryFn: () => apiRequest<OperationsOverviewData>("/dashboard/statistics/overview", { query: range }),
+    // Đổi khoảng ngày thì giữ số cũ tới khi có số mới, trang không nháy.
+    placeholderData: keepPreviousData,
     staleTime: 30_000,
     refetchOnReconnect: true,
     refetchOnWindowFocus: true,

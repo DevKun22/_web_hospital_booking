@@ -559,7 +559,7 @@ test("while a payment is open elsewhere no second one can be opened, until it is
   // Hạn gửi cho VNPay trùng với thời gian khóa: hết khóa thì trang cũ cũng không trả được nữa.
   const stored = await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: first.id } });
   const minutes = (stored.expiredAt.getTime() - stored.createdAt.getTime()) / 60_000;
-  assert.ok(minutes > 9.9 && minutes < 10.1, String(minutes));
+  assert.ok(minutes > 4.9 && minutes < 5.1, String(minutes));
   const expireDate = new URL(first.paymentUrl).searchParams.get("vnp_ExpireDate");
   const vietnam = new Date(stored.expiredAt.getTime() + 7 * 3_600_000).toISOString().replace(/[-T:]/g, "").slice(0, 14);
   assert.equal(expireDate, vietnam);

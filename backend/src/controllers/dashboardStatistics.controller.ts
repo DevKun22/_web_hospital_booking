@@ -1,16 +1,13 @@
 import type { Request, Response } from "express";
 import DashboardStatisticsService from "../services/dashboardStatistics.service.js";
+import OperationsOverviewService from "../services/operationsOverview.service.js";
 import { getWorkCounts } from "../services/workCount.service.js";
 import { AppError } from "../utils/appError.js";
 import type { Role } from "../../generated/prisma/enums.js";
+import { parseExportRange } from "../utils/csvExport.js";
 import { getVietnamNowParts } from "../utils/time.js";
-import { parseDateQuery, parseStringQuery } from "../shared/http/requestParsers.js";
+import { parseStringQuery } from "../shared/http/requestParsers.js";
 
-
-const getRangeQuery = (req: Request) => ({
-  from: parseDateQuery(req.query.from || req.query.dateFrom),
-  to: parseDateQuery(req.query.to || req.query.dateTo, true),
-});
 
 const getActor = (req: Request) => {
   if (!req.user?.userId || !req.user.role) {
@@ -36,13 +33,7 @@ export const getDoctorWorkspaceHandler = async (
   return res.json({ success: true, data });
 };
 
-export const getDashboardStatisticsWorkspaceHandler = async (
-  req: Request,
-  res: Response,
-) => {
-  const data = await DashboardStatisticsService.getWorkspace(
-    getRangeQuery(req),
-  );
-
-  return res.json({ success: true, data });
+export const getOperationsOverviewHandler = async (req: Request, res: Response) => {
+  const { fromText, toText } = parseExportRange(req.query);
+  return res.json({ success: true, data: await OperationsOverviewService.overview({ from: fromText, to: toText }) });
 };

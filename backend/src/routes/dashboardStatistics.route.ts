@@ -1,6 +1,6 @@
 import { Router } from "express";
 import {
-  getDashboardStatisticsWorkspaceHandler,
+  getOperationsOverviewHandler,
   getDoctorWorkspaceHandler,
   getWorkCountsHandler,
 } from "../controllers/dashboardStatistics.controller.js";
@@ -18,7 +18,7 @@ router.get(
 router.get("/work-counts", requirePermission("appointment.view", "invoice.view"), getWorkCountsHandler);
 router.use(requirePermission("stats.view"));
 
-router.get("/workspace", getDashboardStatisticsWorkspaceHandler);
+router.get("/overview", getOperationsOverviewHandler);
 router.get("/revenue/export", exportRevenueHandler);
 
 export default router;
