@@ -8,6 +8,7 @@ import { formatCurrency } from "@/lib/format";
 import type { Invoice } from "@/lib/types";
 import type { InvoicePayment } from "./invoice-model";
 import { RefundChoice } from "./refund-dialog";
+import { requestVnpayRefund } from "./vnpay-refund";
 
 type How = "AUTO" | "PORTAL" | "CASH" | "RELEASE";
 
@@ -51,16 +52,18 @@ export function SurplusRefundDialog({
     setProblem(invalid);
     if (invalid) return;
     setBusy(true);
-    const base = `/dashboard/invoices/${invoice.id}/payments/${payment.id}/refund`;
+    const path = `/payments/${payment.id}/refund`;
+    const base = `/dashboard/invoices/${invoice.id}${path}`;
+    const done = `Đã hoàn ${amount}. Hóa đơn giữ nguyên trạng thái.`;
     try {
-      const updated = needsReference
-        ? await apiRequest<Invoice>(base, { method: "PATCH", body: { method: how === "CASH" ? "CASH" : "VNPAY", reference: code } })
-        : await apiRequest<Invoice>(`${base}/vnpay`, { method: how === "AUTO" ? "POST" : "DELETE" });
-      const settled = updated.paymentTransactions.find((item) => item.id === payment.id)?.refundedAt;
-      await onDone(
-        updated,
-        how === "RELEASE" ? "Đã gỡ yêu cầu hoàn. Có thể hoàn lại bằng cách khác." : settled ? `Đã hoàn ${amount}. Hóa đơn giữ nguyên trạng thái.` : "VNPay đang xử lý. Khi cổng VNPay báo hoàn xong, bấm Ghi kết quả hoàn.",
-      );
+      if (how === "AUTO") {
+        const sent = await requestVnpayRefund(invoice.id, `${path}/vnpay`);
+        await onDone(sent.invoice, sent.invoice.paymentTransactions.find((item) => item.id === payment.id)?.refundedAt ? done : sent.message);
+      } else if (how === "RELEASE") {
+        await onDone(await apiRequest<Invoice>(`${base}/vnpay`, { method: "DELETE" }), "Đã gỡ yêu cầu hoàn. Có thể hoàn lại bằng cách khác.");
+      } else {
+        await onDone(await apiRequest<Invoice>(base, { method: "PATCH", body: { method: how === "CASH" ? "CASH" : "VNPAY", reference: code } }), done);
+      }
     } catch (error) {
       setProblem(error instanceof Error ? error.message : "Không hoàn tiền được");
     } finally {
