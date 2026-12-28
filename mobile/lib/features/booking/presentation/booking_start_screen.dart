@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/widgets/app_topic_mark.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_for_person.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'dart:async';
@@ -384,7 +385,7 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                 if (isPackageMode) ...[
                   BookingPickRow(
                     key: const ValueKey('booking-pick-package'),
-                    icon: Icons.health_and_safety_outlined,
+                    icon: packageIcon(state.selectedPackage?.departmentName),
                     label: 'Gói khám',
                     placeholder: 'Chọn gói khám',
                     value: state.selectedPackage?.name,

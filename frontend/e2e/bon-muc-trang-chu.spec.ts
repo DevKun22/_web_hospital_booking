@@ -230,3 +230,56 @@ test("cuộn tới đâu hiện tới đó, mỗi phần một lần", async ({ 
   await page.evaluate(() => scrollTo(0, 0));
   expect(await item.evaluate(el => getComputedStyle(el).opacity)).toBe("1");
 });
+
+test("quy trình bốn bước tự chạy lần lượt rồi lặp lại; giảm chuyển động thì đứng yên", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  const lit = page.locator('#quy-trinh .step-node[data-on="true"]');
+  await expect(lit).toHaveCount(4);
+  await page.locator("#quy-trinh ol").scrollIntoViewIfNeeded();
+  for (const round of [1, 2]) {
+    await expect(lit, `vòng ${round}`).toHaveCount(1, { timeout: 12_000 });
+    await expect(lit).toHaveCount(3, { timeout: 5_000 });
+    if (round === 1 && process.env.SHOT_DIR) { await page.waitForTimeout(600); await page.locator("#quy-trinh").screenshot({ path: `${process.env.SHOT_DIR}/bt-quy-trinh.png` }); }
+    await expect(lit).toHaveCount(4, { timeout: 5_000 });
+  }
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.reload();
+  await page.locator("#quy-trinh ol").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(3000);
+  await expect(lit).toHaveCount(4);
+});
+
+for (const width of [390, 1280]) {
+  test(`gói khám mở thêm hạng mục tại chỗ, chưa có ảnh thì có biểu tượng ở ${width}px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 900 });
+    await page.emulateMedia({ reducedMotion: "reduce" });
+    const names = ["Khám lâm sàng tổng quát", "Đo sinh hiệu, BMI", "Tổng phân tích tế bào máu", "Đường huyết lúc đói", "Tổng phân tích nước tiểu", "Tư vấn kết quả"];
+    const updated = structuredClone(fixture);
+    const base = updated.data.packages[0];
+    const make = (id: string, name: string, department: string, count: number) => ({ ...base, id, slug: id, name, image: null, isPopular: false, department: { ...base.department, name: department }, items: names.slice(0, count).map((item, index) => ({ ...base.items[0], id: `${id}-${index}`, name: item, included: true })) });
+    updated.data.packages = [make("tim", "Gói khám tim mạch", "Khoa tim mạch", 4), make("tq", "Gói khám tổng quát cơ bản", "Khoa tổng quát", 6), make("thai", "Gói khám thai định kỳ", "Khoa sản", 3)];
+    for (const doctor of updated.data.doctors) doctor.reviewSummary = { ...doctor.reviewSummary, count: 55, averageRating: 4.6 };
+    await page.route("**/api/v1/public/bootstrap?*", (route) => route.fulfill({ json: updated }));
+    await page.goto("/");
+    await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible();
+    await refreshContent(page);
+    const cards = page.locator("#goi-kham article");
+    const general = cards.filter({ hasText: "tổng quát cơ bản" });
+    await expect(general.locator("li")).toHaveCount(3);
+    await expect(general.locator("svg.lucide-stethoscope")).toHaveCount(1);
+    await expect(cards.filter({ hasText: "tim mạch" }).locator("svg.lucide-heart-pulse")).toHaveCount(1);
+    await expect(cards.filter({ hasText: "thai định kỳ" }).getByRole("button")).toHaveCount(0);
+    const more = general.getByRole("button", { name: "+3 hạng mục" });
+    if (process.env.SHOT_DIR) for (const id of ["bac-si", "goi-kham", "kien-thuc"]) await page.locator(`#${id}`).screenshot({ path: `${process.env.SHOT_DIR}/bt-${id}-${width}.png` });
+    await more.click();
+    await expect(general.locator("li")).toHaveCount(6);
+    await expect(page).toHaveURL(/:\d+\/$/); // mở thêm mục không chuyển trang
+    await expect(general.getByRole("link")).toHaveAttribute("href", "/goi-kham/tq");
+    // Bấm vào giá (không phải tên) cũng trúng liên kết phủ cả thẻ.
+    expect(await general.getByText("Đã gồm khám bác sĩ").evaluate((item) => { item.scrollIntoView({ block: "center", behavior: "instant" }); const box = item.getBoundingClientRect(); return document.elementFromPoint(box.left + 5, box.top + 5)?.closest("a")?.getAttribute("href"); })).toBe("/goi-kham/tq");
+    await general.getByRole("button", { name: "Thu gọn" }).click();
+    await expect(general.locator("li")).toHaveCount(3);
+  });
+}

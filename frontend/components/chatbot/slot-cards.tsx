@@ -1,4 +1,5 @@
-import { ChevronRight, Star } from "lucide-react";
+import { ChevronRight } from "lucide-react";
+import { RatingStar } from "@/components/ui/rating-star";
 import Link from "next/link";
 import { useState } from "react";
 import { EntityMark } from "@/components/public/entity-mark";
@@ -62,7 +63,7 @@ function SlotCard({ slots, showDepartment, showDate, startOnly, browseAction, se
           <span className="flex flex-wrap gap-x-2">
             {first.rating?.count ? (
               <span className="whitespace-nowrap">
-                <Star className="mr-1 inline h-3.5 w-3.5 -translate-y-px fill-[var(--public-warning)] text-[var(--public-warning)]" aria-hidden="true" />
+                <RatingStar />
                 {first.rating.average.toFixed(1).replace(".", ",")}
                 <span className="sr-only"> sao</span> ({first.rating.count})
               </span>

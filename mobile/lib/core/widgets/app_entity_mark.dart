@@ -48,6 +48,7 @@ class AppEntityMark extends StatelessWidget {
     this.onTinted = false,
     this.circle = false,
     this.toneIndex,
+    this.icon,
   });
 
   final String name;
@@ -63,6 +64,9 @@ class AppEntityMark extends StatelessWidget {
   /// Chọn một trong các tông màu của bộ nhận diện cho chữ viết tắt (xoay vòng theo số thứ tự); null dùng tông chính.
   final int? toneIndex;
 
+  /// Hiện biểu tượng thay cho chữ viết tắt (gói khám dùng biểu tượng theo khoa).
+  final IconData? icon;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
@@ -77,6 +81,7 @@ class AppEntityMark extends StatelessWidget {
         : colors.zone(_tones[toneIndex! % _tones.length]);
     final monogram = _Monogram(
       label: entityInitials(name),
+      icon: icon,
       size: size,
       circle: circle,
       background: onTinted ? colors.surface : tint.background,
@@ -110,8 +115,10 @@ class _Monogram extends StatelessWidget {
     required this.background,
     required this.foreground,
     required this.circle,
+    this.icon,
   });
 
+  final IconData? icon;
   final bool circle;
   final String label;
   final AppTileSize size;
@@ -134,17 +141,19 @@ class _Monogram extends StatelessWidget {
         shape: circle ? BoxShape.circle : BoxShape.rectangle,
         borderRadius: circle ? null : BorderRadius.circular(AppRadius.md),
       ),
-      child: FittedBox(
-        fit: BoxFit.scaleDown,
-        child: Text(
-          label,
-          maxLines: 1,
-          style: style?.copyWith(
-            color: foreground,
-            fontWeight: AppFontWeight.strong,
-          ),
-        ),
-      ),
+      child: icon != null
+          ? Icon(icon, size: size.box * 0.5, color: foreground)
+          : FittedBox(
+              fit: BoxFit.scaleDown,
+              child: Text(
+                label,
+                maxLines: 1,
+                style: style?.copyWith(
+                  color: foreground,
+                  fontWeight: AppFontWeight.strong,
+                ),
+              ),
+            ),
     );
   }
 }

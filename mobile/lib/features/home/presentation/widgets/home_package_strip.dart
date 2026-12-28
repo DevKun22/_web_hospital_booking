@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/app/navigation/booking_navigation.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_topic_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
@@ -36,7 +37,7 @@ class _PackageCard extends StatelessWidget {
     final image = url.isEmpty
         ? null
         : widthResizedNetworkImage(context, url, logicalWidth: 200);
-    final tint = colors.zone(AppZone.warning);
+    final tint = colors.zone(AppZone.primary);
     return HomeSmallCard(
       width: 168,
       semanticLabel: 'Gói ${item.name}, ${formatVnd(item.finalPrice)}',
@@ -55,7 +56,7 @@ class _PackageCard extends StatelessWidget {
                 ? ColoredBox(
                     color: tint.background,
                     child: Icon(
-                      Icons.inventory_2_outlined,
+                      packageIcon(item.departmentName),
                       size: 32,
                       color: tint.foreground,
                     ),

@@ -1,7 +1,9 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/theme/app_theme.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_topic_mark.dart';
 import 'package:hospital_booking_mobile/features/catalog/domain/catalog_entities.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_entity_mark.dart';
 import 'package:hospital_booking_mobile/features/catalog/presentation/widgets/department_tile.dart';
@@ -66,6 +68,26 @@ void main() {
     expect(entityInitials('Khoa'), 'K');
     expect(entityInitials('   '), '?');
   });
+
+  test(
+    'biểu tượng thay ảnh theo khoa và chủ đề, không khớp thì dùng mặc định',
+    () {
+      expect(packageIcon('Khoa tim mạch'), Icons.monitor_heart_outlined);
+      expect(packageIcon('Khoa sản'), Icons.child_care_outlined);
+      expect(packageIcon('Khoa tổng quát'), Icons.medical_services_outlined);
+      expect(packageIcon(null), Icons.medical_services_outlined);
+      final emergency = topicMark(
+        'Cấp cứu',
+        fallback: Icons.menu_book_outlined,
+      );
+      expect(emergency.zone, AppZone.danger);
+      // "nhiều" không phải "nhi".
+      expect(
+        topicMark('Hỏi nhiều', fallback: Icons.menu_book_outlined).icon,
+        Icons.menu_book_outlined,
+      );
+    },
+  );
 
   for (final scale in _scales) {
     testWidgets('thẻ bác sĩ không vỡ ở cỡ chữ $scale', (tester) async {

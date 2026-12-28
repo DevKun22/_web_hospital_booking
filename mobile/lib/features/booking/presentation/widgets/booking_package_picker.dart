@@ -4,6 +4,7 @@ import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/formatters/search_text.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_topic_mark.dart';
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_picker_parts.dart';
 import 'package:hospital_booking_mobile/features/packages/domain/medical_package.dart';
 
@@ -144,13 +145,13 @@ class _PackageTile extends StatelessWidget {
                     width: 40,
                     height: 40,
                     decoration: BoxDecoration(
-                      color: colors.violetContainer,
+                      color: colors.primarySoft,
                       shape: BoxShape.circle,
                     ),
                     child: Icon(
-                      Icons.health_and_safety_outlined,
+                      packageIcon(item.departmentName),
                       size: 21,
-                      color: colors.violet,
+                      color: colors.primaryDark,
                     ),
                   ),
                   const SizedBox(width: AppSpacing.sm),

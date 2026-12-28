@@ -6,7 +6,7 @@ import 'package:flutter/material.dart';
 abstract final class AppPalette {
   static const brandBlue = Color(0xFF07549C);
   static const careBright = Color(0xFF0BAF9B);
-  static const star = Color(0xFFE09B2D);
+  static const star = Color(0xFFF2A31B);
 
   /// Nền hero (gradient xanh đậm). Chữ trên nền này luôn là [onHero].
   static const heroDeep = Color(0xFF0C4A6E);

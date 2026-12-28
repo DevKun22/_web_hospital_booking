@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
+import 'package:hospital_booking_mobile/core/widgets/app_topic_mark.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
 import 'package:hospital_booking_mobile/features/articles/domain/article_summary.dart';
 
@@ -17,7 +18,8 @@ class ArticleRow extends StatelessWidget {
   Widget build(BuildContext context) {
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
-    final tint = colors.zone(AppZone.primary);
+    final mark = topicMark(item.category, fallback: Icons.menu_book_outlined);
+    final tint = colors.zone(mark.zone);
     final url = item.coverImage?.trim() ?? '';
     final image = url.isEmpty
         ? null
@@ -44,11 +46,7 @@ class ArticleRow extends StatelessWidget {
                     height: 64,
                     color: tint.background,
                     child: image == null
-                        ? Icon(
-                            Icons.menu_book_outlined,
-                            color: tint.foreground,
-                            size: 28,
-                          )
+                        ? Icon(mark.icon, color: tint.foreground, size: 28)
                         : Image(image: image, fit: BoxFit.cover),
                   ),
                 ),

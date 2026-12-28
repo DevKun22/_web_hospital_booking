@@ -114,7 +114,7 @@ class _AppointmentReviewTabState extends ConsumerState<AppointmentReviewTab> {
                         score <= (_scores[key] ?? 0)
                             ? Icons.star_outlined
                             : Icons.star_border_outlined,
-                        color: colors.warning,
+                        color: AppPalette.star,
                         size: 32,
                       ),
                     ),

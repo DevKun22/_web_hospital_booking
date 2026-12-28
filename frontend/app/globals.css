@@ -32,6 +32,7 @@
 :root {
   --dk-blue: #07549c;
   --dk-teal: #0baf9b;
+  --rating-star: #f2a31b;
   --dk-teal-ink: #087f72;
   --dk-green: #41c75a;
   --dk-green-ink: #1e7b34;
@@ -1650,6 +1651,17 @@ button:disabled {
   .kun-dots i { animation: none; opacity: 0.7; }
   .kun-wave i { animation: none; transform: scaleY(0.6); }
 }
+
+/* Thanh bước (đặt lịch và mục quy trình ở trang chủ): xong một bước thì vạch chạy đầy sang bước sau, rồi bước sau mới sáng lên. */
+.step-line { overflow: hidden; border-radius: 2px; }
+.step-line > i { display: block; height: 100%; transform: scaleX(0); transform-origin: left; transition: transform 0.45s cubic-bezier(0.2, 0.8, 0.2, 1); }
+.step-line--down > i { transform: scaleY(0); transform-origin: top; }
+.step-line[data-done="true"] > i { transform: none; }
+.step-node { transition: background-color 0.2s, color 0.2s, border-color 0.2s, box-shadow 0.2s; }
+.step-node[data-on="true"] { transition-delay: 0.3s; }
+@keyframes step-check { from { opacity: 0; transform: scale(0.5); } }
+.step-node .step-check { animation: step-check 0.25s ease-out; }
+@media (prefers-reduced-motion: reduce) { .step-line > i, .step-node { transition: none; } .step-node .step-check { animation: none; } }
 
 /* Trang chủ: hiện dần khi cuộn. Kiểu gốc là trạng thái cuối; data-motion="armed" chỉ do mã bật sau khi trang chạy (xem home-motion.tsx).
    Chỉ dùng transform và opacity để chạy trên bộ xử lý đồ họa. */
