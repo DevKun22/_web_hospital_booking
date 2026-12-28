@@ -39,10 +39,13 @@ export const dashboardPushTokenSchema = z.object({
   appVersion: z.string().trim().min(1).max(40).optional(),
 });
 
+const newPassword = z.string().min(8, "Mật khẩu mới tối thiểu 8 ký tự").max(72, "Mật khẩu mới tối đa 72 ký tự");
+
 export const dashboardChangePasswordSchema = z.object({
   currentPassword: z.string().min(1, "Vui lòng nhập mật khẩu hiện tại"),
-  newPassword: z
-    .string()
-    .min(8, "Mật khẩu mới tối thiểu 8 ký tự")
-    .max(72, "Mật khẩu mới tối đa 72 ký tự"),
+  newPassword,
 });
+
+export const passwordResetRequestSchema = z.object({ email: dashboardLoginSchema.shape.email });
+export const passwordResetVerifySchema = z.object({ email: dashboardLoginSchema.shape.email, otp: dashboardVerifyOtpSchema.shape.otp });
+export const passwordResetCompleteSchema = z.object({ resetToken: z.string().min(20).max(1024), newPassword });

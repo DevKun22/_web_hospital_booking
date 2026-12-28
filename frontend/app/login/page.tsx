@@ -247,6 +247,11 @@ export default function LoginPage() {
                 {submitting ? <Loader2 className="ds-spin" aria-hidden="true" /> : null}
                 {submitting ? "Đang gửi mã OTP" : "Tiếp tục"}
               </DsButton>
+              <div className="ds-login__row">
+                <Link href="/login/quen-mat-khau" className="ds-login__link">
+                  Quên mật khẩu?
+                </Link>
+              </div>
             </form>
           ) : (
             <form className="ds-login__form" onSubmit={handleVerify}>

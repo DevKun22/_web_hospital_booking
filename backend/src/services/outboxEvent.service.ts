@@ -40,6 +40,7 @@ const accountChangeKinds = new Set<AccountChangeKind>([
   "PHONE_CHANGED",
   "ROLE_CHANGED",
   "PASSWORD_RESET",
+  "PASSWORD_RESET_BY_EMAIL",
 ]);
 
 type ClaimedOutboxEvent = {

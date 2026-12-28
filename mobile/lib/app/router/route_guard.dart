@@ -28,7 +28,9 @@ String? resolveDoctorRedirect({
   final inDoctorArea = isDoctorAreaLocation(location);
   final signedIn = doctorStatus == DoctorAuthStatus.authenticated;
   if (inDoctorArea) {
-    if (location == '/doctor/login') return signedIn ? '/doctor' : null;
+    if (location == '/doctor/login' || location == '/doctor/forgot-password') {
+      return signedIn ? '/doctor' : null;
+    }
     // Đang khôi phục phiên hoặc chưa có mạng: giữ nguyên, màn hình tự báo.
     if (doctorStatus == DoctorAuthStatus.bootstrapping ||
         doctorStatus == DoctorAuthStatus.offline) {

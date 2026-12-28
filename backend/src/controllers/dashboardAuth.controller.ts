@@ -1,6 +1,7 @@
 import { isProductionLike } from "../config/environment.js";
 import { Request, Response, NextFunction } from "express";
 import DashboardAuthService, { MOBILE_DASHBOARD_ROLES } from "../services/dashboardAuth.service.js";
+import PasswordResetService from "../services/passwordReset.service.js";
 import AuthSessionService from "../services/authSession.service.js";
 import { AppError } from "../utils/appError.js";
 import { getClientIp } from "../utils/clientIp.js";
@@ -258,4 +259,20 @@ export const changePasswordHandler = async (
     ipAddress: getClientIp(req),
   });
   return res.json({ success: true, message: "Đã đổi mật khẩu" });
+};
+
+export const requestPasswordResetHandler = async (req: Request, res: Response) => {
+  const data = await PasswordResetService.request(req.body.email, getClientIp(req));
+  return res.json({ success: true, message: "Nếu email có tài khoản nội bộ, mã đã được gửi", data });
+};
+
+export const verifyPasswordResetHandler = async (req: Request, res: Response) => {
+  const data = await PasswordResetService.verify(req.body.email, req.body.otp, getClientIp(req));
+  return res.json({ success: true, message: "Mã đúng", data });
+};
+
+export const completePasswordResetHandler = async (req: Request, res: Response) => {
+  await PasswordResetService.complete(req.body.resetToken, req.body.newPassword, getClientIp(req));
+  clearDashboardAuthCookies(res);
+  return res.json({ success: true, message: "Đã đặt mật khẩu mới" });
 };

@@ -93,6 +93,42 @@ class DoctorAuthRepository {
     );
   });
 
+  /// Quên mật khẩu. Máy chủ trả lời như nhau dù email có tài khoản hay không.
+  Future<({int expiresIn, int resendAfter})> requestPasswordReset(
+    String email,
+  ) => guardApi(() async {
+    final data = requireDataMap(
+      (await _authDio.post<dynamic>(
+        '/auth/dashboard/password-reset',
+        data: {'email': email.trim().toLowerCase()},
+      )).data,
+    );
+    return (
+      expiresIn: (data['expiresIn'] as num?)?.toInt() ?? 0,
+      resendAfter: (data['resendAfterSeconds'] as num?)?.toInt() ?? 0,
+    );
+  });
+
+  /// Nhập đúng mã thì nhận giấy phép ngắn hạn để đặt mật khẩu mới.
+  Future<String> verifyPasswordReset(String email, String otp) =>
+      guardApi(() async {
+        final data = requireDataMap(
+          (await _authDio.post<dynamic>(
+            '/auth/dashboard/password-reset/verify',
+            data: {'email': email.trim().toLowerCase(), 'otp': otp.trim()},
+          )).data,
+        );
+        return data['resetToken'] as String? ?? '';
+      });
+
+  Future<void> completePasswordReset(String resetToken, String newPassword) =>
+      guardApi(() async {
+        await _authDio.post<dynamic>(
+          '/auth/dashboard/password-reset/complete',
+          data: {'resetToken': resetToken, 'newPassword': newPassword},
+        );
+      });
+
   Future<void> logout() async {
     final refreshToken = await _tokenStorage.readRefreshToken();
     try {

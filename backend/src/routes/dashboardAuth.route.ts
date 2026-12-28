@@ -15,6 +15,9 @@ import {
   mobileRegisterPushTokenHandler,
   mobileDisablePushTokenHandler,
   changePasswordHandler,
+  requestPasswordResetHandler,
+  verifyPasswordResetHandler,
+  completePasswordResetHandler,
 } from "../controllers/dashboardAuth.controller.js";
 
 import {
@@ -23,6 +26,9 @@ import {
   dashboardChangePasswordSchema,
   dashboardMobileVerifyOtpSchema,
   dashboardMobileRefreshSchema,
+  passwordResetRequestSchema,
+  passwordResetVerifySchema,
+  passwordResetCompleteSchema,
   dashboardMobileLogoutSchema,
   dashboardPushTokenSchema,
 } from "../validations/dashboardAuth.validation.js";
@@ -40,6 +46,11 @@ router.post(
 );
 
 router.post("/refresh", refreshHandler);
+
+// Quên mật khẩu của tài khoản nội bộ: web và ứng dụng bác sĩ dùng chung.
+router.post("/password-reset", validate(passwordResetRequestSchema), requestPasswordResetHandler);
+router.post("/password-reset/verify", validate(passwordResetVerifySchema), verifyPasswordResetHandler);
+router.post("/password-reset/complete", validate(passwordResetCompleteSchema), completePasswordResetHandler);
 
 // Ứng dụng di động (hiện chỉ bác sĩ): token trong nội dung phản hồi, gửi lại bằng Authorization: Bearer.
 router.post("/mobile/login", validate(dashboardLoginSchema), mobileLoginHandler);

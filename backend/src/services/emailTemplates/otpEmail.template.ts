@@ -15,6 +15,7 @@ const purposes: Record<OtpPurpose, { subject: string }> = {
   STAFF_LOGIN: { subject: "Mã đăng nhập dashboard nhân viên" },
   PHARMACIST_LOGIN: { subject: "Mã đăng nhập dashboard dược sĩ" },
   ACCOUNT_DELETION: { subject: "Mã xác nhận xóa tài khoản" },
+  PASSWORD_RESET: { subject: "Mã đặt lại mật khẩu" },
 };
 
 export const buildOtpEmailTemplate = (input: OtpEmailTemplateInput) => {

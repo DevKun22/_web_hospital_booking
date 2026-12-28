@@ -35,6 +35,7 @@ const actionLabels: Record<string, string> = {
   USER_STATUS_CHANGED: "Khóa hoặc mở tài khoản",
   USER_PASSWORD_RESET: "Đặt lại mật khẩu cho người khác",
   PASSWORD_CHANGED: "Tự đổi mật khẩu",
+  PASSWORD_RESET_BY_EMAIL: "Tự đặt lại mật khẩu bằng mã email",
   RBAC_MATRIX_UPDATED: "Đổi ma trận phân quyền",
   SYSTEM_CONFIGURATION_UPDATED: "Cập nhật tham số hệ thống",
   SYSTEM_CONFIGURATION_RESET: "Khôi phục cấu hình hệ thống",

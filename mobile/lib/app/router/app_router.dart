@@ -44,6 +44,7 @@ import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_chan
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_gate.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_notifications_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_schedule_screen.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_forgot_password_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_login_screen.dart';
 import 'package:hospital_booking_mobile/features/doctor/domain/doctor_record.dart';
 import 'package:hospital_booking_mobile/features/doctor/presentation/doctor_lab_file_screen.dart';
@@ -210,6 +211,10 @@ final appRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/doctor/login',
         builder: (_, _) => const DoctorLoginScreen(),
+      ),
+      GoRoute(
+        path: '/doctor/forgot-password',
+        builder: (_, _) => const DoctorForgotPasswordScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (_, _, navigationShell) =>
