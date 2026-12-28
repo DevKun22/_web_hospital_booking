@@ -9,6 +9,7 @@ import {
   applySessionOutcome,
   checkPatientSession,
   initialSessionSnapshot,
+  loadOptionalPatientSession,
   notifyPatientSessionChanged,
   patientSessionQueryKey,
   type SessionSnapshot,
@@ -98,13 +99,12 @@ export function PatientAuthProvider({ children }: { children: React.ReactNode })
   // Chỉ 401 mới là đã đăng xuất. Lỗi mạng hay lỗi máy chủ giữ nguyên người dùng đang biết (hoặc báo "chưa kiểm tra được" nếu chưa biết ai),
   // để một lần mạng chập không đưa người dùng ra khỏi cổng và làm mất dữ liệu đang nhập.
   const refreshUser = useCallback(async () => {
-    const outcome = await checkPatientSession();
+    // Hỏi qua bộ nhớ dùng chung: đầu trang, thanh dưới và Kun hỏi cùng lúc thì chỉ có một yêu cầu tới máy chủ.
+    const outcome = await checkPatientSession(() =>
+      queryClient.fetchQuery({ queryKey: patientSessionQueryKey, queryFn: loadOptionalPatientSession, staleTime: 0, retry: false }));
     commitSession(applySessionOutcome(sessionRef.current, outcome));
     if (outcome.kind === "user") {
       lastServerActivityRef.current = Date.now();
-      queryClient.setQueryData(patientSessionQueryKey, outcome.user);
-    } else if (outcome.kind === "signed-out") {
-      queryClient.setQueryData(patientSessionQueryKey, null);
     }
     setLoading(false);
     return sessionRef.current.user;

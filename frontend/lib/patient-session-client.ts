@@ -20,7 +20,7 @@ export const PATIENT_APPOINTMENTS_PATH = "/tai-khoan/lich-hen";
 export const PATIENT_LOGIN_LOOKUP_HREF = `/tai-khoan/dang-nhap?next=${PATIENT_APPOINTMENTS_PATH}`;
 
 // Liên kết tra cứu lịch hẹn theo phiên: đã đăng nhập (hoặc đang kiểm tra) vào thẳng cổng, chưa đăng nhập mới qua đăng nhập.
-export function patientLookupLink(user: PatientUser | null | undefined) {
+function patientLookupLink(user: PatientUser | null | undefined) {
   return user === null
     ? { href: PATIENT_LOGIN_LOOKUP_HREF, label: "Tra cứu lịch hẹn" }
     : { href: PATIENT_APPOINTMENTS_PATH, label: user ? "Lịch hẹn của tôi" : "Tra cứu lịch hẹn" };
@@ -57,12 +57,12 @@ export type SessionSnapshot = { user: PatientUser | null; unavailable: boolean }
 
 export const initialSessionSnapshot: SessionSnapshot = { user: null, unavailable: false };
 
-export async function checkPatientSession(): Promise<SessionOutcome> {
+export async function checkPatientSession(load: () => Promise<PatientUser | null> = loadOptionalPatientSession): Promise<SessionOutcome> {
   try {
-    const user = (await patientApiRequest<PatientUser | null>("/phien")).data;
+    const user = await load();
     return user ? { kind: "user", user } : { kind: "signed-out" };
-  } catch (error) {
-    return error instanceof PatientApiError && error.status === 401 ? { kind: "signed-out" } : { kind: "unavailable" };
+  } catch {
+    return { kind: "unavailable" };
   }
 }
 

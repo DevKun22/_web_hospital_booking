@@ -28,11 +28,11 @@ const cookieOptions = {
   path: "/",
 };
 
-export async function readJson<T>(response: Response) {
+async function readJson<T>(response: Response) {
   return (await response.json().catch(() => null)) as ApiEnvelope<T> | null;
 }
 
-export function backendUrl(path: string) {
+function backendUrl(path: string) {
   return `${API_BASE_URL}${path.startsWith("/") ? path : `/${path}`}`;
 }
 

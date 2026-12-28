@@ -1,5 +1,5 @@
 import { fetchAllPages } from "@/lib/fetch-all-pages";
-import { patientApiRequest, patientPortalRequest } from "@/lib/patient-portal-api";
+import { patientPortalRequest } from "@/lib/patient-portal-api";
 import type {
   PatientAppointment,
   PatientDependent,
@@ -34,7 +34,7 @@ const json = (value: unknown) => JSON.stringify(value);
 const list = <T>(resource: string) => fetchAllPages((page) => patientPortalRequest<T[]>(`/${resource}?page=${page}&limit=${LIST_LIMIT}`));
 
 export const portalApi = {
-  overview: () => data(patientApiRequest<PatientPortalOverview>("/tong-quan")),
+  overview: () => data(patientPortalRequest<PatientPortalOverview>("/tong-quan")),
 
   appointments: () => list<PatientAppointment>("lich-hen"),
   appointment: (id: string) => data(patientPortalRequest<PatientAppointment>(`/lich-hen/${id}`)),
