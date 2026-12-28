@@ -247,11 +247,15 @@ for (const width of [390, 1280]) {
     await expect(section.locator("[data-reveal]")).toHaveCount(0); // phần này không hiện dần khi cuộn
     await expect(list).toHaveAttribute("data-run", "false");
     expect(await opacities()).toEqual([0, 0, 0, 0]);
+    // Mốc, vạch, sóng và chữ phải bắt đầu cùng một lúc khi cuộn tới; lúc chưa chạy không được có hiệu ứng nào tính giờ ngầm.
+    const starts = () => list.evaluate(async (element) => { const all = element.getAnimations({ subtree: true }); await Promise.all(all.map((animation) => animation.ready)); return { count: all.length, kinds: new Set(all.map((animation) => animation.startTime)).size }; });
+    expect((await starts()).count).toBe(0);
     await place((width === 390 ? 844 : 800) - 130); // mới ló ở mép dưới thì chưa chạy
     await page.waitForTimeout(400);
     await expect(list).toHaveAttribute("data-run", "false");
     await show();
     await expect(list).toHaveAttribute("data-run", "true");
+    expect(await starts()).toEqual({ count: 19, kinds: 1 });
     expect((await opacities())[0]).toBe(1); // mốc 1 sáng ngay, không chờ
     // Tua tới sát lúc vạch chạm từng mốc, cả vòng sau: trước đó mốc chưa sáng, chạm là sáng đủ và vạch kế tiếp đã chạy.
     const moved = () => section.locator(".flow-line > i").evaluateAll((lines) => lines.map((line) => { const box = line.getBoundingClientRect(); const track = line.parentElement!.getBoundingClientRect(); return Math.round(100 * Math.max((box.right - track.left) / track.width * Number(track.width > track.height), (box.bottom - track.top) / track.height * Number(track.height > track.width))); }));
@@ -275,6 +279,7 @@ for (const width of [390, 1280]) {
     // Lượt trước đã bị tua và tạm dừng; đang chạy với đồng hồ nhỏ nghĩa là lượt mới bắt đầu lại từ bước 1.
     expect(await list.evaluate((element) => element.getAnimations({ subtree: true })[0].playState)).toBe("running");
     expect(await clock()).toBeLessThan(5_000);
+    expect((await starts()).kinds).toBe(1);
     // Ẩn tab cũng dừng.
     await page.evaluate(() => { Object.defineProperty(document, "hidden", { value: true, configurable: true }); document.dispatchEvent(new Event("visibilitychange")); });
     await expect(list).toHaveAttribute("data-run", "false");

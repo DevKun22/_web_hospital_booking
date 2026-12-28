@@ -36,6 +36,8 @@ export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title
     };
   }, []);
 
+  // Chỉ gắn tên hiệu ứng khi đang chạy: gắn sẵn từ đầu thì trình duyệt tính giờ từ lúc mở trang, màu và vạch sẽ lệch với cú bùng của mốc.
+  const play = (animationName: string) => (running ? { animationName } : undefined);
   return (
     <section id="quy-trinh" aria-labelledby="process-title" className="bg-[var(--public-canvas)]">
       <div className="ui-container py-7 text-center sm:py-10">
@@ -49,9 +51,9 @@ export function HomeProcess({ title = "Đặt lịch trong 4 bước" }: { title
               <li key={step.title} style={{ "--flow-step": index } as CSSProperties} className={`relative flex items-center gap-4 md:flex-col md:gap-3 ${last ? "" : "pb-7 md:pb-0"}`}>
                 <span aria-hidden="true" className="flow-node h-12 w-12 md:h-14 md:w-14">
                   <Icon className="h-6 w-6" strokeWidth={1.75} />
-                  <i className="flow-now" style={{ animationName: `flow-fill-${index + 1}` }}><Icon className="h-6 w-6" strokeWidth={1.75} /></i>
+                  <i className="flow-now" style={play(`flow-fill-${index + 1}`)}><Icon className="h-6 w-6" strokeWidth={1.75} /></i>
                 </span>
-                {last ? null : <span aria-hidden="true" className="flow-line"><i style={{ animationName: `flow-line-${index + 1}` }} /></span>}
+                {last ? null : <span aria-hidden="true" className="flow-line"><i style={play(`flow-line-${index + 1}`)} /></span>}
                 <div className="min-w-0">
                   <h3 data-text={step.title} className="flow-title text-base font-semibold text-[var(--public-ink)]">{step.title}</h3>
                   <p className="text-sm text-[var(--public-muted)]">{step.text}</p>
