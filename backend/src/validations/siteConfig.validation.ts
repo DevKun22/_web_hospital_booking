@@ -32,7 +32,6 @@ export const updateSiteSettingsSchema = z.object({
 
 const homeSectionSchema = z.object({
   enabled: z.boolean().optional(),
-  eyebrow: z.string().trim().max(120).optional(),
   title: z.string().trim().min(1).max(180).optional(),
   description: z.string().trim().max(500).optional(),
   limit: z.number().int().min(1).max(12).optional(),

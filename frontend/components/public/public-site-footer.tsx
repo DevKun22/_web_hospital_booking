@@ -24,6 +24,9 @@ const EMERGENCY_NUMBER = "115";
 
 const linkClass = "block py-1 text-white/80 transition hover:text-white hover:underline hover:underline-offset-4";
 
+// Điện thoại: hai nút lớn dễ bấm, số và địa chỉ email vẫn đọc được ngay bên dưới.
+const contactButton = "inline-flex min-h-11 flex-1 items-center justify-center gap-2 rounded-lg bg-white/15 px-3 text-sm font-semibold text-white";
+
 // Hai nhóm liên kết dịch vụ; điều khoản và chính sách nằm ở thanh dưới cùng. Không lặp lại nút đặt lịch, ô tìm kiếm hay trang nội bộ vì đầu trang đã có.
 const LINK_GROUPS = [
   {
@@ -63,6 +66,12 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
       <div className="ui-container grid grid-cols-2 gap-x-6 gap-y-7 py-8 sm:py-10 lg:grid-cols-[1.4fr_0.8fr_0.9fr_1.4fr] lg:gap-10">
         <div className="col-span-2 lg:col-span-1">
           <BrandLogo variant="light" size="md" />
+          {hotline || settings?.email ? (
+            <div className="mt-4 flex gap-2 sm:hidden">
+              {hotline ? <a href={`tel:${hotline}`} className={contactButton}><Phone className="h-4 w-4" aria-hidden="true" />Gọi điện</a> : null}
+              {settings?.email ? <a href={`mailto:${settings.email}`} className={contactButton}><Mail className="h-4 w-4" aria-hidden="true" />Gửi email</a> : null}
+            </div>
+          ) : null}
           <ul className="mt-4 space-y-2 text-sm text-white/80">
             {hotline ? (
               <li>
@@ -83,7 +92,7 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
             {settings?.workingHours ? (
               <li className="flex items-start gap-2.5">
                 <Clock3 className="mt-0.5 h-4 w-4 shrink-0 text-[var(--footer-accent)]" aria-hidden="true" />
-                <span>{settings.workingHours}</span>
+                <span>{settings.workingHours.split("·").map((part) => <span key={part} className="block">{part.trim()}</span>)}</span>
               </li>
             ) : null}
           </ul>
@@ -130,9 +139,11 @@ export function PublicSiteFooter({ settings }: { settings: SiteSettingsValue | n
             ))}
           </p>
           <p>
-            <strong className="font-semibold text-white">{PROJECT_NOTICE}</strong> Cấp cứu gọi{" "}
-            <a href={`tel:${EMERGENCY_NUMBER}`} className="font-semibold text-white underline underline-offset-4">{EMERGENCY_NUMBER}</a>.
+            <strong className="font-semibold text-white">{PROJECT_NOTICE}</strong>
           </p>
+          <a href={`tel:${EMERGENCY_NUMBER}`} className="inline-flex min-h-11 items-center gap-2 self-start rounded-lg border border-white/50 px-3.5 text-sm font-semibold text-white transition hover:bg-white/15 sm:self-auto">
+            <Phone className="h-4 w-4" aria-hidden="true" />Cấp cứu: {EMERGENCY_NUMBER}
+          </a>
         </div>
       </div>
     </footer>

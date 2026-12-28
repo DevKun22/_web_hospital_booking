@@ -1083,7 +1083,6 @@ export type SiteSettingsRecord = {
 
 export type HomePageSectionConfig = {
   enabled: boolean;
-  eyebrow: string;
   title: string;
   description: string;
   limit: number;

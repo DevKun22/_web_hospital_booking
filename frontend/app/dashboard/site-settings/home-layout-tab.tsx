@@ -115,9 +115,6 @@ export function HomeLayoutTab({
           return (
             <DsPanel key={key} title={`Khối ${label}`} actions={<Check id={`sec-${key}`} checked={section.enabled} disabled={!canWrite} onChange={(enabled) => updateSection(key, { enabled })} label="Hiển thị" />}>
               <div style={{ display: "grid", gap: 12 }}>
-                <DsField label="Nhãn nhỏ" htmlFor={`sec-${key}-eyebrow`}>
-                  <DsInput id={`sec-${key}-eyebrow`} disabled={!canWrite} value={section.eyebrow} onChange={(event) => updateSection(key, { eyebrow: event.target.value })} />
-                </DsField>
                 <DsField label="Tiêu đề" htmlFor={`sec-${key}-title`} required>
                   <DsInput id={`sec-${key}-title`} disabled={!canWrite} value={section.title} onChange={(event) => updateSection(key, { title: event.target.value })} />
                 </DsField>

@@ -1651,48 +1651,6 @@ button:disabled {
   .kun-wave i { animation: none; transform: scaleY(0.6); }
 }
 
-/* Mục quy trình ở trang chủ: năm bước sáng lên nối tiếp một lần khi mục hiện vào màn hình, rồi một vệt sáng chạy từ bước 1 đến bước 5 và lặp lại
-   (nghỉ ở mỗi bước một nhịp, nút nở vòng sáng khi vệt tới). Kiểu gốc là trạng thái cuối (không có JavaScript hoặc bật giảm chuyển động thì hiện đủ,
-   không lặp); data-proc chỉ do mã bật. Chạy tự động, không dừng khi rê chuột. Chu kỳ 8 giây: vệt chạy 0,9 giây, nghỉ 0,5 giây ở mỗi nút. */
-@keyframes proc-node-in { from { opacity: 0; transform: scale(0.6); } }
-@keyframes proc-text-in { from { opacity: 0; transform: translateY(8px); } }
-@keyframes proc-fill-x { from { transform: scaleX(0); } }
-@keyframes proc-fill-y { from { transform: scaleY(0); } }
-@keyframes proc-flow-x { 0% { transform: translateX(-100%); } 11% { transform: translateX(250%); } 100% { transform: translateX(250%); } }
-@keyframes proc-flow-y { 0% { transform: translateY(-100%); } 11% { transform: translateY(250%); } 100% { transform: translateY(250%); } }
-@keyframes proc-ring {
-  0% { box-shadow: 0 0 0 4px var(--public-canvas), 0 0 0 4px color-mix(in srgb, var(--public-primary) 55%, transparent); }
-  8% { box-shadow: 0 0 0 4px var(--public-canvas), 0 0 0 15px transparent; }
-  100% { box-shadow: 0 0 0 4px var(--public-canvas), 0 0 0 15px transparent; }
-}
-.proc-fill-x { transform-origin: left center; }
-.proc-fill-y { transform-origin: center top; }
-.proc-flow-x, .proc-flow-y { opacity: 0; background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.9), transparent); }
-.proc-flow-y { background: linear-gradient(180deg, transparent, rgba(255, 255, 255, 0.9), transparent); }
-[data-proc="armed"] .proc-node,
-[data-proc="armed"] .proc-text { opacity: 0; }
-[data-proc="armed"] .proc-fill-x { transform: scaleX(0); }
-[data-proc="armed"] .proc-fill-y { transform: scaleY(0); }
-[data-proc="play"] .proc-node { animation: proc-node-in 0.45s cubic-bezier(0.2, 0.9, 0.3, 1.2) var(--d, 0s) both, proc-ring 8s ease-out var(--r, 0s) infinite backwards; }
-[data-proc="play"] .proc-text { animation: proc-text-in 0.5s ease-out var(--d, 0s) both; }
-[data-proc="play"] .proc-fill-x { animation: proc-fill-x 0.7s ease-out var(--d, 0s) both; }
-[data-proc="play"] .proc-fill-y { animation: proc-fill-y 0.7s ease-out var(--d, 0s) both; }
-[data-proc="play"] .proc-flow-x { opacity: 1; animation: proc-flow-x 8s ease-in-out var(--f, 0s) infinite backwards; }
-[data-proc="play"] .proc-flow-y { opacity: 1; animation: proc-flow-y 8s ease-in-out var(--f, 0s) infinite backwards; }
-@media (prefers-reduced-motion: reduce) {
-  [data-proc="armed"] .proc-node,
-  [data-proc="armed"] .proc-text { opacity: 1; }
-  [data-proc="armed"] .proc-fill-x { transform: none; }
-  [data-proc="armed"] .proc-fill-y { transform: none; }
-  [data-proc="play"] .proc-node,
-  [data-proc="play"] .proc-text,
-  [data-proc="play"] .proc-fill-x,
-  [data-proc="play"] .proc-fill-y,
-  [data-proc="play"] .proc-flow-x,
-  [data-proc="play"] .proc-flow-y { animation: none; }
-  .proc-flow-x, .proc-flow-y { display: none; }
-}
-
 /* Trang chủ: hiện dần khi cuộn. Kiểu gốc là trạng thái cuối; data-motion="armed" chỉ do mã bật sau khi trang chạy (xem home-motion.tsx).
    Chỉ dùng transform và opacity để chạy trên bộ xử lý đồ họa. */
 [data-motion="armed"] [data-reveal] {
@@ -1719,7 +1677,7 @@ button:disabled {
 @media (prefers-reduced-motion: reduce) { .search-peek__pill { transition: none; } }
 /* Khung phủ đang mở (xem lib/modal-freeze): dừng các hiệu ứng nền chạy mãi và bỏ lớp làm mờ của thanh đầu trang.
    Thêm hiệu ứng nền mới thì ghi tên vào đây; không dùng luật cho mọi phần tử vì trình duyệt phải tính lại kiểu cả trang ngay lúc khung hiện ra. */
-html.public-modal-open :is(.hero-blob, .hero-progress, .hero-wave--a, .hero-wave--b, .hero-wave-top--a, .hero-wave-top--b, .proc-node, .proc-flow-x, .proc-flow-y, .kun-launcher .kun__spark) { animation-play-state: paused !important; }
+html.public-modal-open :is(.hero-blob, .hero-progress, .hero-wave--a, .hero-wave--b, .hero-wave-top--a, .hero-wave-top--b, .kun-launcher .kun__spark) { animation-play-state: paused !important; }
 html.public-modal-open .public-site > header { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
 /* Nền chìm theo banner: mỗi ảnh một lớp, lớp đang chiếu hiện dần; lớp phủ màu thương hiệu giữ chữ trắng đủ tương phản. */

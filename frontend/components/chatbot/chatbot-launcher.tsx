@@ -14,7 +14,7 @@ const COMPACT_AFTER_PX = 120;
 
 // Nút nổi mở trợ lý, kèm chữ "Hỏi Kun" khi ở đầu trang. Một lần mỗi phiên duyệt web Kun nổi một tin nhắn theo trang đang xem (kèm vài nút hỏi ngay), nhún nhẹ và có
 // chấm báo "1 tin mới" cho tới khi người dùng mở khung chat. Tin tự ẩn sau ít giây (đứng yên khi rê chuột hay đang tập trung vào nó),
-// tắt được, không bật lại trong phiên và không xuất hiện ở trang biểu mẫu hay thanh toán.
+// tắt được, không bật lại trong phiên và không xuất hiện ở trang biểu mẫu hay thanh toán. Điện thoại chỉ có nút tròn: tin nổi che mất giờ khám và nút đặt lịch.
 export function ChatbotLauncher({
   online,
   statusText,
@@ -44,7 +44,7 @@ export function ChatbotLauncher({
   }, [pathname]);
 
   useEffect(() => {
-    if (!eligible) return;
+    if (!eligible || window.matchMedia("(max-width: 639px)").matches) return;
     try {
       if (window.sessionStorage.getItem(TEASER_KEY)) return;
     } catch {

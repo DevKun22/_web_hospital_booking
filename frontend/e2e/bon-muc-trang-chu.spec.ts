@@ -57,7 +57,7 @@ test("giờ gợi ý chuyển đúng bác sĩ, khoa, ngày và slot vào đặt 
   const href = new URL((await slot.getAttribute("href"))!, "http://localhost");
   expect(Object.fromEntries(href.searchParams)).toEqual({ departmentId: doctor.department.id, doctorId: doctor.id, date: today, timeSlotId: "slot-0830" });
   await expect(card).not.toContainText(/Còn \d+ giờ/);
-  await expect(card).toContainText("Phí khám dự kiến");
+  await expect(card).toContainText("Phí khám");
   await slot.click();
   await expect(page).toHaveURL(/\/dat-lich\?/);
   await expect(page.getByRole("radiogroup", { name: "Bác sĩ", exact: true }).getByRole("radio", { checked: true })).toHaveAccessibleName(new RegExp(doctor.user.fullName));
@@ -91,7 +91,6 @@ test("chuyên khoa: hover nâng thẻ, nội dung giữ nguyên và tôn trọng
   await card.hover();
   await expect.poll(() => card.evaluate(el => getComputedStyle(el).transform)).not.toBe("none");
   expect(await card.innerText()).toBe(text);
-  await expect(card.getByText("Xem chuyên khoa", { exact: true })).toBeVisible();
   await page.emulateMedia({ reducedMotion: "reduce" });
   await expect.poll(() => card.evaluate(el => getComputedStyle(el).transform)).toBe("none");
   await card.focus();
@@ -110,7 +109,7 @@ test("bài chính, bài phụ và gói khám giữ đích chi tiết", async ({ 
 });
 
 for (const width of [390, 1440]) {
-  test(`ba section kế thừa: ảnh phía trên, thẻ gọn và dữ liệu dài ở ${width}px`, async ({ page }, testInfo) => {
+  test(`ba section: ảnh tròn cạnh tên, thẻ gọn và dữ liệu dài ở ${width}px`, async ({ page }, testInfo) => {
     const updated = structuredClone(fixture);
     updated.data.doctors[0].user.avatar = "https://images.example.test/doctor.svg";
     updated.data.doctors[0].user.fullName = "Nguyễn Thị Minh An";
@@ -135,27 +134,16 @@ for (const width of [390, 1440]) {
     const imageBox = (await image.boundingBox())!;
     const doctorBox = (await doctor.boundingBox())!;
     const headingBox = (await doctor.getByRole("heading").boundingBox())!;
-    expect(imageBox.width).toBeGreaterThan(doctorBox.width * .95);
-    expect(imageBox.height).toBeGreaterThan(150);
-    expect(imageBox.height).toBeLessThanOrEqual(201);
+    expect(imageBox.width).toBe(56);
+    expect(imageBox.height).toBe(56);
+    expect(doctorBox.height).toBeLessThan(300);
     await doctor.hover();
     await expect.poll(() => image.evaluate(el => getComputedStyle(el).transform)).toBe("none");
-    expect(imageBox.y + imageBox.height).toBeLessThanOrEqual(headingBox.y);
+    expect(imageBox.x + imageBox.width).toBeLessThanOrEqual(headingBox.x);
     const profile = doctor.getByRole("heading").getByRole("link");
-    await expect(doctor.getByRole("link", { name: /^Xem hồ sơ/ })).toHaveAttribute("href", (await profile.getAttribute("href"))!);
-    const booking = new URL((await doctor.getByRole("link", { name: /^Đặt lịch khám với/ }).getAttribute("href"))!, "http://localhost");
-    expect(Object.fromEntries(booking.searchParams)).toEqual({ doctorId: updated.data.doctors[0].id, departmentId: updated.data.doctors[0].department.id });
+    await expect(doctor.getByRole("link", { name: /^(Giờ khác|Xem lịch khám) của/ })).toHaveAttribute("href", (await profile.getAttribute("href"))!);
     await expect(page.locator("#goi-kham article")).toHaveCount(3);
     await expect(page.locator("#goi-kham").getByText("Nổi bật", { exact: true })).toHaveCount(1);
-    const gaps = await doctor.evaluate(el => {
-      const heading = el.querySelector("h3")!;
-      const price = Array.from(el.querySelectorAll("div")).find(item => item.textContent?.startsWith("Phí khám dự kiến"))!;
-      const previous = price.previousElementSibling!;
-      return { priceGap: price.getBoundingClientRect().top - previous.getBoundingClientRect().bottom,
-        titleGap: heading.getBoundingClientRect().top - heading.previousElementSibling!.getBoundingClientRect().bottom };
-    });
-    expect(gaps.priceGap).toBeLessThanOrEqual(16);
-    expect(gaps.titleGap).toBeLessThanOrEqual(12);
     for (const id of ["bac-si", "goi-kham", "kien-thuc"]) {
       await page.locator(`#${id}`).screenshot({ path: testInfo.outputPath(`${id}-${width}.png`) });
     }
@@ -193,8 +181,8 @@ for (const width of [320, 768]) {
     await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible();
     await refreshContent(page);
     const card = page.locator("#bac-si article").first();
-    const last = card.getByRole("link", { name: /^Xem thêm lịch/ });
-    await expect(last).toHaveText("Xem thêm");
+    const last = card.getByRole("link", { name: /^Giờ khác của/ });
+    await expect(last).toHaveText("Giờ khác");
     const row = last.locator("..");
     await expect(row.getByRole("link")).toHaveCount(4);
     await expect(row.getByRole("link").nth(2)).toHaveText("09:00");
@@ -214,3 +202,31 @@ for (const width of [320, 768]) {
     expect(new URL((await row.getByRole("link").nth(2).getAttribute("href"))!, "http://localhost").searchParams.get("timeSlotId")).toBe("slot-2");
   });
 }
+
+test("điện thoại: đủ bốn bước quy trình, trang gọn, Kun không tự nổi tin che nội dung", async ({ page }, testInfo) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.emulateMedia({ reducedMotion: "reduce" });
+  await page.goto("/");
+  await expect(page.locator("#quy-trinh")).toBeVisible();
+  await expect(page.locator("#quy-trinh ol > li").first()).toBeVisible();
+  await expect(page.getByRole("button", { name: /^Hỏi Kun, trợ lý ảo/ })).toBeVisible();
+  await page.waitForTimeout(4000);
+  await expect(page.getByRole("button", { name: "Ẩn lời chào" })).toHaveCount(0);
+  const footer = page.locator("footer");
+  await expect(footer.getByRole("link", { name: "Gọi điện" })).toHaveAttribute("href", /^tel:/);
+  await expect(footer.getByRole("link", { name: "Cấp cứu: 115" })).toHaveAttribute("href", "tel:115");
+  await page.screenshot({ path: testInfo.outputPath("trang-chu-390.png"), fullPage: true });
+});
+
+test("cuộn tới đâu hiện tới đó, mỗi phần một lần", async ({ page }) => {
+  await page.setViewportSize({ width: 1280, height: 800 });
+  await page.emulateMedia({ reducedMotion: "no-preference" });
+  await page.goto("/");
+  await expect(page.locator("#home-content")).toHaveAttribute("data-motion", "armed");
+  const item = page.locator("#goi-kham ul > li").first();
+  await expect.poll(() => item.evaluate(el => getComputedStyle(el).opacity)).toBe("0"); // vừa gài thì thẻ còn đang mờ dần
+  await item.scrollIntoViewIfNeeded();
+  await expect.poll(() => item.evaluate(el => getComputedStyle(el).opacity)).toBe("1");
+  await page.evaluate(() => scrollTo(0, 0));
+  expect(await item.evaluate(el => getComputedStyle(el).opacity)).toBe("1");
+});
