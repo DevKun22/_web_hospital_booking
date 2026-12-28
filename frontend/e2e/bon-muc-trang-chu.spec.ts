@@ -224,7 +224,7 @@ test("cuộn tới đâu hiện tới đó, mỗi phần một lần", async ({ 
   await page.goto("/");
   await expect(page.locator("#home-content")).toHaveAttribute("data-motion", "armed");
   const item = page.locator("#goi-kham ul > li").first();
-  expect(await item.evaluate(el => getComputedStyle(el).opacity)).toBe("0");
+  await expect.poll(() => item.evaluate(el => getComputedStyle(el).opacity)).toBe("0"); // vừa gài thì thẻ còn đang mờ dần
   await item.scrollIntoViewIfNeeded();
   await expect.poll(() => item.evaluate(el => getComputedStyle(el).opacity)).toBe("1");
   await page.evaluate(() => scrollTo(0, 0));
