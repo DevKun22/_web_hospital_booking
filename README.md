@@ -121,7 +121,7 @@ cd mobile   && flutter analyze && flutter test
 | Ứng dụng | 630 kiểm thử đạt |
 
 ```mermaid
-flowchart LR
+flowchart TB
   PR["Pull request"] --> Guard["Chặn tệp bí mật<br/>xác định phần bị đổi"]
   subgraph CI["CI: GitHub Actions"]
     Guard --> BE["Máy chủ<br/>kiểu, kiểm thử với PostgreSQL<br/>và Redis, build"]
@@ -133,9 +133,11 @@ flowchart LR
   end
   V -->|"đạt"| Main["Gộp vào main"]
   subgraph CD["CD: tự triển khai"]
-    Main --> Vercel["Vercel<br/>website"]
-    Main --> Render["Render<br/>migration, build,<br/>chạy API"]
+    Vercel["Vercel<br/>website"]
+    Render["Render<br/>migration, build,<br/>chạy API"]
   end
+  Main --> Vercel
+  Main --> Render
   Main -.->|"thủ công"| APK["APK Android<br/>GitHub Releases"]
 ```
 
