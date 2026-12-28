@@ -1,4 +1,4 @@
-import { expect, test, type Page } from "@playwright/test";
+import { expect, test, type Page, type Route } from "@playwright/test";
 
 test.describe.configure({ timeout: 90_000 });
 
@@ -16,25 +16,32 @@ const invoice = {
 };
 const shot = (page: Page, name: string) => (process.env.SHOT_DIR ? page.screenshot({ path: `${process.env.SHOT_DIR}/${name}.png` }) : undefined);
 
-test("quầy: hoàn đúng khoản trùng, thiếu số phiếu hoặc nhập nhầm mã thanh toán thì chưa gửi", async ({ page }) => {
-  let current = structuredClone(invoice);
-  const writes: Array<{ call: string; body: unknown }> = [];
+type Reply = (data: unknown) => Promise<void>;
+const openCounter = async (page: Page, state: { current: typeof invoice }, write: (route: Route, call: string, reply: Reply) => Promise<void>) => {
   await page.route(/\/api\/v1\/(?:auth\/dashboard\/me|dashboard\/.*)$/, async (route) => {
     const path = new URL(route.request().url()).pathname.replace("/api/v1", "");
     const method = route.request().method();
     const reply = (data: unknown) => route.fulfill({ headers: { "Access-Control-Allow-Origin": "http://localhost:3200", "Access-Control-Allow-Credentials": "true" }, json: { success: true, data } });
     if (method === "OPTIONS") return route.fallback();
     if (method !== "GET") {
-      writes.push({ call: `${method} ${path}`, body: route.request().postDataJSON() });
-      current = { ...current, paymentTransactions: current.paymentTransactions.map((item) => (item.id === "p2" ? { ...item, refundedAt: "2026-12-29T02:00:00.000Z", refundReference: "PC-01", refundMethod: "CASH" } : item)) } as unknown as typeof invoice;
-      return reply(current);
+      return write(route, `${method} ${path}`, reply);
     }
     if (path.endsWith("/me")) return reply({ id: "u1", fullName: "Thu ngân thử", role: "ADMIN", permissions: ["invoice.view", "invoice.manage", "invoice.collect", "invoice.refund"] });
-    if (path === "/dashboard/invoices/i1") return reply(current);
-    const items = path === "/dashboard/invoices" ? [current] : [];
+    if (path === "/dashboard/invoices/i1") return reply(state.current);
+    const items = path === "/dashboard/invoices" ? [state.current] : [];
     return reply({ items, pagination: { page: 1, limit: 20, total: items.length, totalPages: 1 } });
   });
   await page.goto("/dashboard/invoices");
+};
+
+test("quầy: hoàn đúng khoản trùng, thiếu số phiếu hoặc nhập nhầm mã thanh toán thì chưa gửi", async ({ page }) => {
+  const state = { current: structuredClone(invoice) };
+  const writes: Array<{ call: string; body: unknown }> = [];
+  await openCounter(page, state, async (route, call, reply) => {
+    writes.push({ call, body: route.request().postDataJSON() });
+    state.current = { ...state.current, paymentTransactions: state.current.paymentTransactions.map((item) => (item.id === "p2" ? { ...item, refundedAt: "2026-12-29T02:00:00.000Z", refundReference: "PC-01", refundMethod: "CASH" } : item)) } as unknown as typeof invoice;
+    return reply(state.current);
+  });
   await page.getByRole("tab", { name: "Tất cả" }).click();
   await expect(page.getByText(/Trả trùng, chờ hoàn 1\.348\.000/).first()).toBeVisible();
   await expect(page.getByRole("button", { name: "Hoàn khoản trùng" })).toBeVisible();
@@ -66,6 +73,26 @@ test("quầy: hoàn đúng khoản trùng, thiếu số phiếu hoặc nhập nh
   await expect(page.getByRole("dialog", { name: "Hoàn khoản trùng" })).toHaveCount(0);
   await expect(row).toContainText("Trả trùng, đã hoàn");
   await expect(row.getByRole("button")).toHaveCount(0);
+});
+
+test("quầy: VNPay không trả lời thì chuyển sang chờ kết quả, không mời gửi lại", async ({ page }) => {
+  const state = { current: structuredClone(invoice) };
+  await openCounter(page, state, async (route) => {
+    state.current = { ...state.current, paymentTransactions: state.current.paymentTransactions.map((item) => (item.id === "p2" ? { ...item, refundAttemptedAt: "2026-12-28T16:46:30.000Z" } : item)) } as unknown as typeof invoice;
+    return route.fulfill({ status: 502, headers: { "Access-Control-Allow-Origin": "http://localhost:3200", "Access-Control-Allow-Credentials": "true" }, json: { success: false, code: "VNPAY_REFUND_UNVERIFIED", message: "Hệ thống đang gặp lỗi. Vui lòng thử lại sau." } });
+  });
+  await page.getByRole("tab", { name: "Tất cả" }).click();
+  await page.getByRole("button", { name: "Hoàn khoản trùng" }).click();
+  const dialog = page.getByRole("dialog", { name: "Hoàn khoản trùng" });
+  await dialog.getByRole("checkbox").check();
+  await dialog.getByRole("button", { name: /qua VNPay/ }).click();
+  await expect(page.getByText("VNPay chưa trả lời", { exact: false })).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await expect(page.getByText(/Trả trùng, chờ VNPay hoàn/).first()).toBeVisible();
+  await shot(page, "trung-4-vnpay-im");
+  await page.getByRole("button", { name: "Ghi kết quả hoàn" }).click();
+  await expect(dialog.getByRole("radio")).toHaveCount(2);
+  await expect(dialog.getByRole("button", { name: /qua VNPay/ })).toHaveCount(0);
 });
 
 for (const width of [390, 1280]) {

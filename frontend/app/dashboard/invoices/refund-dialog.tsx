@@ -8,6 +8,7 @@ import { formatVietnamDateTime } from "@/lib/date";
 import { formatCurrency } from "@/lib/format";
 import { liveQuery } from "@/lib/live-query";
 import type { Invoice } from "@/lib/types";
+import { requestVnpayRefund } from "./vnpay-refund";
 
 // Một hộp thoại cho mọi kiểu hoàn tiền, theo đúng thứ tự nghiệp vụ: hoàn khoản nào, trả bằng cách nào, rồi mới ghi nhận.
 
@@ -155,8 +156,8 @@ export function RefundDialog({
         }
         await onDone(await apiRequest<Invoice>(base), how === "NET" ? "Đã bù trừ tiền thuốc" : "Đã ghi nhận hoàn tiền thuốc");
       } else if (how === "AUTO") {
-        const updated = await apiRequest<Invoice>(`${base}/refund/vnpay`, { method: "POST", body: { refundReason } });
-        await onDone(updated, updated.status === "REFUNDED" ? "VNPay đã hoàn tiền" : "VNPay đang xử lý. Khi cổng VNPay báo hoàn xong, mở lại Hoàn tiền và chọn Đã hoàn trên cổng VNPay để ghi nhận.");
+        const sent = await requestVnpayRefund(invoice.id, "/refund/vnpay", { refundReason });
+        await onDone(sent.invoice, sent.invoice.status === "REFUNDED" ? "VNPay đã hoàn tiền" : sent.message);
       } else {
         await onDone(await apiRequest<Invoice>(`${base}/refund`, { method: "PATCH", body: { refundReason, refundReference: reference.trim() || null } }), "Đã ghi nhận hoàn toàn bộ");
       }
