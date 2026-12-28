@@ -6,7 +6,6 @@ import {
   Menu,
   Moon,
   Phone,
-  Search,
   Sun,
   X,
 } from "lucide-react";
@@ -18,6 +17,7 @@ import { MobileSheet } from "@/components/public/mobile-sheet";
 import { ServiceNavInline, ServiceNavProgress, useServiceNav } from "@/components/public/public-sub-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { HeaderAccount, MobileAccountRow } from "@/components/public/header-account";
+import { HeaderSearchButton } from "@/components/public/header-search-button";
 import { lazyOverlay } from "@/lib/lazy-overlay";
 import { loadOptionalPatientSession, PATIENT_APPOINTMENTS_PATH, patientSessionQueryKey } from "@/lib/patient-session-client";
 import { openPublicChatbot } from "@/lib/public-ui-events";
@@ -63,7 +63,6 @@ function PrimaryNavLink({ item, pathname, suppressHome = false }: { item: { href
 const HeaderSearch = lazyOverlay(() => import("@/components/public/header-search").then((module) => module.default));
 const PatientLoginDialog = lazyOverlay(() => import("@/components/patient/patient-login-dialog").then((module) => module.PatientLoginDialog));
 
-/** Kính lúp xoay thành dấu đóng khi khung tìm kiếm mở. */
 /** Nút đổi giao diện sáng/tối cho thanh phụ nền xanh (nút dùng chung có nền sáng nên không hợp ở đây). */
 function TopBarThemeButton() {
   const { theme, toggleTheme } = useTheme();
@@ -98,6 +97,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
     setSearchOpen(true);
   }, []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
+  const searchButton = { open: searchOpen, peek: pathname === "/", onToggle: () => (searchOpen ? closeSearch() : openSearch()), onPreload: () => void HeaderSearch.preload() };
   const patientSessionQuery = useQuery({
     queryKey: patientSessionQueryKey,
     queryFn: loadOptionalPatientSession,
@@ -205,17 +205,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
           </nav>
 
           <div className="ml-auto hidden items-center gap-1.5 xl:flex">
-            <button
-              type="button"
-              onClick={() => (searchOpen ? closeSearch() : openSearch())}
-              onPointerEnter={() => void HeaderSearch.preload()}
-              aria-label="Tìm bác sĩ, chuyên khoa, gói khám"
-              aria-expanded={searchOpen}
-              aria-controls="public-header-search"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--public-text-soft)] transition hover:bg-[var(--public-surface-muted)] hover:text-[var(--public-primary)]"
-            >
-              <Search className="h-5 w-5" aria-hidden="true" />
-            </button>
+            <HeaderSearchButton hint="Tìm bác sĩ, khoa" {...searchButton} />
             <HeaderAccount user={patientSessionQuery.data} pending={patientSessionQuery.isPending} onLookup={onLookupClick} />
             <Link prefetch={false}
               href="/dat-lich"
@@ -226,17 +216,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
           </div>
 
           <div className="ml-auto flex items-center gap-1.5 xl:hidden">
-            <button
-              type="button"
-              onClick={() => (searchOpen ? closeSearch() : openSearch())}
-              onPointerEnter={() => void HeaderSearch.preload()}
-              aria-label="Tìm bác sĩ, chuyên khoa, gói khám"
-              aria-expanded={searchOpen}
-              aria-controls="public-header-search"
-              className="inline-flex h-11 w-11 items-center justify-center rounded-lg text-[var(--public-text-soft)] transition hover:bg-[var(--public-surface-muted)]"
-            >
-              <Search className="h-5 w-5" aria-hidden="true" />
-            </button>
+            <HeaderSearchButton hint="Tìm kiếm" {...searchButton} />
             <button
               type="button"
               onClick={() => setMobileOpen((current) => !current)}

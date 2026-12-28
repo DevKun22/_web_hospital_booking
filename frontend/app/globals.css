@@ -1597,9 +1597,11 @@ button:disabled {
 /* ---- Trợ lý ảo Kun: linh vật và chuyển động ----
    Chuyển động ngắn (0,2 đến 0,3 giây), mỗi thứ một việc: báo có thứ mới xuất hiện, hoặc cho biết Kun đang nghĩ.
    Người dùng chọn giảm chuyển động thì tắt hết (cuối khối). */
-.kun { display: block; flex: none; overflow: visible; }
-.kun__star { transform-origin: 28px 35px; }
-.kun__spark { transform-origin: 49px 14px; animation: kun-twinkle 2.4s ease-in-out infinite; }
+/* Hai tia là hai lớp SVG riêng: chuyển động đặt trên phần tử bên trong SVG thì trình duyệt phải tính lại bố cục ở mỗi khung hình. */
+.kun { position: relative; display: block; flex: none; }
+.kun svg { position: absolute; inset: 0; width: 100%; height: 100%; overflow: visible; }
+.kun__star { transform-origin: 43.75% 54.7%; }
+.kun__spark { transform-origin: 76.6% 21.9%; animation: kun-twinkle 2.4s ease-in-out infinite; }
 .kun--thinking .kun__star { animation: kun-spin 1.2s ease-in-out infinite; }
 .kun--thinking .kun__spark { animation-duration: 0.8s; }
 .kun--alert { animation: kun-shake 0.5s ease-in-out 2; }
@@ -1711,24 +1713,26 @@ button:disabled {
 @keyframes blob-float { 0%, 100% { transform: translate3d(0, 0, 0) scale(1); } 50% { transform: translate3d(4%, 7%, 0) scale(1.12); } }
 @keyframes wave-drift { to { transform: translate3d(-50%, 0, 0); } }
 .hero-blob { position: absolute; border-radius: 9999px; pointer-events: none; background: radial-gradient(closest-side, rgba(255, 255, 255, 0.5), transparent); animation: blob-float 18s ease-in-out infinite; }
+/* Nút tìm ở thanh đầu trang nở thành ô có chữ: chỉ mở dần vùng nhìn thấy của ô có sẵn, nên không phần tử nào bị đẩy đi. */
+.search-peek__pill { clip-path: inset(0 0 0 100% round 0.5rem); opacity: 0; pointer-events: none; transition: clip-path 0.4s cubic-bezier(0.2, 0.8, 0.2, 1), opacity 0.2s ease; }
+.search-peek[data-wide="true"] .search-peek__pill { clip-path: inset(0 round 0.5rem); opacity: 1; pointer-events: auto; }
+@media (prefers-reduced-motion: reduce) { .search-peek__pill { transition: none; } }
 /* Khung phủ đang mở (xem lib/modal-freeze): dừng các hiệu ứng nền chạy mãi và bỏ lớp làm mờ của thanh đầu trang.
    Thêm hiệu ứng nền mới thì ghi tên vào đây; không dùng luật cho mọi phần tử vì trình duyệt phải tính lại kiểu cả trang ngay lúc khung hiện ra. */
 html.public-modal-open :is(.hero-blob, .hero-progress, .hero-wave--a, .hero-wave--b, .hero-wave-top--a, .hero-wave-top--b, .proc-node, .proc-flow-x, .proc-flow-y, .kun-launcher .kun__spark) { animation-play-state: paused !important; }
 html.public-modal-open .public-site > header { backdrop-filter: none; -webkit-backdrop-filter: none; }
 
-/* Nền chìm theo banner: mỗi ảnh một lớp, lớp đang chiếu hiện dần và phóng rất chậm; lớp phủ màu thương hiệu giữ chữ trắng đủ tương phản. */
+/* Nền chìm theo banner: mỗi ảnh một lớp, lớp đang chiếu hiện dần; lớp phủ màu thương hiệu giữ chữ trắng đủ tương phản. */
 .hero-copy__slide { opacity: 0; transform: translate3d(0, 12px, 0); visibility: hidden; transition: opacity 0.55s ease, transform 0.55s cubic-bezier(0.2, 0.8, 0.2, 1), visibility 0s linear 0.55s; }
 .hero-copy__slide[data-active="true"] { opacity: 1; transform: none; visibility: visible; transition-delay: 0.2s, 0.2s, 0s; }
-.hero-ambient__layer { position: absolute; inset: 0; opacity: 0; transition: opacity 1.1s ease; }
+.hero-ambient__layer { position: absolute; inset: 0; opacity: 0; transition: opacity 0.6s ease; will-change: opacity; }
 .hero-ambient__layer[data-active="true"] { opacity: 1; }
-.hero-ambient__layer img { width: 100%; height: 100%; object-fit: cover; filter: blur(28px) saturate(1.15); transform: scale(1.15); transition: transform 8s ease-out; }
-.hero-ambient__layer[data-active="true"] img { transform: scale(1.32) translate3d(-1.5%, 1%, 0); }
+.hero-ambient__layer img { width: 100%; height: 100%; object-fit: cover; }
 .hero-ambient__shade { position: absolute; inset: 0; background: linear-gradient(100deg, color-mix(in srgb, var(--hero-from) 86%, transparent) 0%, color-mix(in srgb, var(--hero-via) 86%, transparent) 50%, color-mix(in srgb, var(--hero-to) 60%, transparent) 100%); }
 .hero-progress { animation-name: hero-progress; animation-timing-function: linear; animation-fill-mode: both; }
 @keyframes hero-progress { from { transform: scaleX(0); } }
 @media (prefers-reduced-motion: reduce) {
-  .hero-ambient__layer, .hero-ambient__layer img, .hero-copy__slide { transition: none; }
-  .hero-ambient__layer[data-active="true"] img { transform: scale(1.15); }
+  .hero-ambient__layer, .hero-copy__slide { transition: none; }
 }
 .hero-wave { position: absolute; left: 0; bottom: -1px; width: 200%; height: clamp(2.5rem, 6vw, 4.5rem); pointer-events: none; will-change: transform; }
 .hero-wave--slim { height: clamp(0.9rem, 2.2vw, 1.5rem); }

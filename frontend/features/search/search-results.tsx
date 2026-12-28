@@ -18,7 +18,7 @@ export function askKun(question: string, onDone: () => void) {
   window.setTimeout(() => openPublicChatbot(question ? { type: "ASK_QUESTION", label: question, payload: { question } } : undefined), 60);
 }
 
-// Kết quả kèm hàng lọc theo loại, dùng chung cho khung tìm kiếm ở đầu trang và ô lớn ở trang chủ.
+// Kết quả kèm hàng lọc theo loại trong khung tìm kiếm ở đầu trang.
 export function SearchResults({ keyword, onDone }: { keyword: string; onDone: () => void }) {
   const term = keyword.trim();
   const debounced = useDebouncedValue(term, 220);

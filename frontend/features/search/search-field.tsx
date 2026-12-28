@@ -2,19 +2,18 @@
 
 import { Search } from "lucide-react";
 import { useRouter } from "next/navigation";
-import { forwardRef, useId, type FocusEvent } from "react";
+import { forwardRef, useId } from "react";
 import { rememberSearch } from "@/features/search/recent-searches";
 
 type SearchFieldProps = {
   value: string;
   onChange: (value: string) => void;
   onDone: () => void;
-  onFocus?: (event: FocusEvent<HTMLInputElement>) => void;
   className: string;
 };
 
 // Ô nhập từ khóa: Enter mở trang kết quả đầy đủ, nút "Xóa" trả con trỏ về ô. Dùng chữ thay dấu X vì cạnh đó khung tìm còn dấu X để đóng.
-export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(function SearchField({ value, onChange, onDone, onFocus, className }, ref) {
+export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(function SearchField({ value, onChange, onDone, className }, ref) {
   const router = useRouter();
   const id = useId();
   return (
@@ -26,7 +25,6 @@ export const SearchField = forwardRef<HTMLInputElement, SearchFieldProps>(functi
         id={id}
         value={value}
         onChange={(event) => onChange(event.target.value)}
-        onFocus={onFocus}
         onKeyDown={(event) => {
           if (event.key !== "Enter" || value.trim().length < 2) return;
           event.preventDefault();
