@@ -37,11 +37,13 @@ const isValidDate = (year: number, month: number, day: number) => {
   return date.getUTCFullYear() === year && date.getUTCMonth() === month - 1 && date.getUTCDate() === day;
 };
 
-const parseDate = (folded: string, today: string): string | undefined => {
+const parseDate = (folded: string, today: string, namesRead: boolean): string | undefined => {
   if (/\b(hom nay|ngay hom nay|(sang|trua|chieu|toi|dem) nay)\b/.test(folded)) return today;
   if (/\b(ngay kia|ngay mot|mai mot)\b/.test(folded)) return addDays(today, 2);
   // "mai" đứng một mình dễ trùng tên người (bác sĩ Mai): chỉ nhận khi đi với ngày/buổi hoặc đứng đầu câu.
   if (/\b(ngay mai|hom mai|(sang|trua|chieu|toi|dem|buoi) mai)\b|^mai\b/.test(folded)) return addDays(today, 1);
+  // Tên người đã được đọc ra khỏi câu thì "mai" còn lại là ngày mai ("khoa mắt mai còn giờ không").
+  if (namesRead && /(?<!\b(?:si|bs|co|thay|chi|anh|em|bac) )\bmai\b/.test(folded)) return addDays(today, 1);
 
   // Ngày tháng viết số: 25/11, 25-11, 25/11/2026; hoặc "ngày 25 tháng 11", "ngày 25".
   const numeric = folded.match(/(?<![\d:])(\d{1,2})[/-](\d{1,2})(?:[/-](\d{4}))?(?![\d:])/);
@@ -109,11 +111,12 @@ const parseTime = (folded: string, period: ChatTimePeriod | undefined): string |
   return `${pad(hour)}:${pad(minute)}`;
 };
 
-export const parseVietnameseDateTime = (message: string, today: string): ParsedDateTime => {
+/** `namesRead`: câu truyền vào đã bỏ tên khoa, bác sĩ, gói. */
+export const parseVietnameseDateTime = (message: string, today: string, namesRead = false): ParsedDateTime => {
   const lowered = message.normalize("NFC").toLowerCase();
   const folded = foldVietnamese(message).replace(/[,.;!?]/g, " ").replace(/\s+/g, " ").trim();
   const result: ParsedDateTime = {};
-  const date = parseDate(folded, today);
+  const date = parseDate(folded, today, namesRead);
   if (date) result.date = date;
   const period = parsePeriodWord(lowered, folded);
   const time = parseTime(folded, period);
@@ -124,4 +127,11 @@ export const parseVietnameseDateTime = (message: string, today: string): ParsedD
     result.timePeriod = period;
   }
   return result;
+};
+
+/** Ngày người dùng nói nhưng không có trên lịch ("ngày 35/12", "ngày 31 tháng 2"). Phải có chữ "ngày" để không nhầm số đo như 90/60. */
+export const impossibleDate = (message: string): string | null => {
+  const match = foldVietnamese(message).match(/\b(?:ngay|mung|mong) (\d{1,2})(?:[/-]| thang )(\d{1,2})(?!\d)/);
+  // Năm nhuận: 29/2 vẫn là ngày có thật.
+  return match && !isValidDate(2028, Number(match[2]), Number(match[1])) ? `${match[1]}/${match[2]}` : null;
 };

@@ -1,3 +1,4 @@
+import type { NameCatalog } from "./language/name-reader.js";
 import { packageCost } from "../../utils/packageCost.js";
 import { TtlCache } from "../../utils/ttlCache.js";
 import { prisma } from "../../config/prisma.js";
@@ -177,6 +178,22 @@ class ChatbotContextService {
       doctors,
       availableSlots,
     };
+  }
+
+  /** Tên đang mở của khoa, bác sĩ, gói khám, để đối chiếu với tên người dùng gọi. */
+  getNames(): Promise<NameCatalog> {
+    return loadCached("names", async () => {
+      const [department, packages, doctors] = await Promise.all([
+        prisma.department.findMany({ where: { isActive: true }, select: { id: true, name: true }, orderBy: { name: "asc" }, take: 200 }),
+        prisma.package.findMany({ where: { isActive: true }, select: { id: true, name: true, departmentId: true }, orderBy: { name: "asc" }, take: 200 }),
+        prisma.doctorProfile.findMany({ where: DOCTOR_OPEN, select: { id: true, departmentId: true, user: { select: { fullName: true } } }, orderBy: { user: { fullName: "asc" } }, take: 500 }),
+      ]);
+      return {
+        department,
+        package: packages.map((item) => ({ ...item, departmentId: item.departmentId ?? undefined })),
+        doctor: doctors.map(({ user, ...item }) => ({ ...item, name: user.fullName })),
+      };
+    });
   }
 
   /** Điểm đánh giá theo bác sĩ, chỉ tính đánh giá đang hiển thị công khai (cùng điều kiện với trang bác sĩ). */

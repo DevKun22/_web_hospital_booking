@@ -135,12 +135,8 @@ export const chatbotReplies = {
       ? `Đây là các bác sĩ của ${departmentName}. Quý khách mở thẻ để xem kinh nghiệm, đánh giá và giờ khám nhé.`
       : "Đây là các bác sĩ đang nhận lịch. Quý khách mở thẻ để xem kinh nghiệm, đánh giá và giờ khám nhé.",
 
-  get doctorSlotsFound() {
-    return vary([
-      "Bác sĩ này còn một số khung giờ trống, Quý khách chọn giờ thuận tiện để tiếp tục đặt lịch nhé.",
-      "Đây là những giờ còn trống của bác sĩ, Quý khách chọn một giờ nhé.",
-    ]);
-  },
+  /** Luôn nhắc tên khoa hoặc bác sĩ đã hiểu, để người dùng thấy ngay nếu Kun hiểu nhầm. */
+  slotsOfPlace: (place: string) => `${place} còn giờ trống trong những ngày tới. Quý khách chọn giờ bên dưới để tiếp tục đặt lịch nhé.`,
 
   get nearestSlotsFound() {
     return vary([
