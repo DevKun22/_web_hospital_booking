@@ -20,9 +20,9 @@ type What = "MEDICINE" | "ALL";
 type How = "NET" | "CASH" | "PORTAL" | "AUTO" | "RELEASE";
 
 const lineReason = { OUTSIDE: "người khám tự mua", OUT_OF_STOCK: "kho hết hàng", CANCELLED: "đơn đã huỷ" } as const;
-const fullReasons = ["Không được khám", "Thu nhầm", "Thu trùng", "Lý do khác"];
+const fullReasons = ["Không được khám", "Thu nhầm", "Lý do khác"];
 
-function Choice({ name, checked, disabled, title, note, amount, onSelect }: { name: string; checked: boolean; disabled?: boolean; title: string; note?: string; amount?: number; onSelect: () => void }) {
+export function RefundChoice({ name, checked, disabled, title, note, amount, onSelect }: { name: string; checked: boolean; disabled?: boolean; title: string; note?: string; amount?: number; onSelect: () => void }) {
   return (
     <label style={{ display: "flex", gap: 10, alignItems: "flex-start", border: "1px solid var(--ds-line)", borderRadius: 8, padding: "10px 12px", opacity: disabled ? 0.65 : 1 }}>
       <input type="radio" name={name} checked={checked} disabled={disabled} onChange={onSelect} style={{ marginTop: 3 }} />
@@ -198,7 +198,7 @@ export function RefundDialog({
           ) : (
           <>
           <h4 style={heading}>1. Hoàn khoản nào?</h4>
-          <Choice
+          <RefundChoice
             name="refund-what"
             checked={what === "MEDICINE"}
             disabled={medicineTotal <= 0}
@@ -207,7 +207,7 @@ export function RefundDialog({
             amount={medicineTotal > 0 ? medicineTotal : undefined}
             onSelect={() => chooseWhat("MEDICINE")}
           />
-          <Choice
+          <RefundChoice
             name="refund-what"
             checked={what === "ALL"}
             disabled={unpaid > 0}
@@ -234,17 +234,17 @@ export function RefundDialog({
 
               <h4 style={heading}>{waiting ? "Cổng VNPay báo gì?" : `2. Trả lại ${formatCurrency(amount)} bằng cách nào?`}</h4>
               {allowed.includes("NET") ? (
-                <Choice name="refund-how" checked={how === "NET"} title="Bù trừ tại quầy" note={`Người khám đang nợ ${formatCurrency(unpaid)}, chỉ cần đưa thêm ${formatCurrency(collect)} tiền mặt.`} onSelect={() => chooseHow("NET")} />
+                <RefundChoice name="refund-how" checked={how === "NET"} title="Bù trừ tại quầy" note={`Người khám đang nợ ${formatCurrency(unpaid)}, chỉ cần đưa thêm ${formatCurrency(collect)} tiền mặt.`} onSelect={() => chooseHow("NET")} />
               ) : null}
-              {allowed.includes("CASH") ? <Choice name="refund-how" checked={how === "CASH"} title="Tiền mặt hoặc chuyển khoản" onSelect={() => chooseHow("CASH")} /> : null}
+              {allowed.includes("CASH") ? <RefundChoice name="refund-how" checked={how === "CASH"} title="Tiền mặt hoặc chuyển khoản" onSelect={() => chooseHow("CASH")} /> : null}
               {allowed.includes("PORTAL") ? (
-                <Choice name="refund-how" checked={how === "PORTAL"} title={waiting ? "Đã hoàn xong" : "Đã hoàn trên cổng VNPay"} note={waiting ? "Nhập mã hoàn trên cổng để ghi sổ và báo người khám." : "Làm trên cổng VNPay trước, rồi nhập mã hoàn."} onSelect={() => chooseHow("PORTAL")} />
+                <RefundChoice name="refund-how" checked={how === "PORTAL"} title={waiting ? "Đã hoàn xong" : "Đã hoàn trên cổng VNPay"} note={waiting ? "Nhập mã hoàn trên cổng để ghi sổ và báo người khám." : "Làm trên cổng VNPay trước, rồi nhập mã hoàn."} onSelect={() => chooseHow("PORTAL")} />
               ) : null}
               {allowed.includes("RELEASE") ? (
-                <Choice name="refund-how" checked={how === "RELEASE"} title="Không hoàn được" note="Gỡ yêu cầu này để hoàn lại bằng cách khác." onSelect={() => chooseHow("RELEASE")} />
+                <RefundChoice name="refund-how" checked={how === "RELEASE"} title="Không hoàn được" note="Gỡ yêu cầu này để hoàn lại bằng cách khác." onSelect={() => chooseHow("RELEASE")} />
               ) : null}
               {allowed.includes("AUTO") ? (
-                <Choice name="refund-how" checked={how === "AUTO"} title="Hoàn tự động qua VNPay" note={paidSupplement > 0 ? `VNPay chỉ trả ${formatCurrency(invoice.finalAmount)}. Trả thêm ${formatCurrency(paidSupplement)} tiền thuốc bổ sung tại quầy.` : "Hệ thống gửi yêu cầu hoàn tới VNPay."} onSelect={() => chooseHow("AUTO")} />
+                <RefundChoice name="refund-how" checked={how === "AUTO"} title="Hoàn tự động qua VNPay" note={paidSupplement > 0 ? `VNPay chỉ trả ${formatCurrency(invoice.finalAmount)}. Trả thêm ${formatCurrency(paidSupplement)} tiền thuốc bổ sung tại quầy.` : "Hệ thống gửi yêu cầu hoàn tới VNPay."} onSelect={() => chooseHow("AUTO")} />
               ) : null}
 
               {how !== "NET" && how !== "AUTO" && how !== "RELEASE" ? (

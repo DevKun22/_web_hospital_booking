@@ -180,6 +180,27 @@ export const releaseVnpayRefundHandler = async (req: Request, res: Response) => 
   return res.json({ success: true, message: "Đã gỡ yêu cầu hoàn chưa thành công", data: invoice });
 };
 
+const surplusTarget = (req: Request) => [getRequiredPathParam(req.params.id), getRequiredPathParam(req.params.paymentId)] as const;
+const refundActor = (req: Request) => ({ actorId: getActorId(req), role: req.user!.role, ipAddress: getClientIp(req) });
+
+export const refundSurplusViaVnpayHandler = async (req: Request, res: Response) => {
+  const [id, paymentId] = surplusTarget(req);
+  await InvoiceRefundService.refundSurplusViaVnpay(id, paymentId, refundActor(req));
+  return res.json({ success: true, message: "Đã gửi yêu cầu hoàn khoản trả thừa", data: await InvoiceService.getById(id) });
+};
+
+export const recordSurplusRefundHandler = async (req: Request, res: Response) => {
+  const [id, paymentId] = surplusTarget(req);
+  await InvoiceRefundService.recordSurplusRefund(id, paymentId, req.body, refundActor(req));
+  return res.json({ success: true, message: "Đã ghi nhận hoàn khoản trả thừa", data: await InvoiceService.getById(id) });
+};
+
+export const releaseSurplusRefundHandler = async (req: Request, res: Response) => {
+  const [id, paymentId] = surplusTarget(req);
+  await InvoiceRefundService.releaseSurplusRequest(id, paymentId, { userId: req.user!.userId, role: req.user!.role }, getClientIp(req));
+  return res.json({ success: true, message: "Đã gỡ yêu cầu hoàn chưa thành công", data: await InvoiceService.getById(id) });
+};
+
 // Các dòng tiền thuốc đang chờ hoàn của hóa đơn đã thanh toán.
 export const listRefundableMedicineHandler = async (
   req: Request,

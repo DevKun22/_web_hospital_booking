@@ -51,10 +51,15 @@ import {
   statusTone,
   paymentLabel,
   doctorName,
+  type InvoicePayment,
+  openSurplusPayments,
+  surplusActionLabel,
+  surplusLabel,
 } from "./invoice-model";
 import { CreateInvoiceDialog } from "./create-invoice-dialog";
 import { AdjustInvoiceDialog, CancelInvoiceDialog, PayInvoiceDialog } from "./invoice-action-dialogs";
 import { RefundDialog } from "./refund-dialog";
+import { SurplusRefundDialog } from "./surplus-refund-dialog";
 import { InvoiceDetailCards } from "./invoice-detail-cards";
 
 // Hóa đơn: danh sách bên trái; chọn một hóa đơn (hoặc bấm "Tạo hóa đơn") thì khung bên phải mở cạnh để xem chi tiết,
@@ -202,7 +207,9 @@ export default function InvoicesPage() {
 
   const updateSelectedInvoice = async (invoice: Invoice, message: string) => {
     if (rowRefund) setRowRefund(null);
-    else setSelected(invoice);
+    // Hoàn khoản thừa mở được từ dòng danh sách hoặc từ khung chi tiết; mở từ dòng thì không bật khung chi tiết.
+    else if (!surplusRefund || selected?.id === invoice.id) setSelected(invoice);
+    setSurplusRefund(null);
     resetActionState();
     showUpdatedItem(queryClient, queryKeys.dashboardInvoices, invoice);
     setNotice(message);
@@ -212,6 +219,7 @@ export default function InvoicesPage() {
   // Thu tiền mặt ngay từ dòng danh sách: bấm lần một để chọn, bấm lần hai (trong 4 giây) để xác nhận, tránh thu nhầm.
   // Hoàn tiền mở thẳng từ dòng: chỉ một hộp thoại, không mở kèm khung chi tiết phía sau.
   const [rowRefund, setRowRefund] = useState<Invoice | null>(null);
+  const [surplusRefund, setSurplusRefund] = useState<{ invoice: Invoice; payment: InvoicePayment } | null>(null);
   const [quickPayId, setQuickPayId] = useState("");
   const quickPayCash = async (invoice: Invoice) => {
     if (quickPayId !== invoice.id) {
@@ -331,6 +339,9 @@ export default function InvoicesPage() {
           {row.refundInProgress ? (
             <div style={{ color: "var(--ds-bad)", fontSize: 12 }}>Chờ VNPay hoàn {formatCurrency(row.refundInProgress.amount)}</div>
           ) : null}
+          {openSurplusPayments(row).map((payment) => (
+            <div key={payment.id} style={{ color: "var(--ds-bad)", fontSize: 12 }}>{surplusLabel(payment)?.text} {formatCurrency(payment.amount)}</div>
+          ))}
           {row.paymentMethod ? (
             <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>
               {paymentLabel[row.paymentMethod] || row.paymentMethod}
@@ -368,6 +379,17 @@ export default function InvoicesPage() {
             }}
           >
             {row.refundInProgress ? "Ghi kết quả hoàn" : "Hoàn tiền"}
+          </DsButton>
+        ) : canRefund && openSurplusPayments(row).length ? (
+          <DsButton
+            disabled={busy}
+            onClick={(event) => {
+              event.stopPropagation();
+              setNotice("");
+              setSurplusRefund({ invoice: row, payment: openSurplusPayments(row)[0] });
+            }}
+          >
+            {surplusActionLabel(openSurplusPayments(row)[0])}
           </DsButton>
         ) : null,
     },
@@ -439,7 +461,7 @@ export default function InvoicesPage() {
             : "Đổi bộ lọc để xem hóa đơn khác."
         }
         onRowClick={openDetail}
-        rowTone={(row) => (row.refundPendingAmount || row.refundInProgress ? "bad" : row.amountDue ? "warn" : statusTone[row.status])}
+        rowTone={(row) => (row.refundPendingAmount || row.refundInProgress || openSurplusPayments(row).length ? "bad" : row.amountDue ? "warn" : statusTone[row.status])}
       />
       <div className="ds-pager">
         <span>
@@ -552,7 +574,7 @@ export default function InvoicesPage() {
       {activeAction?.type === "adjust" ? <AdjustInvoiceDialog invoice={selected} {...actionProps} /> : null}
       {activeAction?.type === "refund" ? <RefundDialog invoice={selected} canCollect={can(user, "invoice.collect")} {...actionProps} /> : null}
 
-      <InvoiceDetailCards invoice={selected} canCollect={can(user, "invoice.collect")} onChanged={invalidateInvoices} />
+      <InvoiceDetailCards invoice={selected} canCollect={can(user, "invoice.collect")} onChanged={invalidateInvoices} onRefundSurplus={canRefund ? (payment) => setSurplusRefund({ invoice: selected, payment }) : undefined} />
     </DsPane>
   ) : null;
 
@@ -597,6 +619,7 @@ export default function InvoicesPage() {
       />
       <DsSplit list={list} pane={detailPane} />
       {rowRefund ? <RefundDialog key={rowRefund.id} invoice={rowRefund} canCollect={can(user, "invoice.collect")} {...actionProps} onClose={() => setRowRefund(null)} /> : null}
+      {surplusRefund ? <SurplusRefundDialog key={surplusRefund.payment.id} {...surplusRefund} onClose={() => setSurplusRefund(null)} onDone={updateSelectedInvoice} /> : null}
       {creating ? (
         <CreateInvoiceDialog
           initialCode={initialCode}

@@ -27,10 +27,10 @@ import PatientEventNotificationService from "./patientEventNotification.service.
 import { generateUniqueCode } from "../utils/uniqueCode.js";
 import { logger } from "../observability/logger.js";
 
-const PAYMENT_EXPIRES_MINUTES = 15;
-// Bấm thanh toán lại sau ngần này thì cấp mã giao dịch mới thay vì trả link cũ, vì VNPay từ chối mã đã mở một lần.
-// Chỉ đủ để chặn bấm đúp: dài hơn thì người vừa thoát cổng rồi vào lại ngay sẽ gặp link đã hỏng.
-const PAYMENT_RETRY_SUPERSEDE_AFTER_MS = 5 * 1000;
+// Hạn này cũng gửi cho VNPAY, và là thời gian hóa đơn bị khóa để nơi khác không mở thêm giao dịch.
+const PAYMENT_EXPIRES_MINUTES = 10;
+// Bấm đúp thì nhận lại chính giao dịch vừa tạo thay vì báo đang khóa.
+const PAYMENT_DOUBLE_CLICK_MS = 5 * 1000;
 // Chỉ đối soát giao dịch đã treo đủ lâu để Return URL/IPN bình thường kịp tới trước.
 const RECONCILE_MIN_AGE_MS = 2 * 60 * 1000;
 // Chờ thêm sau hạn thanh toán trước khi kết luận giao dịch hết hạn.
@@ -63,6 +63,7 @@ const paymentTransactionSelect = {
   idempotencyKey: true,
   providerOrderId: true,
   paymentUrl: true,
+  surplusReason: true,
   rawResponse: true,
   paidAt: true,
   expiredAt: true,
@@ -212,21 +213,21 @@ class PaymentService {
           );
         }
 
-        // Người dùng bấm thanh toán lại khi link cũ chưa có kết quả: link đó có thể
-        // đã hỏng ở phía cổng (VNPAY báo mã 01 khi một mã giao dịch bị mở lại).
-        // Cho giao dịch cũ hết hạn để cấp mã mới; EXPIRED chưa phải trạng thái chốt
-        // nên nếu tiền thật đến muộn thì IPN vẫn ghi nhận được. Giao dịch vừa tạo
-        // trong vài giây được giữ nguyên để bấm đúp không sinh hai mã.
-        await tx.paymentTransaction.updateMany({
-          where: {
-            activeKey,
-            status: "PENDING",
-            createdAt: {
-              lte: new Date(now.getTime() - PAYMENT_RETRY_SUPERSEDE_AFTER_MS),
-            },
-          },
-          data: { status: "EXPIRED", activeKey: null },
+        // Trang của cổng đang mở ở nơi khác vẫn trả tiền được và ta không đóng nó từ xa được, nên không cấp mã thứ hai
+        // cho tới khi giao dịch đó xong, bị hủy hoặc hết hạn (cổng cũng ngừng nhận tiền đúng lúc đó).
+        const open = await tx.paymentTransaction.findUnique({
+          where: { activeKey },
+          select: { createdAt: true, expiredAt: true },
         });
+        if (open && now.getTime() - open.createdAt.getTime() > PAYMENT_DOUBLE_CLICK_MS) {
+          const retryAfterSeconds = Math.max(1, Math.ceil((open.expiredAt.getTime() - now.getTime()) / 1000));
+          throw new AppError(
+            `Hóa đơn đang có một giao dịch thanh toán mở. Hãy trả hoặc bấm Hủy ở trang VNPay đó, hoặc thử lại sau ${Math.ceil(retryAfterSeconds / 60)} phút.`,
+            409,
+            "ONLINE_PAYMENT_OPEN",
+            { retryAfterSeconds },
+          );
+        }
 
         const transactionCode = await this.generateUniqueTransactionCode(tx);
         const expiredAt = new Date(
@@ -509,12 +510,24 @@ class PaymentService {
           select: { status: true },
         });
         // Hóa đơn đã thu bằng giao dịch khác (trả hai lần), hoặc đã hủy, đã hoàn, đã đổi số tiền. Giữ giao dịch ở SUCCESS
-        // vì cổng đã nhận tiền, gắn cờ để nhân sự hoàn lại thay vì bỏ qua khoản này.
+        // vì cổng đã nhận tiền, đánh dấu khoản thừa để nhân sự hoàn riêng và báo cho người khám.
         const duplicate = currentInvoice.status === "PAID";
         await tx.paymentTransaction.update({
           where: { id: transaction.id },
-          data: { rawResponse: { ...safeResponse, ...(duplicate ? { duplicatePayment: true } : { unappliedPayment: true }) } },
+          data: { surplusReason: duplicate ? "DUPLICATE" : "UNAPPLIED" },
         });
+        await PatientEventNotificationService.createSurplusReceived(
+          {
+            userId: transaction.invoice.patientId,
+            invoiceId: transaction.invoice.id,
+            invoiceCode: transaction.invoice.invoiceCode,
+            bookingCode: transaction.invoice.appointment.bookingCode,
+            finalAmount: input.amount,
+            paymentId: transaction.id,
+            duplicate,
+          },
+          tx,
+        );
         await writeAppointmentLog(tx, {
           appointmentId: transaction.invoice.appointment.id,
           action: duplicate ? "PAYMENT_DUPLICATE" : "PAYMENT_UNAPPLIED",

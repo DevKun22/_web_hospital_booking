@@ -142,6 +142,14 @@ class _DetailContent extends StatelessWidget {
         ),
         const SizedBox(height: AppSpacing.md),
       ],
+      for (final payment in invoice.surplusPayments) ...[
+        InvoiceRefundNotice(
+          title: payment.title,
+          message: '${payment.note}\nMã giao dịch ${payment.transactionCode}',
+          waiting: payment.refundedAt == null,
+        ),
+        const SizedBox(height: AppSpacing.md),
+      ],
       for (final supplement in invoice.supplements)
         if (supplement.isUnpaid) _supplement(context, supplement),
       InvoiceHeader(invoice: invoice),

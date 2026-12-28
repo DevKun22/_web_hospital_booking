@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import { Loader2 } from "lucide-react";
+import { formatCountdown, useSecondsUntil } from "@/lib/use-seconds-until";
 
 type ActionBarProps = {
   // Dòng tóm tắt ngắn, chỉ hiện trên điện thoại (máy tính đã có phiếu tóm tắt bên phải).
@@ -15,31 +16,6 @@ type ActionBarProps = {
 
 // Thanh hành động của luồng đặt lịch. Nút chính luôn bấm được; thiếu thông tin thì báo lỗi rõ ở trên,
 // không làm mờ nút (nút mờ không cho biết thiếu gì).
-const formatCountdown = (seconds: number) => `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, "0")}`;
-
-// Số giây còn lại tới mốc `until` (0 khi đã qua hoặc không đặt); chỉ chạy bộ đếm khi còn đang đếm.
-const useSecondsUntil = (until: number) => {
-  const remaining = () => (until > 0 ? Math.max(Math.ceil((until - Date.now()) / 1000), 0) : 0);
-  const [seconds, setSeconds] = useState(remaining);
-  useEffect(() => {
-    if (until <= 0) return;
-    // Cập nhật trong hàm gọi lại (không gọi setState trực tiếp trong effect): lần đầu ngay sau khi vẽ, sau đó mỗi giây.
-    const tick = () => {
-      const next = remaining();
-      setSeconds(next);
-      if (next === 0) window.clearInterval(timer);
-    };
-    const first = window.setTimeout(tick, 0);
-    const timer = window.setInterval(tick, 1000);
-    return () => {
-      window.clearTimeout(first);
-      window.clearInterval(timer);
-    };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [until]);
-  return seconds;
-};
-
 export function ActionBar({ summary, onBack, backLabel = "Quay lại", primaryLabel, onPrimary, loading = false, cooldownUntil = 0 }: ActionBarProps) {
   const coolingDown = useSecondsUntil(cooldownUntil);
   // Máy tính: thanh dính đáy màn hình khi phần cuối bước còn nằm dưới tầm nhìn (có viền và bóng); cuộn tới cuối thì nằm yên trong luồng.

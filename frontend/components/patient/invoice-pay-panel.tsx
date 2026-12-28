@@ -5,10 +5,11 @@ import { Loader2 } from "lucide-react";
 import { useMutationToast } from "@/components/patient/patient-toast";
 import { usePatientInvoice, usePayInvoice, usePaymentProviders } from "@/features/portal/hooks";
 import { formatMoney } from "@/lib/format";
+import { formatCountdown, useSecondsUntil } from "@/lib/use-seconds-until";
 import type { PatientInvoice } from "@/lib/patient-portal-types";
 
 /**
- * Việc cần làm của hóa đơn chưa thanh toán: trả online, trả tiếp giao dịch bỏ dở, hoặc chờ VNPay kiểm tra.
+ * Việc cần làm của hóa đơn chưa thanh toán: trả online, chờ giao dịch đang mở xong, hoặc chờ VNPay kiểm tra.
  * Tình trạng lấy từ chính hóa đơn nên tải lại trang hay đổi máy vẫn đúng; app nói cùng một lời.
  */
 export function InvoicePayPanel({ invoice }: { invoice: PatientInvoice }) {
@@ -20,6 +21,7 @@ export function InvoicePayPanel({ invoice }: { invoice: PatientInvoice }) {
   useMutationToast(payment, { fallbackError: "Không tạo được giao dịch." });
 
   const ongoing = invoice.onlinePayment;
+  const secondsLeft = useSecondsUntil(ongoing ? new Date(ongoing.expiredAt).getTime() : 0);
   const providers = providersQuery.data ?? [];
   const busy = checking || payment.isPending;
 
@@ -33,10 +35,6 @@ export function InvoicePayPanel({ invoice }: { invoice: PatientInvoice }) {
   const check = async () => {
     const latest = await recheck();
     setStillWaiting(Boolean(latest?.onlinePayment));
-  };
-  const continuePaying = async (provider: string) => {
-    const latest = await recheck();
-    if (latest?.status === "UNPAID" && !latest.onlinePayment?.underReview) payment.mutate({ invoiceId: invoice.id, provider });
   };
 
   const checkButton = (label: string) => (
@@ -67,12 +65,12 @@ export function InvoicePayPanel({ invoice }: { invoice: PatientInvoice }) {
   if (ongoing) {
     return (
       <div className="space-y-2">
-        <div className="rounded-lg border-2 border-[var(--public-warning)] p-3 text-sm" role="status">
-          <p className="font-bold text-[var(--public-warning)]">Chưa nhận được kết quả thanh toán</p>
-          <p className="mt-1">Chưa trả thì bấm thanh toán tiếp. Đã bị trừ tiền thì bấm kiểm tra lại, đừng trả lần nữa.</p>
+        <div className="rounded-lg border-2 border-[var(--public-warning)] p-3 text-sm">
+          <p className="font-bold text-[var(--public-warning)]" role="status">Đang mở thanh toán ở trang VNPay</p>
+          <p className="mt-1">Hãy trả hoặc bấm Hủy ở trang đó, trên máy này hoặc máy khác. Nếu đã lỡ đóng trang, bạn thanh toán lại được sau:</p>
+          <p className="mt-1 text-2xl font-bold tabular-nums">{formatCountdown(secondsLeft)}</p>
           {stillWaiting ? <p className="mt-1 font-semibold">VNPay chưa gửi kết quả. Nếu đã bị trừ tiền, hãy đợi vài phút rồi kiểm tra lại hoặc hỏi quầy thu ngân.</p> : null}
         </div>
-        {payButton(ongoing.provider, "Thanh toán tiếp", () => void continuePaying(ongoing.provider))}
         {checkButton("Tôi đã trả, kiểm tra lại")}
       </div>
     );

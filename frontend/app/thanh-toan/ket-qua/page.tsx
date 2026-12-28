@@ -20,10 +20,12 @@ export default async function PaymentReturnPage({ searchParams }: PaymentReturnP
   // Tham số trên đường dẫn ai cũng dựng được nên trang này không khẳng định "đã thanh toán": chỉ nói cổng báo gì và dẫn tới Hóa đơn,
   // nơi có trạng thái chính thức.
   const heading =
-    status === "success" ? "Cổng thanh toán báo giao dịch thành công" : status === "failed" ? "Thanh toán chưa thành công" : status === "review" ? "Giao dịch đang được kiểm tra" : status === "error" ? "Chưa xác nhận được giao dịch" : "Đã quay lại từ cổng thanh toán";
+    status === "success" ? "Cổng thanh toán báo giao dịch thành công" : status === "surplus" ? "Bạn đã trả thừa một khoản" : status === "failed" ? "Thanh toán chưa thành công" : status === "review" ? "Giao dịch đang được kiểm tra" : status === "error" ? "Chưa xác nhận được giao dịch" : "Đã quay lại từ cổng thanh toán";
   const description =
     status === "success"
       ? "Hóa đơn sẽ được cập nhật sau khi hệ thống đối soát xong. Bạn xem trạng thái chính thức trong mục Hóa đơn."
+      : status === "surplus"
+        ? "Hóa đơn không nhận khoản này vì đã được trả hoặc đã thay đổi. Cơ sở khám sẽ hoàn lại; bạn xem tình trạng trong mục Hóa đơn."
       : status === "failed"
         ? "Giao dịch bị hủy hoặc bị từ chối. Bạn có thể thử lại trong mục Hóa đơn."
         : status === "review"

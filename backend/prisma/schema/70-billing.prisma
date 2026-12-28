@@ -172,6 +172,12 @@ model InvoiceSupplementItem {
   @@index([supplementId])
 }
 
+// Tiền cổng đã nhận nhưng không ghi được vào hóa đơn: trả trùng, hoặc hóa đơn không còn chờ đúng số tiền đó.
+enum SurplusReason {
+  DUPLICATE
+  UNAPPLIED
+}
+
 model PaymentTransaction {
   id String @id @default(uuid())
 
@@ -195,6 +201,14 @@ model PaymentTransaction {
   paidAt    DateTime?
   expiredAt DateTime
 
+  // Khoản thừa được hoàn riêng, không đụng tới trạng thái hóa đơn. Mã yêu cầu đặt trước khi gọi VNPAY như ở hóa đơn.
+  surplusReason     SurplusReason?
+  refundMethod      PaymentMethod?
+  refundReference   String?
+  refundedAt        DateTime?
+  refundRequestId   String?        @unique
+  refundAttemptedAt DateTime?
+
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
@@ -202,4 +216,5 @@ model PaymentTransaction {
   @@index([providerOrderId])
   // Tác vụ hết hạn giao dịch đang chờ: status = PENDING và expiredAt <= now.
   @@index([status, expiredAt])
+  @@index([surplusReason, refundedAt])
 }

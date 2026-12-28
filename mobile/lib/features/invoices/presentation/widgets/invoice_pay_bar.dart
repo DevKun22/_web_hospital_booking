@@ -117,13 +117,14 @@ class _InvoicePayBarState extends ConsumerState<InvoicePayBar>
               const SizedBox(height: AppSpacing.xs),
             ],
             if (state.isPending) ...[
-              FilledButton.icon(
-                key: const Key('invoice-pay-continue'),
-                onPressed: state.isChecking ? null : notifier.reopen,
-                icon: const Icon(Icons.credit_card_outlined),
-                label: const Text('Thanh toán tiếp'),
-              ),
-              const SizedBox(height: AppSpacing.xs),
+              if (state.unopened) ...[
+                FilledButton.icon(
+                  onPressed: notifier.openAgain,
+                  icon: const Icon(Icons.credit_card_outlined),
+                  label: const Text('Mở trang thanh toán'),
+                ),
+                const SizedBox(height: AppSpacing.xs),
+              ],
               OutlinedButton(
                 key: const Key('invoice-pay-check'),
                 onPressed: state.isChecking ? null : notifier.check,
@@ -236,8 +237,8 @@ class _StatusPanel extends StatelessWidget {
         colors.warning,
       ),
       _ => (
-        'Chưa nhận được kết quả thanh toán',
-        'Chưa trả thì bấm thanh toán tiếp. Đã bị trừ tiền thì bấm kiểm tra lại, đừng trả lần nữa.',
+        'Đang mở thanh toán ở trang VNPay',
+        'Hãy trả hoặc bấm Hủy ở trang đó, trên máy này hoặc máy khác. Nếu đã lỡ đóng trang, bạn thanh toán lại được sau:',
         Icons.schedule_outlined,
         colors.warning,
       ),
@@ -272,6 +273,9 @@ class _StatusPanel extends StatelessWidget {
                   detail,
                   style: text.bodySmall?.copyWith(color: colors.ink),
                 ),
+                if (payment.expiredAt case final until?
+                    when payment.status == PatientPaymentStatus.pending)
+                  _Countdown(key: ValueKey(until), until: until),
               ],
             ),
           ),
@@ -279,4 +283,47 @@ class _StatusPanel extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Đếm lùi tới lúc hóa đơn cho thanh toán lại; chỉ dòng này vẽ lại mỗi giây.
+class _Countdown extends StatefulWidget {
+  const _Countdown({super.key, required this.until});
+
+  final DateTime until;
+
+  @override
+  State<_Countdown> createState() => _CountdownState();
+}
+
+class _CountdownState extends State<_Countdown> {
+  Timer? _timer;
+
+  int get _seconds {
+    final left = widget.until.difference(DateTime.now()).inMilliseconds;
+    return left <= 0 ? 0 : (left / 1000).ceil();
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _timer = Timer.periodic(const Duration(seconds: 1), (timer) {
+      setState(() {});
+      if (_seconds == 0) timer.cancel();
+    });
+  }
+
+  @override
+  void dispose() {
+    _timer?.cancel();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => Text(
+    '${_seconds ~/ 60}:${(_seconds % 60).toString().padLeft(2, '0')}',
+    style: Theme.of(context).textTheme.titleLarge?.copyWith(
+      color: context.colors.ink,
+      fontFeatures: const [FontFeature.tabularFigures()],
+    ),
+  );
 }

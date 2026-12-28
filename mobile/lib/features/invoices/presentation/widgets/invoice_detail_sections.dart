@@ -327,6 +327,7 @@ class InvoiceRefundNotice extends StatelessWidget {
     required this.title,
     required this.message,
     this.sentAt,
+    this.waiting = false,
   });
 
   final String title;
@@ -335,21 +336,25 @@ class InvoiceRefundNotice extends StatelessWidget {
   /// Lúc gửi yêu cầu hoàn qua VNPay.
   final DateTime? sentAt;
 
+  /// Tiền còn chờ hoàn thì tô màu nhắc, xong rồi thì màu xanh.
+  final bool waiting;
+
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
     final text = Theme.of(context).textTheme;
+    final accent = waiting ? colors.warning : colors.success;
     return Container(
       padding: const EdgeInsets.all(AppSpacing.md),
       decoration: BoxDecoration(
         color: colors.surface,
         borderRadius: BorderRadius.circular(AppRadius.lg),
-        border: Border.all(color: colors.success, width: 1.5),
+        border: Border.all(color: accent, width: 1.5),
       ),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Text(title, style: text.titleMedium?.copyWith(color: colors.success)),
+          Text(title, style: text.titleMedium?.copyWith(color: accent)),
           const SizedBox(height: AppSpacing.xxs),
           Text(message, style: text.bodyMedium),
           if (sentAt case final sent?)

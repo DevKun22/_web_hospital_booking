@@ -1,6 +1,7 @@
 import type { Prisma } from "../../generated/prisma/client.js";
 import type { PaymentMethod } from "../../generated/prisma/enums.js";
 import { prisma } from "../config/prisma.js";
+import { formatVnd } from "../utils/prescriptionState.js";
 
 // Phần dùng chung của hóa đơn: nhập thu tiền, các khối `select` và kiểu người thao tác, để InvoiceService (hóa đơn chính)
 // và InvoiceMedicineService (tiền thuốc, hóa đơn bổ sung, hoàn tiền thuốc) cùng dùng mà không import vòng.
@@ -95,6 +96,47 @@ export const withRefundInProgress = <T extends RefundRequestFields>({ refundRequ
       : null,
 });
 
+/** Đủ để biết một khoản trả thừa đang chờ hoàn, đang chờ VNPAY hay đã hoàn. */
+const surplusFields = {
+  surplusReason: true,
+  refundMethod: true,
+  refundReference: true,
+  refundAttemptedAt: true,
+  refundedAt: true,
+} as const;
+
+/** Khoản thừa của một hóa đơn cho phía người khám; lấy hết, không giới hạn số giao dịch như màn nhân viên. */
+export const surplusPaymentsArgs = {
+  where: { surplusReason: { not: null } },
+  orderBy: { createdAt: "asc" },
+  select: { id: true, transactionCode: true, amount: true, ...surplusFields },
+} satisfies Prisma.Invoice$paymentTransactionsArgs;
+
+type SurplusRow = Prisma.PaymentTransactionGetPayload<typeof surplusPaymentsArgs>;
+
+/** Lời báo cho người khám về một khoản trả thừa. Web, app và Kun dùng chung, không tự đặt câu. */
+export const describeSurplus = (row: SurplusRow) => {
+  const duplicate = row.surplusReason === "DUPLICATE";
+  const amount = formatVnd(row.amount);
+  const base = { id: row.id, transactionCode: row.transactionCode, amount: row.amount, refundedAt: row.refundedAt };
+  if (row.refundedAt) {
+    return {
+      ...base,
+      state: "REFUNDED" as const,
+      title: duplicate ? "Đã hoàn khoản trả trùng" : "Đã hoàn khoản chưa khớp hóa đơn",
+      note: `${amount}, ${row.refundMethod === "VNPAY" ? "hoàn qua VNPay" : "trả tại cơ sở khám"}. Mã hoàn tiền ${row.refundReference ?? "chưa ghi"}.`,
+    };
+  }
+  return {
+    ...base,
+    state: row.refundAttemptedAt ? ("PROCESSING" as const) : ("WAITING" as const),
+    title: duplicate ? "Bạn đã trả hai lần" : "Có khoản tiền chưa khớp hóa đơn",
+    note: row.refundAttemptedAt
+      ? `Yêu cầu hoàn ${amount} đã gửi qua VNPay, cơ sở khám đang chờ kết quả.`
+      : `Cơ sở khám sẽ hoàn lại ${amount}.${duplicate ? " Bạn không cần trả thêm." : ""}`,
+  };
+};
+
 export const invoiceSelect = {
   id: true,
   invoiceCode: true,
@@ -157,6 +199,7 @@ export const invoiceSelect = {
       amount: true,
       transactionCode: true,
       providerOrderId: true,
+      ...surplusFields,
       paidAt: true,
       expiredAt: true,
       createdAt: true,

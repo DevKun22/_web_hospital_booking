@@ -483,7 +483,7 @@ test("money arriving for a cancelled invoice is kept and flagged for refund inst
   assert.equal((await vnpayIpn(success)).body.RspCode, "02");
   const stored = await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: payment.id } });
   assert.equal(stored.status, "SUCCESS");
-  assert.equal((stored.rawResponse as { unappliedPayment?: boolean } | null)?.unappliedPayment, true);
+  assert.equal(stored.surplusReason, "UNAPPLIED");
   assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, "CANCELLED");
   assert.equal(
     await prisma.notification.count({ where: { userId: fixture.adminUser.id, entityId: invoice.id, title: { contains: "không còn chờ thanh toán" } } }),
@@ -546,44 +546,53 @@ test("an expired VNPay transaction becomes EXPIRED but a genuine late success st
   );
 });
 
-test("paying again after the first link went stale issues a new VNPay code, but a quick double click does not", async () => {
-  const { invoice, authorization } = await createPayableInvoice({
-    bookingCode: "VNPAY-RETRY-NEW-LINK",
-  });
-  const first = await createVnpayPayment(invoice.id, authorization, "vnpay-retry-1");
+test("while a payment is open elsewhere no second one can be opened, until it is cancelled or runs out", async () => {
+  const { invoice, authorization } = await createPayableInvoice({ bookingCode: "VNPAY-LOCK" });
+  const openPayment = (key: string) =>
+    http.request(`/api/v1/me/invoices/${invoice.id}/payments`, {
+      method: "POST",
+      headers: { authorization, "idempotency-key": key },
+      body: { provider: "VNPAY" },
+    });
+  const first = await createVnpayPayment(invoice.id, authorization, "web:lock-1");
 
-  // Bấm lại ngay (khác khóa idempotency): vẫn là giao dịch đó, không sinh mã thứ hai.
-  const quick = await createVnpayPayment(invoice.id, authorization, "vnpay-retry-2");
-  assert.equal(quick.id, first.id);
+  // Hạn gửi cho VNPay trùng với thời gian khóa: hết khóa thì trang cũ cũng không trả được nữa.
+  const stored = await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: first.id } });
+  const minutes = (stored.expiredAt.getTime() - stored.createdAt.getTime()) / 60_000;
+  assert.ok(minutes > 9.9 && minutes < 10.1, String(minutes));
+  const expireDate = new URL(first.paymentUrl).searchParams.get("vnp_ExpireDate");
+  const vietnam = new Date(stored.expiredAt.getTime() + 7 * 3_600_000).toISOString().replace(/[-T:]/g, "").slice(0, 14);
+  assert.equal(expireDate, vietnam);
 
-  // Link cũ đã treo đủ lâu: cấp mã mới, mã cũ hết hạn và chỉ còn một giao dịch hoạt động.
-  await prisma.paymentTransaction.update({
-    where: { id: first.id },
-    data: { createdAt: new Date(Date.now() - 60 * 1000) },
-  });
-  const second = await createVnpayPayment(invoice.id, authorization, "vnpay-retry-3");
+  // Bấm đúp: vẫn là giao dịch đó.
+  assert.equal((await createVnpayPayment(invoice.id, authorization, "web:lock-2")).id, first.id);
+
+  // Nơi khác (app) bấm sau đó thì bị khóa và biết còn phải chờ bao lâu.
+  await prisma.paymentTransaction.update({ where: { id: first.id }, data: { createdAt: new Date(Date.now() - 60_000) } });
+  const blocked = await openPayment("mobile:lock-3");
+  assert.equal(blocked.status, 409);
+  assert.equal(blocked.body.code, "ONLINE_PAYMENT_OPEN");
+  assert.match(blocked.body.message, /thử lại sau \d+ phút/);
+  assert.ok(blocked.body.retryAfterSeconds > 0 && blocked.body.retryAfterSeconds <= 600);
+  assert.equal(await prisma.paymentTransaction.count({ where: { invoiceId: invoice.id } }), 1);
+
+  // Bấm Hủy ở trang VNPay thì mở khóa ngay.
+  await vnpayIpn(buildVnpayCallbackQuery({ transactionCode: first.transactionCode, amount: 300000, responseCode: "24" }));
+  const second = await createVnpayPayment(invoice.id, authorization, "mobile:lock-4");
   assert.notEqual(second.id, first.id);
-  assert.notEqual(second.transactionCode, first.transactionCode);
-  assert.equal(
-    (await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: first.id } })).status,
-    "EXPIRED",
-  );
-  assert.equal(
-    await prisma.paymentTransaction.count({
-      where: { invoiceId: invoice.id, status: "PENDING" },
-    }),
-    1,
-  );
 
-  // Tiền của mã cũ đến muộn vẫn được ghi nhận đúng một lần.
-  const late = await vnpayIpn(
-    buildVnpayCallbackQuery({ transactionCode: first.transactionCode, amount: 300000 }),
-  );
-  assert.equal(late.body.RspCode, "00");
-  assert.equal(
-    (await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status,
-    "PAID",
-  );
+  // Hết giờ thì cũng mở khóa, giao dịch cũ thành hết hạn.
+  await prisma.paymentTransaction.update({
+    where: { id: second.id },
+    data: { createdAt: new Date(Date.now() - 11 * 60_000), expiredAt: new Date(Date.now() - 1000) },
+  });
+  const third = await createVnpayPayment(invoice.id, authorization, "web:lock-5");
+  assert.notEqual(third.id, second.id);
+  assert.equal((await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: second.id } })).status, "EXPIRED");
+
+  // Tiền của mã đã hết hạn đến muộn vẫn được ghi nhận đúng một lần.
+  assert.equal((await vnpayIpn(buildVnpayCallbackQuery({ transactionCode: second.transactionCode, amount: 300000 }))).body.RspCode, "00");
+  assert.equal((await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } })).status, "PAID");
 });
 
 test("an abandoned VNPay payment stops blocking counter collection once the late-money window has passed", async () => {
@@ -646,7 +655,7 @@ test("when the old and the new VNPay code both succeed, the second payment is fl
   const first = await createVnpayPayment(invoice.id, authorization, "vnpay-double-1");
   await prisma.paymentTransaction.update({
     where: { id: first.id },
-    data: { createdAt: new Date(Date.now() - 60 * 1000) },
+    data: { createdAt: new Date(Date.now() - 11 * 60_000), expiredAt: new Date(Date.now() - 1000) },
   });
   const second = await createVnpayPayment(invoice.id, authorization, "vnpay-double-2");
   assert.notEqual(second.id, first.id);
@@ -671,7 +680,7 @@ test("when the old and the new VNPay code both succeed, the second payment is fl
   // Khoản thứ hai không bị im lặng: giao dịch đánh dấu trùng, có nhật ký và thông báo quản trị.
   const stored = await prisma.paymentTransaction.findUniqueOrThrow({ where: { id: first.id } });
   assert.equal(stored.status, "SUCCESS");
-  assert.equal((stored.rawResponse as { duplicatePayment?: boolean } | null)?.duplicatePayment, true);
+  assert.equal(stored.surplusReason, "DUPLICATE");
   assert.equal(
     await prisma.auditLog.count({
       where: { targetType: "APPOINTMENT", targetId: settled.appointmentId, action: "PAYMENT_DUPLICATE" },
@@ -735,7 +744,7 @@ test("the old and the new VNPay code succeeding at the same moment pay the invoi
   const first = await createVnpayPayment(invoice.id, authorization, "vnpay-race-1");
   await prisma.paymentTransaction.update({
     where: { id: first.id },
-    data: { createdAt: new Date(Date.now() - 60 * 1000) },
+    data: { createdAt: new Date(Date.now() - 11 * 60_000), expiredAt: new Date(Date.now() - 1000) },
   });
   const second = await createVnpayPayment(invoice.id, authorization, "vnpay-race-2");
   assert.notEqual(second.id, first.id);
@@ -752,11 +761,11 @@ test("the old and the new VNPay code succeeding at the same moment pay the invoi
   );
   const stored = await prisma.paymentTransaction.findMany({
     where: { id: { in: [first.id, second.id] } },
-    select: { status: true, rawResponse: true },
+    select: { status: true, surplusReason: true },
   });
   assert.deepEqual(stored.map((row) => row.status), ["SUCCESS", "SUCCESS"]);
   assert.equal(
-    stored.filter((row) => (row.rawResponse as { duplicatePayment?: boolean } | null)?.duplicatePayment === true).length,
+    stored.filter((row) => row.surplusReason === "DUPLICATE").length,
     1,
   );
   assert.equal(
@@ -1105,6 +1114,104 @@ test("VNPay refund API refunds a VNPAY-paid invoice once and records it", async 
     }),
     1,
   );
+});
+
+/** Hóa đơn đã trả bằng mã mới, tiền của mã cũ về sau thành khoản trả trùng. Khoản trùng có paidAt mới hơn. */
+const createDoublePaidInvoice = async (bookingCode: string) => {
+  const created = await createPayableInvoice({ bookingCode });
+  const extra = await createVnpayPayment(created.invoice.id, created.authorization, `extra-${bookingCode}`);
+  await prisma.paymentTransaction.update({ where: { id: extra.id }, data: { createdAt: new Date(Date.now() - 11 * 60_000), expiredAt: new Date(Date.now() - 1000) } });
+  const applied = await createVnpayPayment(created.invoice.id, created.authorization, `applied-${bookingCode}`);
+  await vnpayIpn(buildVnpayCallbackQuery({ transactionCode: applied.transactionCode, amount: 300000 }));
+  await vnpayIpn(buildVnpayCallbackQuery({ transactionCode: extra.transactionCode, amount: 300000 }));
+  // Bộ dựng phản hồi giả dùng chung một mã VNPAY; ngoài đời mỗi giao dịch một mã.
+  await prisma.paymentTransaction.update({ where: { id: extra.id }, data: { providerOrderId: "14000002" } });
+  return { ...created, applied, extra };
+};
+
+test("a duplicate payment is refunded on its own: right transaction, once, and the invoice stays paid", async () => {
+  const { invoice, appointment, authorization, extra } = await createDoublePaidInvoice("SURPLUS-VNPAY");
+  const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
+  const path = `/api/v1/dashboard/invoices/${invoice.id}/payments/${extra.id}/refund`;
+  const mine = async () => (await http.request(`/api/v1/me/invoices/${invoice.id}`, { headers: { authorization } })).body.data;
+  const notices = (title: string) => prisma.notification.count({ where: { userId: appointment.patientId, title } });
+
+  // Người khám được báo ngay và thấy khoản đang chờ hoàn; quầy thấy trong "Chờ hoàn tiền".
+  assert.equal(await notices("Bạn đã trả hai lần"), 1);
+  const waiting = await mine();
+  assert.equal(waiting.status, "PAID");
+  assert.deepEqual(waiting.surplusPayments.map((row: { transactionCode: string; state: string; title: string }) => [row.transactionCode, row.state, row.title]), [[extra.transactionCode, "WAITING", "Bạn đã trả hai lần"]]);
+  assert.equal("paymentTransactions" in waiting, false);
+  const queued = async () => (await http.request("/api/v1/dashboard/invoices?refundPending=true", { headers: dashboardHeaders(adminCookie) })).body.data.items.map((item: { id: string }) => item.id);
+  assert.deepEqual(await queued(), [invoice.id]);
+
+  // Trang kết quả của lần trả trùng nói đúng là trả thừa.
+  const back = await http.request(`/api/v1/payments/vnpay/return?${buildVnpayCallbackQuery({ transactionCode: extra.transactionCode, amount: 300000 })}`, { redirect: "manual" });
+  assert.equal(new URL(back.headers.get("location") || "").searchParams.get("status"), "surplus");
+
+  const sent: Record<string, unknown>[] = [];
+  await withStubbedVnpayRefund(
+    (body) => {
+      sent.push(body);
+      return buildVnpayRefundResponse({ transactionCode: String(body.vnp_TxnRef), amount: 300000 });
+    },
+    async () => {
+      const [one, two] = await Promise.all([dashboardCall("POST", `${path}/vnpay`, adminCookie), dashboardCall("POST", `${path}/vnpay`, adminCookie)]);
+      assert.deepEqual([one.status, two.status].sort(), [200, 409]);
+      assert.equal((await dashboardCall("PATCH", path, adminCookie, { method: "CASH", reference: "PC-001" })).status, 409);
+    },
+  );
+  assert.deepEqual(sent.map((body) => [body.vnp_TxnRef, body.vnp_TransactionNo, body.vnp_Amount]), [[extra.transactionCode, "14000002", 30000000]]);
+
+  const done = await mine();
+  assert.equal(done.status, "PAID");
+  assert.equal(done.surplusPayments[0].state, "REFUNDED");
+  assert.match(done.surplusPayments[0].note, /hoàn qua VNPay/);
+  assert.equal(await notices("Đã hoàn khoản trả thừa"), 1);
+  assert.deepEqual(await queued(), []);
+  const stored = await prisma.invoice.findUniqueOrThrow({ where: { id: invoice.id } });
+  assert.deepEqual([stored.status, stored.refundedAt, stored.refundRequestId], ["PAID", null, null]);
+});
+
+test("refunding the whole invoice picks the payment recorded on it, not the later duplicate", async () => {
+  const { invoice, applied } = await createDoublePaidInvoice("SURPLUS-FULL");
+  const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
+  let txnRef: unknown;
+  await withStubbedVnpayRefund(
+    (body) => {
+      txnRef = body.vnp_TxnRef;
+      return buildVnpayRefundResponse({ transactionCode: String(body.vnp_TxnRef), amount: 300000 });
+    },
+    async () => assert.equal((await callVnpayRefund(invoice.id, adminCookie)).body.data.status, "REFUNDED"),
+  );
+  assert.equal(txnRef, applied.transactionCode);
+});
+
+test("a duplicate payment can be paid back at the counter, but not while VNPay is still processing it", async () => {
+  const { invoice, extra, applied } = await createDoublePaidInvoice("SURPLUS-CASH");
+  const adminCookie = await authCookie(fixture.adminUser.id, "ADMIN");
+  const path = `/api/v1/dashboard/invoices/${invoice.id}/payments/${extra.id}/refund`;
+
+  await withStubbedVnpayRefund(
+    (body) => buildVnpayRefundResponse({ transactionCode: String(body.vnp_TxnRef), amount: 300000, transactionStatus: "05" }),
+    async () => assert.equal((await dashboardCall("POST", `${path}/vnpay`, adminCookie)).status, 200),
+  );
+  assert.equal((await dashboardCall("PATCH", path, adminCookie, { method: "CASH", reference: "PC-002" })).body.code, "REFUND_PENDING_VERIFICATION");
+  assert.equal((await dashboardCall("DELETE", `${path}/vnpay`, adminCookie)).status, 409);
+  await prisma.paymentTransaction.update({ where: { id: extra.id }, data: { refundAttemptedAt: new Date(Date.now() - 6 * 60_000) } });
+  assert.equal((await dashboardCall("DELETE", `${path}/vnpay`, adminCookie)).status, 200);
+
+  assert.equal((await dashboardCall("PATCH", path, adminCookie, { method: "CASH" })).status, 400);
+  assert.equal((await dashboardCall("PATCH", path, adminCookie, { method: "VNPAY", reference: "14000002" })).body.code, "REFUND_REFERENCE_INVALID");
+  // Giao dịch đã ghi vào hóa đơn không phải khoản thừa nên không hoàn bằng đường này.
+  assert.equal((await dashboardCall("PATCH", path.replace(extra.id, applied.id), adminCookie, { method: "CASH", reference: "PC-003" })).status, 404);
+  const pharmacist = await createDashboardUser("PHARMACIST", "0966100200");
+  assert.equal((await dashboardCall("PATCH", path, await authCookie(pharmacist.id, "PHARMACIST"), { method: "CASH", reference: "PC-004" })).status, 403);
+
+  const paidBack = await dashboardCall("PATCH", path, adminCookie, { method: "CASH", reference: "PC-005" });
+  assert.equal(paidBack.status, 200, JSON.stringify(paidBack.body));
+  assert.equal(paidBack.body.data.status, "PAID");
+  assert.equal((await dashboardCall("PATCH", path, adminCookie, { method: "CASH", reference: "PC-006" })).body.code, "SURPLUS_ALREADY_REFUNDED");
 });
 
 test("a refund VNPay is still processing leaves the invoice paid, tells no patient and is confirmed later", async () => {

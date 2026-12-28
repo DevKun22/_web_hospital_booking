@@ -219,6 +219,7 @@ class PatientInvoice {
     this.refundInProgress,
     this.refundLines = const [],
     this.onlinePayment,
+    this.surplusPayments = const [],
   });
 
   final RelatedRecords? related;
@@ -264,6 +265,11 @@ class PatientInvoice {
                 )
                 .toList(growable: false)
           : const [],
+      surplusPayments: [
+        if (json['surplusPayments'] case final List<dynamic> payments)
+          for (final payment in payments.whereType<Map>())
+            PatientSurplusPayment.fromJson(jsonMap(payment)),
+      ],
       onlinePayment: json['onlinePayment'] is Map
           ? PatientPaymentTransaction.fromJson(jsonMap(json['onlinePayment']))
           : null,
@@ -327,6 +333,9 @@ class PatientInvoice {
   /// Giao dịch online còn dở (đang chờ hoặc đang kiểm tra) do máy chủ cho biết; null là không có.
   final PatientPaymentTransaction? onlinePayment;
 
+  /// Khoản trả thừa được hoàn riêng, hóa đơn không đổi trạng thái.
+  final List<PatientSurplusPayment> surplusPayments;
+
   final int supplementDue;
   final List<PatientInvoiceSupplement> supplements;
 
@@ -387,4 +396,27 @@ class PatientRefundInProgress {
   /// Câu giải thích do máy chủ soạn, web và app dùng chung.
   final String note;
   final DateTime? requestedAt;
+}
+
+/// Khoản cổng đã nhận nhưng không tính vào hóa đơn (trả trùng, không khớp); lời báo do máy chủ soạn, web dùng chung.
+class PatientSurplusPayment {
+  const PatientSurplusPayment({
+    required this.transactionCode,
+    required this.title,
+    required this.note,
+    this.refundedAt,
+  });
+
+  factory PatientSurplusPayment.fromJson(Map<String, dynamic> json) =>
+      PatientSurplusPayment(
+        transactionCode: json['transactionCode']?.toString() ?? '',
+        title: json['title']?.toString() ?? '',
+        note: json['note']?.toString() ?? '',
+        refundedAt: jsonDateTime(json['refundedAt']),
+      );
+
+  final String transactionCode;
+  final String title;
+  final String note;
+  final DateTime? refundedAt;
 }

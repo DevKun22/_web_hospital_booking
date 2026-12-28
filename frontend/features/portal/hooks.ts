@@ -93,6 +93,8 @@ export function usePayInvoice(onSettled?: () => void) {
   const client = useQueryClient();
   return useMutation({
     mutationFn: ({ invoiceId, provider }: { invoiceId: string; provider: string }) => portalApi.payInvoice(invoiceId, provider),
+    // Bị từ chối thường vì nơi khác vừa mở thanh toán hoặc vừa trả xong: tải lại để trang hiện đúng tình trạng.
+    onError: (_error, { invoiceId }) => client.invalidateQueries({ queryKey: portalKeys.invoice(invoiceId) }),
     onSuccess: async (payment, { invoiceId }) => {
       if (payment.paymentUrl) {
         // Bấm lùi từ cổng về thì trang phải biết đang có giao dịch dở.

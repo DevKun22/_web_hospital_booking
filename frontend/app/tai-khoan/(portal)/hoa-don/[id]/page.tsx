@@ -92,6 +92,15 @@ export default function InvoiceDetailPage() {
           <p className="mt-1 text-sm">Đến quầy thu ngân và đọc mã hóa đơn {invoice.invoiceCode}.</p>
         </section>
       ) : null}
+      {invoice.surplusPayments?.map((payment) => (
+        <section key={payment.id} aria-label={payment.title} className={`rounded-xl border-2 bg-[var(--public-surface)] p-5 ${payment.state === "REFUNDED" ? "border-[var(--public-success)]" : "border-[var(--public-warning)]"}`}>
+          <h2 className={`text-lg font-bold ${payment.state === "REFUNDED" ? "text-[var(--public-success)]" : "text-[var(--public-warning)]"}`}>{payment.title}</h2>
+          <p className="mt-1 text-sm">{payment.note}</p>
+          <p className="mt-1 break-all text-sm text-[var(--public-muted)]">
+            Mã giao dịch {payment.transactionCode}{payment.refundedAt ? ` · hoàn lúc ${formatShortDateTime(payment.refundedAt)}` : ""}
+          </p>
+        </section>
+      ))}
       {invoice.supplements?.filter((supplement) => supplement.status === "UNPAID").map(renderSupplement)}
 
       <header className={`rounded-xl bg-[var(--public-surface)] p-5 lg:grid lg:grid-cols-[minmax(0,1.3fr)_minmax(0,1fr)] lg:items-center lg:gap-6 ${isPaid ? "border-2 border-[var(--public-success)]" : "border border-[var(--public-border)]"}`}>
