@@ -13,7 +13,7 @@ Khóa luận tốt nghiệp: *Xây dựng website hệ thống đặt lịch kh�
 
 > Đây là sản phẩm học tập: dữ liệu là dữ liệu mẫu, thanh toán chạy ở môi trường thử nghiệm của VNPay, không dùng tiền thật.
 
-**Mục lục:** [Điểm nổi bật](#điểm-nổi-bật) · [Chức năng](#chức-năng-theo-vai-trò) · [Kiến trúc](#kiến-trúc-và-công-nghệ) · [Chạy thử](#chạy-trên-máy-cá-nhân) · [Kiểm thử](#kiểm-thử-và-ci) · [Bảo mật](#phân-quyền-và-bảo-vệ-dữ-liệu) · [Triển khai](#triển-khai) · [Hạn chế](#hạn-chế-và-hướng-phát-triển)
+**Mục lục:** [Điểm nổi bật](#điểm-nổi-bật) · [Chức năng](#chức-năng-theo-vai-trò) · [Kiến trúc](#kiến-trúc-và-công-nghệ) · [Chạy thử](#chạy-trên-máy-cá-nhân) · [Kiểm thử và CI/CD](#kiểm-thử-và-cicd) · [Bảo mật](#phân-quyền-và-bảo-vệ-dữ-liệu) · [Triển khai](#triển-khai) · [Hạn chế](#hạn-chế-và-hướng-phát-triển)
 
 ## Điểm nổi bật
 
@@ -41,7 +41,7 @@ Khóa luận tốt nghiệp: *Xây dựng website hệ thống đặt lịch kh�
 flowchart LR
   Web["Web và trang quản trị<br/>Next.js"] --> API
   App["Ứng dụng Android<br/>Flutter"] --> API
-  API["REST API /api/v1<br/>Express, TypeScript"] --> DB[("PostgreSQL<br/>Prisma")]
+  API["REST API /api/v1<br/>Express, TypeScript"] --> DB[("PostgreSQL<br/>Supabase, Prisma")]
   API --> Redis[("Redis<br/>BullMQ")]
   API --> Gemini["Gemini<br/>trợ lý Kun"]
   API --> VNPay["VNPay<br/>thanh toán thử nghiệm"]
@@ -106,7 +106,7 @@ Chạy trên máy thật, máy ảo và đóng gói: xem [mobile/README.md](mobi
 
 **Dữ liệu mẫu:** `seed:clinic` tạo tài khoản nhân sự, chuyên khoa, bác sĩ, gói khám, thuốc và lịch làm việc, dùng chung mật khẩu `SEED_PASSWORD`. Muốn có thêm người khám, lịch khám và hóa đơn thì chạy tiếp `ALLOW_LOAD_SEED=true npm run seed:load`.
 
-## Kiểm thử và CI
+## Kiểm thử và CI/CD
 
 ```bash
 cd backend  && npm run test:all      # cần TEST_DATABASE_URL riêng, tên có chữ "test"
@@ -120,7 +120,32 @@ cd mobile   && flutter analyze && flutter test
 | Website | 211 kiểm thử đơn vị đạt, thêm kiểm thử trình duyệt bằng Playwright |
 | Ứng dụng | 630 kiểm thử đạt |
 
-Mỗi pull request phải qua CI ([phase0.yml](.github/workflows/phase0.yml)): chặn tệp bí mật, kiểm tra kiểu, chạy kiểm thử và build. Chỉ phần bị thay đổi mới chạy.
+```mermaid
+flowchart TB
+  PR["Pull request"] --> Guard["Chặn tệp bí mật<br/>xác định phần bị đổi"]
+  subgraph CI["CI: GitHub Actions"]
+    Guard --> BE["Máy chủ<br/>kiểu, kiểm thử với PostgreSQL<br/>và Redis, build"]
+    Guard --> FE["Website<br/>kiểu, lint, kiểm thử, build,<br/>Playwright"]
+    Guard --> MB["Ứng dụng<br/>analyze, kiểm thử,<br/>build APK"]
+    BE --> V{"verify"}
+    FE --> V
+    MB --> V
+  end
+  V -->|"đạt"| Main["Gộp vào main"]
+  Main -.->|"thủ công"| APK["APK Android<br/>GitHub Releases"]
+  subgraph CD["CD: tự triển khai"]
+    Vercel["Vercel<br/>website"]
+    Render["Render<br/>build và chạy API"]
+    Supabase[("Supabase<br/>PostgreSQL")]
+    Render -->|"migration"| Supabase
+  end
+  Main --> Vercel
+  Main --> Render
+```
+
+- **CI** ([phase0.yml](.github/workflows/phase0.yml)): pull request chỉ chạy phần bị thay đổi; sau khi gộp, `main` chạy lại đủ ba phần.
+- **CD:** Vercel và Render theo dõi `main` và tự triển khai; Render chỉ chạy khi thư mục `backend` thay đổi, áp dụng migration lên Supabase trước khi build.
+- **Ứng dụng:** CI dựng thử APK để bắt lỗi; bản phát hành được ký trên máy cá nhân rồi đăng lên [Releases](https://github.com/DevKun22/_web_hospital_booking/releases), vì khóa ký không đưa lên Git.
 
 ## Phân quyền và bảo vệ dữ liệu
 
@@ -138,6 +163,7 @@ Mỗi pull request phải qua CI ([phase0.yml](.github/workflows/phase0.yml)): c
 | API và việc nền | Render, thư mục `backend` | Build `npm install && npm run render:build`, chạy `npm run start` |
 | Cơ sở dữ liệu | Supabase (PostgreSQL) | Dùng chuỗi Session pooler; migration tự áp dụng khi build |
 | Redis | Upstash | Dùng `rediss://`, tách tài khoản cho hàng đợi |
+| Giám sát | Better Stack | Kiểm tra website mỗi 3 phút; máy chủ có `/health` và `/ready` để kiểm tra |
 
 Với `NODE_ENV=production`, máy chủ tự kiểm tra cấu hình và từ chối khởi động nếu thiếu khóa, dùng HTTP hoặc còn bật chế độ thử mã xác thực.
 
