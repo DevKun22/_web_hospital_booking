@@ -100,6 +100,25 @@ test("nút tìm ở trang chủ tự nở lặp lại, không đẩy mục khác
   await expect(button).toHaveAttribute("data-wide", "false");
 });
 
+test("nút tìm nở hết khoảng trống tới sát mục bên trái, không che mục nào", async ({ page }) => {
+  for (const width of [390, 768, 1440, 1520, 1920]) {
+    await page.setViewportSize({ width, height: 800 });
+    await page.goto("/");
+    const header = page.locator("header").first();
+    const button = header.getByRole("button", { name: "Tìm bác sĩ, chuyên khoa, gói khám" });
+    await expect(button).toHaveAttribute("data-wide", "true", { timeout: 15_000 });
+    await page.waitForTimeout(500);
+    const gap = await button.evaluate((item) => {
+      const pill = item.querySelector(".search-peek__pill")!.getBoundingClientRect();
+      const edges = [...item.closest("header")!.querySelectorAll("a, button")].map((other) => other.getBoundingClientRect()).filter((box) => box.width && box.right <= item.getBoundingClientRect().left + 1).map((box) => box.right);
+      return pill.left - Math.max(...edges);
+    });
+    expect(gap, `${width}px`).toBeGreaterThanOrEqual(8);
+    expect(gap, `${width}px`).toBeLessThan(10);
+    if (process.env.SHOT_DIR) await header.screenshot({ path: `${process.env.SHOT_DIR}/no-het-${width}.png` });
+  }
+});
+
 const appointment = (id: string, status: string, day: number) => {
   const date = new Date(Date.now() + day * 86_400_000);
   return {

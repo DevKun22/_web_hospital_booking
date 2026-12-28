@@ -13,7 +13,7 @@ const GAP_PX = 8;
 /**
  * Nút kính lúp ở thanh đầu trang. Trang chủ không còn ô tìm riêng, nên nút tự nở sang trái thành ô có chữ rồi thu lại, lặp thưa cho tới khi
  * người dùng đã bấm tìm một lần trong phiên; rê chuột cũng nở.
- * Ô nở đè lên khoảng trống bên trái, không đẩy mục nào; thiếu chỗ thì giữ nguyên icon.
+ * Ô nở hết khoảng trống tới sát mục bên trái, không đẩy hay che mục nào; không đủ chỗ cho dòng chữ thì giữ nguyên icon.
  */
 export function HeaderSearchButton({ hint, open, peek, onToggle, onPreload }: { hint: string; open: boolean; peek: boolean; onToggle: () => void; onPreload: () => void }) {
   const buttonRef = useRef<HTMLButtonElement | null>(null);
@@ -21,12 +21,18 @@ export function HeaderSearchButton({ hint, open, peek, onToggle, onPreload }: { 
   const usedRef = useRef(false);
   const [wide, setWide] = useState(false);
 
-  const hasRoom = () => {
+  // Đo chỗ trống ngay trước khi nở, vì menu và tên tài khoản dài ngắn khác nhau.
+  const fitRoom = () => {
     const button = buttonRef.current?.getBoundingClientRect();
     const row = buttonRef.current?.closest("header");
-    if (!button?.width || !row) return false;
+    const pill = pillRef.current;
+    if (!button?.width || !row || !pill) return false;
     const edges = [...row.querySelectorAll("a, button")].map((item) => item.getBoundingClientRect()).filter((item) => item.width && item.right <= button.left + 1).map((item) => item.right);
-    return button.right - (pillRef.current?.offsetWidth ?? 0) >= Math.max(0, ...edges) + GAP_PX;
+    const room = Math.floor(button.right - Math.max(0, ...edges)) - GAP_PX;
+    pill.style.width = "";
+    if (pill.offsetWidth > room) return false;
+    pill.style.width = `${room}px`;
+    return true;
   };
 
   useEffect(() => {
@@ -38,7 +44,7 @@ export function HeaderSearchButton({ hint, open, peek, onToggle, onPreload }: { 
     }
     let timer = window.setTimeout(function show() {
       if (usedRef.current) return;
-      if (!document.hidden && !isModalOpen() && hasRoom()) setWide(true);
+      if (!document.hidden && !isModalOpen() && fitRoom()) setWide(true);
       timer = window.setTimeout(() => {
         // Đang rê chuột trên nút thì để nguyên, rời chuột mới thu.
         if (!buttonRef.current?.matches(":hover")) setWide(false);
@@ -64,7 +70,7 @@ export function HeaderSearchButton({ hint, open, peek, onToggle, onPreload }: { 
       ref={buttonRef}
       type="button"
       onClick={press}
-      onPointerEnter={(event) => { onPreload(); if (event.pointerType === "mouse" && hasRoom()) setWide(true); }}
+      onPointerEnter={(event) => { onPreload(); if (event.pointerType === "mouse" && fitRoom()) setWide(true); }}
       onPointerLeave={() => setWide(false)}
       aria-label="Tìm bác sĩ, chuyên khoa, gói khám"
       aria-expanded={open}
@@ -72,7 +78,7 @@ export function HeaderSearchButton({ hint, open, peek, onToggle, onPreload }: { 
       data-wide={wide}
       className="search-peek relative h-11 w-11 shrink-0 rounded-lg text-[var(--public-text-soft)] hover:text-[var(--public-primary)]"
     >
-      <span ref={pillRef} className="search-peek__pill absolute right-0 top-0 flex h-11 items-center whitespace-nowrap rounded-lg bg-[var(--public-primary-soft)] pl-3.5 text-sm font-medium text-[var(--public-ink)]">
+      <span ref={pillRef} className="search-peek__pill absolute right-0 top-0 flex h-11 items-center justify-between whitespace-nowrap rounded-lg bg-[var(--public-primary-soft)] pl-3.5 text-sm font-medium text-[var(--public-ink)]">
         {hint}
         <span className="w-11" />
       </span>
