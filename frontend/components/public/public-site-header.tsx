@@ -13,6 +13,7 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
+import { AppDownload } from "@/components/public/app-download";
 import { MobileSheet } from "@/components/public/mobile-sheet";
 import { ServiceNavInline, ServiceNavProgress, useServiceNav } from "@/components/public/public-sub-nav";
 import { ThemeToggle } from "@/components/ui/theme-toggle";
@@ -171,12 +172,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
       <div className="hidden bg-[var(--dk-blue)] text-white xl:block">
         <div className="ui-container flex min-h-9 items-center justify-between gap-6 text-xs">
           <div className="flex min-w-0 items-center gap-5">
-            {hotline ? (
-              <a href={`tel:${hotline}`} className="inline-flex shrink-0 items-center gap-1.5 font-medium tabular-nums hover:underline">
-                <Phone className="h-3.5 w-3.5" aria-hidden="true" />
-                {hotline}
-              </a>
-            ) : null}
+            <AppDownload compact />
             <span className="inline-flex shrink-0 items-center gap-1.5 text-white/90">
               <Clock3 className="h-3.5 w-3.5" aria-hidden="true" />
               {workingHours || "Đặt lịch trước để được phục vụ tốt hơn"}

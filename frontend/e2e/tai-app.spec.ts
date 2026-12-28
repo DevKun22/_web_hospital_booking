@@ -19,6 +19,25 @@ test("máy tính: bấm Tải app Android thì hiện mã QR, đóng được", 
   await expect(dialog).toHaveCount(0);
 });
 
+test("dải trên cùng: nút tải app thay số điện thoại, mở cùng khung mã QR", async ({ page }) => {
+  await page.setViewportSize({ width: 1440, height: 900 });
+  await page.goto("/ho-tro");
+  await page.waitForLoadState("networkidle");
+  const button = page.locator("a:not(footer a)", { hasText: "Tải app Android" });
+  await expect(button).toBeVisible();
+  await expect(page.getByRole("link", { name: "Hướng dẫn đặt lịch" }).first()).toBeVisible();
+  const box = (await button.boundingBox())!;
+  expect(box.y).toBeLessThan(110);
+  expect(box.height).toBeGreaterThanOrEqual(24);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: shot("dai-tai-app"), clip: { x: 0, y: 0, width: 1440, height: 220 } });
+  await button.click();
+  const dialog = page.getByRole("dialog", { name: "Tải app Android" });
+  await expect(dialog.getByRole("img", { name: "Mã QR tải app Android" })).toBeVisible();
+  if (process.env.SHOT_DIR) { await page.waitForTimeout(400); await page.screenshot({ path: shot("dai-tai-qr") }); }
+  await dialog.getByRole("button", { name: "Đóng" }).click();
+  await expect(dialog).toHaveCount(0);
+});
+
 for (const [name, userAgent, visible] of [["Android", devices["Pixel 7"].userAgent, true], ["iPhone", devices["iPhone 13"].userAgent, false]] as const) {
   test(`${name}: ${visible ? "bấm là tải và hiện ba bước cài" : "không hiện nút tải"}`, async ({ browser }) => {
     const context = await browser.newContext({ userAgent, viewport: { width: 390, height: 844 } });
