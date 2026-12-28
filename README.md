@@ -41,7 +41,7 @@ Khóa luận tốt nghiệp: *Xây dựng website hệ thống đặt lịch kh�
 flowchart LR
   Web["Web và trang quản trị<br/>Next.js"] --> API
   App["Ứng dụng Android<br/>Flutter"] --> API
-  API["REST API /api/v1<br/>Express, TypeScript"] --> DB[("PostgreSQL<br/>Prisma")]
+  API["REST API /api/v1<br/>Express, TypeScript"] --> DB[("PostgreSQL<br/>Supabase, Prisma")]
   API --> Redis[("Redis<br/>BullMQ")]
   API --> Gemini["Gemini<br/>trợ lý Kun"]
   API --> VNPay["VNPay<br/>thanh toán thử nghiệm"]
@@ -134,7 +134,9 @@ flowchart TB
   V -->|"đạt"| Main["Gộp vào main"]
   subgraph CD["CD: tự triển khai"]
     Vercel["Vercel<br/>website"]
-    Render["Render<br/>migration, build,<br/>chạy API"]
+    Render["Render<br/>build và chạy API"]
+    Supabase[("Supabase<br/>PostgreSQL")]
+    Render -->|"migration"| Supabase
   end
   Main --> Vercel
   Main --> Render
@@ -142,7 +144,7 @@ flowchart TB
 ```
 
 - **CI** ([phase0.yml](.github/workflows/phase0.yml)): pull request chỉ chạy phần bị thay đổi; sau khi gộp, `main` chạy lại đủ ba phần.
-- **CD:** Vercel và Render theo dõi `main` và tự triển khai; Render chỉ chạy khi thư mục `backend` thay đổi, áp dụng migration trước khi build.
+- **CD:** Vercel và Render theo dõi `main` và tự triển khai; Render chỉ chạy khi thư mục `backend` thay đổi, áp dụng migration lên Supabase trước khi build.
 - **Ứng dụng:** CI dựng thử APK để bắt lỗi; bản phát hành được ký trên máy cá nhân rồi đăng lên [Releases](https://github.com/DevKun22/_web_hospital_booking/releases), vì khóa ký không đưa lên Git.
 
 ## Phân quyền và bảo vệ dữ liệu
