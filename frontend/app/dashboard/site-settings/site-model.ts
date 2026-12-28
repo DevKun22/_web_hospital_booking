@@ -46,10 +46,10 @@ export const emptyHomePageForm: HomePageConfigValue = {
   },
   sections: {
     serviceHub: { enabled: true },
-    departments: { enabled: true, eyebrow: "Chuyên khoa", title: "Chuyên khoa", description: "Chọn theo dấu hiệu Quý khách đang gặp.", limit: 4 },
-    doctors: { enabled: true, eyebrow: "Bác sĩ", title: "Bác sĩ đang nhận lịch", description: "Chọn một giờ để đặt ngay.", limit: 3 },
-    packages: { enabled: true, eyebrow: "Gói khám", title: "Gói khám", description: "Chi phí và hạng mục hiển thị trước khi đặt.", limit: 3 },
-    articles: { enabled: true, eyebrow: "Kiến thức", title: "Kiến thức sức khỏe", description: "Thông tin hữu ích để chủ động chăm sóc bản thân.", limit: 4 },
+    departments: { enabled: true, title: "Chuyên khoa", description: "Chọn theo dấu hiệu Quý khách đang gặp.", limit: 4 },
+    doctors: { enabled: true, title: "Bác sĩ đang nhận lịch", description: "Chọn một giờ để đặt ngay.", limit: 3 },
+    packages: { enabled: true, title: "Gói khám", description: "Chi phí và hạng mục hiển thị trước khi đặt.", limit: 3 },
+    articles: { enabled: true, title: "Kiến thức sức khỏe", description: "Thông tin hữu ích để chủ động chăm sóc bản thân.", limit: 4 },
   },
 };
 

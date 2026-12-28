@@ -43,7 +43,7 @@ export function FooterFacilities({ fallbackAddress, fallbackMapUrl }: { fallback
               {item.name ? <strong className="block font-medium text-white">{item.name}</strong> : null}
               {item.address}
               {item.mapUrl ? (
-                <a href={externalUrl(item.mapUrl)} target="_blank" rel="noreferrer" className="mt-1 block font-medium text-white underline underline-offset-4 hover:text-[var(--footer-accent)]">
+                <a href={externalUrl(item.mapUrl)} target="_blank" rel="noreferrer" className="mt-1 flex min-h-11 w-fit items-center font-medium text-white underline sm:min-h-0 underline-offset-4 hover:text-[var(--footer-accent)]">
                   Xem chỉ đường
                 </a>
               ) : null}

@@ -39,6 +39,7 @@ describe("doctor filters", () => {
     assert.equal(doctorDisplayName({ title: "BS.CKII", user: { fullName: "Trần Thị Mai" } }), "BS.CKII Trần Thị Mai");
     assert.equal(doctorDisplayName({ title: null, user: { fullName: "Lê An" } }), "Lê An");
     assert.equal(doctorInitial(" mai"), "M");
+    assert.equal(doctorInitial("Đặng Kim Trang"), "T");
     assert.equal(doctorInitial("   "), "B");
   });
 });

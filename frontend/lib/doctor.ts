@@ -4,8 +4,8 @@ type DoctorNameSource = { title?: string | null; user: { fullName: string } };
 export const doctorDisplayName = (doctor: DoctorNameSource) =>
   [doctor.title, doctor.user.fullName].filter(Boolean).join(" ");
 
-// Chữ cái đầu để làm ảnh đại diện khi bác sĩ chưa có ảnh.
-export const doctorInitial = (fullName: string, fallback = "B") => fullName.trim().slice(0, 1).toUpperCase() || fallback;
+// Chữ cái đầu của tên gọi (chữ cuối trong họ tên, như app) để làm ảnh đại diện khi bác sĩ chưa có ảnh.
+export const doctorInitial = (fullName: string, fallback = "B") => (fullName.trim().split(/\s+/).pop() ?? "").slice(0, 1).toUpperCase() || fallback;
 
 type DoctorBookingSource = {
   id: string;

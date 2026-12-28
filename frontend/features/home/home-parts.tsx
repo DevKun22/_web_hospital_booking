@@ -1,15 +1,13 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
-import { ArrowUpRight } from "lucide-react";
+import { ArrowRight } from "lucide-react";
 import styles from "./home-sections.module.css";
 
-// Tiêu đề của ba mục bác sĩ, gói khám và bài viết.
-export function HomeSectionHeading({ id, eyebrow, title, description, href, linkLabel }: {
-  id: string; eyebrow?: string; title: string; description?: string; href: string; linkLabel: string;
-}) {
-  return <div className={styles.heading}>
-    <div>{eyebrow ? <p className={styles.eyebrow}>{eyebrow}</p> : null}<h2 id={id}>{title}</h2><span className={styles.titleLine} aria-hidden="true" />{description ? <p className={styles.description}>{description}</p> : null}</div>
-    <Link prefetch={false} href={href} className={styles.textLink}>{linkLabel}<ArrowUpRight aria-hidden="true" size={16} /></Link>
+// Tiêu đề chung của các mục ở trang chủ: tên và mô tả bên trái, một liên kết xem tất cả bên phải.
+export function HomeSectionHeading({ id, title, description, href, linkLabel }: { id: string; title: string; description?: string; href: string; linkLabel: string }) {
+  return <div className={styles.heading} data-reveal="rise">
+    <div><h2 id={id}>{title}</h2><span className={styles.titleLine} aria-hidden="true" />{description ? <p className={styles.description}>{description}</p> : null}</div>
+    <Link prefetch={false} href={href} className={styles.textLink}>{linkLabel}<ArrowRight aria-hidden="true" size={16} /></Link>
   </div>;
 }
 
