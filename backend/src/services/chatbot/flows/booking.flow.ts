@@ -11,6 +11,7 @@ import {
   buildSlotResults,
   createOutput,
   dayAvailabilityReply,
+  placeOf,
   findDepartment,
   formatDateLabel,
   getDepartmentActions,
@@ -511,13 +512,12 @@ class BookingFlow {
       const exactDateSlot = hasExactDateSlot(input.context, draft);
       const nearestDate = getNearestSlotDate(input.context, draft.doctorId);
       const results = buildSlotResults(input.context, draft);
+      const place = placeOf(input.context, draft);
 
       return createOutput({
         reply: preferredTimeReply(input.context, draft) ?? dayAvailabilityReply(input.context, draft) ?? (draft.date && !exactDateSlot && nearestDate
           ? chatbotReplies.slotLookupAfterDateMiss(formatDateLabel(draft.date), formatDateLabel(nearestDate))
-          : draft.doctorId
-            ? chatbotReplies.doctorSlotsFound
-            : chatbotReplies.nearestSlotsFound),
+          : place ? chatbotReplies.slotsOfPlace(place) : chatbotReplies.nearestSlotsFound),
         intent: "AVAILABLE_SLOT_LOOKUP",
         state: "CHOOSING_SLOT",
         nextStep: "CHOOSE_SLOT",

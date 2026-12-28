@@ -28,7 +28,7 @@ const everyTemplate = (): string[] => {
       chatbotReplies.departmentListGuide,
       chatbotReplies.slotSelected,
       chatbotReplies.readyToBook,
-      chatbotReplies.doctorSlotsFound,
+      chatbotReplies.slotsOfPlace("Khoa mắt"),
       chatbotReplies.nearestSlotsFound,
     );
   }

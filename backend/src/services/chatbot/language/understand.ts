@@ -228,6 +228,12 @@ export const settleDoctorOrSlot = (operation: ChatOperation, heard: Understandin
   return operation === "SEARCH_SLOT" && onlyDoctor ? "SEARCH_DOCTOR" : operation;
 };
 
+/** Câu chỉ để hỏi giờ khám: có nói ngày giờ hoặc hỏi còn chỗ, không kèm việc hay mục nào khác. */
+export const asksForSlot = (u: Understanding, saysTime: boolean) =>
+  (saysTime || u.available) &&
+  !u.general && !u.refused.length && !u.acts.length && !u.statuses.length && !u.count && !u.aboutMe && !u.latest && !u.doctorGender &&
+  u.subjects.every((key) => key === "DOCTOR" || key === "DEPARTMENT" || key === "APPOINTMENT");
+
 export type Decision = {
   operation: ChatOperation;
   /** Mục liên quan: dữ liệu tài khoản cần đọc hoặc màn cần mở. */

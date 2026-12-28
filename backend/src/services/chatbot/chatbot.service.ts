@@ -20,7 +20,7 @@ import ArticleSummaryFlow from "./flows/article-summary.flow.js";
 import BookingFlow from "./flows/booking.flow.js";
 import { applyFocus, withFocusName } from "./flows/follow-up.js";
 import SiteFactsFlow from "./flows/site-facts.flow.js";
-import { clarifyNameOutput } from "./flows/clarify-name.js";
+import { clarifyNameOutput, impossibleDateOutput, vagueSymptomOutput } from "./flows/clarify-name.js";
 import InfoFlow, { isNoInformationOutput, noInformationOutput, noInformationRepeatOutput, withConversationTopic } from "./flows/info.flow.js";
 import {
   capabilitiesOutput,
@@ -37,10 +37,11 @@ import { asksWhereToStart, isSymptomOnly, saidSymptoms } from "./language/sympto
 import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
-import { isYes } from "./language/near-names.js";
-import { decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./language/understand.js";
-import { parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
-import ChatbotEntityResolver from "./retrieval/entity.resolver.js";
+import { isProperName, isVagueSymptom, isYes, readNames, strangeWords, withoutNames } from "./language/name-reader.js";
+import { asksForSlot, decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./language/understand.js";
+import { impossibleDate, parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
+import { buildDoctorResults } from "./flows/booking.builders.js";
+import ChatbotEntityResolver, { type UnclearName } from "./retrieval/entity.resolver.js";
 import { hasEmergencySignal } from "./rules/emergency-detector.js";
 import { asksForMedicine } from "./rules/medicine-request.js";
 import { maskPersonalData } from "./rules/pii-masker.js";
@@ -221,7 +222,10 @@ class ChatbotService {
 
     // 5. Ngữ cảnh hội thoại.
     const today = getVietnamNowParts().date;
-    const parsed = input.action ? {} : parseVietnameseDateTime(input.message, today);
+    // Tên khoa, bác sĩ, gói đọc thẳng từ chữ người dùng nói; ngày giờ đọc trong phần còn lại để không lẫn với tên.
+    const names = input.action ? [] : readNames(input.message, await ChatbotContextService.getNames());
+    const said = names.length ? withoutNames(input.message, names) : input.message;
+    const parsed = input.action ? {} : parseVietnameseDateTime(said, today, names.length > 0);
     const asksTime = Boolean(parsed.date || parsed.preferredTime || parsed.timePeriod);
     // Lọc bác sĩ theo kinh nghiệm, giá khám, số sao: đọc từ hồ sơ bác sĩ. Có ngày giờ thì để luồng giờ trống trả lời.
     const criteria = input.action || asksTime || heard.available ? null : DoctorFilterFlow.read(heard, input.message);
@@ -239,6 +243,31 @@ class ChatbotService {
       baseDraft.focus,
       foldVietnamese,
     );
+
+    // Ngoài tên ra, phần còn lại của câu đã hiểu hết thì tra lịch luôn, không cần AI.
+    const wrongDay = input.action ? null : impossibleDate(input.message);
+    const rest = names.length ? understand(said) : heard;
+    const place = names.length > 0 || hasSelection(baseDraft);
+    const asksSlot = place && asksForSlot(rest, asksTime || Boolean(wrongDay));
+    if (!operation && asksSlot && !strangeWords(rest.unknown).length && names.every((item) => item.kind !== "package" && !(item.kind === "doctor" && item.status === "UNKNOWN" && !isProperName(item)))) {
+      operation = "SEARCH_SLOT";
+      operationSource = "RULE";
+    }
+    if (!operation && isVagueSymptom(input.message)) {
+      trace.operation = "SEARCH_DEPARTMENT";
+      trace.operationSource = "RULE";
+      trace.handler = "BOOKING";
+      return finish({ output: vagueSymptomOutput(baseDraft), source: "SYSTEM" });
+    }
+    // Hỏi về một khoa không có ("có khoa thần kinh không"): nói rõ ngay, không để kho tri thức trả lời chung chung.
+    const missing = !operation && !rest.acts.length && !rest.general && !strangeWords(rest.unknown).length && rest.subjects.every((key) => key === "DOCTOR" || key === "DEPARTMENT" || key === "PACKAGE")
+      ? names.find((item) => item.kind === "department" && item.status === "UNKNOWN") : undefined;
+    if (missing && names.length === 1) {
+      trace.operation = "SEARCH_DEPARTMENT";
+      trace.operationSource = "RULE";
+      trace.handler = "BOOKING";
+      return finish({ output: await this.askName({ ...missing, status: "UNKNOWN" }, baseDraft), source: "SYSTEM" });
+    }
 
     // Câu hỏi thông tin đã trả lời gần đây (bộ nhớ đệm): trả ngay, khỏi gọi AI. Không áp cho câu nhắc lịch hẹn cá nhân.
     if (!operation && settings.faqEnabled && settings.aiEnabled && !bookingCode) {
@@ -294,6 +323,11 @@ class ChatbotService {
       if (rule) {
         nlu.entities.accountTopics = ruleTopics;
         nlu.operation = rule.operation;
+        nlu.confidence = 0.6;
+        operationSource = "HEURISTIC";
+      }
+      if (nlu.operation === "UNKNOWN" && asksSlot) {
+        nlu.operation = "SEARCH_SLOT";
         nlu.confidence = 0.6;
         operationSource = "HEURISTIC";
       }
@@ -389,7 +423,9 @@ class ChatbotService {
       return finish({ output: result.output, source: "SYSTEM", pendingAction: result.pendingAction, personal: result.personal });
     }
 
-    // 7. Thực thể AI trích ra được đối chiếu với DB, chỉ giữ phần xác minh được.
+    // 7. Tên đọc từ câu và tên AI đưa ra được gộp rồi đối chiếu với DB, chỉ giữ phần xác minh được.
+    const settled = ChatbotEntityResolver.reconcile(nlu.entities, names, input.message, heard.reference);
+    nlu = { ...nlu, entities: settled.entities };
     const resolved = operationSource === "ACTION" || nlu.confidence < 0.25 ? { patch: {} } : await ChatbotEntityResolver.resolve(nlu);
     // Ngày giờ phân tích xác định luôn được áp, kể cả khi AI không chạy hoặc kém chắc chắn. Nói buổi/ngày mới mà không nêu giờ
     // thì bỏ giờ cụ thể cũ, để "chiều mai" sau "9 giờ" không còn tìm 9 giờ.
@@ -401,17 +437,15 @@ class ChatbotService {
     const draftBeforeReduce =
       (dateTimePatch.date || dateTimePatch.timePeriod) && !dateTimePatch.preferredTime ? { ...baseDraft, preferredTime: undefined } : baseDraft;
     let draft = ChatbotDraftReducer.reduce(draftBeforeReduce, { ...resolved.patch, ...dateTimePatch }, nlu.correction);
-    // Người dùng gọi một tên Kun không nhận ra: hỏi lại, không lờ đi và không lấy khoa của câu trước thay vào.
-    const namesNothing = operationSource !== "ACTION" && !resolved.patch.departmentId && !resolved.patch.doctorId && !resolved.patch.packageId && !nlu.entities.symptoms.length;
-    if (namesNothing && (spec.handler === "BOOKING" || spec.handler === "FALLBACK")) {
-      const found = await ChatbotEntityResolver.unrecognized(input.message, nlu.entities);
-      if (found && "exact" in found) {
-        Object.assign(resolved.patch, found.exact);
-        draft = ChatbotDraftReducer.reduce(draft, found.exact, { clearFields: [] });
-      } else if (found && (found.unclear.items.length || spec.handler === "BOOKING")) {
-        return finish({ output: clarifyNameOutput(found.unclear, draft), source: "SYSTEM" });
+    // Phần yếu nhất của câu quyết định cách trả lời: tên chưa chắc hoặc ngày sai thì hỏi lại, không lờ đi và không lấy lựa chọn cũ thay vào.
+    if (operationSource !== "ACTION" && (spec.handler === "BOOKING" || spec.handler === "FALLBACK")) {
+      if (settled.unclear && !(settled.unclear.status === "UNKNOWN" && (spec.handler === "FALLBACK" || nlu.entities.symptoms.length))) {
+        return finish({ output: await this.askName(settled.unclear, draft), source: "SYSTEM" });
       }
+      if (wrongDay && !parsed.date) return finish({ output: impossibleDateOutput(wrongDay, applyFocus(draft, operation, resolved.patch)), source: "SYSTEM" });
     }
+    // Câu mới có gọi tên thì không lấy chủ đề của câu trước.
+    if (names.length) draft = { ...draft, focus: undefined };
     if (operationSource !== "ACTION") draft = applyFocus(draft, operation, resolved.patch);
     const repeated = session.lastMessage !== null && foldVietnamese(session.lastMessage) === foldVietnamese(input.message);
 
@@ -471,6 +505,14 @@ class ChatbotService {
     if (infoOutcome) return finish(infoOutcome);
     const fallback = repeated ? noInformationRepeatOutput(draft) : fallbackOutput(draft, aiUnavailable, input.message);
     return finish({ output: this.withResume(fallback, draft), source: "FALLBACK" });
+  }
+
+  /** Hỏi lại tên chưa chắc; nhiều bác sĩ trùng tên thì đưa thẻ để phân biệt theo khoa. */
+  private async askName(unclear: UnclearName, draft: ChatBookingDraft): Promise<AIChatbotOutput> {
+    if (unclear.kind !== "doctor" || unclear.items.length < 2) return clarifyNameOutput(unclear, draft);
+    const context = await ChatbotContextService.load("DOCTOR_LIST", {});
+    const ids = new Set(unclear.items.map((item) => item.id));
+    return clarifyNameOutput(unclear, draft, buildDoctorResults({ ...context, doctors: context.doctors.filter((doctor) => ids.has(doctor.id)) }));
   }
 
   /** Luồng đặt lịch: gợi ý khoa theo triệu chứng nếu cần, rồi máy trạng thái đặt lịch dựng bước kế tiếp từ DB. */

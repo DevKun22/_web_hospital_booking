@@ -50,18 +50,26 @@ export const formatDayLabel = (value: string) => {
   return Number.isNaN(day) ? value : `${WEEKDAYS[day]} ${formatDateLabel(value)}`;
 };
 
+/** Nơi khám đã hiểu được, để câu trả lời luôn nhắc lại cho người dùng kiểm: bác sĩ nếu đã chọn, không thì khoa. */
+export const placeOf = (context: ChatbotContext, draft: ChatBookingDraft): string | null => {
+  const [first] = context.availableSlots;
+  if (draft.doctorId) return first?.doctorName ? `Bác sĩ ${first.doctorName}` : null;
+  return draft.departmentId ? (first?.departmentName ?? null) : null;
+};
+
 /**
- * Câu trả lời khi đã biết khoa và ngày (chưa chọn bác sĩ): ngày đó còn giờ hay không, và ngày gần nhất còn giờ.
+ * Câu trả lời khi đã biết khoa hoặc bác sĩ, và ngày: ngày đó còn giờ hay không, và ngày gần nhất còn giờ.
  * Nói kèm buổi nếu người dùng hỏi theo buổi, vì chỉ các giờ của buổi đó được tìm.
  */
 export const dayAvailabilityReply = (context: ChatbotContext, draft: ChatBookingDraft): string | null => {
   const [first] = context.availableSlots;
-  if (!draft.date || draft.doctorId || !draft.departmentId || !first?.departmentName) return null;
+  const place = placeOf(context, draft);
+  if (!draft.date || !first || !place) return null;
   const period = draft.timePeriod ? `${PERIOD_LABELS[draft.timePeriod].toLowerCase()} ` : "";
   const day = `${period}${formatDayLabel(draft.date)}`;
   return hasExactDateSlot(context, draft)
-    ? chatbotReplies.slotsOnDate(first.departmentName, day)
-    : chatbotReplies.noSlotsOnDate(first.departmentName, day, formatDayLabel(first.date));
+    ? chatbotReplies.slotsOnDate(place, day)
+    : chatbotReplies.noSlotsOnDate(place, day, formatDayLabel(first.date));
 };
 
 export const findDepartment = (

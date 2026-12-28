@@ -1,0 +1,129 @@
+import { readFileSync, writeFileSync } from "node:fs";
+import ChatbotService from "../../src/services/chatbot/chatbot.service.js";
+import ChatbotContextService from "../../src/services/chatbot/chatbot.context.js";
+import geminiAdapter from "../../src/services/chatbot/ai/gemini.adapter.js";
+import { department, doctor, packages } from "../support/kunCatalog.js";
+import { assert, dateOnly, futureDate, prisma, test } from "./support/context.js";
+
+// Bộ câu thử lớn cho Kun: ghép mẫu câu với tên khoa, bác sĩ, gói (đúng, sai âm, sai dấu, không dấu, trùng, không có, ngày sai, nhiều tên).
+// Mỗi câu chạy hai lần: khi AI không trả lời được, và khi AI trả lời như thường gặp. Hai lần đều phải ra cùng một kết quả đúng.
+// KUN_OUT=<tệp>: ghi thêm kết quả từng câu của toàn bộ test/eval/chatbot-eval.json để so hai phiên bản.
+
+for (const key of ["GEMINI_API_KEY", "FIREBASE_API_KEY", "API_KEY"]) process.env[key] = "";
+
+type Output = Awaited<ReturnType<typeof ChatbotService.handleMessage>>;
+type Expect = { slots: string } | { ask: string } | { many: number } | { unknown: true } | { several: string[] } | { badDate: string };
+type Case = { group: string; /** Các câu nói trước trong cùng cuộc trò chuyện. */ before?: string[]; say: string; expect: Expect; ai: Record<string, unknown> };
+
+const cases: Case[] = [];
+const add = (group: string, templates: string[], names: [string, Expect][], entity: string | null, operation = "SEARCH_SLOT") => {
+  for (const [name, expect] of names)
+    for (const template of templates)
+      cases.push({ group, say: template.replace("{}", name), expect, ai: { operation, confidence: 0.95, entities: entity ? { [entity]: name.replace(/^(khoa|hoa|bác sĩ|bs|bác|cô|thầy|bac si|bac) /i, "") } : {} } });
+};
+const slots = (name: string): Expect => ({ slots: name });
+const askBack = (name: string): Expect => ({ ask: name });
+
+const ASK = ["ngày mai {} có lịch khám không", "{} mai còn giờ không", "mai {} còn chỗ không", "sáng mai {} còn trống không", "{} chiều mai có khám không ạ"];
+const PLAIN = ["ngay mai {} co lich kham khong", "{} mai con gio khong"];
+
+add("Khoa nói đúng", ASK, department.map(({ name }) => [/^khoa/i.test(name) ? name.toLowerCase() : `khoa ${name.toLowerCase()}`, slots(name)]), "departmentName");
+add("Khoa gọi tắt", ASK, [["khoa tim", slots("Khoa tim mạch")], ["khoa xương khớp", slots("Khoa cơ xương khớp")], ["khoa tai", slots("Tai mũi họng")], ["khoa nội", slots("Khoa nội tiết")], ["khoa họng", slots("Tai mũi họng")]], "departmentName");
+add("Khoa không dấu", PLAIN, [["khoa tim mach", slots("Khoa tim mạch")], ["khoa da lieu", slots("Da liễu")], ["khoa mat", slots("Khoa mắt")], ["khoa nhi", slots("Khoa nhi")], ["khoa tai mui hong", slots("Tai mũi họng")], ["khoa san", slots("Khoa sản")]], "departmentName");
+add("Khoa sai dấu, vẫn chắc", ASK, [["khoa da liểu", slots("Da liễu")], ["khoa tim mach", slots("Khoa tim mạch")]], "departmentName");
+add("Khoa nghe nhầm", ASK, [["hoa tiêm", askBack("Khoa tim mạch")], ["khoa tiêm", askBack("Khoa tim mạch")], ["khoa mặt", askBack("Khoa mắt")], ["khoa mắc", askBack("Khoa mắt")], ["khoa da niễu", askBack("Da liễu")], ["khoa xảng", askBack("Khoa sản")], ["hoa mắt", slots("Khoa mắt")]], "departmentName");
+add("Khoa không có", ASK, [["khoa răng", { unknown: true }], ["khoa thần kinh", { unknown: true }], ["khoa ung bướu", { unknown: true }]], "departmentName");
+add("Hai khoa", ASK, [["khoa mắt và khoa nhi", { several: ["Khoa mắt", "Khoa nhi"] }], ["khoa sản và nhi", { several: ["Khoa sản", "Khoa nhi"] }], ["khoa tim hay khoa nội tiết", { several: ["Khoa tim mạch", "Khoa nội tiết"] }]], "departmentName");
+
+add("Bác sĩ nói đúng", ASK, [["bác sĩ Thể", slots("Phan Thị Thể")], ["bác sĩ Phan Thị Thể", slots("Phan Thị Thể")], ["bs Phượng", slots("Hoàng Ngọc Phượng")], ["bác sĩ Đạt", slots("Võ Hữu Đạt")], ["bác sĩ Quốc Bảo", slots("Lê Quốc Bảo")], ["bác sĩ Mai", slots("Trần Thị Mai")], ["bác sĩ Đức Thành", slots("Vũ Đức Thành")]], "doctorName");
+add("Gọi bác, cô, thầy", ASK, [["bác Thể", slots("Phan Thị Thể")], ["cô Phượng", slots("Hoàng Ngọc Phượng")], ["bác Đạt", slots("Võ Hữu Đạt")], ["cô Kim Lan", slots("Hồ Kim Lan")], ["thầy Huy", slots("Đỗ Quang Huy")]], "doctorName");
+add("Bác sĩ nghe nhầm", ASK, [["bác the", askBack("Phan Thị Thể")], ["bác sĩ thễ", askBack("Phan Thị Thể")], ["bác sĩ Tuấng", askBack("Đặng Thanh Tuấn")]], "doctorName");
+add("Bác sĩ trùng tên", ASK, [["bác sĩ Hùng", { many: 4 }], ["bác Hùng", { many: 4 }], ["bác sĩ Minh Hùng", { many: 2 }], ["cô Lan", { many: 2 }], ["bác sĩ Lan", { many: 2 }]], "doctorName");
+add("Trùng tên nhưng nói rõ khoa", ASK, [["bác sĩ Hùng khoa nhi", slots("Trần Minh Hùng")], ["bác sĩ Lan khoa sản", slots("Phạm Bích Lan")]], "doctorName");
+add("Bác sĩ không có", ASK, [["bác sĩ Bình", { unknown: true }], ["bác sĩ Cường", { unknown: true }]], "doctorName");
+add("Bác sĩ của khoa", ASK, [["bác sĩ da liễu", slots("Da liễu")], ["bác sĩ tim mạch", slots("Khoa tim mạch")]], "departmentName");
+add("Ngày không có thật", ["{} có lịch không", "{} còn giờ không"], [["khoa tim ngày 35/12", { badDate: "35/12" }], ["khoa nhi ngày 31 tháng 2", { badDate: "31/2" }], ["bác sĩ Thể ngày 32/1", { badDate: "32/1" }]], null);
+
+add("Không nói ngày", ["{} còn lịch không", "{} còn chỗ không", "{} có rảnh không"], [["khoa mắt", slots("Khoa mắt")], ["bác sĩ Thể", slots("Phan Thị Thể")], ["cô Phượng", slots("Hoàng Ngọc Phượng")], ["hoa tiêm", askBack("Khoa tim mạch")], ["bác sĩ Hùng", { many: 4 }], ["khoa răng", { unknown: true }]], null);
+
+// Nhiều lượt: câu mới có gọi tên thì theo câu mới; không gọi tên thì giữ nơi đã chọn; "đúng rồi" là đồng ý với điều Kun vừa hỏi.
+const talk = (before: string[], say: string, expect: Expect) => cases.push({ group: "Nhiều lượt", before, say, expect, ai: { operation: "SEARCH_SLOT", confidence: 0.95, entities: {} } });
+talk(["khoa mắt mai còn giờ không"], "khoa nhi mai còn giờ không", slots("Khoa nhi"));
+talk(["khoa mắt mai còn giờ không"], "chiều mai còn giờ không", slots("Khoa mắt"));
+talk(["khoa mắt mai còn giờ không"], "hoa tiêm mai còn giờ không", askBack("Khoa tim mạch"));
+talk(["khoa mắt mai còn giờ không"], "khoa răng mai còn giờ không", { unknown: true });
+talk(["khoa mắt mai còn giờ không"], "bác sĩ Hùng mai còn giờ không", { many: 4 });
+talk(["ngày mai hoa tiêm có lịch không"], "đúng rồi", slots("Khoa tim mạch"));
+talk(["ngày mai bác the có lịch không"], "vâng", slots("Phan Thị Thể"));
+talk(["ngày mai hoa tiêm có lịch không"], "khoa nhi mai còn giờ không", slots("Khoa nhi"));
+talk(["bác sĩ Hùng mai có lịch không"], "bác sĩ Trần Minh Hùng mai có lịch không", slots("Trần Minh Hùng"));
+talk(["khoa tim ngày 35/12 có lịch không"], "ngày mai có lịch không", slots("Khoa tim mạch"));
+
+const inDepartment = (name: string, id: string) => doctor.some((item) => item.name === name && item.departmentId === id);
+const judge = (out: Output, expect: Expect): boolean => {
+  const groups = (out.results ?? []) as { type: string; items: Record<string, unknown>[] }[];
+  const of = (type: string) => groups.find((group) => group.type === type)?.items ?? [];
+  const labels = (out.suggestedActions ?? []).map((action) => action.label);
+  if ("slots" in expect) return of("slots").length > 0 && out.reply.includes(expect.slots.replace(/^Khoa /, "")) && of("slots").every((slot) => slot.doctorName === expect.slots || slot.departmentName === expect.slots || inDepartment(String(slot.doctorName), expect.slots));
+  if ("ask" in expect) return !of("slots").length && out.reply.includes(expect.ask) && out.reply.includes("phải không") && labels.some((label) => label.startsWith("Đúng"));
+  if ("many" in expect) return !of("slots").length && of("doctors").length === expect.many;
+  if ("unknown" in expect) return !of("slots").length && /chưa tìm thấy “/.test(out.reply);
+  if ("several" in expect) return expect.several.every((name) => labels.includes(name) || out.reply.includes(name));
+  return out.reply.includes(expect.badDate) && !of("slots").length;
+};
+
+const seedCatalog = async () => {
+  const ids = new Map<string, string>();
+  for (const [index, { name }] of department.entries()) ids.set(name, (await prisma.department.create({ data: { name, slug: `kun-khoa-${index}` } })).id);
+  for (const [index, item] of doctor.entries()) {
+    const user = await prisma.user.create({ data: { fullName: item.name, email: `kun-bs-${index}@example.test`, phone: `09220000${String(index).padStart(2, "0")}`, role: "DOCTOR", password: "x" } });
+    const profile = await prisma.doctorProfile.create({ data: { userId: user.id, departmentId: ids.get(item.departmentId)!, slug: `kun-bs-${index}`, consultationFee: 200_000 } });
+    await prisma.doctorTimeSlot.createMany({
+      data: [1, 2, 3].flatMap((day) => [["08:00", "08:30"], ["14:00", "14:30"]].map(([startTime, endTime]) => ({ doctorId: profile.id, date: dateOnly(futureDate(day)), startTime, endTime }))),
+    });
+  }
+  for (const [index, { name }] of packages.entries()) await prisma.package.create({ data: { name, slug: `kun-goi-${index}`, basePrice: 500_000 } });
+  ChatbotContextService.invalidate();
+};
+
+test("bộ câu thử lớn: tên rõ thì trả lời ngay, gần giống hoặc trùng thì hỏi lại, không có thì nói rõ; AI hỏng vẫn đúng", { timeout: 300_000 }, async () => {
+  await seedCatalog();
+  const original = geminiAdapter.generateReply.bind(geminiAdapter);
+  const wrong: string[] = [];
+  const score = new Map<string, [number, number, number]>();
+  let calls = 0;
+  try {
+    for (const mode of ["không AI", "có AI"] as const) {
+      for (const item of cases) {
+        geminiAdapter.generateReply = async () => {
+          calls += 1;
+          if (mode === "không AI") throw new Error("AI tạm ngừng");
+          return JSON.stringify(item.ai);
+        };
+        let sessionId: string | undefined;
+        for (const message of item.before ?? []) sessionId = (await ChatbotService.handleMessage({ message, sessionId })).sessionId;
+        const out = await ChatbotService.handleMessage({ message: item.say, sessionId });
+        const row = score.get(item.group) ?? [0, 0, 0];
+        row[2] += mode === "có AI" ? 1 : 0;
+        if (judge(out, item.expect)) row[mode === "có AI" ? 1 : 0] += 1;
+        else wrong.push(`[${mode}] ${item.group} | ${[...(item.before ?? []), item.say].join(" → ")} | ${out.reply.slice(0, 110)}`);
+        score.set(item.group, row);
+      }
+    }
+    if (process.env.KUN_OUT) {
+      const data = JSON.parse(readFileSync("test/eval/chatbot-eval.json", "utf8"));
+      const messages: string[] = [...data.situations, ...data.unseen.situations].flatMap((group) => group.cases.map((item: { message: string }) => item.message));
+      messages.push(...[...data.medicine, ...data.emergency, ...data.retrieval, ...data.symptoms.groups.flatMap((group: { cases: unknown[] }) => group.cases)].map((item) => item.message ?? item.query));
+      geminiAdapter.generateReply = async () => { throw new Error("AI tạm ngừng"); };
+      const rows: Record<string, unknown> = {};
+      for (const message of new Set(messages.filter(Boolean))) {
+        const out = await ChatbotService.handleMessage({ message });
+        rows[message] = { source: out.source, state: out.state, intent: out.intent, reply: out.reply.slice(0, 160) };
+      }
+      writeFileSync(process.env.KUN_OUT, JSON.stringify({ calls, total: cases.length, score: Object.fromEntries(score), wrong, rows }, null, 1));
+    }
+  } finally {
+    geminiAdapter.generateReply = original;
+  }
+  assert.deepEqual(wrong, [], `${wrong.length}/${cases.length * 2} câu sai`);
+});
