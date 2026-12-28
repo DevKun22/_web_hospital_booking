@@ -28,12 +28,14 @@ test("tổng quan: số đúng cách tính, đổi biểu đồ, và ô việc m
     const reply = (data: unknown) => route.fulfill({ status: 200, json: { success: true, data }, headers: CORS });
     if (path === "/auth/dashboard/me" || path === "/auth/dashboard/refresh")
       return reply({ id: "u1", fullName: "Người thử", role: "ADMIN", phone: null, email: null, avatar: null, permissions: ["stats.view", "appointment.view", "appointment.front_desk", "invoice.view"] });
-    if (path === "/dashboard/statistics/overview") return reply(overview);
+    if (path === "/dashboard/statistics/overview")
+      return reply(url.searchParams.get("from") === "2026-11-01" ? { ...overview, current: { ...overview.current, collected: 967264300 } } : overview);
     if (path === "/dashboard/statistics/work-counts") return reply({ pendingConfirm: 65, confirmed: 199, inProgress: 0, pendingInvoice: 0, unpaid: 17, paid: 1400, refundPending: 1 });
     if (path.endsWith("/unread-count")) return reply({ unreadCount: 0 });
     return reply({ items: [], pagination: { page: 1, limit: 20, total: 0, totalPages: 1 } });
   });
 
+  await page.clock.setFixedTime(new Date("2026-12-29T03:00:00Z"));
   await page.goto("/dashboard");
   const metrics = page.locator(".ds-kpis");
   await expect(metrics).toContainText("448,7 triệu", { timeout: 60_000 });
@@ -60,8 +62,43 @@ test("tổng quan: số đúng cách tính, đổi biểu đồ, và ô việc m
   await page.getByRole("button", { name: "Đã thu" }).click();
   await expect(page.getByText("Tính theo ngày nhận tiền")).toBeVisible();
   await expect(page.getByRole("button", { name: /Xuất CSV/ })).toBeVisible();
-  await page.getByRole("button", { name: "Chọn ngày" }).click();
-  await expect(page.getByLabel("Từ ngày", { exact: true })).toBeVisible();
+  // Chọn nhanh một lần bấm; trên lịch bấm ngược thứ tự vẫn đúng; chọn xong bảng tự đóng.
+  const asked = (from: string, to: string) => expect.poll(() => calls.some((call) => call.startsWith("/dashboard/statistics/overview") && call.includes(`from=${from}`) && call.includes(`to=${to}`))).toBe(true);
+  const picker = page.getByRole("group", { name: "Khoảng thời gian" });
+  const popover = page.getByRole("dialog", { name: "Chọn khoảng thời gian" });
+  await picker.getByRole("button", { name: /Tháng này/ }).click();
+  if (process.env.SHOT_DIR) {
+    await popover.getByRole("button", { name: "7 ngày qua" }).hover();
+    await page.screenshot({ path: `${process.env.SHOT_DIR}/tq-chon.png` });
+  }
+  await page.evaluate(() => {
+    const seen: string[] = ((window as unknown as { seen: string[] }).seen = []);
+    const node = document.querySelector(".ds-kpis .ds-num")!;
+    new MutationObserver(() => seen.push(node.textContent!)).observe(node, { subtree: true, childList: true, characterData: true });
+  });
+  await popover.getByRole("button", { name: "Tháng trước", exact: true }).click();
+  await expect(popover).toHaveCount(0);
+  await asked("2026-11-01", "2026-11-30");
+  // Số chạy từ giá trị cũ lên giá trị mới, không về 0, không vượt quá.
+  await expect(metrics).toContainText("967,3 triệu");
+  const seen = (await page.evaluate(() => (window as unknown as { seen: string[] }).seen)).map((text) => Number.parseFloat(text.replace(",", ".")));
+  expect(seen.length).toBeGreaterThan(5);
+  expect(seen.every((value, index) => value >= 448.7 && value <= 967.3 && (index === 0 || value >= seen[index - 1]))).toBe(true);
+  await picker.getByRole("button", { name: /Tháng trước/ }).click();
+  await popover.getByRole("button", { name: "20/11/2026" }).click();
+  await expect(popover.getByText("bấm tiếp ngày cuối")).toBeVisible();
+  await popover.getByRole("button", { name: "05/11/2026" }).click();
+  await asked("2026-11-05", "2026-11-20");
+  await picker.getByRole("button", { name: "Kỳ trước" }).click();
+  await asked("2026-10-20", "2026-11-04");
+  await page.setViewportSize({ width: 390, height: 844 });
+  await picker.getByRole("button", { name: /20\/10/ }).click();
+  const box = (await popover.boundingBox())!;
+  expect(box.x >= 0 && box.x + box.width <= 390).toBe(true);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/tq-chon-390.png` });
+  await page.keyboard.press("Escape");
+  await expect(popover).toHaveCount(0);
+  await page.setViewportSize({ width: 1440, height: 900 });
 
   await page.getByRole("link", { name: /Chờ hoàn tiền/ }).click();
   await expect(page).toHaveURL(/\/dashboard\/invoices$/);

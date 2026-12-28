@@ -3,18 +3,63 @@ import type { OperationsOverviewData } from "./types";
 // Cách tính các chỉ số trang Tổng quan. Mẫu số chỉ gồm lịch đã có kết quả, nên lịch chưa tới lượt không kéo tỷ lệ xuống.
 export type DayRange = { from: string; to: string };
 
-const shift = (day: string, amount: number) => {
+export const shiftDay = (day: string, amount: number) => {
   const date = new Date(`${day}T00:00:00Z`);
   date.setUTCDate(date.getUTCDate() + amount);
   return date.toISOString().slice(0, 10);
 };
 
-/** Các kỳ chọn nhanh dừng ở hôm qua vì hôm nay chưa trọn ngày; riêng mùng 1 thì "Tháng này" chỉ có hôm nay. */
-export const lastDays = (today: string, days: number): DayRange => ({ from: shift(today, -days), to: shift(today, -1) });
+/** "Tháng này", "7 ngày qua" dừng ở hôm qua vì hôm nay chưa trọn ngày; riêng mùng 1 thì "Tháng này" chỉ có hôm nay. */
+export const lastDays = (today: string, days: number): DayRange => ({ from: shiftDay(today, -days), to: shiftDay(today, -1) });
 export const thisMonth = (today: string): DayRange => {
   const first = `${today.slice(0, 7)}-01`;
-  return { from: first, to: today === first ? today : shift(today, -1) };
+  return { from: first, to: today === first ? today : shiftDay(today, -1) };
 };
+const firstOfMonth = (day: string, months = 0) => {
+  const date = new Date(`${day.slice(0, 7)}-01T00:00:00Z`);
+  date.setUTCMonth(date.getUTCMonth() + months);
+  return date.toISOString().slice(0, 10);
+};
+/** Trọn tháng, `months` tháng trước hoặc sau tháng của `day`. */
+const wholeMonth = (day: string, months: number): DayRange => ({ from: firstOfMonth(day, months), to: shiftDay(firstOfMonth(day, months + 1), -1) });
+
+export const rangePresets = (today: string): { label: string; range: DayRange }[] => [
+  { label: "Hôm nay", range: { from: today, to: today } },
+  { label: "Hôm qua", range: lastDays(today, 1) },
+  { label: "7 ngày qua", range: lastDays(today, 7) },
+  { label: "30 ngày qua", range: lastDays(today, 30) },
+  { label: "Tháng này", range: thisMonth(today) },
+  { label: "Tháng trước", range: wholeMonth(today, -1) },
+];
+
+const sameRange = (left: DayRange, right: DayRange) => left.from === right.from && left.to === right.to;
+/** Tên của kỳ đang xem ("Tháng này", "Tháng 10"); khoảng tự chọn thì không có tên. */
+export const rangeName = (range: DayRange, today: string) =>
+  rangePresets(today).find((item) => sameRange(item.range, range))?.label ?? (sameRange(range, wholeMonth(range.from, 0)) ? `Tháng ${Number(range.from.slice(5, 7))}` : null);
+
+/** Lùi hoặc tiến một kỳ: đang xem theo tháng thì đi theo tháng, còn lại đi đúng số ngày của kỳ. Null khi kỳ sau chưa tới. */
+export const stepRange = (range: DayRange, direction: -1 | 1, today: string): DayRange | null => {
+  const current = thisMonth(today);
+  let next: DayRange;
+  if (range.from !== range.to && (sameRange(range, current) || sameRange(range, wholeMonth(range.from, 0)))) {
+    next = wholeMonth(range.from, direction);
+    if (next.from === current.from) next = current;
+  } else {
+    const days = Math.round((Date.parse(range.to) - Date.parse(range.from)) / 86_400_000) + 1;
+    next = { from: shiftDay(range.from, days * direction), to: shiftDay(range.to, days * direction) };
+  }
+  return next.to > today ? null : next;
+};
+
+/** Các ngày của một tháng, kèm số ô trống trước mùng 1 (tuần bắt đầu từ thứ Hai). */
+export const monthDays = (month: string) => {
+  const { from, to } = wholeMonth(`${month}-01`, 0);
+  return {
+    blanks: (new Date(`${from}T00:00:00Z`).getUTCDay() + 6) % 7,
+    days: Array.from({ length: Number(to.slice(8)) }, (_, index) => `${month}-${String(index + 1).padStart(2, "0")}`),
+  };
+};
+export const shiftMonth = (month: string, amount: number) => firstOfMonth(`${month}-01`, amount).slice(0, 7);
 
 const share = (part: number, whole: number) => (whole > 0 ? (part / whole) * 100 : null);
 
@@ -48,5 +93,5 @@ export const formatDecimal = (value: number) => decimal.format(value);
 export const formatShortMoney = (value: number) => {
   if (Math.abs(value) >= 1_000_000_000) return `${decimal.format(value / 1_000_000_000)} tỷ`;
   if (Math.abs(value) >= 1_000_000) return `${decimal.format(value / 1_000_000)} triệu`;
-  return `${new Intl.NumberFormat("vi-VN").format(value)} ₫`;
+  return `${new Intl.NumberFormat("vi-VN").format(Math.round(value))} ₫`;
 };
