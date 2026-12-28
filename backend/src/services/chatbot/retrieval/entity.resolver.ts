@@ -2,7 +2,7 @@ import { prisma } from "../../../config/prisma.js";
 import { foldVietnamese } from "../rules/text-normalizer.js";
 import type { NLUResult } from "../ai/nlu.schema.js";
 import type { ChatBookingDraft } from "../chatbot.types.js";
-import { isProperName, isSaid, type Mention, type NamedItem, type NamedKind } from "../language/name-reader.js";
+import { isDescription, isSaid, type Mention, type NamedItem, type NamedKind } from "../language/name-reader.js";
 
 type ResolvedEntities = { patch: Partial<ChatBookingDraft> };
 
@@ -117,7 +117,8 @@ class ChatbotEntityResolver {
       // Gói trùng tên hoặc không có: luồng đặt lịch đưa danh sách gói để chọn. Bác sĩ không có tên trong danh mục thì cần AI xác nhận
       // đó là tên người (hoặc viết hoa như tên riêng), vì sau "bác sĩ" hay có lời tả ("bác sĩ giỏi").
       if (!doubt || (kind === "package" && doubt.status !== "NEAR")) continue;
-      if (doubt.status === "UNKNOWN" && kind === "doctor" && !next.doctorName && !isProperName(doubt)) continue;
+      // Gọi "bác Bình" thì chắc là gọi người, không cần xác nhận.
+      if (doubt.status === "UNKNOWN" && kind === "doctor" && !next.doctorName && isDescription(doubt)) continue;
       if (!clear.length) next[field] = null;
       unclear ??= { kind, heard: doubt.heard, status: doubt.status as "NEAR" | "MANY" | "UNKNOWN", items: doubt.items };
     }

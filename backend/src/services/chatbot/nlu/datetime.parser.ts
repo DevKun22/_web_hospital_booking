@@ -42,6 +42,8 @@ const parseDate = (folded: string, today: string, namesRead: boolean): string | 
   if (/\b(ngay kia|ngay mot|mai mot)\b/.test(folded)) return addDays(today, 2);
   // "mai" đứng một mình dễ trùng tên người (bác sĩ Mai): chỉ nhận khi đi với ngày/buổi hoặc đứng đầu câu.
   if (/\b(ngay mai|hom mai|(sang|trua|chieu|toi|dem|buoi) mai)\b|^mai\b/.test(folded)) return addDays(today, 1);
+  // "Tôi bị đau lưng, mai còn lịch không": "mai" đi liền "còn", "có" và không đứng sau cách gọi người.
+  if (/(?<!\b(?:si|bs|co|thay|chi|anh|em|bac|be|thi) )\bmai (?:con|co)\b/.test(folded)) return addDays(today, 1);
   // Tên người đã được đọc ra khỏi câu thì "mai" còn lại là ngày mai ("khoa mắt mai còn giờ không").
   if (namesRead && /(?<!\b(?:si|bs|co|thay|chi|anh|em|bac) )\bmai\b/.test(folded)) return addDays(today, 1);
 
