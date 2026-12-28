@@ -89,6 +89,9 @@ class _FakeRepository implements DoctorAuthRepository {
     loggedOut = true;
     stored = null;
   }
+
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
 ProviderContainer _container(_FakeRepository repository) {
@@ -207,6 +210,10 @@ void main() {
     );
     expect(go(DoctorAuthStatus.unauthenticated, '/doctor/login'), isNull);
     expect(go(DoctorAuthStatus.authenticated, '/doctor/login'), '/doctor');
+    expect(
+      go(DoctorAuthStatus.unauthenticated, '/doctor/forgot-password'),
+      isNull,
+    );
     expect(go(DoctorAuthStatus.authenticated, '/doctor'), isNull);
     expect(go(DoctorAuthStatus.bootstrapping, '/doctor'), isNull);
     expect(go(DoctorAuthStatus.authenticated, '/home'), '/doctor');

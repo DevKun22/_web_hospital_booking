@@ -257,6 +257,13 @@ class _DoctorLoginScreenState extends ConsumerState<DoctorLoginScreen> {
       loading: auth.status == DoctorAuthStatus.requestingOtp,
       onPressed: auth.isBusy || locked ? null : () => unawaited(_login()),
     ),
+    const SizedBox(height: AppSpacing.xs),
+    TextButton(
+      onPressed: auth.isBusy
+          ? null
+          : () => context.go('/doctor/forgot-password'),
+      child: const Text('Quên mật khẩu?'),
+    ),
   ];
 
   List<Widget> _otpStep(DoctorAuthState auth, bool expired, int secondsLeft) {

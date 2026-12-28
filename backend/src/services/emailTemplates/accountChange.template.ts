@@ -3,12 +3,14 @@ import { escapeEmailHtml, renderEmailLayout } from "./emailLayout.js";
 
 export type AccountChangeKind =
   | "PASSWORD_RESET"
+  | "PASSWORD_RESET_BY_EMAIL"
   | "EMAIL_CHANGED"
   | "PHONE_CHANGED"
   | "ROLE_CHANGED";
 
 const changeLabel: Record<AccountChangeKind, string> = {
   PASSWORD_RESET: "Mật khẩu đã được quản trị viên đặt lại; bạn cần đổi mật khẩu khi đăng nhập lại",
+  PASSWORD_RESET_BY_EMAIL: "Mật khẩu vừa được đặt lại bằng mã gửi tới email này; mọi thiết bị đã bị đăng xuất",
   EMAIL_CHANGED: "Email nhận mã đăng nhập của tài khoản đã được thay đổi",
   PHONE_CHANGED: "Số điện thoại đăng nhập của tài khoản đã được thay đổi",
   ROLE_CHANGED: "Vai trò của tài khoản đã được thay đổi",

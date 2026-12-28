@@ -8,6 +8,7 @@ enum OtpPurpose {
   STAFF_LOGIN
   PHARMACIST_LOGIN
   ACCOUNT_DELETION // Người khám xác nhận xóa tài khoản
+  PASSWORD_RESET // Nhân sự quên mật khẩu
 }
 
 enum OtpDeliveryStatus {
