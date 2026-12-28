@@ -235,20 +235,32 @@ test("quy trình bốn bước tự chạy lần lượt rồi lặp lại; gi�
   await page.setViewportSize({ width: 1280, height: 800 });
   await page.emulateMedia({ reducedMotion: "no-preference" });
   await page.goto("/");
-  const lit = page.locator('#quy-trinh .step-node[data-on="true"]');
+  const section = page.locator("#quy-trinh");
+  const lit = section.locator('.step-node[data-on="true"]');
+  const wave = section.locator('.step-node[data-now="true"]');
+  await expect(section.locator("[data-reveal]")).toHaveCount(0); // phần này không hiện dần khi cuộn
   await expect(lit).toHaveCount(4);
-  await page.locator("#quy-trinh ol").scrollIntoViewIfNeeded();
+  await section.locator("ol").scrollIntoViewIfNeeded();
   for (const round of [1, 2]) {
-    await expect(lit, `vòng ${round}`).toHaveCount(1, { timeout: 12_000 });
-    await expect(lit).toHaveCount(3, { timeout: 5_000 });
-    if (round === 1 && process.env.SHOT_DIR) { await page.waitForTimeout(600); await page.locator("#quy-trinh").screenshot({ path: `${process.env.SHOT_DIR}/bt-quy-trinh.png` }); }
-    await expect(lit).toHaveCount(4, { timeout: 5_000 });
+    await expect(lit, `tắt cả hàng, vòng ${round}`).toHaveCount(0, { timeout: 12_000 });
+    await expect(wave).toHaveCount(1, { timeout: 4_000 });
+    if (round === 1 && process.env.SHOT_DIR) { await page.waitForTimeout(350); await section.locator("ol").screenshot({ path: `${process.env.SHOT_DIR}/qt-song.png` }); }
+    await expect(lit).toHaveCount(2, { timeout: 5_000 });
+    if (round === 1 && process.env.SHOT_DIR) { await page.waitForTimeout(450); await section.screenshot({ path: `${process.env.SHOT_DIR}/qt-1280.png` }); }
+    await expect(lit).toHaveCount(4, { timeout: 6_000 });
   }
+  // Căn giữa: tâm của mốc đầu và mốc cuối cách đều hai bên.
+  const [first, last] = await Promise.all([section.locator(".step-node").first().boundingBox(), section.locator(".step-node").last().boundingBox()]);
+  expect(Math.abs(first!.x + (last!.x + last!.width) - 1280)).toBeLessThan(20);
   await page.emulateMedia({ reducedMotion: "reduce" });
   await page.reload();
-  await page.locator("#quy-trinh ol").scrollIntoViewIfNeeded();
-  await page.waitForTimeout(3000);
+  await section.locator("ol").scrollIntoViewIfNeeded();
+  await page.waitForTimeout(2500);
   await expect(lit).toHaveCount(4);
+  await expect(wave).toHaveCount(0);
+  await page.setViewportSize({ width: 390, height: 844 });
+  if (process.env.SHOT_DIR) await section.screenshot({ path: `${process.env.SHOT_DIR}/qt-390.png` });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
 });
 
 for (const width of [390, 1280]) {

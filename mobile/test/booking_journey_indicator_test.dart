@@ -58,6 +58,9 @@ void main() {
     );
     await tester.pumpWidget(host(reduced: false));
     expect(find.byIcon(Icons.check_outlined), findsNothing);
+    // Mốc mới gợn sóng một lần rồi thôi, nên hoạt ảnh tự kết thúc.
+    await tester.pump(const Duration(milliseconds: 700));
+    expect(tester.hasRunningAnimations, isTrue);
     await tester.pumpAndSettle();
     expect(find.byIcon(Icons.check_outlined), findsOneWidget);
 

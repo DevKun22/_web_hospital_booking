@@ -4,7 +4,7 @@ import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 
 /// Chỉ báo tiến trình nhiều bước: vòng tròn đánh số nối nhau bằng vạch, nhãn bên dưới.
 /// Bước đã qua hiện dấu tích, bước đang làm tô màu chính, bước sau viền nhạt.
-/// Sang bước mới thì vạch chạy đầy tới bước đó rồi vòng tròn mới sáng lên; quay lại thì rút về.
+/// Sang bước mới thì vạch chạy đầy tới bước đó, vòng tròn sáng lên và gợn sóng một lần; quay lại thì rút về.
 /// [steps] chỉ gồm bước áp dụng cho luồng hiện tại (ví dụ ẩn OTP với người đã đăng nhập).
 class AppStepIndicator extends StatelessWidget {
   const AppStepIndicator({
@@ -56,10 +56,16 @@ class AppStepIndicator extends StatelessWidget {
         Row(
           children: [
             Expanded(child: i == 0 ? const SizedBox() : _Line(line(i - 0.5))),
-            _Dot(
-              number: i + 1,
-              reached: i == 0 ? 1 : ((progress - i + 0.25) * 4).clamp(0.0, 1.0),
-              passed: ((progress - i) * 2).clamp(0.0, 1.0),
+            _StepWave(
+              key: ValueKey(i == active),
+              enabled: i == active && i > 0,
+              child: _Dot(
+                number: i + 1,
+                reached: i == 0
+                    ? 1
+                    : ((progress - i + 0.25) * 4).clamp(0.0, 1.0),
+                passed: ((progress - i) * 2).clamp(0.0, 1.0),
+              ),
             ),
             Expanded(
               child: i == steps.length - 1
@@ -106,6 +112,55 @@ class _Line extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Hai vòng sóng lan ra một lần khi bước này vừa thành bước hiện tại, sau lúc vạch chạy tới nơi.
+class _StepWave extends StatelessWidget {
+  const _StepWave({required this.enabled, required this.child, super.key});
+
+  static const _duration = Duration(milliseconds: 1500);
+
+  final bool enabled;
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    if (!enabled || MediaQuery.disableAnimationsOf(context)) return child;
+    final color = context.colors.primary;
+    return TweenAnimationBuilder<double>(
+      tween: Tween(begin: 0, end: 1),
+      duration: _duration,
+      builder: (context, value, child) =>
+          CustomPaint(painter: _WavePainter(value, color), child: child),
+      child: child,
+    );
+  }
+}
+
+class _WavePainter extends CustomPainter {
+  const _WavePainter(this.value, this.color);
+
+  final double value;
+  final Color color;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    for (final start in const [0.25, 0.4]) {
+      final t = Curves.easeOut.transform(
+        ((value - start) / 0.6).clamp(0.0, 1.0),
+      );
+      if (t <= 0 || t >= 1) continue;
+      canvas.drawCircle(
+        size.center(Offset.zero),
+        size.width / 2 * (1 + 0.8 * t),
+        Paint()..color = color.withValues(alpha: 0.35 * (1 - t)),
+      );
+    }
+  }
+
+  @override
+  bool shouldRepaint(_WavePainter oldDelegate) =>
+      oldDelegate.value != value || oldDelegate.color != color;
 }
 
 /// Vòng tròn của một bước: [reached] là mức sáng lên khi vạch chạy tới, [passed] là mức hiện dấu tích khi đã qua.

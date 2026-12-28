@@ -22,7 +22,8 @@ function BrandStepProgress({ step, onGo }: { step: BookingStep; onGo?: (step: Bo
         const node = (
           <span
             data-on={finished || current}
-            className={`step-node relative z-10 flex h-8 w-8 items-center justify-center rounded-full border-2 ${
+            data-now={current && index > 0}
+            className={`step-node flex [--step-wave-delay:0.4s] [--step-wave:#fff] h-8 w-8 items-center justify-center rounded-full border-2 ${
               finished || current ? "border-white bg-white text-[var(--hero-from)]" : "border-white/60 text-white"
             } ${current ? "ring-4 ring-white/25" : ""}`}
             aria-hidden="true"

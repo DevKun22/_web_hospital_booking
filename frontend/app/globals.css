@@ -1661,7 +1661,18 @@ button:disabled {
 .step-node[data-on="true"] { transition-delay: 0.3s; }
 @keyframes step-check { from { opacity: 0; transform: scale(0.5); } }
 .step-node .step-check { animation: step-check 0.25s ease-out; }
-@media (prefers-reduced-motion: reduce) { .step-line > i, .step-node { transition: none; } .step-node .step-check { animation: none; } }
+/* Mốc vừa tới gợn hai vòng sóng rồi thôi. */
+.step-node { position: relative; z-index: 1; }
+.step-node::before, .step-node::after { content: ""; position: absolute; inset: -2px; z-index: -1; border-radius: 50%; background: var(--step-wave, var(--public-solid)); opacity: 0; pointer-events: none; }
+@keyframes step-wave { from { opacity: 0.35; transform: none; } to { opacity: 0; transform: scale(1.9); } }
+.step-node[data-now="true"]::before { animation: step-wave 1.3s ease-out var(--step-wave-delay, 0s); }
+.step-node[data-now="true"]::after { animation: step-wave 1.3s ease-out calc(var(--step-wave-delay, 0s) + 0.3s); }
+/* Quy trình tự lặp: hết vòng thì cả hàng mờ dần cùng lúc, vạch không rút ngược về. */
+.step-loop .step-node { transition-duration: 0.35s; transition-delay: 0s; }
+.step-loop[data-off="true"] .step-node { transition-duration: 0.7s; }
+.step-loop .step-line:not([data-done="true"]) > i { transition: none; }
+.step-loop[data-off="true"] .step-line > i { opacity: 0; transition: opacity 0.7s; }
+@media (prefers-reduced-motion: reduce) { .step-line > i, .step-node { transition: none !important; } .step-node .step-check, .step-node::before, .step-node::after { animation: none !important; } }
 
 /* Trang chủ: hiện dần khi cuộn. Kiểu gốc là trạng thái cuối; data-motion="armed" chỉ do mã bật sau khi trang chạy (xem home-motion.tsx).
    Chỉ dùng transform và opacity để chạy trên bộ xử lý đồ họa. */
