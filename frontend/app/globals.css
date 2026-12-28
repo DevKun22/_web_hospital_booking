@@ -1671,9 +1671,10 @@ button:disabled {
 .step-node[data-now="true"]::after { animation: step-wave 1.3s ease-out calc(var(--step-wave-delay, 0s) + 0.3s); }
 @media (prefers-reduced-motion: reduce) { .step-line > i, .step-node { transition: none !important; } .step-node .step-check, .step-node::before, .step-node::after { animation: none !important; } }
 
-/* Quy trình ở trang chủ: bốn mốc luôn có màu, mốc đang tới nổi lên cả vòng tròn lẫn chữ, vạch chạy đều sang mốc sau; hết vòng thì chuyển êm về mốc 1.
-   Một vòng 9,6 giây, mỗi mốc 2,4 giây. Chỉ đổi transform và opacity nên lớp nổi là bản vẽ chồng, không đổi màu trực tiếp. */
-.flow { --flow-time: 9.6s; --flow-x: 0; --flow-y: -101%; }
+/* Quy trình ở trang chủ: vạch chạm mốc nào thì mốc đó bùng ra từ tâm và tỏa sóng ngay, vạch đi tiếp cùng lúc; mốc đã qua giữ màu, hết vòng thì cả hàng mờ dần.
+   Một vòng 7,1 giây, mỗi đoạn vạch 1,5 giây, tức các lần chạm ở 0%, 21,1%, 42,3% và 63,4%. Vạch và mốc phải dùng chung các số này để khớp nhau.
+   Chỉ đổi transform và opacity nên lớp màu là bản vẽ chồng, không đổi màu trực tiếp. */
+.flow { --flow-time: 7.1s; --flow-x: 0; --flow-y: -101%; }
 .flow-node { position: relative; z-index: 1; display: flex; flex-shrink: 0; align-items: center; justify-content: center; border-radius: 50%; border: 2px solid var(--public-tint-strong); background: var(--public-surface); color: var(--public-primary); }
 .flow-now, .flow-node::before { position: absolute; inset: -2px; border-radius: 50%; background: var(--public-solid); opacity: 0; }
 .flow-now { display: flex; align-items: center; justify-content: center; color: #fff; }
@@ -1686,19 +1687,25 @@ button:disabled {
   .flow { --flow-x: -101%; --flow-y: 0; }
   .flow-line { left: calc(50% + 1.75rem); top: 1.65625rem; bottom: auto; width: calc(100% - 3.5rem); height: 3px; }
 }
-@keyframes flow-now { 0% { opacity: 0; transform: scale(0.7); } 4%, 22% { opacity: 1; transform: scale(1.1); } 27%, 100% { opacity: 0; transform: none; } }
-@keyframes flow-wave { 0%, 2% { opacity: 0; transform: none; } 4% { opacity: 0.3; transform: scale(1.1); } 17%, 100% { opacity: 0; transform: scale(1.7); } }
-@keyframes flow-title { 0% { opacity: 0; } 4%, 22% { opacity: 1; } 27%, 100% { opacity: 0; } }
-@keyframes flow-line-1 { 0%, 8% { opacity: 1; transform: translate(var(--flow-x), var(--flow-y)); } 25%, 93% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
-@keyframes flow-line-2 { 0%, 33% { opacity: 1; transform: translate(var(--flow-x), var(--flow-y)); } 50%, 93% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
-@keyframes flow-line-3 { 0%, 58% { opacity: 1; transform: translate(var(--flow-x), var(--flow-y)); } 75%, 93% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes flow-pop { 0% { transform: none; } 2% { transform: scale(1.24); } 4.5% { transform: scale(0.96); } 6.5%, 100% { transform: none; } }
+@keyframes flow-wave { 0% { opacity: 0.5; transform: none; } 5% { opacity: 0.25; transform: scale(1.6); } 12%, 100% { opacity: 0; transform: scale(2); } }
+@keyframes flow-title { 0% { opacity: 0; } 1.5%, 21% { opacity: 1; } 24%, 100% { opacity: 0; } }
+@keyframes flow-title-last { 0% { opacity: 0; } 1.5%, 28.6% { opacity: 1; } 36.6%, 100% { opacity: 0; } }
+@keyframes flow-fill-1 { 0% { opacity: 1; transform: scale(0.35); } 1.6%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes flow-fill-2 { 0%, 21% { opacity: 0; transform: scale(0.35); } 21.1% { opacity: 1; transform: scale(0.35); } 22.7%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes flow-fill-3 { 0%, 42.2% { opacity: 0; transform: scale(0.35); } 42.3% { opacity: 1; transform: scale(0.35); } 43.9%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes flow-fill-4 { 0%, 63.3% { opacity: 0; transform: scale(0.35); } 63.4% { opacity: 1; transform: scale(0.35); } 65%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes flow-line-1 { 0% { opacity: 1; transform: translate(var(--flow-x), var(--flow-y)); } 21.1%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes flow-line-2 { 0%, 21.1% { opacity: 1; transform: translate(var(--flow-x), var(--flow-y)); } 42.3%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
+@keyframes flow-line-3 { 0%, 42.3% { opacity: 1; transform: translate(var(--flow-x), var(--flow-y)); } 63.4%, 92% { opacity: 1; transform: none; } 100% { opacity: 0; transform: none; } }
 @media (prefers-reduced-motion: no-preference) {
-  .flow[data-run="true"] .flow-now, .flow[data-run="true"] .flow-node::before, .flow[data-run="true"] .flow-title::after { animation: flow-now var(--flow-time) ease-in-out calc(var(--flow-step) * 2.4s) infinite both; }
+  .flow[data-run="true"] i { animation: var(--flow-time) linear infinite both; }
+  .flow[data-run="true"] .flow-node, .flow[data-run="true"] .flow-node::before, .flow[data-run="true"] .flow-title::after { animation: flow-pop var(--flow-time) linear calc(var(--flow-step) * 1.5s) infinite; }
   .flow[data-run="true"] .flow-node::before { animation-name: flow-wave; }
   .flow[data-run="true"] .flow-title::after { animation-name: flow-title; }
-  .flow[data-run="true"] .flow-line > i { animation: var(--flow-time) linear infinite both; }
+  .flow[data-run="true"] li:last-child .flow-title::after { animation-name: flow-title-last; }
 }
-.public-modal-open .flow i, .public-modal-open .flow-node::before, .public-modal-open .flow-title::after { animation-play-state: paused !important; }
+.public-modal-open .flow :is(i, .flow-node), .public-modal-open .flow-node::before, .public-modal-open .flow-title::after { animation-play-state: paused !important; }
 
 /* Trang chủ: hiện dần khi cuộn. Kiểu gốc là trạng thái cuối; data-motion="armed" chỉ do mã bật sau khi trang chạy (xem home-motion.tsx).
    Chỉ dùng transform và opacity để chạy trên bộ xử lý đồ họa. */
