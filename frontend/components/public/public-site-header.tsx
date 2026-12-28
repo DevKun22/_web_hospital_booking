@@ -91,9 +91,14 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
   const [searchOpen, setSearchOpen] = useState(false);
   const headerRef = useRef<HTMLElement | null>(null);
   // Mép dưới thanh đầu trang lúc mở, để khung tìm kiếm nằm ngay dưới và thanh vẫn bấm được.
-  const [searchTop, setSearchTop] = useState(0);
+  const [searchAnchor, setSearchAnchor] = useState({ top: 0, right: 0 });
   const openSearch = useCallback(() => {
-    setSearchTop(Math.max(0, Math.round(headerRef.current?.getBoundingClientRect().bottom ?? 0)));
+    const header = headerRef.current;
+    const button = [...(header?.querySelectorAll(".search-peek") ?? [])].map((item) => item.getBoundingClientRect()).find((item) => item.width);
+    setSearchAnchor({
+      top: Math.max(0, Math.round(header?.getBoundingClientRect().bottom ?? 0)),
+      right: button ? Math.round(document.documentElement.clientWidth - button.right) : 0,
+    });
     setSearchOpen(true);
   }, []);
   const closeSearch = useCallback(() => setSearchOpen(false), []);
@@ -279,7 +284,7 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
           </div>
         </nav>
       </MobileSheet>
-      {searchOpen ? <HeaderSearch top={searchTop} onClose={closeSearch} /> : null}
+      {searchOpen ? <HeaderSearch anchor={searchAnchor} onClose={closeSearch} /> : null}
       {loginOpen ? (
         <PatientLoginDialog
           open

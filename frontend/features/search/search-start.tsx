@@ -1,11 +1,14 @@
 "use client";
 
-import { Building2, ChevronRight, History, MessageCircle, X } from "lucide-react";
+import { ChevronRight, History, X } from "lucide-react";
 import Link from "next/link";
 import { useState, type ReactNode } from "react";
+import { KunAvatar } from "@/components/chatbot/kun-avatar";
+import { TopicMark } from "@/components/public/topic-mark";
 import { clearSearches, forgetSearch, readRecentSearches } from "@/features/search/recent-searches";
 import { SEARCH_ROW } from "@/features/search/result-row";
 import { askKun } from "@/features/search/search-results";
+import { departmentSigns } from "@/lib/department-signs";
 import { usePublicDepartmentCatalog } from "@/lib/public-lists-query";
 
 const DEPARTMENTS = 6;
@@ -52,12 +55,15 @@ export function SearchStart({ onPick, onDone }: { onPick: (keyword: string) => v
           <Heading title="Chuyên khoa">
             <Link prefetch={false} href="/chuyen-khoa" onClick={onDone} className={ACTION}>Xem tất cả</Link>
           </Heading>
-          <ul className="grid grid-cols-2 gap-2 px-3 sm:grid-cols-3">
+          <ul className="grid sm:grid-cols-2">
             {departments.map((item) => (
               <li key={item.id}>
-                <Link prefetch={false} href={`/chuyen-khoa/${item.slug}`} onClick={onDone} data-search-option className={`${SEARCH_ROW} h-full border border-[var(--public-border)] !gap-2 font-medium`}>
-                  <Building2 className="h-4 w-4 shrink-0 text-[var(--public-primary)]" aria-hidden="true" />
-                  <span className="min-w-0">{item.name}</span>
+                <Link prefetch={false} href={`/chuyen-khoa/${item.slug}`} onClick={onDone} data-search-option className={SEARCH_ROW}>
+                  <span className="h-9 w-9 shrink-0"><TopicMark topic={item.name} kind="package" iconClassName="h-5 w-5" className="rounded-lg" /></span>
+                  <span className="min-w-0">
+                    <span className="block truncate font-medium">{item.name}</span>
+                    <span className="block truncate text-xs text-[var(--public-muted)]">{departmentSigns(item)}</span>
+                  </span>
                 </Link>
               </li>
             ))}
@@ -65,8 +71,11 @@ export function SearchStart({ onPick, onDone }: { onPick: (keyword: string) => v
         </section>
       ) : null}
       <button type="button" data-search-option onClick={() => askKun("", onDone)} className={`${SEARCH_ROW} mt-1 bg-[var(--public-primary-soft)] font-medium`}>
-        <MessageCircle className="h-5 w-5 shrink-0 text-[var(--public-primary)]" aria-hidden="true" />
-        <span className="min-w-0 flex-1">Chưa biết khám khoa nào? Hỏi Kun</span>
+        <span aria-hidden="true" className="shrink-0"><KunAvatar size={32} /></span>
+        <span className="min-w-0 flex-1">
+          Chưa biết khám khoa nào? Hỏi Kun
+          <span className="block text-xs font-normal text-[var(--public-text-soft)]">Mô tả dấu hiệu, Kun gợi ý khoa phù hợp</span>
+        </span>
         <ChevronRight className="h-4 w-4 shrink-0" aria-hidden="true" />
       </button>
     </div>

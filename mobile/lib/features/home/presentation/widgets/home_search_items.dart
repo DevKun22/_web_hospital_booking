@@ -106,9 +106,15 @@ class HomeSearchHitTile extends StatelessWidget {
 
 /// Dòng mời hỏi Kun.
 class HomeSearchAskKun extends StatelessWidget {
-  const HomeSearchAskKun({super.key, required this.label, required this.onTap});
+  const HomeSearchAskKun({
+    super.key,
+    required this.label,
+    required this.onTap,
+    this.note,
+  });
 
   final String label;
+  final String? note;
   final VoidCallback onTap;
 
   @override
@@ -132,6 +138,7 @@ class HomeSearchAskKun extends StatelessWidget {
           fontWeight: AppFontWeight.strong,
         ),
       ),
+      subtitle: note == null ? null : Text(note!),
     ),
   );
 }

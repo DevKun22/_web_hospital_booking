@@ -7,6 +7,8 @@ class CatalogDepartment {
     required this.name,
     this.slug,
     this.description,
+    this.triageDescription,
+    this.symptomKeywords = const [],
     this.image,
     this.doctorCount = 0,
     this.packageCount = 0,
@@ -19,6 +21,11 @@ class CatalogDepartment {
         name: jsonString(json['name']),
         slug: jsonNullableString(json['slug']),
         description: jsonNullableString(json['description']),
+        triageDescription: jsonNullableString(json['triageDescription']),
+        symptomKeywords: [
+          for (final item in json['symptomKeywords'] as List? ?? const [])
+            jsonString(item),
+        ],
         image: jsonNullableString(json['image']),
         doctorCount: jsonInt(json['doctorCount']),
         packageCount: jsonInt(json['packageCount']),
@@ -29,7 +36,19 @@ class CatalogDepartment {
   final String name;
   final String? slug;
   final String? description;
+  final String? triageDescription;
+  final List<String> symptomKeywords;
   final String? image;
+
+  /// Vài dấu hiệu hay gặp để người khám tự nhận ra khoa cần tới; khoa chưa nhập thì dùng mô tả.
+  /// Web dùng cùng quy tắc ở `frontend/lib/department-signs.ts`.
+  String get signs {
+    final keywords = symptomKeywords.where((item) => item.isNotEmpty).take(3);
+    final text = keywords.isNotEmpty
+        ? keywords.join(', ')
+        : triageDescription ?? description ?? '';
+    return text.isEmpty ? '' : text[0].toUpperCase() + text.substring(1);
+  }
 
   /// Ba số dưới đây chỉ có ở danh mục `/departments/catalog`; nơi khác để 0.
   final int doctorCount;
@@ -41,6 +60,8 @@ class CatalogDepartment {
     'name': name,
     'slug': slug,
     'description': description,
+    'triageDescription': triageDescription,
+    'symptomKeywords': symptomKeywords,
     'image': image,
   };
 }
