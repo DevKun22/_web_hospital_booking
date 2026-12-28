@@ -8,13 +8,12 @@ export type KunMood = "idle" | "thinking" | "alert";
 export function KunAvatar({ mood = "idle", size = 40, className }: { mood?: KunMood; size?: number; className?: string }) {
   const alert = mood === "alert";
   return (
-    <svg className={cn("kun", `kun--${mood}`, className)} width={size} height={size} viewBox="0 0 64 64" role="img" aria-label="Kun, trợ lý ảo">
-      <path
-        className="kun__star"
+    <span className={cn("kun", `kun--${mood}`, className)} style={{ width: size, height: size }} role="img" aria-label="Kun, trợ lý ảo">
+      <svg className="kun__star" viewBox="0 0 64 64" aria-hidden="true"><path
         d="M28 10c2.6 15.6 9.4 22.4 25 25-15.600 2.6-22.400 9.4-25 25-2.600-15.600-9.400-22.400-25-25 15.600-2.600 22.400-9.400 25-25Z"
         fill={alert ? "var(--public-danger)" : "var(--public-primary)"}
-      />
-      <path className="kun__spark" d="M49 3c1.2 7 4.3 10.100 11.300 11.300-7 1.2-10.100 4.300-11.300 11.300-1.200-7-4.300-10.100-11.300-11.300 7-1.200 10.100-4.300 11.300-11.300Z" fill={alert ? "var(--public-danger)" : "var(--dk-teal)"} />
-    </svg>
+      /></svg>
+      <svg className="kun__spark" viewBox="0 0 64 64" aria-hidden="true"><path d="M49 3c1.2 7 4.3 10.100 11.300 11.300-7 1.2-10.100 4.300-11.300 11.300-1.200-7-4.300-10.100-11.300-11.300 7-1.200 10.100-4.300 11.300-11.300Z" fill={alert ? "var(--public-danger)" : "var(--dk-teal)"} /></svg>
+    </span>
   );
 }

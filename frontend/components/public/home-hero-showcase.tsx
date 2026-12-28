@@ -9,19 +9,25 @@ import { resizedImageUrl } from "@/lib/image-sizes";
 import { safeHref } from "@/lib/safe-href";
 import type { Banner } from "@/lib/types";
 
+const AMBIENT_WIDTH = 24;
+
 // Đầu trang chủ khi có banner: tiêu đề và mô tả bên trái là của chính banner đang chiếu (do quản trị nhập) và đổi cùng banner;
-// nền chìm lấy ảnh đang chiếu (bản rất nhỏ, làm mờ, phủ màu thương hiệu để chữ trắng vẫn rõ). Mọi banner xếp chồng trong một ô lưới
+// nền chìm lấy ảnh đang chiếu, phủ màu thương hiệu để chữ trắng vẫn rõ. Ảnh chỉ rộng 24 px nên phóng to là tự mờ: dùng bộ lọc làm mờ thì máy yếu rớt khung hình mỗi lần chuyển.
+// Ảnh không thu nhỏ được theo địa chỉ thì bỏ nền chìm. Mọi banner xếp chồng trong một ô lưới
 // nên khung chữ luôn cao bằng bản dài nhất, chuyển banner không làm nội dung bên dưới nhảy. Tiêu đề chính (h1) giữ cố định cho tìm kiếm và đọc màn hình.
 export function HomeHeroShowcase({ banners, headline, children, className }: { banners: Banner[]; headline: string; children: ReactNode; className: string }) {
   const [active, setActive] = useState(0);
   return (
     <>
       <div aria-hidden="true" className="hero-ambient pointer-events-none absolute inset-0 overflow-hidden">
-        {banners.map((banner, index) => (
-          <div key={banner.id} data-active={index === active} className="hero-ambient__layer">
-            <SmartImage src={resizedImageUrl(banner.image, 160)} alt="" width={160} height={100} loading="lazy" fetchPriority="low" />
-          </div>
-        ))}
+        {banners.map((banner, index) => {
+          const tiny = resizedImageUrl(banner.image, AMBIENT_WIDTH);
+          return (
+            <div key={banner.id} data-active={index === active} className="hero-ambient__layer">
+              {tiny !== banner.image ? <SmartImage src={tiny} alt="" width={AMBIENT_WIDTH} height={16} loading="lazy" fetchPriority="low" /> : null}
+            </div>
+          );
+        })}
         <div className="hero-ambient__shade" />
       </div>
       <div className={className}>
@@ -35,7 +41,7 @@ export function HomeHeroShowcase({ banners, headline, children, className }: { b
                   <p className="text-[1.75rem] font-semibold leading-tight text-white sm:text-4xl lg:text-[2.6rem] lg:leading-[1.15]">{banner.title}</p>
                   {banner.subtitle ? <p className="mt-3 line-clamp-3 max-w-xl text-base leading-7 text-white/90 sm:text-lg">{banner.subtitle}</p> : null}
                   {href && banner.linkLabel ? (
-                    <Link prefetch={false} href={href} tabIndex={index === active ? undefined : -1} className="group mt-4 inline-flex min-h-11 items-center gap-1.5 rounded-lg bg-white px-4 text-base font-semibold text-[#07549c] transition-colors hover:bg-white/90">
+                    <Link prefetch={false} href={href} tabIndex={index === active ? undefined : -1} className="group mt-2 inline-flex min-h-11 items-center gap-1.5 text-base font-semibold text-white underline underline-offset-4">
                       {banner.linkLabel}
                       <ArrowRight className="h-4 w-4 transition-transform group-hover:translate-x-1 motion-reduce:transition-none" aria-hidden="true" />
                     </Link>

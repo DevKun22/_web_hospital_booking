@@ -3,7 +3,6 @@ import { ArrowRight, CalendarCheck, Clock } from "lucide-react";
 import { HomeHeroAskKun } from "@/components/public/home-hero-ask-kun";
 import { HomeHeroShowcase } from "@/components/public/home-hero-showcase";
 import { wavePath } from "@/components/public/wave-edge";
-import { PublicGlobalSearch } from "@/components/public/public-global-search";
 import type { PublicHomeData } from "@/components/public/public-home-types";
 import { doctorDisplayName } from "@/lib/doctor";
 import { formatShortDate } from "@/lib/format";
@@ -81,7 +80,7 @@ function TodayCard({ doctors }: { doctors: DoctorProfile[] }) {
 }
 
 // Không có hoạt ảnh vào màn hình: máy chủ đã dựng sẵn toàn bộ, hiện từng phần sau tiêu đề khiến trang trông như tải hai lần.
-// Hero trang chủ: nền gradient màu thương hiệu, có banner thì thêm nền chìm theo ảnh đang chiếu; bên trái tiêu ngữ, ô tìm kiếm, gợi ý chuyên khoa và hai nút; bên phải trình chiếu banner (hoặc thẻ giờ trống).
+// Hero trang chủ: nền gradient màu thương hiệu, có banner thì thêm nền chìm theo ảnh đang chiếu; bên trái tiêu ngữ, hai nút và lối vào theo khoa (tìm kiếm nằm ở thanh đầu trang); bên phải trình chiếu banner (hoặc thẻ giờ trống).
 export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pick<PublicHomeData, "departments" | "doctors" | "heroBanners">; waveFill?: string }) {
   const chips = data.departments.filter((item) => item.slug).slice(0, MAX_CHIPS);
   const intro = (
@@ -96,20 +95,6 @@ export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pi
   );
   const actions = (
     <>
-      <div className="relative z-20 mt-6 max-w-xl">
-        <PublicGlobalSearch />
-        {chips.length ? (
-          <p className="mt-3 hidden flex-wrap items-center gap-2 text-sm text-white/90 sm:flex">
-            <span>Gợi ý:</span>
-            {chips.map((item) => (
-              <Link prefetch={false} key={item.id} href={`/chuyen-khoa/${item.slug}`} className="rounded-full border border-white/40 px-3 py-1 transition hover:bg-white/15">
-                {item.name}
-              </Link>
-            ))}
-          </p>
-        ) : null}
-      </div>
-
       <div className="mt-6 flex flex-col gap-3 sm:flex-row">
         <Link prefetch={false} href="/dat-lich" className="inline-flex min-h-12 items-center justify-center gap-2 rounded-xl bg-[var(--hero-btn-bg)] px-6 text-base font-semibold text-[var(--hero-btn-fg)] transition hover:brightness-95 focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-white">
           <CalendarCheck className="h-5 w-5" aria-hidden="true" />
@@ -117,6 +102,16 @@ export function HomeHero({ data, waveFill = "var(--public-canvas)" }: { data: Pi
         </Link>
         <HomeHeroAskKun />
       </div>
+      {chips.length ? (
+        <p className="mt-5 hidden max-w-xl flex-wrap items-center gap-2 text-sm text-white/90 sm:flex">
+          <span>Khám theo khoa:</span>
+          {chips.map((item) => (
+            <Link prefetch={false} key={item.id} href={`/chuyen-khoa/${item.slug}`} className="rounded-full border border-white/40 px-3 py-1 transition hover:bg-white/15">
+              {item.name}
+            </Link>
+          ))}
+        </p>
+      ) : null}
     </>
   );
   return (

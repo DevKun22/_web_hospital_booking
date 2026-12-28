@@ -16,12 +16,22 @@ const mockSearch = async (page: Page) => {
   return () => release();
 };
 
+// Lần dựng đầu của máy phát triển chậm, nút có thể hiện trước khi trang nhận thao tác; bấm tới khi khung mở.
+const openSearch = (page: Page) =>
+  expect(async () => {
+    const button = page.locator("header").first().getByRole("button", { name: "Tìm bác sĩ, chuyên khoa, gói khám" });
+    if ((await button.getAttribute("aria-expanded")) !== "true") await button.click({ timeout: 2000 });
+    await expect(page.locator("#public-header-search")).toBeVisible({ timeout: 3000 });
+  }).toPass({ timeout: 40_000 });
+
 test("máy tính: giữ kết quả cũ khi gõ tiếp, xem cả danh sách, nhớ từ vừa tìm", async ({ page }) => {
   await page.setViewportSize({ width: 1280, height: 900 });
   const release = await mockSearch(page);
   await page.goto("/");
-  const field = page.locator("main").getByRole("searchbox").first();
-  await field.click();
+  const field = page.locator("#public-header-search").getByRole("searchbox");
+  // Trang chủ không có ô tìm riêng; mọi lượt tìm đi qua khung ở thanh đầu trang.
+  await expect(page.locator("main").getByRole("searchbox")).toHaveCount(0);
+  await openSearch(page);
   await field.fill("tâm");
   const first = page.getByRole("link", { name: /BS\. Tâm 1/ });
   await expect(first).toBeVisible();
@@ -37,19 +47,19 @@ test("máy tính: giữ kết quả cũ khi gõ tiếp, xem cả danh sách, nh�
   await page.waitForURL(/tim-kiem/);
   await expect(page.locator("main").getByRole("button", { name: "Bác sĩ 11" })).toHaveAttribute("aria-pressed", "true");
   await page.goto("/");
-  await field.click();
+  await openSearch(page);
   await expect(page.getByRole("region", { name: "Tìm gần đây" }).getByRole("button", { name: "tâm", exact: true })).toBeVisible();
   if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/khung-moi.png` });
   await page.getByRole("button", { name: "Xóa “tâm” khỏi tìm gần đây" }).click();
   await expect(page.getByRole("region", { name: "Tìm gần đây" })).toBeHidden();
 });
 
-test("điện thoại: chạm ô tìm lớn mở khung tìm toàn màn hình, không thấy thì hỏi Kun", async ({ page }, info) => {
+test("điện thoại: nút tìm mở khung tìm toàn màn hình, không thấy thì hỏi Kun", async ({ page }, info) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await mockSearch(page);
   await page.goto("/");
   await page.waitForLoadState("networkidle");
-  await page.locator("main input").first().click();
+  await page.locator("header").first().getByRole("button", { name: "Tìm bác sĩ, chuyên khoa, gói khám" }).click();
   const panel = page.locator("#public-header-search");
   await expect(panel).toBeVisible();
   const input = panel.locator("input");
@@ -66,6 +76,26 @@ test("điện thoại: chạm ô tìm lớn mở khung tìm toàn màn hình, kh
   await expect(input).toHaveValue("");
   await expect(input).toBeFocused();
   await expect(clear).toBeHidden();
+});
+
+test("nút tìm ở trang chủ tự nở một lần rồi thu lại, không đẩy mục khác", async ({ page }) => {
+  await page.setViewportSize({ width: 1520, height: 800 });
+  await page.goto("/");
+  const button = page.locator("header").first().getByRole("button", { name: "Tìm bác sĩ, chuyên khoa, gói khám" });
+  const book = page.locator("header").first().getByRole("link", { name: "Đặt lịch khám" });
+  const before = await book.boundingBox();
+  await expect(button).toHaveAttribute("data-wide", "true", { timeout: 15_000 });
+  await page.waitForTimeout(500);
+  expect(await book.boundingBox()).toEqual(before);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: `${process.env.SHOT_DIR}/tim-no.png` });
+  await expect(button).toHaveAttribute("data-wide", "false", { timeout: 6_000 });
+  await page.reload();
+  await page.waitForTimeout(4000);
+  await expect(button).toHaveAttribute("data-wide", "false");
+  await button.hover();
+  await expect(button).toHaveAttribute("data-wide", "true");
+  await button.click();
+  await expect(page.locator("#public-header-search")).toBeVisible();
 });
 
 const appointment = (id: string, status: string, day: number) => {
