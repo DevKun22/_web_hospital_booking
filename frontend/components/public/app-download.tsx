@@ -2,8 +2,8 @@
 
 import dynamic from "next/dynamic";
 import { useCallback, useState, useSyncExternalStore } from "react";
-import { Smartphone } from "lucide-react";
-import { ANDROID_APK_NOTE, ANDROID_APK_URL, ANDROID_INSTALL_STEPS, ANDROID_STORE_NOTE, appPlatform, type AppPlatform } from "@/lib/android-app";
+import { Copy, ExternalLink, Smartphone } from "lucide-react";
+import { ANDROID_APK_NOTE, ANDROID_APK_URL, ANDROID_CHROME_URL, ANDROID_INSTALL_STEPS, ANDROID_STORE_NOTE, appPlatform, type AppPlatform } from "@/lib/android-app";
 
 // Chân trang có ở mọi trang nên phần vẽ mã QR chỉ tải khi bấm.
 const AppDownloadDialog = dynamic(() => import("@/components/public/app-download-dialog"), { ssr: false });
@@ -12,12 +12,43 @@ const subscribe = () => () => {};
 const clientPlatform = (): AppPlatform => appPlatform(navigator.userAgent);
 const serverPlatform = (): AppPlatform => "desktop";
 
+/** Web đang mở trong Zalo, Facebook...: app đó không nhận tệp APK nên đưa người dùng sang Chrome, kèm cách tự mở. */
+function InAppDownload() {
+  const [copied, setCopied] = useState<boolean | null>(null);
+  const copy = async () => {
+    try {
+      await navigator.clipboard.writeText(ANDROID_APK_URL);
+      setCopied(true);
+    } catch {
+      setCopied(false);
+    }
+  };
+  return (
+    <div className="mt-5">
+      <a href={ANDROID_CHROME_URL} className="inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-white px-4 text-sm font-semibold text-[var(--public-solid)] transition hover:bg-white/90">
+        <ExternalLink className="h-4 w-4" aria-hidden="true" />Mở bằng Chrome để tải app
+      </a>
+      <button type="button" onClick={copy} className="mt-2 inline-flex min-h-11 w-full items-center justify-center gap-2 rounded-lg bg-white/15 px-4 !text-sm font-semibold text-white transition hover:bg-white/25">
+        <Copy className="h-4 w-4" aria-hidden="true" />{copied ? "Đã sao chép" : "Sao chép liên kết"}
+      </button>
+      <p role="status" className="mt-3 text-sm text-white/80">
+        {copied
+          ? "Mở Chrome, dán liên kết vào ô địa chỉ là tải được."
+          : copied === false
+            ? <>Chưa sao chép được. Nhấn giữ để chép liên kết: <span className="select-all break-all">{ANDROID_APK_URL}</span></>
+            : "Ứng dụng này không tải được tệp cài đặt. Không mở được Chrome? Bấm dấu ba chấm ở góc trên, chọn mở bằng trình duyệt."}
+      </p>
+    </div>
+  );
+}
+
 /** Nút tải app: máy tính mở mã QR, điện thoại Android tải thẳng rồi hiện ba bước cài, thiết bị Apple không hiện. `compact` là bản nhỏ ở dải trên cùng. */
 export function AppDownload({ compact = false }: { compact?: boolean }) {
   const platform = useSyncExternalStore(subscribe, clientPlatform, serverPlatform);
   const [open, setOpen] = useState(false);
   const close = useCallback(() => setOpen(false), []);
   if (platform === "ios") return null;
+  if (platform === "android-in-app" && !compact) return <InAppDownload />;
   const android = platform === "android";
   return (
     <div className={compact ? "shrink-0" : "mt-5"}>

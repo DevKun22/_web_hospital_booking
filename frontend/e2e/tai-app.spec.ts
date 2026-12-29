@@ -59,3 +59,26 @@ for (const [name, userAgent, visible] of [["Android", devices["Pixel 7"].userAge
     await context.close();
   });
 }
+
+test("mở trong Zalo: đưa sang Chrome, sao chép được liên kết, không hiện các bước như đã tải xong", async ({ browser }) => {
+  const context = await browser.newContext({ userAgent: `${devices["Pixel 7"].userAgent} Zalo android/24110100`, viewport: { width: 390, height: 844 }, permissions: ["clipboard-read", "clipboard-write"] });
+  const page = await context.newPage();
+  await page.goto("/ho-tro");
+  await page.waitForLoadState("networkidle");
+  const footer = page.locator("footer");
+  await expect(footer.getByRole("link", { name: "Mở bằng Chrome để tải app" })).toHaveAttribute("href", /^intent:\/\/github\.com\/.+DevKunCare\.apk#Intent;scheme=https;package=com\.android\.chrome;end$/);
+  await expect(footer.getByRole("link", { name: "Tải app Android" })).toHaveCount(0);
+  await expect(footer.getByText("Bấm Cài đặt, xong mở DevKunCare")).toHaveCount(0);
+  const copy = footer.getByRole("button", { name: "Sao chép liên kết" });
+  await copy.scrollIntoViewIfNeeded();
+  // Hai nút cạnh nhau phải cùng cỡ chữ.
+  const size = await footer.getByRole("link", { name: "Mở bằng Chrome để tải app" }).evaluate((node) => getComputedStyle(node).fontSize);
+  await expect(copy).toHaveCSS("font-size", size);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: shot("tai-zalo") });
+  await copy.click();
+  await expect(footer.getByText("Mở Chrome, dán liên kết")).toBeVisible();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(APK);
+  if (process.env.SHOT_DIR) await page.screenshot({ path: shot("tai-zalo-chep") });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth)).toBe(true);
+  await context.close();
+});
