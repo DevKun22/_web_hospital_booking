@@ -22,7 +22,7 @@ import { applyFocus, withFocusName } from "./flows/follow-up.js";
 import SideAnswersFlow, { SIDE_SUBJECTS } from "./flows/side-answers.flow.js";
 import SiteFactsFlow from "./flows/site-facts.flow.js";
 import { clarifyNameOutput, impossibleDateOutput, vagueSymptomOutput } from "./flows/clarify-name.js";
-import InfoFlow, { isNoInformationOutput, noInformationOutput, noInformationRepeatOutput, withConversationTopic } from "./flows/info.flow.js";
+import InfoFlow, { isNoInformationOutput, noInformationOutput, noInformationRepeatOutput, acceptedRewrite, withConversationTopic } from "./flows/info.flow.js";
 import {
   capabilitiesOutput,
   emergencyOutput,
@@ -399,6 +399,7 @@ class ChatbotService {
           catalog: await ChatbotContextService.loadNLUCatalog(),
           history: session.history.map((turn) => ({ user: turn.user, operation: turn.operation })),
           state: session.lastState,
+          topic: baseDraft.focus?.name,
           model: settings.model,
         });
         trace.aiCalls.push({ purpose: "NLU", ok: true, ms: Date.now() - nluStartedAt });
@@ -469,7 +470,16 @@ class ChatbotService {
       if (symptoms.length) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", entities: { ...nlu.entities, symptoms } };
     }
     operation = nlu.operation;
-    const verdict = judge(operation, operationSource, heard, { message: input.message, topics: nlu.entities.accountTopics, bookingCode: Boolean(bookingCode), state: session.lastState });
+    const context = [...session.history.map((turn) => turn.user), baseDraft.focus?.name ?? ""].filter(Boolean);
+    const rewritten = acceptedRewrite(nlu.standaloneQuestion, input.message, context);
+    let verdict = judge(operation, operationSource, heard, { message: input.message, topics: nlu.entities.accountTopics, bookingCode: Boolean(bookingCode), state: session.lastState });
+    // Đang hỏi thông tin rồi hỏi tiếp mà AI đoán sang việc riêng tư: câu nối tiếp chuyện vừa hỏi, tra kho tri thức trước rồi mới hỏi lại.
+    const doubted = verdict === "CONFIRM" && rewritten && session.lastIntent === "GENERAL_HOSPITAL_INFO" ? confirmOutput(baseDraft, operation, nlu.entities.accountTopics) : null;
+    if (doubted) {
+      nlu = { ...nlu, operation: "ASK_INFORMATION", secondaryOperation: null };
+      operation = nlu.operation;
+      verdict = "DO";
+    }
     if (verdict !== "DO") {
       trace.operation = operation;
       trace.operationSource = operationSource;
@@ -578,7 +588,8 @@ class ChatbotService {
     let infoOutcome: Outcome | null = null;
     let nearby: SuggestedAction[] = [];
     if (wantsInfo) {
-      const info = await InfoFlow.answer({ message: question, draft, aiEnabled: settings.aiEnabled, model: settings.model });
+      trace.rewritten = Boolean(rewritten);
+      const info = await InfoFlow.answer({ message: rewritten ?? question, draft, aiEnabled: settings.aiEnabled, model: settings.model });
       mark("info");
       if (info && "noAnswer" in info) {
         // Có đoạn gần nghĩa nhưng không trả lời được: giữ vết truy hồi và đưa vài câu hỏi gần nhất vào câu "chưa có thông tin".
@@ -596,6 +607,7 @@ class ChatbotService {
       const secondaryIsBooking = isCombinable(operation, nlu.secondaryOperation);
       if (!secondaryIsBooking) {
         if (infoOutcome) return finish(infoOutcome);
+        if (doubted) return finish({ output: doubted, source: "SYSTEM" });
         if (spec.handler === "INFO") {
           const none = repeated ? noInformationRepeatOutput(draft) : noInformationOutput(draft, nearby);
           return finish({ output: this.withResume(none, draft), source: "SYSTEM" });

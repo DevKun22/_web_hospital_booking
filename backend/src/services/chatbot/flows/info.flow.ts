@@ -11,6 +11,7 @@ import type { ChatbotSource, RetrievedChunk } from "../rag/rag.types.js";
 import { buildFactCards } from "./fact-cards.js";
 import { loadSourceMeta, sourceMetaKey } from "../rag/source-meta.js";
 import { asksSchedule } from "../rag/excerpt.js";
+import { confidenceOf, tokenize } from "../rag/retriever.js";
 import { appScreenOf } from "../rag/source-screen.js";
 
 // Hỏi thông tin (giá, giờ làm việc, chính sách, bác sĩ, quy trình): truy hồi trong kho tri thức rồi để AI trả lời có căn cứ.
@@ -124,6 +125,27 @@ export const withConversationTopic = (message: string, previous: { message: stri
   return `${previous.message.trim().replace(/[?!.\s]+$/g, "")}. ${message.trim()}`;
 };
 
+const REWRITE_MAX_CHARS = 300;
+/** AI được thêm vài chữ nối cho câu trọn ý, không được thêm một điều chưa ai nói. */
+const REWRITE_MAX_NEW_WORDS = 2;
+
+/**
+ * Câu nối tiếp dài hơn ("đi khám ở đó cần chuẩn bị gì trước không") do AI viết lại cho đủ ý trong chính lượt phân tích ý định.
+ * Chỉ dùng để tra kho, và chỉ khi mọi chữ đều lấy từ câu này, các câu trước hoặc chủ đề đang nói; không thì giữ câu gốc.
+ */
+export const acceptedRewrite = (rewrite: string | null | undefined, message: string, context: string[]): string | null => {
+  const text = rewrite?.trim();
+  if (!text || !context.length || text.length > REWRITE_MAX_CHARS) return null;
+  const known = new Set(tokenize([message, ...context].join(" ")).words);
+  const own = new Set(tokenize(message).words);
+  const words = [...new Set(tokenize(text).words)];
+  const added = words.filter((word) => !known.has(word));
+  if (added.length > REWRITE_MAX_NEW_WORDS || added.some((word) => /\d/.test(word))) return null;
+  // Phải còn giữ điều vừa hỏi: đánh rơi quá nửa số chữ là AI đã đổi sang câu khác.
+  if ([...own].filter((word) => words.includes(word)).length * 2 < own.size) return null;
+  return words.some((word) => !own.has(word)) ? text : null;
+};
+
 /** Nội dung sức khỏe luôn kèm lời nhắc, do mã thêm vào chứ không nhờ AI nhớ. */
 const HEALTH_DISCLAIMER = "Đây là thông tin tham khảo, không thay thế tư vấn của bác sĩ.";
 
@@ -192,6 +214,9 @@ class InfoFlow {
     const chunks = await this.retrieve(input.message);
     if (!chunks.length) return null;
     const retrieval = toRetrievalTrace(chunks);
+    const confidence = confidenceOf(chunks);
+    // Nguồn quá xa điều được hỏi: nói chưa có thông tin luôn, không tốn lượt AI và không cho AI cơ hội suy diễn.
+    if (confidence === "WEAK") return { noAnswer: true, retrieval, nearby: nearbyQuestionActions(chunks), ai: null, numericRejected: false, countSubject: null };
 
     // AI trả lời "không đủ căn cứ" thì tôn trọng; chỉ khi AI tắt hoặc không gọi được mới trả nguyên văn đoạn khớp nhất.
     let grounded: GroundedAnswer | null = null;
@@ -202,7 +227,7 @@ class InfoFlow {
     if (input.aiEnabled) {
       const startedAt = Date.now();
       try {
-        grounded = await answerFromSources({ question: input.message, chunks, model: input.model });
+        grounded = await answerFromSources({ question: input.message, chunks, confidence, model: input.model });
         ai = { called: true, ok: true, ms: Date.now() - startedAt };
       } catch (error) {
         logger.warn("[CHATBOT_RAG] Không gọi được AI, dùng đoạn khớp nhất:", error instanceof Error ? error.message : "lỗi không rõ");

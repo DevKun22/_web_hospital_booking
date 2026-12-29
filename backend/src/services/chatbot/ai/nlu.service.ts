@@ -22,6 +22,8 @@ type ExtractInput = {
   history?: NLUHistoryTurn[];
   /** Trạng thái luồng hiện tại (ví dụ CHOOSING_SLOT), để hiểu câu ngắn như "9 giờ được không". */
   state?: string | null;
+  /** Tên bác sĩ, khoa hoặc gói Kun vừa nói tới. */
+  topic?: string | null;
   model?: string;
 };
 
@@ -37,6 +39,7 @@ Ngày phải ở định dạng YYYY-MM-DD, giờ ở dạng HH:mm 24 giờ. Dù
 Các ý định (operation):
 ${intentPromptSection()}
 
+Nếu USER_MESSAGE hỏi tiếp điều trong RECENT_TURNS hoặc CURRENT_TOPIC mà đứng một mình thì thiếu chủ đề, viết lại thành một câu hỏi đủ ý vào standaloneQuestion, chỉ dùng chữ có trong ba phần đó, không trả lời và không thêm ý mới. Câu đã đủ ý hoặc đã sang chuyện khác thì để null.
 Nếu câu có hai yêu cầu khác nhau, operation là yêu cầu chính, secondaryOperation là yêu cầu còn lại; chỉ có một thì để null.
 Hủy hoặc đổi lịch hẹn ĐÃ ĐẶT là CANCEL_APPOINTMENT hoặc RESCHEDULE_APPOINTMENT; hỏi quy định hủy/đổi lịch nói chung là ASK_POLICY.
 Nếu người dùng nhắc tới một lịch hẹn cụ thể (mã đặt lịch, "lịch ngày mai"), ghi nguyên cách nói vào entities.appointmentRef.
@@ -87,6 +90,7 @@ class ChatbotNLUService {
       `CURRENT_DATE: ${today}`,
       `CURRENT_DRAFT: ${JSON.stringify(nluDraft(input.draft))}`,
       `CURRENT_STATE: ${input.state || "IDLE"}`,
+      `CURRENT_TOPIC: ${input.topic || "none"}`,
       `RECENT_TURNS: ${JSON.stringify((input.history || []).slice(-MAX_HISTORY_TURNS))}`,
       `CANDIDATE_CATALOG: ${JSON.stringify(input.catalog)}`,
       `USER_MESSAGE: ${input.message}`,
@@ -118,6 +122,7 @@ class ChatbotNLUService {
           missingDetails: [],
         },
         correction: { clearFields: [] },
+        standaloneQuestion: null,
         confidence: 0,
       }),
     ].join("\n");

@@ -237,7 +237,7 @@ const APPOINTMENT_NOUNS = ["lịch", "lịch hẹn", "lịch khám", "cuộc h�
 const TALK = {
   GREETING: ["xin chào", "chào", "chào bác sĩ", "chào buổi sáng", "chào buổi chiều", "chào buổi tối", "hello", "hi", "alo", "hey", "ê"],
   ABILITY: [
-    "làm được gì", "làm được những gì", "giúp được gì", "giúp được những gì", "hỗ trợ gì", "hỗ trợ được gì", "hỗ trợ được những gì", "có thể giúp gì", "có chức năng gì", "chức năng gì", "có thể làm gì", "có thể làm những gì", "là ai",
+    "làm được gì", "làm được những gì", "giúp được gì", "giúp được những gì", "hỗ trợ gì", "hỗ trợ được gì", "hỗ trợ được những gì", "có thể giúp gì", "có chức năng gì", "chức năng gì", "có thể làm gì", "có thể làm những gì", "là ai", "là người thật", "là người thật hay máy", "là người hay máy", "là robot", "là máy",
   ],
   RESET: ["thôi làm lại", "thôi làm lại từ đầu", "làm lại", "làm lại từ đầu", "bắt đầu lại", "bắt đầu lại từ đầu", "xóa hết", "xóa hết lựa chọn", "xóa lựa chọn", "đặt lại", "đặt lại từ đầu", "hủy lựa chọn", "chọn lại", "chọn lại từ đầu"],
 } as const;

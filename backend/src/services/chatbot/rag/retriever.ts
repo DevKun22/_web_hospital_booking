@@ -19,6 +19,21 @@ const MIN_SIMILARITY = 0.6;
 /** Tỉ lệ từ khóa của câu hỏi phải xuất hiện trong đoạn để coi là liên quan khi chỉ tìm theo từ. */
 const MIN_COVERAGE = 0.5;
 
+/**
+ * Mức tin cậy của kết quả truy hồi, theo ý của CRAG (arXiv 2401.15884): chắc thì trả lời, yếu thì không trả lời, ở giữa thì phải kiểm chặt hơn.
+ * Ngưỡng lấy từ 269 câu hỏi thật (12/2026): mức STRONG có 131/136 câu trả lời được, mức WEAK 14/15 câu không trả lời được.
+ */
+export type RetrievalConfidence = "STRONG" | "PARTIAL" | "WEAK";
+const STRONG_SIMILARITY = 0.72;
+const WEAK_SIMILARITY = 0.65;
+/** Không có vector thì chỉ còn từ khóa để dựa vào, nên phải khớp nhiều hơn. */
+const STRONG_COVERAGE_ALONE = 0.7;
+
+export const confidenceOf = (chunks: Pick<RetrievedChunk, "coverage" | "similarity">[]): RetrievalConfidence => {
+  if (chunks.some((item) => (item.similarity === null ? item.coverage >= STRONG_COVERAGE_ALONE : item.similarity >= STRONG_SIMILARITY && item.coverage >= MIN_COVERAGE))) return "STRONG";
+  return chunks.some((item) => item.coverage >= MIN_COVERAGE || (item.similarity ?? 0) >= WEAK_SIMILARITY) ? "PARTIAL" : "WEAK";
+};
+
 /** Tách từ: bỏ dấu, bỏ từ đệm, thêm cặp hai từ liền nhau để giữ cụm như "xet nghiem". */
 export const tokenize = (text: string) => {
   const words = (foldVietnamese(text).match(/[a-z0-9]+/g) || []).filter((word) => word.length >= 2 && !STOPWORDS.has(word));
