@@ -46,6 +46,7 @@ const GLUE = new Set(
   ("thoi toi em minh con chau muon can cho chon xem doi y roi thay sang qua di nhe nha a voi duoc khong co kun oi hay giup nua lai tim kham dat o la va de thu nao gi may nhung cac vay ban " +
     "ve nay do dang khac them hien nhi ma thi luon kia ha ko vui long minh nghi bay gio chu noi da danh sach y cua").split(" "),
 );
+const PICK_GLUE = new Set(["a", "nhe", "nha", "di", "chon", "ok", "vay", "da", "cho", "toi", "em", "minh"]);
 const isGlue = (text: string) => text.trim().split(/\s+/).every((word) => !word || GLUE.has(word));
 
 const idOf = (draft: ChatBookingDraft, field: Field) =>
@@ -71,6 +72,12 @@ export const isOnlyChanging = (said: string) => {
   const text = ` ${readWords(said).words.join(" ")} `;
   return !KEEPING.test(text) && TO_NAME.test(text) && isGlue(text.replace(TO_NAME, " "));
 };
+
+/** Kun đang mời chọn mà người dùng chỉ gõ đúng một tên ("khoa mắt"): như bấm chọn tên đó. */
+export const readPick = (message: string, names: Mention[]): ChangeRequest | null =>
+  names.length === 1 && names[0].status === "CLEAR" && !readWords(withoutNames(message, names)).words.some((word) => !PICK_GLUE.has(word))
+    ? { action: select(names[0].kind, names[0].items[0]) }
+    : null;
 
 /**
  * @param saysTime câu có nói ngày, giờ hoặc buổi.

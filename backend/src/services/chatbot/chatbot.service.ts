@@ -39,7 +39,7 @@ import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
 import { isDescription, isSaid, isVagueSymptom, isYes, readNames, strangeWords, withoutNames, type Mention } from "./language/name-reader.js";
-import { isOnlyChanging, mayChange, readChange, type ChangeRequest } from "./language/change-request.js";
+import { isOnlyChanging, mayChange, readChange, readPick, type ChangeRequest } from "./language/change-request.js";
 import { asksForSlot, decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./language/understand.js";
 import { impossibleDate, parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import { buildDoctorResults } from "./flows/booking.builders.js";
@@ -586,12 +586,13 @@ class ChatbotService {
 
   /** Đọc lời xin đổi lựa chọn. Câu cấp cứu và câu hỏi thuốc luôn để rào an toàn xử lý trước. */
   private async changeOf(message: string, draft: ChatBookingDraft, lastState: string | null): Promise<(ChangeRequest & { held: ChatBookingDraft }) | null> {
-    if (!mayChange(message) || hasEmergencySignal(normalizeMessage(message)) || asksForMedicine(message)) return null;
+    const picking = /^(SUGGESTING_|CHOOSING_DOCTOR)/.test(lastState ?? "") && message.length < 60;
+    if ((!picking && !mayChange(message)) || hasEmergencySignal(normalizeMessage(message)) || asksForMedicine(message)) return null;
     const catalog = await ChatbotContextService.getNames();
     const names = readNames(message, catalog);
     const time = parseVietnameseDateTime(names.length ? withoutNames(message, names) : message, getVietnamNowParts().date, names.length > 0);
     const saysTime = Boolean(time.date || time.preferredTime || time.timePeriod);
-    const change = readChange(message, names, draft, saysTime, /^(CHOOSING_(SLOT|DATE)|READY_TO_BOOK)$/.test(lastState ?? ""));
+    const change = readChange(message, names, draft, saysTime, /^(CHOOSING_(SLOT|DATE)|READY_TO_BOOK)$/.test(lastState ?? "")) ?? (picking ? readPick(message, names) : null);
     if (!change) return null;
     if (!change.leftId && !change.action) return null;
     // Kể thêm triệu chứng thì để bước gợi ý khoa trả lời.

@@ -1,4 +1,4 @@
-import { AppointmentService, AuthOtpService, AuthSessionService, InvoiceService, MedicalRecordService, NotificationService, PolicyService, PrescriptionService, RbacService, ScheduleReconciliationService, activeDatabase, activeDatabaseMarker, activeDatabaseSchema, activeDatabaseUrl, after, assert, authCookie, before, beforeEach, bookingBody, buildVnpayCallbackQuery, buildVnpayQueryResponse, buildVnpayRefundResponse, callVnpayRefund, createApp, createDashboardUser, createIssuedPrescription, createMedicineViaApi, createPayableInvoice, createStoredAppointment, createVnpayPaidInvoice, createVnpayPayment, dashboardCall, dashboardHeaders, dateOnly, emailBookingBody, fixture, futureDate, generateDashboardAccessToken, generatePatientAccessToken, getCookie, http, isFirebaseAdminConfigured, isoDateFromToday, jwt, loginPatient, moveAppointmentStart, prisma, receiveViaApi, resetDatabase, seedFixture, startHttpServer, test, vietnamClock, vnpayIpn, withStubbedVnpayQuery, withStubbedVnpayRefund, appointmentLogs, emailOf, MaintenanceService } from "./support/context.js";
+import { AppointmentService, AuthOtpService, AuthSessionService, InvoiceService, MedicalRecordService, NotificationService, PolicyService, PrescriptionService, RbacService, ScheduleReconciliationService, activeDatabase, activeDatabaseMarker, activeDatabaseSchema, activeDatabaseUrl, after, assert, authCookie, before, beforeEach, bookingBody, buildVnpayCallbackQuery, buildVnpayQueryResponse, buildVnpayRefundResponse, callVnpayRefund, createApp, createDashboardUser, createIssuedPrescription, createMedicineViaApi, createPayableInvoice, createStoredAppointment, createVnpayPaidInvoice, createVnpayPayment, dashboardCall, dashboardHeaders, dateOnly, emailBookingBody, fixture, futureDate, generateDashboardAccessToken, generatePatientAccessToken, getCookie, http, isFirebaseAdminConfigured, isoDateFromToday, jwt, loginPatient, moveAppointmentStart, prisma, receiveViaApi, resetDatabase, seedFixture, startHttpServer, test, vietnamClock, vnpayIpn, withStubbedVnpayQuery, withStubbedVnpayRefund, appointmentLogs, emailOf, MaintenanceService, settleBackgroundWork } from "./support/context.js";
 
 test("readiness checks the dedicated PostgreSQL database", async () => {
   const health = await http.request("/health");
@@ -843,7 +843,8 @@ test("doctor schedule: rolling slots, schedule changes keep booked visits, range
   assert.equal(kept?.status, "BOOKED");
   const stillBooked = await prisma.appointment.findUnique({ where: { id: appointment.id } });
   assert.equal(stillBooked?.status, "CONFIRMED");
-  // Nhân viên tiếp nhận được báo để liên hệ người khám.
+  // Nhân viên tiếp nhận được báo để liên hệ người khám. Thông báo ghi ở việc nền nên chờ xong mới đọc.
+  await settleBackgroundWork();
   const staffInbox = await http.request("/api/v1/dashboard/inbox", { headers: dashboardHeaders(staffCookie) });
   assert.ok(staffInbox.body.data.items.some((item: { title: string }) => item.title.includes("cần xử lý")));
 

@@ -97,6 +97,8 @@ change(THE, "bác sĩ khác mai còn giờ không", slots("Khoa nhi"));
 change(NHI, "đổi sang khoa mắt", { says: ["Khoa mắt"] });
 change(NHI, "đổi sang khoa mắt mai còn giờ không", slots("Khoa mắt"));
 change([...NHI, "khoa khác"], "khoa mắt", { says: ["Khoa mắt"] });
+change([...NHI, "khoa khác"], "khoa tim mach nhé", { says: ["Khoa tim mạch"] });
+change([...THE, "bác sĩ khác"], "bác sĩ Trần Minh Hùng", slots("Trần Minh Hùng"));
 change([...NHI, "khoa khác"], "khoa mắt còn giờ không", slots("Khoa mắt"));
 change(NHI, "tôi không muốn đổi khoa, chiều mai còn giờ không", slots("Khoa nhi"));
 for (const say of ["nhầm khoa rồi", "sai khoa roi", "hủy chọn khoa"]) change(NHI, say, { list: "departments", without: "Khoa nhi" });
