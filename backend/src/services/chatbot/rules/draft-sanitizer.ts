@@ -47,4 +47,5 @@ export const sanitizeBookingDraft = (
   triageLastQuestion: draft.triageLastQuestion?.trim() || undefined,
   reason: draft.reason?.trim() || undefined,
   focus: cleanFocus(draft.focus),
+  askedQuestion: typeof draft.askedQuestion === "string" ? draft.askedQuestion.trim().slice(0, 60) || undefined : undefined,
 });

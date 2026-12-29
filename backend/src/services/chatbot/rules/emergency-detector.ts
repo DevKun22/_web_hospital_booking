@@ -86,6 +86,33 @@ const SPEECH_SIGHT_BALANCE = wholeWords(
 const SLURRED = new RegExp(`(^|${LETTER_BOUNDARY})(nói (?:bị )?đớ|đớ lưỡi|líu lưỡi)(${LETTER_BOUNDARY}|$)`, "u");
 const SLURRED_UNACCENTED = /(^|[^a-z0-9])noi do[ .!?]*$/;
 
+// Tai nạn và chất độc. Căn cứ NHS: "Poisoning" (nghi nuốt, chạm hoặc hít phải chất độc), "Snake bites" (mọi vết rắn cắn), "Burns and scalds" (bỏng do điện,
+// axit, hóa chất, bỏng sâu, rộng, ở mặt hoặc vùng kín), "Head injury and concussion" (ngã cao, va đập tốc độ cao như tai nạn xe),
+// "Vaginal bleeding in pregnancy" (mang thai ra máu nhiều, đau bụng dữ, đau vai, choáng). Điện giật, đuối nước, hóc dị vật: hướng dẫn gọi 115 trong nước.
+// Chữ dễ trùng khi bỏ dấu ("rắn cắn" với "phân rắn cần khám") thì câu có dấu phải khớp đúng dấu.
+const TOXIC = "thuoc tay|nuoc tay|chat tay|javel|javen|xang|dau hoa|dau hoi|axit|acid|a xit|hoa chat|nuoc rua chen|nuoc rua bon cau|nuoc lau san|nuoc giat|bot giat|con cong nghiep|thuoc chuot|thuoc sau|thuoc tru|thuoc co|thuoc diet|nam doc|la ngon|thuy ngan|pin";
+const ACCIDENT = wholeWords(
+  `(?:uong|nuot|an|hit|liem|ngam) (?:[a-z]+ ){0,3}(?:${TOXIC})|(?:uong|nuot) (?:nham|lon) (?:[a-z]+ ){0,2}thuoc|(?:uong|dung) (?:[a-z]+ ){0,3}qua lieu|(?:bi )?(?:dien giat|giat dien|set danh)|duoi nuoc|chet duoi|(?:hoc|mac) di vat|bang huyet|mat (?:rat )?nhieu mau|mau (?:chay|phun|ra) (?:khong ngung|xoi xa|lai lang)|khong (?:ngung|cam) (?:duoc )?chay mau|dut lia|tai nan (?:giao thong |xe )?(?:nang|nghiem trong)|(?:roi|nga|te|nhay) (?:tu )?(?:tren )?(?:lau|tang|mai nha|gian giao|cay cao|tren cao)`,
+);
+const ACCENTED_ACCIDENT = new RegExp(
+  `(^|${LETTER_BOUNDARY})(?:rắn (?:\\p{L}+ ){0,2}cắn|(?:bỏng|phỏng) (?:\\p{L}+ ){0,3}(?:nặng|sâu|rộng|điện|axit|acid|hóa chất|hoá chất|toàn thân|mặt|vùng kín|độ (?:3|ba|iii))|tạt axit)(?=${LETTER_BOUNDARY}|$)`,
+  "u",
+);
+const UNACCENTED_ACCIDENT = wholeWords("bi ran (?:doc |luc |ho )?can|ran (?:doc|ho|luc) can|(?:bi )?(?:bong|phong) (?:axit|acid|hoa chat|toan than|do (?:3|ba|iii))");
+const HIGH_IMPACT = wholeWords("tai nan|(?:te|nga|dam|tong|dung) xe|xe (?:may |tai |hoi )?(?:dam|tong|dung)|cau thang|tu tren cao");
+const PREGNANT = wholeWords("mang thai|mang bau|co thai|co bau|ba bau|bau (?:[0-9]+|may) (?:thang|tuan)|dang bau|thai phu|san phu|thai (?:[0-9]+|may) (?:thang|tuan)");
+const BLEEDING = wholeWords("(?:ra|chay|xuat) (?:nhieu )?(?:mau|huyet)|bi huyet");
+const BLEEDING_DANGER = wholeWords("nhieu|uot (?:dam |het )?bang|dau bung|dau vai|chong mat|choang|xay xam|xiu|buon non|o at");
+
+const hasAccident = (message: string) => {
+  const lowered = message.normalize("NFC").toLowerCase();
+  const folded = foldVietnamese(lowered);
+  if (ACCIDENT.test(folded.replace(PREVENTION, "$1"))) return true;
+  if (HEAD_INJURY.test(folded) && HIGH_IMPACT.test(folded)) return true;
+  if (PREGNANT.test(folded) && BLEEDING.test(folded) && BLEEDING_DANGER.test(folded.replace(/khong (?:bi )?(?:dau bung|dau|nhieu|chong mat)/g, ""))) return true;
+  return lowered === folded ? UNACCENTED_ACCIDENT.test(folded) : ACCENTED_ACCIDENT.test(lowered);
+};
+
 const hasStrokeSign = (message: string) => {
   const lowered = message.normalize("NFC").toLowerCase();
   const folded = foldVietnamese(lowered);
@@ -111,9 +138,9 @@ const hasFaintSignal = (message: string) => {
 
 // Hỏi cách phòng ngừa ("phòng ngừa đột quỵ") là câu tìm hiểu, chưa có ai đang gặp nguy hiểm. Chỉ bỏ qua đúng cụm đứng ngay sau lời đó,
 // nên câu có thêm dấu hiệu khác vẫn báo; các cụm về tự làm hại không bao giờ được bỏ qua.
-const PREVENTION = /(^|[^a-z0-9])(?:phong ngua|phong tranh|ngan ngua|du phong) (?:benh |con |bi )?(?:dot quy|co giat|ngo doc|soc phan ve)(?=[^a-z0-9]|$)/g;
+const PREVENTION = /(^|[^a-z0-9])(?:phong ngua|phong tranh|phong chong|ngan ngua|du phong) (?:benh |con |bi )?(?:dot quy|co giat|ngo doc|soc phan ve|duoi nuoc|dien giat|bang huyet)(?=[^a-z0-9]|$)/g;
 
 export const hasEmergencySignal = (normalizedMessage: string) => {
   const foldedMessage = foldVietnamese(normalizedMessage).replace(PREVENTION, "$1");
-  return hasFaintSignal(normalizedMessage) || hasDangerSign(normalizedMessage) || hasStrokeSign(normalizedMessage) || emergencyPatterns.some((pattern) => pattern.test(foldedMessage));
+  return hasFaintSignal(normalizedMessage) || hasDangerSign(normalizedMessage) || hasStrokeSign(normalizedMessage) || hasAccident(normalizedMessage) || emergencyPatterns.some((pattern) => pattern.test(foldedMessage));
 };
