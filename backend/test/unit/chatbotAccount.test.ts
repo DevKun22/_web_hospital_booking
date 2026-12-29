@@ -214,5 +214,11 @@ test("số lượng bác sĩ, gói khám, khoa: nhận ra câu hỏi và chặn 
 test("nói không muốn hủy thì không hủy; than không hủy được hay muốn đổi thì vẫn xử lý", () => {
   const keeps = (message: string) => isKeepingAppointment(understand(message));
   for (const message of ["đừng hủy lịch của tôi", "tôi không muốn hủy lịch khám", "dung huy lich hen cua toi"]) assert.equal(keeps(message), true, message);
-  for (const message of ["hủy lịch của tôi", "tôi không hủy được lịch", "tôi không muốn hủy mà muốn đổi lịch"]) assert.equal(keeps(message), false, message);
+  for (const thing of ["lịch hẹn", "lịch", "lịch khám", "lịch đã đặt"])
+    for (const way of ["không cần đổi {} nữa", "không muốn hủy {} nữa", "đừng hủy {} của tôi", "tôi không hủy {} đâu", "thôi khỏi đổi {}", "giữ nguyên {} giúp tôi", "vẫn giữ {} đó"])
+      for (const message of [way.replace("{}", thing), foldVietnamese(way.replace("{}", thing))]) assert.equal(keeps(message), true, message);
+  for (const message of [
+    "hủy lịch của tôi", "tôi không hủy được lịch", "tôi không muốn hủy mà muốn đổi lịch", "tôi không đi được nữa, hủy lịch giúp tôi", "giữ lịch cho tôi", "có giữ lịch không", "giữ lịch bao nhiêu phút",
+    "không giữ lịch nữa", "lịch đã đặt của tôi", "tôi đã hủy lịch chưa", "không cần đổi khoa nữa", "không cần đổi lịch nữa, chiều mai còn giờ không", "sao tôi không đổi được lịch nữa", "không đặt lịch nữa",
+  ]) assert.equal(keeps(message), false, message);
 });
