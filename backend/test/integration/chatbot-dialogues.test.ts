@@ -99,6 +99,13 @@ change(NHI, "đổi sang khoa mắt mai còn giờ không", slots("Khoa mắt"))
 change([...NHI, "khoa khác"], "khoa mắt", { says: ["Khoa mắt"] });
 change([...NHI, "khoa khác"], "khoa tim mach nhé", { says: ["Khoa tim mạch"] });
 change([...THE, "bác sĩ khác"], "bác sĩ Trần Minh Hùng", slots("Trần Minh Hùng"));
+// Đang ở nơi khác mà hỏi giờ của nơi mới: phải đưa giờ, không chỉ chọn nơi.
+const ELSEWHERE = [["khoa mắt mai còn giờ không"], ["đổi sang khoa mắt"], ["gói khám mắt giá bao nhiêu"], ["bác Thể còn giờ không", "bác sĩ khác"]];
+for (const before of ELSEWHERE)
+  for (const [say, name] of [["khoa sản còn giờ không", "Khoa sản"], ["khoa san con cho khong", "Khoa sản"], ["đổi sang khoa sản còn giờ không", "Khoa sản"], ["bác sĩ Tuấn còn giờ không", "Đặng Thanh Tuấn"], ["cô Mai có rảnh không", "Trần Thị Mai"]]) change(before, say, slots(name));
+change([...NHI, "đổi sang khoa răng"], "khoa này đông quá, cho tôi khoa khác", { list: "departments", without: "Khoa nhi" });
+change([...NHI, "đổi sang khoa răng"], "chiều mai còn giờ không", slots("Khoa nhi"));
+change(["đổi sang khoa sản", "bác sĩ khác"], "đổi ngày", { asksDay: true });
 change([...NHI, "khoa khác"], "khoa mắt còn giờ không", slots("Khoa mắt"));
 change(NHI, "tôi không muốn đổi khoa, chiều mai còn giờ không", slots("Khoa nhi"));
 for (const say of ["nhầm khoa rồi", "sai khoa roi", "hủy chọn khoa"]) change(NHI, say, { list: "departments", without: "Khoa nhi" });
