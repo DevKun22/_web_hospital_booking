@@ -519,12 +519,13 @@ class _ChatbotScreenState extends ConsumerState<ChatbotScreen> {
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (!mounted) return;
       final state = ref.read(chatbotControllerProvider);
-      if (state.isHome) return;
+      if (state.isHome) return _scroll.reset();
       final last = state.messages.last;
       final fromUser = last.role == ChatMessageRole.user;
       _scroll.toLatest(
         fromUser: fromUser,
         showTop: !fromUser && !state.isSending && last.results.isNotEmpty,
+        answered: !fromUser && !state.isSending,
       );
     });
   }

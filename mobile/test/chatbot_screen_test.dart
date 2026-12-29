@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:dio/dio.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -53,6 +55,26 @@ class _ScreenChatbotRepository extends ChatbotRepository {
     ],
     suggestedActions: [],
   );
+}
+
+/// Giữ câu trả lời lại tới khi gọi [answer], để thử lúc đang đọc tin cũ.
+class _WaitingRepository extends _LongReplyRepository {
+  var _gate = Completer<void>();
+
+  void answer() {
+    _gate.complete();
+    _gate = Completer<void>();
+  }
+
+  @override
+  Future<ChatbotResponse> sendMessage({
+    required String message,
+    String? sessionId,
+    ChatbotAction? action,
+  }) async {
+    await _gate.future;
+    return super.sendMessage(message: message, sessionId: sessionId);
+  }
 }
 
 class _RecordingChatbotRepository extends _ScreenChatbotRepository {
@@ -265,6 +287,52 @@ void main() {
       expect(position.maxScrollExtent, greaterThan(0));
       expect(position.extentAfter, lessThan(1));
     }
+  });
+
+  testWidgets('đọc tin cũ thì hiện nút về cuối, có câu trả lời mới thì báo', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(390, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.reset);
+    final repository = _WaitingRepository();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          fakeAuthOverride,
+          chatbotVoiceProvider.overrideWithValue(_FakeVoice()),
+          chatbotRepositoryProvider.overrideWithValue(repository),
+        ],
+        child: const MaterialApp(home: ChatbotScreen(initialPrompt: ' ')),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final jump = find.byKey(const Key('chatbot-jump-latest'));
+    Future<void> send(String question) async {
+      await tester.enterText(find.byType(TextField), question);
+      await tester.pump();
+      await tester.tap(find.byTooltip('Gửi tin nhắn'));
+      await tester.pump();
+    }
+
+    await send('mấy giờ mở cửa');
+    repository.answer();
+    await tester.pumpAndSettle();
+    expect(jump, findsNothing);
+
+    await send('có khám chủ nhật không');
+    await tester.pump(const Duration(milliseconds: 400));
+    await tester.drag(find.byType(ListView), const Offset(0, 250));
+    await tester.pump(const Duration(milliseconds: 400));
+    expect(jump, findsOneWidget);
+    expect(find.text('Tin mới'), findsNothing);
+
+    repository.answer();
+    await tester.pumpAndSettle();
+    expect(find.text('Tin mới'), findsOneWidget);
+    await tester.tap(jump);
+    await tester.pumpAndSettle();
+    expect(jump, findsNothing);
   });
 
   testWidgets('thẻ tài khoản bấm được và có nút xem tất cả', (tester) async {

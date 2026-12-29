@@ -41,6 +41,7 @@ export function ChatbotWidget() {
   const [expanded, setExpanded] = useState(false);
   const [confirmReset, setConfirmReset] = useState(false);
   const [showScrollDown, setShowScrollDown] = useState(false);
+  const [hasUnread, setHasUnread] = useState(false);
   const dialogRef = useRef<HTMLElement | null>(null);
   const listRef = useRef<HTMLDivElement | null>(null);
   const inputRef = useRef<HTMLTextAreaElement | null>(null);
@@ -49,6 +50,9 @@ export function ChatbotWidget() {
   const followRef = useRef(true);
   const lastTopRef = useRef(0);
   const nearBottomRef = useRef(false);
+  /** Đang tự cuộn xuống cuối: chưa tới nơi thì cũng không chớp nút về tin mới nhất. */
+  const headingDownRef = useRef(false);
+  const seenIdRef = useRef<string | undefined>(undefined);
   const prevPathRef = useRef(pathname);
   const close = useCallback(() => {
     setConfirmReset(false);
@@ -124,7 +128,9 @@ export function ChatbotWidget() {
     const list = listRef.current;
     list?.scrollTo({ top: list.scrollHeight, behavior: preferredScrollBehavior() });
     followRef.current = true;
+    headingDownRef.current = true;
     setShowScrollDown(false);
+    setHasUnread(false);
   }, []);
 
   // Có tin mới thì cuộn theo, trừ khi người dùng đang đọc tin cũ. Câu trả lời có thẻ thì đưa phần đầu lên để đọc từ đầu, giống app.
@@ -133,10 +139,17 @@ export function ChatbotWidget() {
   const fromUser = last?.role === "user";
   const hasCards = !fromUser && Boolean(last?.results?.length);
   useEffect(() => {
-    if (!open || (!followRef.current && !fromUser)) return;
+    if (!open) return;
     const list = listRef.current;
+    const unseen = !fromUser && !sending && lastId !== seenIdRef.current;
+    if (!sending) seenIdRef.current = lastId;
+    if (!followRef.current && !fromUser) {
+      if (unseen) setHasUnread(true);
+      return;
+    }
     const latestMessage = endRef.current?.previousElementSibling;
     if (!hasCards || sending || !list || !latestMessage) return scrollToBottom();
+    headingDownRef.current = false;
     list.scrollTo({ top: list.scrollTop + latestMessage.getBoundingClientRect().top - list.getBoundingClientRect().top - 12, behavior: preferredScrollBehavior() });
   }, [lastId, fromUser, hasCards, sending, open, scrollToBottom]);
 
@@ -153,10 +166,14 @@ export function ChatbotWidget() {
     const nearBottom = el.scrollHeight - el.scrollTop - el.clientHeight < 64;
     // Cuộn mượt xuống đáy cũng phát sự kiện này; chỉ cuộn ngược lên mới là người dùng muốn đọc tin cũ.
     if (nearBottom) followRef.current = true;
-    else if (el.scrollTop < lastTopRef.current - 4) followRef.current = false;
+    else if (el.scrollTop < lastTopRef.current - 4) followRef.current = headingDownRef.current = false;
     lastTopRef.current = el.scrollTop;
     nearBottomRef.current = nearBottom;
-    setShowScrollDown(!nearBottom);
+    if (nearBottom) {
+      headingDownRef.current = false;
+      setHasUnread(false);
+    }
+    setShowScrollDown(!nearBottom && !headingDownRef.current);
   };
 
   const latest = [...chat.messages].reverse().find((item) => item.role === "assistant" || item.role === "alert");
@@ -280,15 +297,23 @@ export function ChatbotWidget() {
               {chat.sending ? <ChatTyping text={chat.loadingText} /> : null}
               <div ref={endRef} />
             </div>
-            {showScrollDown && !fresh ? (
-              <button
-                type="button"
-                onClick={scrollToBottom}
-                className="absolute bottom-3 right-3 flex h-11 w-11 items-center justify-center rounded-full border border-[var(--public-border)] bg-white text-[var(--public-primary)] shadow-md transition hover:bg-[var(--public-primary-soft)] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)]"
-                aria-label="Cuộn xuống tin mới nhất"
-              >
-                <ArrowDown className="h-5 w-5" aria-hidden="true" />
-              </button>
+            {(showScrollDown || hasUnread) && !fresh ? (
+              <div className="pointer-events-none absolute inset-x-0 bottom-3 flex justify-center">
+                <button
+                  key={hasUnread ? "tin-moi" : "mui-ten"}
+                  type="button"
+                  onClick={scrollToBottom}
+                  className={`kun-enter pointer-events-auto flex h-11 items-center justify-center gap-2 rounded-full border border-[var(--public-primary)] text-sm font-semibold shadow-md transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)] ${
+                    hasUnread
+                      ? "bg-[var(--public-primary)] px-4 text-white hover:bg-[var(--public-primary-hover)]"
+                      : "w-11 bg-white text-[var(--public-primary)] hover:bg-[var(--public-primary-soft)]"
+                  }`}
+                  aria-label={hasUnread ? "Tin mới, cuộn xuống tin mới nhất" : "Cuộn xuống tin mới nhất"}
+                >
+                  <ArrowDown className="h-5 w-5" aria-hidden="true" />
+                  {hasUnread ? "Tin mới" : null}
+                </button>
+              </div>
             ) : null}
           </div>
 
