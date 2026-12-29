@@ -3,7 +3,7 @@ import test from "node:test";
 
 import { contentHash, departmentDoc, departmentSectionDocs, doctorDoc, faqDoc, packageDoc, policyDoc, siteDoc } from "../../src/services/chatbot/rag/chunker.js";
 import { chatbotReplies } from "../../src/services/chatbot/chatbot.responses.js";
-import { answerFromSources, extractiveAnswer, isQuotedFrom } from "../../src/services/chatbot/rag/generator.js";
+import { answerFromSources, extractiveAnswer, isQuotedFrom, staysWithinSources } from "../../src/services/chatbot/rag/generator.js";
 import { normalizeVector } from "../../src/services/chatbot/rag/embedder.js";
 import { confidenceOf, KnowledgeIndex, spokenCoverage, tokenize } from "../../src/services/chatbot/rag/retriever.js";
 import type { KnowledgeChunk, KnowledgeDoc, RetrievedChunk } from "../../src/services/chatbot/rag/rag.types.js";
@@ -390,4 +390,17 @@ test("câu nối tiếp do AI viết lại: chỉ nhận khi mọi điều đề
     [null, "không viết lại"],
   ] as const) assert.equal(acceptedRewrite(rewrite, message, context), null, why);
   assert.equal(acceptedRewrite("đi khám khoa mắt cần chuẩn bị gì trước không", message, []), null, "chưa có câu nào trước đó");
+});
+
+test("chỉ nguồn hơi gần mới phải trích dẫn; nguồn chắc không bắt AI viết thêm", async () => {
+  const asked: string[] = [];
+  const generate = async ({ systemPrompt }: { systemPrompt: string }) => { asked.push(systemPrompt); return "{}"; };
+  for (const confidence of ["STRONG", "PARTIAL"] as const) await answerFromSources({ question: "?", chunks: retrieved(corpus.slice(0, 1)), confidence, generate });
+  assert.deepEqual(asked.map((prompt) => prompt.includes('"quotes"')), [false, true]);
+});
+
+test("câu trả lời lẫn chữ của tiếng khác thì bỏ, trừ khi nguồn có chữ đó", () => {
+  assert.equal(staysWithinSources("Người mắc bệnh tim mạch, tăng huyết압 nên hạn chế.", ["tăng huyết áp"]), false);
+  assert.equal(staysWithinSources("Người tăng huyết áp nên đo ở mức 37°C, BMI ≥ 23 😊", ["tăng huyết áp"]), true);
+  assert.equal(staysWithinSources("Chỉ số α", ["Chỉ số α trong máu"]), true);
 });

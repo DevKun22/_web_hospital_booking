@@ -42,8 +42,10 @@ Quy tắc bắt buộc:
 - "Giờ làm việc/giờ mở cửa" (thông tin liên hệ) khác "lịch khám có thể đặt online" (ca của bác sĩ): hỏi ngày nào khám được hay đặt lịch được thì dựa vào đoạn lịch khám; hai nguồn khác nhau thì nêu cả hai, không tự gộp.
 - Không bao giờ nói còn hay hết lịch trống ở một giờ cụ thể, và không nói đã giữ chỗ hay đã đặt lịch cho người dùng.
 - Mỗi thông tin nêu ra phải có trong ít nhất một đoạn; liệt kê mã các đoạn đã dùng ở "sources" (ví dụ ["S1","S3"]).
-- Với mỗi nguồn đã dùng, chép NGUYÊN VĂN từng chữ một cụm 4 đến 20 từ liền nhau làm căn cứ cho câu trả lời vào "quotes". Không tìm được cụm nào nói đúng điều được hỏi thì answerable=false.
-- Chỉ trả JSON hợp lệ: {"answerable":true|false,"reply":"...","sources":["S1"],"quotes":[{"source":"S1","text":"..."}]}.
+- Chỉ trả JSON hợp lệ: {"answerable":true|false,"reply":"...","sources":["S1"]}.
+`;
+/** Chỉ đòi trích dẫn khi nguồn mới hơi gần: nguồn đã chắc thì không bắt AI viết thêm, trả lời nhanh và không ngại câu dùng từ khác nguồn. */
+const quoteRule = `- Riêng câu này, thêm "quotes" vào JSON: [{"source":"S1","text":"..."}], mỗi nguồn đã dùng chép NGUYÊN VĂN một cụm 4 đến 20 từ liền nhau làm căn cứ. Người hỏi có thể dùng từ khác SOURCES, cứ hiểu theo nghĩa.
 `;
 
 const MIN_QUOTE_WORDS = 3;
@@ -75,7 +77,7 @@ export const answerFromSources = async (input: {
 
   // Lỗi gọi AI (hết hạn, mất mạng) được ném ra để bên gọi chuyển sang đường lùi; kết quả không dùng được thì trả null.
   const text = await generate({
-    systemPrompt: answerSystemPrompt,
+    systemPrompt: input.confidence === "PARTIAL" ? answerSystemPrompt + quoteRule : answerSystemPrompt,
     userPrompt: `QUESTION: ${JSON.stringify(input.question)}\nSOURCES:\n${sources}`,
     model: input.model,
   });
@@ -163,6 +165,8 @@ export const numbersAreGrounded = (reply: string, sources: string[]) => {
 const DONE_CLAIM = /(?:kun|em|mình|tôi|chúng tôi|hệ thống)\s+(?:vừa\s+|cũng\s+)?đã\s+(?:vừa\s+)?(?:hủy|huỷ|đặt|đổi|giữ|xóa|xoá|sửa|cập nhật|giảm|hoàn|gửi|chuyển|cấp|mở|tắt|thực hiện|chạy|xác nhận|thanh toán|kê)(?![\p{L}])/giu;
 /** Chữ chỉ có trong hướng dẫn nội bộ cho AI, trong mã trang hoặc đường dẫn: người dùng không bao giờ cần thấy. */
 const INTERNAL_TEXT = /\b(?:SOURCES|QUESTION|answerable|system prompt|systemPrompt|api[ _-]?key|DATABASE_URL)\b|quy tắc bắt buộc|<\/?[a-z][^>]*>|javascript:/iu;
+/** AI đôi khi chen chữ của tiếng khác vào giữa câu tiếng Việt ("tăng huyết압"). */
+const FOREIGN_LETTERS = /(?!\p{Script=Latin})\p{L}/gu;
 const URLS = /(?:https?:\/\/|www\.)[^\s)"'<>]+/giu;
 
 /**
@@ -173,7 +177,7 @@ export const staysWithinSources = (reply: string, sources: string[]) => {
   const known = sources.join("\n").normalize("NFC").toLowerCase();
   const said = reply.normalize("NFC").toLowerCase();
   if (INTERNAL_TEXT.test(reply.normalize("NFC"))) return false;
-  return [...said.matchAll(DONE_CLAIM), ...said.matchAll(URLS)].every((match) => known.includes(match[0].replace(/[.,;]+$/, "")));
+  return [...said.matchAll(DONE_CLAIM), ...said.matchAll(URLS), ...said.matchAll(FOREIGN_LETTERS)].every((match) => known.includes(match[0].replace(/[.,;]+$/, "")));
 };
 
 export type CatalogSubject = "DOCTOR" | "PACKAGE" | "DEPARTMENT";

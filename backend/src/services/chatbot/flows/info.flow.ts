@@ -242,6 +242,7 @@ class InfoFlow {
         else if (!staysWithinSources(grounded.reply, cited)) {
           logger.warn("[CHATBOT_RAG] Câu trả lời của AI vượt quá nội dung nguồn, bỏ.");
           grounded = null;
+          aiFailed = true;
         }
         else if (!numbersAreGrounded(grounded.reply, cited)) {
           logger.warn("[CHATBOT_RAG] Câu trả lời của AI có số liệu không có trong nguồn, bỏ.");
