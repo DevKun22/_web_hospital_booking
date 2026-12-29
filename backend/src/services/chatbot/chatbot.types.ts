@@ -146,6 +146,8 @@ export type ChatBookingDraft = {
   triageLastQuestion?: string;
   reason?: string;
   focus?: ChatFocus;
+  /** Điều Kun vừa hỏi "Quý khách muốn ... phải không": người dùng đáp "đúng rồi" thì làm theo câu này. */
+  askedQuestion?: string;
 };
 
 export type ChatAction = {

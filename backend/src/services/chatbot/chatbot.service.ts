@@ -46,6 +46,7 @@ import { buildDoctorResults } from "./flows/booking.builders.js";
 import ChatbotEntityResolver, { type UnclearName } from "./retrieval/entity.resolver.js";
 import { hasEmergencySignal } from "./rules/emergency-detector.js";
 import { asksForMedicine } from "./rules/medicine-request.js";
+import { confirmOutput, judge } from "./workflow/verdict.js";
 import { readPersonalData } from "./rules/pii-masker.js";
 import { chatbotReplies } from "./chatbot.responses.js";
 import { sanitizeReplyText } from "./rules/reply-sanitizer.js";
@@ -184,7 +185,8 @@ class ChatbotService {
     if (asked && !input.action && isYes(input.message)) {
       input.action = { type: `VIEW_${asked.type.toUpperCase()}`, payload: { [`${asked.type}Id`]: asked.id, departmentId: asked.type === "department" ? asked.id : asked.departmentId } };
     }
-    let held: ChatBookingDraft = asked ? { ...session.draft, focus: undefined } : session.draft;
+    if (session.draft.askedQuestion && !input.action && isYes(input.message)) input.message = session.draft.askedQuestion;
+    let held: ChatBookingDraft = { ...session.draft, askedQuestion: undefined, ...(asked ? { focus: undefined } : {}) };
     // "Khoa khác", "đổi bác sĩ", "không khám khoa nhi nữa": làm đúng như bấm nút đổi lựa chọn, không chờ AI đoán.
     const change = input.action ? null : await this.changeOf(input.message, held, session.lastState);
     if (change) {
@@ -467,6 +469,14 @@ class ChatbotService {
       if (symptoms.length) nlu = { ...nlu, operation: "SEARCH_DEPARTMENT", entities: { ...nlu.entities, symptoms } };
     }
     operation = nlu.operation;
+    const verdict = judge(operation, operationSource, heard, { message: input.message, topics: nlu.entities.accountTopics, bookingCode: Boolean(bookingCode), state: session.lastState });
+    if (verdict !== "DO") {
+      trace.operation = operation;
+      trace.operationSource = operationSource;
+      trace.handler = "SYSTEM";
+      if (verdict === "KEEP") return finish({ output: this.withResume(keepAppointmentOutput(baseDraft), baseDraft), source: "SYSTEM", pendingAction: null });
+      return finish({ output: confirmOutput(baseDraft, operation, nlu.entities.accountTopics), source: "SYSTEM" });
+    }
     // Mở màn: ưu tiên mục đọc được chắc chắn, rồi tới mục AI chọn trong danh sách; không có mục nào thì coi như không tìm thấy.
     const screens: SubjectKey[] = operation !== "OPEN_SCREEN" ? [] : operationSource === "RULE" ? (rule?.subjects ?? []) : nlu.entities.screen ? [nlu.entities.screen] : [];
     const asksMissingScreen = (operation === "OPEN_SCREEN" && !screens.length) || (operation === "UNKNOWN" && rule?.operation === "OPEN_SCREEN");

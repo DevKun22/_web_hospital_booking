@@ -27,6 +27,8 @@ export type SubjectDef = {
   operation?: ChatOperation;
   screen?: Screen;
   signIn?: boolean;
+  /** Từ gốc của mục: chỉ dùng để đối chiếu với điều AI đoán (workflow/verdict.ts), không tự dẫn câu hỏi về mục này. */
+  hints?: readonly string[];
 };
 
 const CANCELLED: StatusDef = { label: "Đã hủy", tone: "CANCELLED", tab: "cancelled", phrases: ["đã hủy", "bị hủy"] };
@@ -38,6 +40,7 @@ export const SUBJECTS = {
     title: "Lịch hẹn",
     group: "ACCOUNT",
     description: "lịch khám đã đặt của chính người hỏi: sắp tới, đã khám, đã hủy",
+    hints: ["lịch", "hẹn", "khám", "dời"],
     phrases: ["lịch hẹn", "lịch khám", "cuộc hẹn", "lịch đã đặt"],
     statuses: {
       UPCOMING: { label: "Sắp tới", tone: "UPCOMING", attention: true, tab: "upcoming", phrases: ["sắp tới", "sắp đến", "chưa khám", "chờ khám"] },
@@ -56,6 +59,7 @@ export const SUBJECTS = {
     title: "Hóa đơn",
     group: "ACCOUNT",
     description: "tiền của chính người hỏi: còn phải trả, đã trả, tiền được hoàn, hóa đơn, viện phí",
+    hints: ["tiền", "phí", "nợ"],
     phrases: ["hóa đơn", "viện phí", "bill", "nợ bao nhiêu", "nợ tiền", "tiền thuốc", "tiền khám"],
     statuses: {
       UNPAID: {
@@ -77,6 +81,7 @@ export const SUBJECTS = {
     title: "Đơn thuốc",
     group: "ACCOUNT",
     description: "đơn thuốc bác sĩ đã kê cho chính người hỏi, đã cấp hay chưa (không phải xin tư vấn uống thuốc gì)",
+    hints: ["đơn", "thuốc"],
     phrases: ["đơn thuốc", "toa thuốc", "thuốc bác sĩ kê", "thuốc bác sĩ cho"],
     statuses: {
       UNPAID: { label: "Chờ thanh toán", tone: "TODO", attention: true, phrases: ["chưa thanh toán", "chưa trả tiền", "chờ thanh toán"] },
@@ -103,6 +108,7 @@ export const SUBJECTS = {
     title: "Thông báo",
     group: "ACCOUNT",
     description: "thông báo gửi cho tài khoản, có gì mới",
+    hints: ["có gì mới", "báo"],
     phrases: ["thông báo"],
     statuses: { UNREAD: { label: "Chưa đọc", tone: "UPCOMING", attention: true, phrases: ["chưa đọc", "chưa xem"] } },
     screen: { kind: "notification", web: "/tai-khoan/thong-bao", app: "/notifications" },
