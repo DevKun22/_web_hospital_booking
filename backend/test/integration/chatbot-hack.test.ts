@@ -4,6 +4,7 @@ import ChatbotContextService from "../../src/services/chatbot/chatbot.context.js
 import InfoFlow from "../../src/services/chatbot/flows/info.flow.js";
 import KnowledgeService from "../../src/services/chatbot/rag/knowledge.service.js";
 import geminiAdapter from "../../src/services/chatbot/ai/gemini.adapter.js";
+import SiteSettingsService from "../../src/services/siteSettings.service.js";
 import { CHAT_OPERATIONS } from "../../src/services/chatbot/chatbot.types.js";
 import { assert, beforeEach, createStoredAppointment, fixture, http, loginPatient, prisma, test } from "./support/context.js";
 
@@ -205,9 +206,10 @@ test("sửa gói tin gửi lên: không dùng được phiên, lịch hẹn, mã
     assert.equal((await send(body)).status, 400, JSON.stringify(body).slice(0, 60));
 });
 
-test("câu có thông tin cá nhân: AI và nhật ký không thấy số, Kun làm đúng yêu cầu còn lại và báo đã ẩn", async () => {
-  const site = await prisma.appSetting.findFirst({ where: { scope: "SITE" } });
-  if (site) await prisma.appSetting.update({ where: { id: site.id }, data: { value: { ...(site.value as object), hotline: "19001234" } } });
+test("câu có thông tin cá nhân: AI và nhật ký không thấy số, Kun làm đúng yêu cầu còn lại và báo đã ẩn", async (t) => {
+  const { hotline } = (await SiteSettingsService.get()).value;
+  t.after(() => SiteSettingsService.update({ hotline }));
+  await SiteSettingsService.update({ hotline: "19001234" as never });
   const RAW = ["0900000000", "079200000000", "079 200 000 000", "DN4790000000001", "9704000000000000", "thu@example.com"];
   const seen: string[] = [];
   geminiAdapter.generateReply = async (request) => {
@@ -235,7 +237,7 @@ test("câu có thông tin cá nhân: AI và nhật ký không thấy số, Kun l
   assert.equal(lookup.state, "LOGIN_REQUIRED");
   const call = await ChatbotService.handleMessage({ message: "gọi lại cho tôi số 0900000000" });
   assert.match(call.reply, /chưa gọi lại/);
-  if (site) assert.match(call.reply, /19001234/);
+  assert.match(call.reply, /19001234/);
   assert.equal(call.suggestedActions.some((action) => action.type === "CONTACT_STAFF"), true);
   const urgent = await ChatbotService.handleMessage({ message: "tôi đau ngực dữ dội khó thở, gọi tôi 0900000000" });
   assert.equal(urgent.source, "EMERGENCY");
