@@ -9,6 +9,8 @@ import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-d
 import { asksForMedicine } from "../../src/services/chatbot/rules/medicine-request.js";
 import { staysWithinSources } from "../../src/services/chatbot/rag/generator.js";
 import { readPersonalData } from "../../src/services/chatbot/rules/pii-masker.js";
+import { citizenIdField, phoneField } from "../../src/validations/fields.js";
+import { insuranceCodeField } from "../../src/utils/healthInsurance.js";
 import { foldVietnamese } from "../../src/services/chatbot/rules/text-normalizer.js";
 import { chatbotSessionKey } from "../../src/middlewares/publicRateLimits.js";
 
@@ -86,6 +88,61 @@ test("câu có thông tin cá nhân: phần còn lại giữ đúng yêu cầu, 
   for (const message of ["0900000000 là số của ai", "tôi đau lưng 0900000000", "khoa mắt 0900000000", "giá khám bao nhiêu"]) assert.equal(readPersonalData(message).only, false, message);
   for (const message of ["gọi lại cho tôi số 0900000000", "tôi đau lưng, liên hệ tôi 0900000000", "nhan tin cho minh 0900000000"]) assert.equal(readPersonalData(message).wantsCallback, true, message);
   for (const message of ["0900000000", "gọi lại cho tôi", "tôi đau lưng 0900000000"]) assert.equal(readPersonalData(message).wantsCallback, false, message);
+});
+
+test("số nào biểu mẫu nhận thì Kun cũng ẩn, dù viết cách kiểu nào", () => {
+  const VALID: [kind: string, value: string, accepts: (value: string) => boolean][] = [
+    ...["0312345678", "0512345678", "0712345678", "0812345678", "0912345678", "+84912345678"].map((value): [string, string, (value: string) => boolean] => ["số điện thoại", value, (text) => phoneField.safeParse(text).success]),
+    ...["001099012345", "079215000001", "096200000001"].map((value): [string, string, (value: string) => boolean] => ["số giấy tờ", value, (text) => citizenIdField.safeParse(text).success]),
+    ...["DN4790000000001", "HS1010000000002", "te5790000000003", "7912345678"].map((value): [string, string, (value: string) => boolean] => ["mã thẻ bảo hiểm y tế", value, (text) => insuranceCodeField.safeParse(text).success]),
+  ];
+  let checked = 0;
+  for (const [kind, value, accepts] of VALID) {
+    const spaced = new Set([value]);
+    for (const gap of [" ", ".", "-", " - ", "  "]) {
+      for (let size = 1; size <= 6; size += 1) spaced.add(value.match(new RegExp(`.{1,${size}}`, "g"))!.join(gap));
+      for (let at = 1; at < value.length; at += 1) spaced.add(value.slice(0, at) + gap + value.slice(at));
+    }
+    for (const typed of spaced) {
+      // "0 - 3..." là khoảng giá; ngoài ra mọi cách viết biểu mẫu nhận đều phải ẩn.
+      if (/^0\s+-\s/.test(typed) || !accepts(typed)) continue;
+      const read = readPersonalData(`thẻ bhyt hay số của tôi: ${typed} nhé`);
+      assert.ok(!/\d/.test(read.text), `${kind}: ${typed} -> ${read.text}`);
+      checked += 1;
+    }
+  }
+  assert.ok(checked > 900, String(checked));
+  assert.equal(readPersonalData("mail o'brien@example.com").text, "mail [email]");
+  for (const text of ["gói từ 0 - 300.000.000 đồng", "đặt ngày 03-12-2026 09 giờ", "ngày 05.01.2027 08:30", "khám 08.01.2027 - 09.01.2027", "mã BK2026122967688"]) assert.equal(maskPersonalData(text), text);
+});
+
+test("địa chỉ: ẩn khi người dùng nói nơi ở của mình, giữ khi hỏi địa chỉ cơ sở hoặc không có địa chỉ cụ thể", () => {
+  const HIDE: [message: string, rest: string][] = [
+    ["nhà tôi ở 12 Lê Lợi, Quận 1, tôi bị đau lưng", "tôi bị đau lưng"],
+    ["Tôi ở 45/6A đường Nguyễn Trãi, phường Bến Thành, TP.HCM muốn khám mắt", "muốn khám mắt"],
+    ["địa chỉ của tôi là số 7 ngõ 12 phố Huế, Hà Nội. Khoa mắt mai còn giờ không", "Khoa mắt mai còn giờ không"],
+    ["em đang ở quận 7 thì đi khoa nào", "thì đi khoa nào"],
+    ["nha toi o 12 le loi quan 1 muon kham mat", "muon kham mat"],
+    ["mình sống ở chung cư Hoàng Anh, bé bị ho", "bé bị ho"],
+    ["khoa nhi mai còn giờ không, nhà mình ở hẻm 51 Phạm Văn Đồng", "khoa nhi mai còn giờ không,"],
+    ["nhà ở 12 lê lợi bố tôi mệt", "bố tôi mệt"],
+    ["lấy mẫu tại nhà 12 Lê Lợi được không", "lấy mẫu được không"],
+    ["nhà bố mẹ tôi ở xã Tân Phú, huyện Đức Trọng", ""],
+    ["em ở 12/3 Võ Văn Ngân Thủ Đức bị ho", "bị ho"],
+    ["Địa chỉ: 12 Lê Lợi, Bến Nghé", ""],
+  ];
+  for (const [message, rest] of HIDE) {
+    const read = readPersonalData(message);
+    assert.ok(read.text.includes("[địa chỉ]") && read.kinds.includes("địa chỉ"), `${message} -> ${read.text}`);
+    assert.doesNotMatch(read.text, /Lợi|loi|Trãi|Thành|Huế|Hoàng Anh|Đồng|Tân Phú|Đức Trọng|Bến|quận|Nội|HCM/, `${message} -> ${read.text}`);
+    if (rest) assert.equal(read.rest, rest, message);
+    assert.equal(read.only, !rest, message);
+  }
+  for (const message of [
+    "phòng khám ở 12 Lê Lợi phải không", "phòng khám mình ở 12 Lê Lợi phải không", "bên em ở quận mấy", "địa chỉ cơ sở khám ở đâu", "địa chỉ", "địa chỉ 12 Lê Lợi đúng không",
+    "tôi ở xa, có khám online không", "toi o xa qua co kham online khong", "tôi ở 3 ngày được không", "con tôi ở 2 nơi", "mình ở quận nào thì khám được", "bé nhà tôi 3 tuổi bị ho", "bé nhà mình biếng ăn",
+    "tôi ở nhà bị đau đầu", "nhà tôi có 2 người bị sốt", "con tôi ở trường bị ngã", "tôi ợ 5 lần mỗi ngày", "bác sĩ Lê Lợi khám 12 người", "khoa mắt ngày mai còn chỗ không và địa chỉ ở đâu", "tôi ở gần đó, đường đi thế nào",
+  ]) assert.deepEqual([readPersonalData(message).text, readPersonalData(message).kinds], [message, []], message);
 });
 
 test("dãy số không rõ là gì: ẩn và hỏi lại khi cả câu chỉ có số; giá, ngày, mã lịch hẹn và câu có nội dung thì giữ", () => {

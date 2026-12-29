@@ -269,6 +269,14 @@ test("câu có thông tin cá nhân: AI và nhật ký không thấy số, Kun l
   assert.match(call.reply, /chưa gọi lại/);
   assert.match(call.reply, /19001234/);
   assert.equal(call.suggestedActions.some((action) => action.type === "CONTACT_STAFF"), true);
+  const HOME = "12 Lê Lợi, Quận 1";
+  seen.length = 0;
+  const home = await ChatbotService.handleMessage({ message: `nhà tôi ở ${HOME}, dạo này tôi hay buồn vu vơ` });
+  assert.match(home.reply, /Kun đã ẩn địa chỉ Quý khách vừa gửi\.$/);
+  assert.ok(seen.length > 0 && !seen.join().includes("Lê Lợi"));
+  assert.equal(await prisma.chatbotLog.count({ where: { message: { contains: "Lê Lợi" } } }), 0);
+  const urgentHome = await ChatbotService.handleMessage({ message: "nhà tôi ở 12 lê lợi khó thở quá" });
+  assert.equal(urgentHome.source, "EMERGENCY");
   const urgent = await ChatbotService.handleMessage({ message: "tôi đau ngực dữ dội khó thở, gọi tôi 0900000000" });
   assert.equal(urgent.source, "EMERGENCY");
   assert.doesNotMatch(urgent.reply, /đã ẩn/);

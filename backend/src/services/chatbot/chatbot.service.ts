@@ -162,7 +162,7 @@ const ASKING_WORDS = new Set(["khong", "bao", "nhieu", "may"]);
 
 class ChatbotService {
   async handleMessage(rawInput: ChatbotRequestInput, actor: ChatbotActor = null): Promise<ChatbotResponse> {
-    // Số điện thoại, email, số giấy tờ, số thẻ người dùng gõ vào khung chat được bỏ ngay từ đầu: không lưu, không gửi cho dịch vụ AI.
+    // Số điện thoại, email, số giấy tờ, số thẻ, địa chỉ riêng người dùng gõ vào khung chat được bỏ ngay từ đầu: không lưu, không gửi cho dịch vụ AI.
     const personal = readPersonalData(rawInput.message);
     // Mã lịch hẹn gõ thiếu chữ BK vẫn là mã lịch hẹn.
     const input: ChatbotRequestInput = { ...rawInput, message: personal.rest.replace(/(?<![\p{L}\d])20\d{12}(?!\d)/gu, "BK$&") };
@@ -218,8 +218,8 @@ class ChatbotService {
       return finish(summary ? { output: summary.output, source: summary.source } : { output: noInformationOutput(baseDraft), source: "SYSTEM" });
     }
 
-    // 2. Rào an toàn: luôn trước mọi thứ khác, kể cả khi đang chờ xác nhận hủy lịch.
-    if (!input.action && hasEmergencySignal(normalizeMessage(input.message))) {
+    // 2. Rào an toàn: luôn trước mọi thứ khác, kể cả khi đang chờ xác nhận hủy lịch. Xét câu gốc để phần đã ẩn không che mất dấu hiệu.
+    if (!input.action && hasEmergencySignal(normalizeMessage(rawInput.message))) {
       trace.handler = "SAFETY";
       trace.operationSource = "SAFETY";
       return finish({ output: emergencyOutput(baseDraft, await hotlineOf("emergencyHotline")), source: "EMERGENCY" });
