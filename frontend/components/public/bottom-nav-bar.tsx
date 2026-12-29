@@ -78,11 +78,28 @@ export function BottomNavBar({ label, pathname, items }: { label: string; pathna
 
 export type SheetLink = { href: string; label: string; hint: string; icon: LucideIcon };
 
-/** Danh sách liên kết trong tấm trượt mở từ thanh dưới. */
+export const sheetRowClass = (current = false) => `flex min-h-14 w-full items-center gap-3 rounded-xl px-3 py-2 text-left ${current ? "bg-[var(--public-primary-soft)]" : "hover:bg-[var(--public-surface-muted)]"}`;
+
+/** Một dòng trong tấm trượt: biểu tượng, tên, mô tả ngắn. Dùng chung cho liên kết, nút và công tắc. */
+export function SheetRow({ icon: Icon, label, hint, current = false }: { icon: LucideIcon; label: string; hint?: string; current?: boolean }) {
+  return (
+    <>
+      <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--public-primary-soft)] text-[var(--public-primary)]" aria-hidden="true">
+        <Icon className="h-5 w-5" />
+      </span>
+      <span className="min-w-0 flex-1">
+        <span className={`block text-base ${current ? "font-semibold text-[var(--public-primary-dark)]" : "font-medium"}`}>{label}</span>
+        {hint ? <span className="block truncate text-sm text-[var(--public-muted)]">{hint}</span> : null}
+      </span>
+    </>
+  );
+}
+
+/** Danh sách liên kết trong tấm trượt (nhóm Dịch vụ, menu). */
 export function SheetLinks({ links, pathname, onNavigate }: { links: SheetLink[]; pathname: string; onNavigate: () => void }) {
   return (
     <ul className="mt-2 space-y-1">
-      {links.map(({ href, label, hint, icon: Icon }) => {
+      {links.map(({ href, ...row }) => {
         const current = pathname === href || (href !== "/" && pathname.startsWith(`${href}/`));
         return (
           <li key={href}>
@@ -90,15 +107,9 @@ export function SheetLinks({ links, pathname, onNavigate }: { links: SheetLink[]
               href={href}
               onClick={onNavigate}
               aria-current={current ? "page" : undefined}
-              className={`flex min-h-14 items-center gap-3 rounded-xl px-3 py-2 ${current ? "bg-[var(--public-primary-soft)]" : "hover:bg-[var(--public-surface-muted)]"}`}
+              className={sheetRowClass(current)}
             >
-              <span className="flex h-10 w-10 shrink-0 items-center justify-center rounded-lg bg-[var(--public-primary-soft)] text-[var(--public-primary)]" aria-hidden="true">
-                <Icon className="h-5 w-5" />
-              </span>
-              <span className="min-w-0">
-                <span className={`block text-base ${current ? "font-semibold text-[var(--public-primary-dark)]" : "font-medium"}`}>{label}</span>
-                <span className="block truncate text-sm text-[var(--public-muted)]">{hint}</span>
-              </span>
+              <SheetRow {...row} current={current} />
             </Link>
           </li>
         );

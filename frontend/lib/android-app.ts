@@ -1,6 +1,7 @@
 // Bản app Android đăng ở GitHub Releases. Mỗi bản mới giữ nguyên tên tệp nên liên kết "latest" luôn trỏ tới bản mới nhất.
 export const ANDROID_APK_URL = "https://github.com/DevKun22/_web_hospital_booking/releases/latest/download/DevKunCare.apk";
-export const ANDROID_APK_NOTE = "Khoảng 64 MB, dùng cho Android 7 trở lên";
+export const ANDROID_APK_SIZE = "Khoảng 64 MB";
+export const ANDROID_APK_NOTE = `${ANDROID_APK_SIZE}, dùng cho Android 7 trở lên`;
 export const ANDROID_INSTALL_STEPS = [
   "Tải xong, mở tệp DevKunCare.apk",
   "Android hỏi thì cho phép trình duyệt cài ứng dụng",

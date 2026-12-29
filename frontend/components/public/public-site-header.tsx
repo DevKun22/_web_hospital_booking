@@ -1,11 +1,14 @@
 "use client";
 
 import {
+  CircleHelp,
   Clock3,
+  ListChecks,
   MapPin,
   Menu,
   Moon,
   Phone,
+  Sparkles,
   Sun,
   X,
 } from "lucide-react";
@@ -13,10 +16,11 @@ import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { useCallback, useEffect, useRef, useState } from "react";
 import { useQuery } from "@tanstack/react-query";
-import { AppDownload } from "@/components/public/app-download";
+import { AppDownload, AppDownloadRow } from "@/components/public/app-download";
+import { SheetLinks, SheetRow, sheetRowClass, type SheetLink } from "@/components/public/bottom-nav-bar";
+import { SERVICE_LINKS } from "@/components/public/public-bottom-nav";
 import { MobileSheet } from "@/components/public/mobile-sheet";
 import { ServiceNavInline, ServiceNavProgress, useServiceNav } from "@/components/public/public-sub-nav";
-import { ThemeToggle } from "@/components/ui/theme-toggle";
 import { HeaderAccount, MobileAccountRow } from "@/components/public/header-account";
 import { HeaderSearchButton } from "@/components/public/header-search-button";
 import { lazyOverlay } from "@/lib/lazy-overlay";
@@ -31,15 +35,12 @@ import { BRAND_NAME } from "@/lib/brand";
 import { usePublicPathname } from "@/lib/use-public-pathname";
 
 
-// Dưới 1024px bốn danh mục dịch vụ nằm ở nhóm "Dịch vụ" của thanh dưới nên menu chỉ giữ Hỗ trợ; từ 1024px (thanh dưới ẩn) menu liệt kê đủ.
-const mobileNavItems = [
-  { href: "/chuyen-khoa", label: "Chuyên khoa", aliases: [], serviceLink: true },
-  { href: "/bac-si", label: "Bác sĩ", aliases: [], serviceLink: true },
-  { href: "/goi-kham", label: "Gói khám", aliases: [], serviceLink: true },
-  { href: "/kien-thuc", label: "Kiến thức", aliases: [], serviceLink: true },
-  { href: "/huong-dan/dat-lich", label: "Quy trình", aliases: [], serviceLink: false },
-  { href: "/ho-tro", label: "Hỗ trợ", aliases: ["/hoi-dap"], serviceLink: false },
-] as const;
+// Menu chỉ giữ những gì chưa có trên màn hình: tìm kiếm nằm ở đầu trang; dịch vụ, đặt lịch, lịch hẹn nằm ở thanh dưới.
+const MENU_LINKS: SheetLink[] = [
+  { href: "/huong-dan/dat-lich", label: "Quy trình đặt lịch", hint: "Các bước từ đặt tới khám", icon: ListChecks },
+  { href: "/hoi-dap", label: "Câu hỏi thường gặp", hint: "Giải đáp nhanh trước khi khám", icon: CircleHelp },
+  { href: "/ho-tro", label: "Hỗ trợ và liên hệ", hint: "Địa chỉ, giờ làm việc", icon: MapPin },
+];
 
 const homeNavItem = { href: "/", label: "Trang chủ", aliases: [] as string[] };
 
@@ -64,6 +65,20 @@ function PrimaryNavLink({ item, pathname, suppressHome = false }: { item: { href
 const HeaderSearch = lazyOverlay(() => import("@/components/public/header-search").then((module) => module.default));
 const PatientLoginDialog = lazyOverlay(() => import("@/components/patient/patient-login-dialog").then((module) => module.PatientLoginDialog));
 
+/** Công tắc nền tối trong menu điện thoại. */
+function ThemeSwitchRow() {
+  const { theme, toggleTheme } = useTheme();
+  const dark = theme === "dark";
+  return (
+    <button type="button" role="switch" aria-checked={dark} onClick={toggleTheme} className={sheetRowClass()}>
+      <SheetRow icon={Moon} label="Nền tối" />
+      <span aria-hidden="true" className={`flex h-6 w-10 shrink-0 items-center rounded-full p-0.5 transition-colors ${dark ? "bg-[var(--public-solid)]" : "bg-[var(--public-muted)]"}`}>
+        <span className={`h-5 w-5 rounded-full bg-[#fff] transition-transform ${dark ? "translate-x-4" : ""}`} />
+      </span>
+    </button>
+  );
+}
+
 /** Nút đổi giao diện sáng/tối cho thanh phụ nền xanh (nút dùng chung có nền sáng nên không hợp ở đây). */
 function TopBarThemeButton() {
   const { theme, toggleTheme } = useTheme();
@@ -84,7 +99,7 @@ function TopBarThemeButton() {
 }
 
 // Header công khai: thanh phụ (liên hệ, giờ làm việc, tiện ích) và thanh chính (logo, điều hướng có menu con, tìm kiếm, lối vào cổng người khám, nút đặt lịch).
-// Dưới 1280px chỉ còn thanh chính gọn với nút menu; menu điện thoại liệt kê đủ mục và lối vào.
+// Dưới 1280px chỉ còn thanh chính gọn với nút menu; từ 1024px không có thanh dưới thì menu liệt kê thêm dịch vụ, tài khoản và đặt lịch.
 export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | null }) {
   const pathname = usePublicPathname();
   const serviceNav = useServiceNav(pathname);
@@ -161,9 +176,11 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
     return () => window.clearTimeout(timer);
   }, [pathname]);
 
-  const openConsultation = () => {
-    setMobileOpen(false);
-    window.setTimeout(() => openPublicChatbot(), mobileOpen ? 120 : 0);
+  const closeMenu = () => setMobileOpen(false);
+  // Đợi menu đóng xong rồi mới mở khung Kun.
+  const openKun = () => {
+    closeMenu();
+    window.setTimeout(() => openPublicChatbot(), 120);
   };
 
   return (
@@ -235,38 +252,17 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
 
       </header>
 
-      <MobileSheet open={mobileOpen} onClose={() => setMobileOpen(false)} title="Menu">
-        <nav id="public-site-mobile-navigation" aria-label="Điều hướng trên điện thoại" className="mt-1 space-y-1">
-          {mobileNavItems.map((item) => {
-            const active = isActivePath(pathname, item.href) || item.aliases.some((href) => isActivePath(pathname, href));
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                onClick={() => setMobileOpen(false)}
-                aria-current={active ? "page" : undefined}
-                className={`min-h-12 rounded-xl px-4 py-3 text-sm font-medium ${item.serviceLink ? "hidden lg:block" : "block"} ${
-                  active
-                    ? "bg-[var(--public-primary-soft)] text-[var(--public-primary-dark)]"
-                    : "text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]"
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
-          <Link prefetch={false} href="/tim-kiem" onClick={() => setMobileOpen(false)} className="block min-h-12 rounded-xl px-4 py-3 text-sm font-medium text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]">
-            Tìm kiếm dịch vụ
-          </Link>
-          <MobileAccountRow user={patientSessionQuery.data} onNavigate={() => setMobileOpen(false)} onLookup={onLookupClick} />
-          <ThemeToggle showLabel className="w-full justify-start px-4" />
-          <button
-            type="button"
-            onClick={openConsultation}
-            className="block min-h-12 w-full rounded-xl px-4 py-3 text-left text-sm font-medium text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]"
-          >
-            Tư vấn trực tuyến
-          </button>
+      <MobileSheet open={mobileOpen} onClose={closeMenu} title="Menu">
+        <nav id="public-site-mobile-navigation" aria-label="Điều hướng trên điện thoại">
+          <div className="hidden lg:block">
+            <SheetLinks links={SERVICE_LINKS} pathname={pathname} onNavigate={closeMenu} />
+            <MobileAccountRow user={patientSessionQuery.data} onNavigate={closeMenu} onLookup={onLookupClick} />
+          </div>
+          <SheetLinks links={MENU_LINKS} pathname={pathname} onNavigate={closeMenu} />
+          <div className="mt-1 space-y-1">
+            <AppDownloadRow />
+            <ThemeSwitchRow />
+          </div>
           <div className={`grid gap-2 pt-3 ${hotline ? "grid-cols-2" : "grid-cols-1"}`}>
             {hotline ? (
               <a href={`tel:${hotline}`} className="public-button-secondary inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 text-sm font-semibold">
@@ -274,10 +270,14 @@ export function PublicSiteHeader({ settings }: { settings: SiteSettingsValue | n
                 Gọi hỗ trợ
               </a>
             ) : null}
-            <Link prefetch={false} href="/dat-lich" onClick={() => setMobileOpen(false)} className="public-button-primary inline-flex min-h-12 items-center justify-center rounded-xl px-3 text-sm font-semibold">
-              Đặt lịch
-            </Link>
+            <button type="button" onClick={openKun} className="public-button-primary inline-flex min-h-12 items-center justify-center gap-2 rounded-xl px-3 !text-sm font-semibold">
+              <Sparkles className="h-4 w-4" aria-hidden="true" />
+              Hỏi Kun
+            </button>
           </div>
+          <Link prefetch={false} href="/dat-lich" onClick={closeMenu} className="public-button-primary mt-2 hidden min-h-12 items-center justify-center rounded-xl px-3 text-sm font-semibold lg:flex">
+            Đặt lịch khám
+          </Link>
         </nav>
       </MobileSheet>
       {searchOpen ? <HeaderSearch anchor={searchAnchor} onClose={closeSearch} /> : null}
