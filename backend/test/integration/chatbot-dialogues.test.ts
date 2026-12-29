@@ -13,7 +13,7 @@ import { assert, dateOnly, futureDate, prisma, test } from "./support/context.js
 for (const key of ["GEMINI_API_KEY", "FIREBASE_API_KEY", "API_KEY"]) process.env[key] = "";
 
 type Output = Awaited<ReturnType<typeof ChatbotService.handleMessage>>;
-type Expect = { slots: string } | { ask: string } | { many: number } | { unknown: true } | { several: string[] } | { badDate: string } | { says: string[]; not?: string[]; slotsOf?: string };
+type Expect = { slots: string } | { ask: string } | { many: number } | { unknown: true } | { several: string[] } | { badDate: string } | { says: string[]; not?: string[]; slotsOf?: string } | { list: "departments" | "doctors" | "packages"; without?: string } | { asksDay: true };
 type Case = { group: string; /** Các câu nói trước trong cùng cuộc trò chuyện. */ before?: string[]; say: string; expect: Expect; ai: Record<string, unknown> };
 
 const cases: Case[] = [];
@@ -85,6 +85,32 @@ talk(["ngày mai hoa tiêm có lịch không"], "khoa nhi mai còn giờ không"
 talk(["bác sĩ Hùng mai có lịch không"], "bác sĩ Trần Minh Hùng mai có lịch không", slots("Trần Minh Hùng"));
 talk(["khoa tim ngày 35/12 có lịch không"], "ngày mai có lịch không", slots("Khoa tim mạch"));
 
+// Đổi lựa chọn giữa chừng. AI giả cố tình hiểu thành "tìm giờ trống" như đã gặp thật: Kun vẫn phải đổi, không giữ nơi cũ.
+const change = (before: string[], say: string, expect: Expect) => cases.push({ group: "Đổi lựa chọn", before, say, expect, ai: { operation: "SEARCH_SLOT", confidence: 0.95, entities: {} } });
+const NHI = ["khoa nhi mai còn giờ không"], THE = ["bác Thể mai còn giờ không"];
+for (const say of ["Khoa khac", "Tôi muốn chọn khoa khác", "đổi khoa", "không phải khoa này", "không khám khoa nhi nữa", "khoa khác ngoài khoa nhi", "khoa này đông quá, cho tôi khoa khác", "còn khoa nào khác không"]) change(NHI, say, { list: "departments", without: "Khoa nhi" });
+for (const say of ["Khoa khac", "Tôi muốn chọn khoa khác"]) change(["Bac the co lich không", "đúng rồi", "Chọn bác sĩ khác"], say, { list: "departments", without: "Khoa nhi" });
+for (const say of ["Chọn bác sĩ khác", "bac si khac", "đổi bác sĩ", "không phải bác sĩ Thể", "tôi không muốn bác sĩ này nữa"]) change(THE, say, { list: "doctors", without: "Phan Thị Thể" });
+for (const say of ["xem ngày khác", "gio khac", "đổi giờ khám", "thôi chọn ngày khác"]) change(THE, say, { asksDay: true });
+change(THE, "đổi sang bác sĩ Phượng", slots("Hoàng Ngọc Phượng"));
+change(THE, "bác sĩ khác mai còn giờ không", slots("Khoa nhi"));
+change(NHI, "đổi sang khoa mắt", { says: ["Khoa mắt"] });
+change(NHI, "đổi sang khoa mắt mai còn giờ không", slots("Khoa mắt"));
+change([...NHI, "khoa khác"], "khoa mắt", { says: ["Khoa mắt"] });
+change([...NHI, "khoa khác"], "khoa mắt còn giờ không", slots("Khoa mắt"));
+change(NHI, "tôi không muốn đổi khoa, chiều mai còn giờ không", slots("Khoa nhi"));
+for (const say of ["nhầm khoa rồi", "sai khoa roi", "hủy chọn khoa"]) change(NHI, say, { list: "departments", without: "Khoa nhi" });
+for (const say of ["ý tôi là khoa mắt", "khoa mắt chứ không phải khoa nhi"]) change(NHI, say, { says: ["Khoa mắt"] });
+change(THE, "đổi người khác", { list: "doctors", without: "Phan Thị Thể" });
+change(NHI, "đổi sang khoa răng", { unknown: true });
+change(NHI, "đổi sang hoa tiêm", askBack("Khoa tim mạch"));
+change(THE, "đổi sang bác sĩ Hùng", { many: 4 });
+change(["gói khám mắt"], "gói khác", { list: "packages" });
+change(NHI, "chuyển khoa", { says: ["Kun đã bỏ Khoa nhi", "Tai mũi họng", "Da liễu"] });
+change(THE, "bác sĩ khác", { says: ["Kun đã bỏ bác sĩ Phan Thị Thể", "của Khoa nhi"] });
+change(["bác sĩ Lan khoa sản mai còn giờ không"], "bác sĩ khác", { says: ["Khoa sản hiện chỉ có bác sĩ Phạm Bích Lan"] });
+change([], "có khoa khác không", { list: "departments" });
+
 const inDepartment = (name: string, id: string) => doctor.some((item) => item.name === name && item.departmentId === id);
 const judge = (out: Output, expect: Expect): boolean => {
   const groups = (out.results ?? []) as { type: string; items: Record<string, unknown>[] }[];
@@ -95,6 +121,9 @@ const judge = (out: Output, expect: Expect): boolean => {
   if ("many" in expect) return !of("slots").length && of("doctors").length === expect.many;
   if ("unknown" in expect) return !of("slots").length && /chưa tìm thấy “/.test(out.reply);
   if ("says" in expect) return expect.says.every((text) => out.reply.includes(text)) && (!expect.slotsOf || (of("slots").length > 0 && of("slots").every((slot) => slot.doctorName === expect.slotsOf || slot.departmentName === expect.slotsOf)));
+  // Đổi lựa chọn: đưa danh sách để chọn lại, không đưa giờ trống của nơi cũ, không mời lại mục vừa bỏ.
+  if ("list" in expect) return of(expect.list).length > 0 && !of("slots").length && !(expect.without && JSON.stringify([out.results, labels]).includes(expect.without));
+  if ("asksDay" in expect) return !of("slots").length && out.reply.includes("ngày nào");
   if ("several" in expect) return expect.several.every((name) => labels.includes(name) || out.reply.includes(name));
   return out.reply.includes(expect.badDate) && !of("slots").length;
 };
