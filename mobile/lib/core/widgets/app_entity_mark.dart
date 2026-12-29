@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/design/app_icon.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/widgets/resized_network_image.dart';
@@ -30,11 +31,7 @@ String entityInitials(String name) {
 
 const _tones = [
   AppZone.primary,
-  AppZone.danger,
   AppZone.care,
-  AppZone.warning,
-  AppZone.success,
-  AppZone.violet,
 ];
 
 /// Dấu nhận diện của khoa hoặc gói khám: ảnh do quản trị tải lên, chưa có ảnh (hay ảnh lỗi) thì là chữ viết tắt.
@@ -142,7 +139,7 @@ class _Monogram extends StatelessWidget {
         borderRadius: circle ? null : BorderRadius.circular(AppRadius.md),
       ),
       child: icon != null
-          ? Icon(icon, size: size.box * 0.5, color: foreground)
+          ? AppIcon(icon, size: size.box * 0.5, color: foreground)
           : FittedBox(
               fit: BoxFit.scaleDown,
               child: Text(

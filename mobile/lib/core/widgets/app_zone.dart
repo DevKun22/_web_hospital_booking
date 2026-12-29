@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/design/app_icon.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 
 /// Ô biểu tượng có nền theo vùng màu. Mọi ô biểu tượng của app dùng widget này để đổi kiểu một nơi.
@@ -35,7 +36,7 @@ class AppIconTile extends StatelessWidget {
     child: Center(
       child: IconTheme.merge(
         data: IconThemeData(size: size.icon, color: tint.foreground),
-        child: glyph ?? Icon(icon),
+        child: glyph ?? AppIcon(icon),
       ),
     ),
   );

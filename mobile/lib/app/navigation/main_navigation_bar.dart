@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/design/app_icon.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_motion.dart';
 import 'package:hospital_booking_mobile/core/design/app_design_tokens.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -123,7 +124,7 @@ class MainNavigationItem extends StatelessWidget {
     final foreground = selected || primaryAction
         ? colors.primary
         : colors.muted;
-    final icon = Icon(
+    final icon = AppIcon(
       selected ? destination.selectedIcon : destination.icon,
       size: primaryAction ? 22 : 24,
       color: primaryAction ? colors.onPrimary : foreground,

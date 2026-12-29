@@ -15,7 +15,9 @@ class KunMark extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = IconTheme.of(context);
     final extent = size ?? theme.size ?? 24;
-    final main = color ?? theme.color ?? context.colors.primary;
+    final main =
+        color ??
+        (twoTone ? context.colors.care : theme.color ?? context.colors.care);
     return CustomPaint(
       size: Size.square(extent),
       painter: _KunPainter(
