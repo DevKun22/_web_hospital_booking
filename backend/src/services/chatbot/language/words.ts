@@ -5,7 +5,7 @@ import { foldVietnamese } from "../rules/text-normalizer.js";
 
 /** Cách viết khác của cùng một chữ. Đổi trước khi bỏ dấu, vì "đợi" khác "đổi". */
 const SAME_WORD: Record<string, string> = {
-  đợi: "chờ", trờ: "chờ", đả: "đã", ko: "không", hông: "không", đc: "được",
+  đợi: "chờ", trờ: "chờ", đả: "đã", ko: "không", k: "không", hông: "không", đc: "được",
   sỹ: "sĩ", sy: "sĩ", bsi: "bs", bsy: "bs", bacsi: "bs", bácsĩ: "bs", bacsy: "bs", bácsỹ: "bs", dr: "bs",
 };
 /** Câu gõ không dấu: "doi" đứng trước các từ này là "đợi", không phải "đổi". */

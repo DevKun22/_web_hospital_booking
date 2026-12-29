@@ -120,6 +120,14 @@ export const chatbotReplies = {
     ]),
 
   /** Đã biết nơi khám và ngày: nói rõ ngày đó còn giờ hay không, không để người dùng bấm vài bước mới biết. */
+  // Vừa bỏ một lựa chọn theo lời người dùng: nói rõ đã bỏ gì và còn những gì để chọn.
+  leftDepartment: (name: string, others: string[]) =>
+    `Kun đã bỏ ${name}. Quý khách gõ tên khoa muốn khám hoặc chọn bên dưới nhé: ${others.join(", ")}.`,
+  leftDoctor: (name: string, hasOthers: boolean, departmentName?: string) =>
+    hasOthers
+      ? `Kun đã bỏ bác sĩ ${name}. Đây là các bác sĩ khác${departmentName ? ` của ${departmentName}` : ""}, Quý khách chọn một người nhé.`
+      : `${departmentName ?? "Chuyên khoa này"} hiện chỉ có bác sĩ ${name}. Quý khách thử đổi chuyên khoa, hoặc nhờ nhân viên hỗ trợ nhé.`,
+  leftPackage: (name: string) => `Kun đã bỏ ${name}. Đây là các gói khám khác đang mở, Quý khách chọn một gói nhé.`,
   slotsOnDate: (place: string, dayLabel: string) => `${place} còn giờ trống vào ${dayLabel}. Quý khách chọn giờ bên dưới để tiếp tục đặt lịch nhé.`,
 
   noSlotsOnDate: (place: string, dayLabel: string, nearestDayLabel: string) =>

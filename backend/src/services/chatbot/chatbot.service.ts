@@ -6,7 +6,7 @@ import SiteSettingsService from "../siteSettings.service.js";
 import ChatbotNLUService from "./ai/nlu.service.js";
 import type { NLUResult } from "./ai/nlu.schema.js";
 import ChatbotActionService from "./chatbot.actions.js";
-import ChatbotContextService from "./chatbot.context.js";
+import ChatbotContextService, { type ChatbotContext } from "./chatbot.context.js";
 import { buildDraftSummary } from "./chatbot.summary.js";
 import ChatbotSettingsService from "./chatbot.settings.js";
 import { appendHistory, openChatSession, saveChatSession, type ChatSessionState, type PendingAction } from "./chatbot.session.js";
@@ -39,6 +39,7 @@ import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
 import { isDescription, isSaid, isVagueSymptom, isYes, readNames, strangeWords, withoutNames, type Mention } from "./language/name-reader.js";
+import { isOnlyChanging, mayChange, readChange, readPick, type ChangeRequest } from "./language/change-request.js";
 import { asksForSlot, decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./language/understand.js";
 import { impossibleDate, parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import { buildDoctorResults } from "./flows/booking.builders.js";
@@ -46,6 +47,7 @@ import ChatbotEntityResolver, { type UnclearName } from "./retrieval/entity.reso
 import { hasEmergencySignal } from "./rules/emergency-detector.js";
 import { asksForMedicine } from "./rules/medicine-request.js";
 import { maskPersonalData } from "./rules/pii-masker.js";
+import { chatbotReplies } from "./chatbot.responses.js";
 import { sanitizeReplyText } from "./rules/reply-sanitizer.js";
 import { foldVietnamese, normalizeMessage } from "./rules/text-normalizer.js";
 import ChatbotDraftReducer from "./workflow/draft.reducer.js";
@@ -136,6 +138,26 @@ type Outcome = {
   personal?: boolean;
 };
 
+/** Vừa bỏ một khoa, bác sĩ hoặc gói thì không đưa lại chính mục đó. */
+const withoutLeft = (context: ChatbotContext, leftId?: string): ChatbotContext =>
+  leftId
+    ? {
+        departments: context.departments.filter((item) => item.id !== leftId),
+        packages: context.packages.filter((item) => item.id !== leftId),
+        doctors: context.doctors.filter((item) => item.id !== leftId),
+        availableSlots: context.availableSlots.filter((slot) => slot.doctorId !== leftId),
+      }
+    : context;
+
+const leftReply = async (leftId: string, context: ChatbotContext, draft: ChatBookingDraft): Promise<string | null> => {
+  const names = await ChatbotContextService.getNames();
+  const nameOf = (items: { id: string; name: string }[], id?: string) => items.find((item) => item.id === id)?.name;
+  const [department, doctor, pack] = [names.department, names.doctor, names.package].map((items) => nameOf(items, leftId));
+  if (department) return context.departments.length ? chatbotReplies.leftDepartment(department, context.departments.map((item) => item.name)) : null;
+  if (doctor) return chatbotReplies.leftDoctor(doctor, context.doctors.some((item) => !draft.departmentId || item.departmentId === draft.departmentId), nameOf(names.department, draft.departmentId));
+  return pack && context.packages.length ? chatbotReplies.leftPackage(pack) : null;
+};
+
 const ASKING_WORDS = new Set(["khong", "bao", "nhieu", "may"]);
 
 class ChatbotService {
@@ -160,7 +182,15 @@ class ChatbotService {
     if (asked && !input.action && isYes(input.message)) {
       input.action = { type: `VIEW_${asked.type.toUpperCase()}`, payload: { [`${asked.type}Id`]: asked.id, departmentId: asked.type === "department" ? asked.id : asked.departmentId } };
     }
-    const baseDraft = ChatbotDraftReducer.reduceAction(asked ? { ...session.draft, focus: undefined } : session.draft, input.action);
+    let held: ChatBookingDraft = asked ? { ...session.draft, focus: undefined } : session.draft;
+    // "Khoa khác", "đổi bác sĩ", "không khám khoa nhi nữa": làm đúng như bấm nút đổi lựa chọn, không chờ AI đoán.
+    const change = input.action ? null : await this.changeOf(input.message, held, session.lastState);
+    if (change) {
+      held = change.held;
+      input.action = change.action;
+    }
+    const baseDraft = ChatbotDraftReducer.reduceAction(held, input.action);
+    const leftId = change?.leftId ?? (input.action?.type === "CHANGE_DOCTOR" ? session.draft.doctorId : undefined);
 
     let asksDoctorGender = false;
     const finish = (outcome: Outcome) =>
@@ -204,6 +234,11 @@ class ChatbotService {
     const ruleTopics = rule?.subjects.filter(isAccountTopic) ?? [];
     if (!operation && rule?.sure) {
       operation = rule.operation;
+      operationSource = "RULE";
+    }
+
+    if (!operation && change) {
+      operation = "SEARCH_SLOT";
       operationSource = "RULE";
     }
 
@@ -282,6 +317,14 @@ class ChatbotService {
     // Hỏi về một khoa không có ("có khoa thần kinh không"): nói rõ ngay, không để kho tri thức trả lời chung chung.
     const missing = !operation && !rest.acts.length && !rest.general && !strangeWords(rest.unknown).length && rest.subjects.every((key) => key === "DOCTOR" || key === "DEPARTMENT" || key === "PACKAGE")
       ? names.find((item) => item.kind === "department" && item.status === "UNKNOWN") : undefined;
+    // "Đổi sang khoa răng", "đổi sang hoa tiêm": tên chưa rõ thì hỏi lại, vẫn giữ nơi đang chọn.
+    const wanted = !operation && names.length === 1 && names[0].status !== "CLEAR" && isOnlyChanging(said) ? names[0] : undefined;
+    if (wanted && wanted.status !== "CLEAR") {
+      trace.operation = "CHANGE_SELECTION";
+      trace.operationSource = "RULE";
+      trace.handler = "BOOKING";
+      return finish({ output: await this.askName({ ...wanted, status: wanted.status }, baseDraft), source: "SYSTEM" });
+    }
     if (missing && names.length === 1) {
       trace.operation = "SEARCH_DEPARTMENT";
       trace.operationSource = "RULE";
@@ -520,7 +563,7 @@ class ChatbotService {
     if (asksMissingScreen) {
       return finish({ output: this.withResume(screenNotFoundOutput(draft, rule?.operation === "OPEN_SCREEN" ? rule.subjects : [], Boolean(actor)), draft), source: "FALLBACK" });
     }
-    const booking = await this.runBooking({ input, draft, nlu: { ...nlu, operation: bookingOperation }, operationSource, asksTime: asksTime || heard.available, aiUnavailable, model: settings.model, trace });
+    const booking = await this.runBooking({ input, draft, nlu: { ...nlu, operation: bookingOperation }, operationSource, asksTime: asksTime || heard.available, aiUnavailable, model: settings.model, trace, leftId });
     mark("booking");
 
     if (booking && infoOutcome) {
@@ -539,6 +582,28 @@ class ChatbotService {
     if (infoOutcome) return finish(infoOutcome);
     const fallback = repeated ? noInformationRepeatOutput(draft) : fallbackOutput(draft, aiUnavailable, input.message);
     return finish({ output: this.withResume(fallback, draft), source: "FALLBACK" });
+  }
+
+  /** Đọc lời xin đổi lựa chọn. Câu cấp cứu và câu hỏi thuốc luôn để rào an toàn xử lý trước. */
+  private async changeOf(message: string, draft: ChatBookingDraft, lastState: string | null): Promise<(ChangeRequest & { held: ChatBookingDraft }) | null> {
+    const picking = /^(SUGGESTING_|CHOOSING_DOCTOR)/.test(lastState ?? "") && message.length < 60;
+    if ((!picking && !mayChange(message)) || hasEmergencySignal(normalizeMessage(message)) || asksForMedicine(message)) return null;
+    const catalog = await ChatbotContextService.getNames();
+    const names = readNames(message, catalog);
+    const time = parseVietnameseDateTime(names.length ? withoutNames(message, names) : message, getVietnamNowParts().date, names.length > 0);
+    const saysTime = Boolean(time.date || time.preferredTime || time.timePeriod);
+    const change = readChange(message, names, draft, saysTime, /^(CHOOSING_(SLOT|DATE)|READY_TO_BOOK)$/.test(lastState ?? "")) ?? (picking ? readPick(message, names) : null);
+    if (!change) return null;
+    if (!change.leftId && !change.action) return null;
+    // Kể thêm triệu chứng thì để bước gợi ý khoa trả lời.
+    if (!names.length && change.action && saidSymptoms(await ChatbotContextService.getDepartments(), message, true).length) return null;
+    let held: ChatBookingDraft = saysTime ? { ...draft, ...time, timeSlotId: undefined } : draft;
+    if (!change.action) held = ChatbotDraftReducer.reduce(held, {}, { clearFields: ["doctor"] });
+    // Khoa đang chọn chỉ có đúng gói vừa bỏ: cho xem gói của các khoa khác.
+    if (change.action?.type === "VIEW_PACKAGES" && !catalog.package.some((item) => item.id !== change.leftId && item.departmentId === held.departmentId)) {
+      held = ChatbotDraftReducer.reduce(held, {}, { clearFields: ["department"] });
+    }
+    return { ...change, held };
   }
 
   /** Hỏi giờ của vài khoa hoặc bác sĩ trong một câu: nói luôn nơi nào còn chỗ, rồi mới mời chọn. */
@@ -575,6 +640,7 @@ class ChatbotService {
     aiUnavailable: boolean;
     model?: string;
     trace: ChatbotTrace;
+    leftId?: string;
   }): Promise<Outcome | null> {
     let draft = input.draft;
     const fromAction = input.operationSource === "ACTION";
@@ -596,7 +662,8 @@ class ChatbotService {
     const choseForDay = fromAction && Boolean(draft.departmentId && draft.date) && ["VIEW_DEPARTMENT", "SELECT_DEPARTMENT"].includes(input.input.action?.type ?? "");
     const asksDay = choseForDay || !fromAction && knowsPlace && (input.nlu.operation === "START_BOOKING" ? input.asksTime || Boolean(draft.date) : input.nlu.operation === "SEARCH_DEPARTMENT" && input.asksTime);
     const intent = triage ? "SYMPTOM_TRIAGE" : asksDay ? "AVAILABLE_SLOT_LOOKUP" : operationToIntent(input.nlu.operation, draft, input.nlu);
-    const context = await ChatbotContextService.load(intent, draft);
+    const loaded = await ChatbotContextService.load(intent, draft);
+    const context = withoutLeft(loaded, input.leftId);
     const output = BookingFlow.resolve({
       message: input.input.message,
       detectedIntent: intent,
@@ -608,6 +675,7 @@ class ChatbotService {
     });
     if (!output) return null;
     output.draft = { ...output.draft, focus: undefined };
+    if (fromAction && input.leftId) output.reply = await leftReply(input.leftId, context, draft) ?? output.reply;
 
     const suggested = triage && output.intent === "SYMPTOM_TRIAGE" && output.state === "SUGGESTING_DEPARTMENT" ? triage : null;
     if (suggested) output.sources = [await TriageFlow.sourceOf(suggested)];
