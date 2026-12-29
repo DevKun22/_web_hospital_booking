@@ -105,6 +105,8 @@ for (const before of ELSEWHERE)
   for (const [say, name] of [["khoa sản còn giờ không", "Khoa sản"], ["khoa san con cho khong", "Khoa sản"], ["đổi sang khoa sản còn giờ không", "Khoa sản"], ["bác sĩ Tuấn còn giờ không", "Đặng Thanh Tuấn"], ["cô Mai có rảnh không", "Trần Thị Mai"]]) change(before, say, slots(name));
 change([...NHI, "đổi sang khoa răng"], "khoa này đông quá, cho tôi khoa khác", { list: "departments", without: "Khoa nhi" });
 for (const say of ["không cần đổi khoa nữa", "giu nguyen khoa nay", "thôi không đổi nữa"]) change(NHI, say, { says: ["giữ nguyên Khoa nhi"] });
+for (const say of ["không cần đổi lịch hẹn nữa", "thoi khoi huy lich", "giữ nguyên lịch đã đặt giúp tôi"]) for (const before of [NHI, [...THE, "bác sĩ khác"]]) change(before, say, { says: ["lịch hẹn của Quý khách vẫn giữ nguyên"] });
+change([...NHI, "không cần đổi lịch hẹn nữa"], "chiều mai còn giờ không", slots("Khoa nhi"));
 change(THE, "vẫn bác sĩ Thể", { says: ["giữ nguyên Khoa nhi, bác sĩ Phan Thị Thể"] });
 change(["gói khám mắt giá bao nhiêu"], "không cần đổi khoa nữa", { says: ["Kun giữ nguyên"] });
 change([...NHI, "không cần đổi khoa nữa"], "chiều mai còn giờ không", slots("Khoa nhi"));

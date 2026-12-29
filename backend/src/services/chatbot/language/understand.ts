@@ -203,13 +203,27 @@ export const understand = (message: string): Understanding => {
   };
 };
 
-/** Cả câu chỉ để nói không muốn hủy hay đổi lịch ("đừng hủy lịch của tôi"): không việc nào được làm. */
-export const isKeepingAppointment = (u: Understanding) =>
-  u.refused.length > 0 &&
-  !u.general &&
-  u.acts.every((act) => (act === "CANCEL" || act === "RESCHEDULE") && u.refused.includes(act)) &&
-  u.subjects.every((key) => key === "APPOINTMENT") &&
-  u.unknown.every((word) => NEGATIVE_WORDS.has(word));
+/** Chữ đệm quanh lời xin giữ lịch: "không đổi nữa đâu", "thôi khỏi hủy", "lịch đã đặt". */
+const KEEPING_FILLERS = new Set([...NEGATIVE_WORDS, "nua", "dau", "thoi", "da"]);
+const STAYING_WORDS = new Set(["giu", "nguyen", "van", "cu", "lich", "da"]);
+
+/**
+ * Cả câu chỉ để xin giữ lịch hẹn: nói không hủy, không đổi ("không cần đổi lịch hẹn nữa") hoặc xin giữ nguyên ("vẫn giữ lịch hẹn đó").
+ * Không việc nào được làm. "Giữ lịch cho tôi" không tính vì có thể là xin giữ chỗ.
+ */
+export const isKeepingAppointment = (u: Understanding) => {
+  if (u.general || u.available || !u.subjects.every((key) => key === "APPOINTMENT")) return false;
+  if (u.refused.length) {
+    const placed = u.unknown.includes("da");
+    return (
+      u.acts.every((act) => (act === "BOOK" ? placed : act === "CANCEL" || act === "RESCHEDULE") && (act === "BOOK" || u.refused.includes(act))) &&
+      u.unknown.every((word) => KEEPING_FILLERS.has(word))
+    );
+  }
+  const staying = u.unknown.includes("giu") && ["nguyen", "van", "cu"].some((word) => u.unknown.includes(word));
+  const aboutAppointment = u.subjects.length > 0 || u.unknown.includes("lich");
+  return staying && aboutAppointment && !u.acts.length && !u.period && u.unknown.every((word) => STAYING_WORDS.has(word));
+};
 
 /**
  * AI hay lẫn "tìm bác sĩ" với "hỏi giờ trống". Có ngày giờ thì phải tra giờ trống; chỉ hỏi bác sĩ nào, không nói ngày giờ hay còn chỗ,
