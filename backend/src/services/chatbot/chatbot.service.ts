@@ -164,7 +164,8 @@ class ChatbotService {
   async handleMessage(rawInput: ChatbotRequestInput, actor: ChatbotActor = null): Promise<ChatbotResponse> {
     // Số điện thoại, email, số giấy tờ, số thẻ người dùng gõ vào khung chat được bỏ ngay từ đầu: không lưu, không gửi cho dịch vụ AI.
     const personal = readPersonalData(rawInput.message);
-    const input: ChatbotRequestInput = { ...rawInput, message: personal.rest };
+    // Mã lịch hẹn gõ thiếu chữ BK vẫn là mã lịch hẹn.
+    const input: ChatbotRequestInput = { ...rawInput, message: personal.rest.replace(/(?<![\p{L}\d])20\d{12}(?!\d)/gu, "BK$&") };
     const startedAt = Date.now();
     const runtimeSetting = await ChatbotSettingsService.getRuntimeSettings();
     if (!runtimeSetting.isActive) {
@@ -310,6 +311,14 @@ class ChatbotService {
     }
     const bookingCode = input.action ? null : input.message.match(BOOKING_CODE)?.[0] ?? null;
     trace.deterministic = { date: Boolean(parsed.date), time: Boolean(parsed.preferredTime), period: Boolean(parsed.timePeriod), bookingCode: Boolean(bookingCode) };
+    // Câu không có chữ nào ("???", "2", biểu tượng) mà cũng không phải ngày giờ: hỏi lại, không để AI đoán theo màn đang xem.
+    // Đang chọn ngày hoặc giờ thì một con số có thể là câu trả lời nên vẫn đọc tiếp.
+    const answersTime = /\d/.test(input.message) && /^CHOOSING_(DATE|SLOT)/.test(session.lastState ?? "");
+    if (!input.action && !/\p{L}/u.test(input.message) && !asksTime && !answersTime && !impossibleDate(input.message)) {
+      trace.operationSource = "RULE";
+      trace.handler = "FALLBACK";
+      return finish({ output: this.withResume(fallbackOutput(baseDraft, false), baseDraft), source: "FALLBACK" });
+    }
     const question = withFocusName(
       withConversationTopic(input.message, { message: session.lastMessage, intent: session.lastIntent }),
       baseDraft.focus,
