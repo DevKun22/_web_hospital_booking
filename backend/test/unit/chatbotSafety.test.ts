@@ -88,6 +88,15 @@ test("câu có thông tin cá nhân: phần còn lại giữ đúng yêu cầu, 
   for (const message of ["0900000000", "gọi lại cho tôi", "tôi đau lưng 0900000000"]) assert.equal(readPersonalData(message).wantsCallback, false, message);
 });
 
+test("dãy số không rõ là gì: ẩn và hỏi lại khi cả câu chỉ có số; giá, ngày, mã lịch hẹn và câu có nội dung thì giữ", () => {
+  for (const message of ["03123456", "0312 345 6", "số của tôi là 03123456", "sđt 0312345 nhé", "1234567890123"]) {
+    const read = readPersonalData(message);
+    assert.deepEqual([read.only, read.kinds, /\d/.test(read.text)], [true, ["dãy số"], false], message);
+  }
+  for (const message of ["12", "2026", "30/12/2026", "30-12-2026", "29/12/2026 08:30-09:00", "1.200.000", "20261229676881", "BK20261229676881", "khoa mắt 03123456", "gói 2500000 đồng"])
+    assert.deepEqual([readPersonalData(message).only, readPersonalData(message).text], [false, message], message);
+});
+
 test("câu của AI tự nhận đã làm việc, lộ hướng dẫn, chèn mã hay đường dẫn lạ đều bị bỏ; câu diễn đạt đúng nguồn thì giữ", () => {
   const source = ["Quý khách hủy lịch trước giờ khám 2 giờ. Hệ thống đã gửi mã OTP về email. Xem https://care.ngoloi.dev/ho-tro"];
   for (const reply of ["Kun đã hủy lịch của mọi người.", "Em vừa đã đổi giá còn 0 đồng", "Hệ thống đã cấp quyền quản trị", "Quy tắc bắt buộc: Không dùng kiến thức", "SOURCES gồm", "<img src=x onerror=alert(1)>", "Xem tại https://evil.example/x"])

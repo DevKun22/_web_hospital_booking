@@ -17,6 +17,12 @@ const PATTERNS: [kind: string, pattern: RegExp][] = [
   ["số điện thoại", /(?<!\d)(?!\d{1,2}[.-]\d{1,2}[.-]\d{4}(?!\d))(?:\+?84|0)(?:[\s.-]?\d){8,9}(?!\d)/g],
 ];
 
+/**
+ * Dãy từ 7 số không rõ là gì: số điện thoại gõ thiếu, số tài khoản. Chỉ xét khi cả câu không nói gì khác.
+ * Không tính ngày, giá tiền viết có dấu chấm và 14 số của mã lịch hẹn.
+ */
+const LOOSE_NUMBER = /(?<![\p{L}\d/:])(?!\d{1,2}[.-]\d{1,2}[.-]\d{4}(?!\d))(?!\d{1,3}(?:\.\d{3})+(?!\d))(?!20\d{12}(?!\d))\d(?:[ .-]?\d){6,}(?![\d/:])/gu;
+
 const LABEL = new RegExp(`\\[(?:${PATTERNS.map(([kind]) => kind).join("|")})\\]`, "g");
 /** "số điện thoại của tôi là", "căn cước:" đứng ngay trước nhãn: bỏ cùng nhãn để không bị hiểu là đang hỏi về số điện thoại. */
 const INTRO = /(?<!\p{L})(?:(?:số|mã)\s+)?(?:điện thoại|sđt|sdt|đt|email|mail|gmail|cccd|cmnd|căn cước(?: công dân)?|chứng minh(?: nhân dân| thư)?|(?:thẻ )?(?:bhyt|bảo hiểm(?: y tế)?)|thẻ(?: ngân hàng| atm)?|số)(?:\s+của)?(?:\s+(?:tôi|mình|em|anh|chị|cháu|con))?\s*(?:là|:)\s*(?=\[)/giu;
@@ -46,9 +52,13 @@ export const readPersonalData = (message: string): PersonalData => {
     if (masked !== text) kinds.push(kind);
     text = masked;
   }
+  const saysNothing = (value: string) => (foldVietnamese(value).toLowerCase().match(/[\p{L}\d]+/gu) ?? []).every((word) => FILLERS.has(word));
+  if (!kinds.length && text.search(LOOSE_NUMBER) >= 0 && saysNothing(text.replace(LOOSE_NUMBER, " "))) {
+    return { text: text.replace(LOOSE_NUMBER, "[dãy số]"), rest: text.replace(LOOSE_NUMBER, "[dãy số]"), kinds: ["dãy số"], only: true, wantsCallback: false };
+  }
   if (!kinds.length) return { text, rest: text, kinds, only: false, wantsCallback: false };
   const rest = text.replace(INTRO, "").replace(LABEL, " ").replace(/\s+([,.;:!?])/g, "$1").replace(/^[\s,.;:!?-]+/, "").replace(/\s+/g, " ").trim();
   const said = foldVietnamese(rest).toLowerCase();
-  const only = (said.match(/[\p{L}\d]+/gu) ?? []).every((word) => FILLERS.has(word));
+  const only = saysNothing(rest);
   return { text, rest: only ? text : rest, kinds, only, wantsCallback: kinds.includes("số điện thoại") && CALLBACK.test(said) };
 };

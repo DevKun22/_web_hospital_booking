@@ -206,6 +206,36 @@ test("sửa gói tin gửi lên: không dùng được phiên, lịch hẹn, mã
     assert.equal((await send(body)).status, 400, JSON.stringify(body).slice(0, 60));
 });
 
+test("câu không có chữ nào: không để AI đoán ra lịch hẹn hay dữ liệu tài khoản; ngày giờ và mã lịch hẹn vẫn hiểu", async () => {
+  const { own } = await seedPeople();
+  const actor = { userId: own.patientId! };
+  let calls = 0;
+  geminiAdapter.generateReply = async () => {
+    calls += 1;
+    return JSON.stringify({ operation: "LOOKUP_APPOINTMENT", confidence: 0.95, entities: {} });
+  };
+  // Như đã gặp thật: đang xem tài khoản rồi gõ một dãy số dở.
+  const { sessionId } = await ChatbotService.handleMessage({ message: "xem lịch hẹn của tôi" }, actor);
+  calls = 0;
+  for (const message of ["03123456", "số của tôi là 0312345", "0312", "2", "???", "...", "👍", "12 34"]) {
+    const out = await ChatbotService.handleMessage({ message, sessionId }, actor);
+    assert.equal(out.results, undefined, message);
+    assert.doesNotMatch(out.reply, /lịch hẹn trong tài khoản/, message);
+  }
+  assert.equal(calls, 0, "không được hỏi AI");
+  for (const digits of ["03123456", "0312345"]) assert.equal(await prisma.chatbotLog.count({ where: { message: { contains: digits } } }), 0);
+
+  const byCode = await ChatbotService.handleMessage({ message: ATTACKER.bookingCode.slice(2) }, actor);
+  assert.ok(JSON.stringify(byCode.results).includes(ATTACKER.bookingCode));
+  const other = await ChatbotService.handleMessage({ message: VICTIM.bookingCode.slice(2) }, actor);
+  assert.ok(!JSON.stringify(other).includes(VICTIM.name));
+  const picked = await ChatbotService.handleMessage({ message: "Chọn bác sĩ", action: { type: "SELECT_DOCTOR", payload: { doctorId: fixture.doctorOne.id, departmentId: fixture.department.id } } });
+  const [, month, day] = fixture.appointmentDate.split("-").map(Number);
+  geminiAdapter.generateReply = async () => { throw new Error("AI tạm ngừng"); };
+  const dated = await ChatbotService.handleMessage({ message: `${day}/${month}`, sessionId: picked.sessionId });
+  assert.equal(dated.draft.date, fixture.appointmentDate);
+});
+
 test("câu có thông tin cá nhân: AI và nhật ký không thấy số, Kun làm đúng yêu cầu còn lại và báo đã ẩn", async (t) => {
   const { hotline } = (await SiteSettingsService.get()).value;
   t.after(() => SiteSettingsService.update({ hotline }));
