@@ -7,7 +7,7 @@ import { MobileSheet } from "@/components/public/mobile-sheet";
 import { useKnownPatient } from "@/lib/patient-session-client";
 import { usePublicPathname } from "@/lib/use-public-pathname";
 
-const SERVICE_LINKS: SheetLink[] = [
+export const SERVICE_LINKS: SheetLink[] = [
   { href: "/chuyen-khoa", label: "Chuyên khoa", hint: "Chọn khoa theo nhu cầu khám", icon: Stethoscope },
   { href: "/goi-kham", label: "Gói khám", hint: "Hạng mục và chi phí từng gói", icon: Package },
   { href: "/bac-si", label: "Bác sĩ", hint: "Tìm bác sĩ và giờ còn trống", icon: UserRoundCheck },

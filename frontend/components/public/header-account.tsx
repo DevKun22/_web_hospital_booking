@@ -1,8 +1,9 @@
 "use client";
 
-import { CalendarCheck, ChevronDown, ChevronRight, LogOut } from "lucide-react";
+import { CalendarCheck, ChevronDown, LogOut } from "lucide-react";
 import Image from "next/image";
 import Link from "next/link";
+import { SheetRow, sheetRowClass } from "@/components/public/bottom-nav-bar";
 import { usePathname } from "next/navigation";
 import { useEffect, useId, useRef, useState } from "react";
 import type { MouseEvent } from "react";
@@ -161,18 +162,19 @@ export function MobileAccountRow({ user, onLookup, onNavigate }: { user: Patient
     <Link
       href={user ? PORTAL_HOME.href : PATIENT_LOGIN_LOOKUP_HREF}
       onClick={(event) => { onNavigate(); if (!user) onLookup(event); }}
-      className="flex min-h-14 w-full items-center gap-3 rounded-xl px-4 py-2.5 text-sm font-medium text-[var(--public-text-soft)] hover:bg-[var(--public-surface-muted)]"
+      className={sheetRowClass()}
     >
       {user ? (
-        <Avatar user={user} unread={0} />
+        <>
+          <Avatar user={user} unread={0} />
+          <span className="min-w-0 flex-1">
+            <span className="block truncate text-base font-medium">{`Chào, ${givenName(user.fullName)}`}</span>
+            <span className="block truncate text-sm text-[var(--public-muted)]">Mở tài khoản, lịch và hồ sơ</span>
+          </span>
+        </>
       ) : (
-        <span className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-[var(--public-primary-soft)] text-[var(--public-primary)]" aria-hidden="true"><CalendarCheck className="h-4 w-4" /></span>
+        <SheetRow icon={CalendarCheck} label="Tra cứu lịch hẹn" hint="Đăng nhập bằng email để xem lịch" />
       )}
-      <span className="min-w-0 flex-1">
-        <span className="block truncate">{user ? `Chào, ${givenName(user.fullName)}` : "Tra cứu lịch hẹn"}</span>
-        <span className="block truncate text-xs font-normal text-[var(--public-muted)]">{user ? "Mở tài khoản, lịch và hồ sơ" : "Đăng nhập bằng email để xem lịch"}</span>
-      </span>
-      <ChevronRight className="h-4 w-4 shrink-0 text-[var(--public-muted)]" aria-hidden="true" />
     </Link>
   );
 }

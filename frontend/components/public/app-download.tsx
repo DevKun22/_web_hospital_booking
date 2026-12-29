@@ -3,7 +3,8 @@
 import dynamic from "next/dynamic";
 import { useCallback, useState, useSyncExternalStore } from "react";
 import { Copy, ExternalLink, Smartphone } from "lucide-react";
-import { ANDROID_APK_NOTE, ANDROID_APK_URL, ANDROID_CHROME_URL, ANDROID_INSTALL_STEPS, ANDROID_STORE_NOTE, appPlatform, type AppPlatform } from "@/lib/android-app";
+import { SheetRow, sheetRowClass } from "@/components/public/bottom-nav-bar";
+import { ANDROID_APK_NOTE, ANDROID_APK_SIZE, ANDROID_APK_URL, ANDROID_CHROME_URL, ANDROID_INSTALL_STEPS, ANDROID_STORE_NOTE, appPlatform, type AppPlatform } from "@/lib/android-app";
 
 // Chân trang có ở mọi trang nên phần vẽ mã QR chỉ tải khi bấm.
 const AppDownloadDialog = dynamic(() => import("@/components/public/app-download-dialog"), { ssr: false });
@@ -11,6 +12,20 @@ const AppDownloadDialog = dynamic(() => import("@/components/public/app-download
 const subscribe = () => () => {};
 const clientPlatform = (): AppPlatform => appPlatform(navigator.userAgent);
 const serverPlatform = (): AppPlatform => "desktop";
+
+/** Dòng tải app trong menu điện thoại; chỉ hiện trên Android vì thiết bị khác không cài được tệp APK. */
+export function AppDownloadRow() {
+  const platform = useSyncExternalStore(subscribe, clientPlatform, serverPlatform);
+  const [started, setStarted] = useState(false);
+  if (platform !== "android" && platform !== "android-in-app") return null;
+  const inApp = platform === "android-in-app";
+  const hint = inApp ? "Mở bằng Chrome để tải" : started ? "Tải xong, mở tệp để cài" : ANDROID_APK_SIZE;
+  return (
+    <a href={inApp ? ANDROID_CHROME_URL : ANDROID_APK_URL} onClick={() => setStarted(true)} className={sheetRowClass()}>
+      <SheetRow icon={Smartphone} label="Tải app Android" hint={hint} />
+    </a>
+  );
+}
 
 /** Web đang mở trong Zalo, Facebook...: app đó không nhận tệp APK nên đưa người dùng sang Chrome, kèm cách tự mở. */
 function InAppDownload() {
