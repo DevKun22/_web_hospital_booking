@@ -104,6 +104,10 @@ const ELSEWHERE = [["khoa mắt mai còn giờ không"], ["đổi sang khoa mắ
 for (const before of ELSEWHERE)
   for (const [say, name] of [["khoa sản còn giờ không", "Khoa sản"], ["khoa san con cho khong", "Khoa sản"], ["đổi sang khoa sản còn giờ không", "Khoa sản"], ["bác sĩ Tuấn còn giờ không", "Đặng Thanh Tuấn"], ["cô Mai có rảnh không", "Trần Thị Mai"]]) change(before, say, slots(name));
 change([...NHI, "đổi sang khoa răng"], "khoa này đông quá, cho tôi khoa khác", { list: "departments", without: "Khoa nhi" });
+for (const say of ["không cần đổi khoa nữa", "giu nguyen khoa nay", "thôi không đổi nữa"]) change(NHI, say, { says: ["giữ nguyên Khoa nhi"] });
+change(THE, "vẫn bác sĩ Thể", { says: ["giữ nguyên Khoa nhi, bác sĩ Phan Thị Thể"] });
+change(["gói khám mắt giá bao nhiêu"], "không cần đổi khoa nữa", { says: ["Kun giữ nguyên"] });
+change([...NHI, "không cần đổi khoa nữa"], "chiều mai còn giờ không", slots("Khoa nhi"));
 change([...NHI, "đổi sang khoa răng"], "chiều mai còn giờ không", slots("Khoa nhi"));
 change(["đổi sang khoa sản", "bác sĩ khác"], "đổi ngày", { asksDay: true });
 change([...NHI, "khoa khác"], "khoa mắt còn giờ không", slots("Khoa mắt"));

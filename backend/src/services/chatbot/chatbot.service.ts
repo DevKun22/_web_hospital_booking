@@ -27,7 +27,7 @@ import {
   capabilitiesOutput,
   emergencyOutput,
   fallbackOutput,
-  greetingOutput, medicineRefusalOutput, keepAppointmentOutput,
+  greetingOutput, medicineRefusalOutput, keepAppointmentOutput, keepChoiceOutput,
   resetOutput,
   resumeBookingAction,
   screenNotFoundOutput,
@@ -39,7 +39,7 @@ import TriageFlow from "./flows/triage.flow.js";
 import { intentSpecOf } from "./intent/intent.spec.js";
 import type { SubjectKey } from "./language/lexicon.js";
 import { isDescription, isSaid, isVagueSymptom, isYes, readNames, strangeWords, withoutNames, type Mention } from "./language/name-reader.js";
-import { isOnlyChanging, mayChange, readChange, readPick, type ChangeRequest } from "./language/change-request.js";
+import { isKeepingChoice, isOnlyChanging, mayChange, readChange, readPick, type ChangeRequest } from "./language/change-request.js";
 import { asksForSlot, decide, isKeepingAppointment, understand, settleDoctorOrSlot } from "./language/understand.js";
 import { impossibleDate, parseVietnameseDateTime, type ParsedDateTime } from "./nlu/datetime.parser.js";
 import { buildDoctorResults } from "./flows/booking.builders.js";
@@ -240,6 +240,20 @@ class ChatbotService {
     if (!operation && change) {
       operation = "SEARCH_SLOT";
       operationSource = "RULE";
+    }
+
+    if (!input.action && !change && mayChange(input.message)) {
+      const catalog = await ChatbotContextService.getNames();
+      if (isKeepingChoice(input.message, readNames(input.message, catalog), baseDraft)) {
+        trace.operationSource = "RULE";
+        trace.handler = "SYSTEM";
+        const kept = [
+          catalog.department.find((item) => item.id === baseDraft.departmentId)?.name,
+          catalog.package.find((item) => item.id === baseDraft.packageId)?.name,
+          catalog.doctor.find((item) => item.id === baseDraft.doctorId)?.name,
+        ].flatMap((name, index) => (name ? [index === 2 ? `bác sĩ ${name}` : name] : []));
+        return finish({ output: this.withResume(keepChoiceOutput(baseDraft, kept), baseDraft), source: "SYSTEM" });
+      }
     }
 
     if (!input.action && isKeepingAppointment(heard)) {

@@ -38,6 +38,8 @@ const OTHER_PERSON = rx("(?<! (?:cho|cua|voi|giup) )(?:nguoi|ai) khac");
 const CORRECTS = rx("y|khong|thoi|noi|ma|chu|nham");
 /** "Không cần đổi khoa nữa": giữ nguyên, không phải xin đổi. */
 const KEEPING = rx(`${NO}(?: (?:can|muon|phai|nen))* ${CHANGE}`);
+/** "Giữ nguyên khoa này", "vẫn bác sĩ Thể", "cứ gói đó đi". */
+const STAYING = rx("(?:giu|van|cu)(?: (?:giu|nguyen|chon|kham|lay|theo))*");
 const DROPS_NAME = rx(`${NO}(?: (?:phai|muon|thich|chon|kham|lay|can|dat|la))*(?: nua)|${NO} (?:phai|chon|lay)|bo(?: chon)?|ngoai|tru`);
 const TO_NAME = rx(`${CHANGE}(?: (?:lai|sang|qua|thanh|bang))*`);
 
@@ -65,12 +67,25 @@ const select = (kind: Mention["kind"], { id, departmentId }: NamedItem): ChatAct
 });
 
 /** Có chữ nào gợi ý là xin đổi không. Kiểm nhanh để câu thường không phải đọc tên hai lần. */
-export const mayChange = (message: string) => /\b(khac|doi|thay|chuyen|bo|huy|xoa|ngoai|tru|nua|nay|do|kia|phai|nham|sai|lai|y|khong|ko|k|thoi|noi|ma|chu)\b/.test(foldVietnamese(message));
+export const mayChange = (message: string) => /\b(khac|doi|thay|chuyen|bo|huy|xoa|ngoai|tru|nua|nay|do|kia|phai|nham|sai|lai|y|khong|ko|k|thoi|noi|ma|chu|dung|khoi|giu|van|cu)\b/.test(foldVietnamese(message));
 
 /** Phần còn lại sau khi bỏ tên chỉ là "đổi sang", "chuyển qua". */
 export const isOnlyChanging = (said: string) => {
   const text = ` ${readWords(said).words.join(" ")} `;
   return !KEEPING.test(text) && !understand(said).available && TO_NAME.test(text) && isGlue(text.replace(TO_NAME, " "));
+};
+
+/** Cả câu chỉ để xin giữ nguyên lựa chọn ("không cần đổi khoa nữa", "giữ nguyên bác sĩ Thể"): không làm gì thêm. */
+export const isKeepingChoice = (message: string, mentions: Mention[], draft: ChatBookingDraft): boolean => {
+  const names = mentions.filter((item) => item.status === "CLEAR");
+  // Nhắc tên khác với nơi đang chọn thì không phải giữ nguyên.
+  if (names.some((item) => idOf(draft, item.kind) !== item.items[0].id)) return false;
+  const text = ` ${readWords(names.length ? withoutNames(message, names) : message).words.join(" ")} `;
+  const keeping = [KEEPING, STAYING].find((pattern) => pattern.test(text));
+  if (!keeping || understand(message).available) return false;
+  const rest = FIELDS.reduce((left, field) => left.replace(rx(`${THINGS[field].replace("|lich", "")}(?: (?:nay|do|kia))?`), " "), text.replace(keeping, " "));
+  const aboutChoice = names.length > 0 || rest !== text.replace(keeping, " ") || FIELDS.some((field) => idOf(draft, field));
+  return aboutChoice && isGlue(rest.replace(/ dau (?=$)/, " "));
 };
 
 /** Kun đang mời chọn mà người dùng chỉ gõ đúng một tên ("khoa mắt"): như bấm chọn tên đó. */

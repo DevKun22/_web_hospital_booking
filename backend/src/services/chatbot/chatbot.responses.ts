@@ -127,6 +127,8 @@ export const chatbotReplies = {
     hasOthers
       ? `Kun đã bỏ bác sĩ ${name}. Đây là các bác sĩ khác${departmentName ? ` của ${departmentName}` : ""}, Quý khách chọn một người nhé.`
       : `${departmentName ?? "Chuyên khoa này"} hiện chỉ có bác sĩ ${name}. Quý khách thử đổi chuyên khoa, hoặc nhờ nhân viên hỗ trợ nhé.`,
+  /** Người dùng xin giữ nguyên lựa chọn. */
+  keptChoice: (names: string[]) => `Vâng, Kun giữ nguyên ${names.length ? names.join(", ") : "như cũ"}. Quý khách cần gì thêm cứ nhắn Kun nhé.`,
   leftPackage: (name: string) => `Kun đã bỏ ${name}. Đây là các gói khám khác đang mở, Quý khách chọn một gói nhé.`,
   slotsOnDate: (place: string, dayLabel: string) => `${place} còn giờ trống vào ${dayLabel}. Quý khách chọn giờ bên dưới để tiếp tục đặt lịch nhé.`,
 
