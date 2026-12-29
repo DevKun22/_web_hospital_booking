@@ -53,17 +53,20 @@ export const personNameField = z
 
 // Số di động có 10 số từ khi Bộ TT&TT chuyển các mã mạng 11 số sang 10 số (Quyết định 798/QĐ-BTTTT năm 2018).
 export const PHONE_MESSAGE = "Số điện thoại di động gồm 10 số, bắt đầu bằng 03, 05, 07, 08 hoặc 09.";
+/** Bỏ khoảng trắng, dấu chấm, gạch nối người dùng gõ xen giữa các số. */
+export const compactDigits = (value: string) => value.replace(/[\s.-]/g, "");
+export const isMobilePhone = (value: string) => /^(0|\+84)[35789]\d{8}$/.test(value);
 export const phoneField = z
   .string(PHONE_MESSAGE)
-  .transform((value) => value.replace(/[\s.-]/g, ""))
-  .refine((value) => /^(0|\+84)[35789]\d{8}$/.test(value), PHONE_MESSAGE);
+  .transform(compactDigits)
+  .refine(isMobilePhone, PHONE_MESSAGE);
 
 // Số định danh cá nhân 12 số, 3 số đầu là mã tỉnh nơi đăng ký khai sinh (001 đến 096).
 export const isCitizenId = (value: string) => /^0(?:0[1-9]|[1-8]\d|9[0-6])\d{9}$/.test(value);
 export const CITIZEN_ID_MESSAGE = "Số CCCD gồm đúng 12 số, 3 số đầu từ 001 đến 096. Vui lòng xem lại trên thẻ.";
 export const citizenIdField = z
   .string()
-  .transform((value) => value.replace(/[\s.-]/g, "") || null)
+  .transform((value) => compactDigits(value) || null)
   .refine((value) => value === null || isCitizenId(value), CITIZEN_ID_MESSAGE)
   .nullable()
   .optional();
