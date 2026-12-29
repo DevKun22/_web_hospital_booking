@@ -3,12 +3,12 @@ import test from "node:test";
 
 import { contentHash, departmentDoc, departmentSectionDocs, doctorDoc, faqDoc, packageDoc, policyDoc, siteDoc } from "../../src/services/chatbot/rag/chunker.js";
 import { chatbotReplies } from "../../src/services/chatbot/chatbot.responses.js";
-import { answerFromSources, extractiveAnswer } from "../../src/services/chatbot/rag/generator.js";
+import { answerFromSources, extractiveAnswer, isQuotedFrom } from "../../src/services/chatbot/rag/generator.js";
 import { normalizeVector } from "../../src/services/chatbot/rag/embedder.js";
-import { KnowledgeIndex, spokenCoverage, tokenize } from "../../src/services/chatbot/rag/retriever.js";
+import { confidenceOf, KnowledgeIndex, spokenCoverage, tokenize } from "../../src/services/chatbot/rag/retriever.js";
 import type { KnowledgeChunk, KnowledgeDoc, RetrievedChunk } from "../../src/services/chatbot/rag/rag.types.js";
 import { decide, understand } from "../../src/services/chatbot/language/understand.js";
-import { withConversationTopic } from "../../src/services/chatbot/flows/info.flow.js";
+import { acceptedRewrite, withConversationTopic } from "../../src/services/chatbot/flows/info.flow.js";
 
 const chunk = (id: string, doc: Omit<KnowledgeDoc, "sourceId" | "url">, embedding: number[] | null = null): KnowledgeChunk => ({
   id,
@@ -342,4 +342,52 @@ test("không có AI: chữ trùng do bỏ dấu không đủ để lấy đoạn
   assert.equal(extractiveAnswer([close], "có khoa nội tiết và kinh nghiệm không"), null);
   assert.match(extractiveAnswer([close, hours], "mấy giờ mở cửa")?.reply ?? "", /7h đến 17h/);
   assert.equal(spokenCoverage("bac si do van khoi", "gì cũng được"), null);
+});
+
+test("mức tin cậy: điểm của câu hỏi thật rơi đúng mức", () => {
+  const level = (...scores: [number, number | null][]) => confidenceOf(scores.map(([coverage, similarity]) => ({ coverage, similarity })));
+  // Điểm lấy từ nhật ký: MRI, giữ xe, bảo hiểm Prudential, địa chỉ nhà cung cấp dữ liệu, giá khám của một bác sĩ.
+  assert.equal(level([0, 0.634], [0, 0.652]), "PARTIAL");
+  assert.equal(level([0, 0.617], [0.23, 0.61]), "WEAK");
+  assert.equal(level([1, 0.68]), "PARTIAL");
+  assert.equal(level([0.37, 0.689], [0.61, 0.77]), "STRONG");
+  // Đoạn giống nhất và đoạn trùng từ là hai đoạn khác nhau thì chưa gọi là chắc.
+  assert.equal(level([0.1, 0.8], [1, 0.6]), "PARTIAL");
+  // Không có vector: chỉ dựa vào từ khóa.
+  assert.equal(level([0.75, null]), "STRONG");
+  assert.equal(level([0.55, null]), "PARTIAL");
+});
+
+test("trích nguyên văn: đúng từng chữ có dấu, bỏ qua hoa thường, dấu câu và dấu ba chấm", () => {
+  const source = "Người khám tự hủy lịch được cho đến 2 giờ trước giờ khám; sau mốc này cần liên hệ nhân viên.";
+  for (const quote of ["tự hủy lịch được cho đến 2 giờ trước giờ khám", "SAU MỐC NÀY, cần liên hệ nhân viên", "Người khám tự hủy lịch … cần liên hệ nhân viên"]) assert.ok(isQuotedFrom(quote, source), quote);
+  for (const quote of ["tự hủy lịch được cho đến 3 giờ trước giờ khám", "tu huy lich duoc cho den 2 gio", "nhân viên", "", "...", "hủy lịch miễn phí bất cứ lúc nào"]) assert.ok(!isQuotedFrom(quote, source), quote);
+});
+
+test("nguồn chỉ hơi gần thì phải trích được nguyên văn; nguồn chắc thì giữ như trước", async () => {
+  const chunks = retrieved(corpus.slice(0, 2));
+  const words = chunks[0].chunk.content.split(/\s+/).slice(0, 6).join(" ");
+  const ask = (confidence: "STRONG" | "PARTIAL", quotes: unknown) =>
+    answerFromSources({ question: "?", chunks, confidence, generate: async () => JSON.stringify({ answerable: true, reply: "Quý khách nên làm theo hướng dẫn.", sources: ["S1"], quotes }) });
+  assert.ok(await ask("PARTIAL", [{ source: "S1", text: words }]));
+  // Trích từ đoạn không dẫn, trích bịa, không trích, trích sai dạng.
+  for (const quotes of [[{ source: "S2", text: words }], [{ source: "S1", text: "cơ sở có bãi giữ xe miễn phí" }], [], undefined, "x"]) {
+    assert.equal(await ask("PARTIAL", quotes), null, JSON.stringify(quotes));
+    assert.ok(await ask("STRONG", quotes), JSON.stringify(quotes));
+  }
+});
+
+test("câu nối tiếp do AI viết lại: chỉ nhận khi mọi điều đều đã có trong cuộc trò chuyện", () => {
+  const context = ["khoa mắt khám những bệnh gì", "Khoa mắt"];
+  const message = "đi khám ở đó cần chuẩn bị gì trước không";
+  assert.equal(acceptedRewrite("đi khám khoa mắt cần chuẩn bị gì trước không", message, context), "đi khám khoa mắt cần chuẩn bị gì trước không");
+  for (const [rewrite, why] of [
+    ["đi khám khoa tim mạch cần siêu âm điện tim gì trước", "thêm điều chưa ai nói"],
+    ["đi khám khoa mắt giá 500 cần chuẩn bị gì trước", "thêm con số"],
+    ["khoa mắt khám những bệnh gì", "đánh rơi điều vừa hỏi"],
+    [message, "không thêm được gì"],
+    ["", "rỗng"],
+    [null, "không viết lại"],
+  ] as const) assert.equal(acceptedRewrite(rewrite, message, context), null, why);
+  assert.equal(acceptedRewrite("đi khám khoa mắt cần chuẩn bị gì trước không", message, []), null, "chưa có câu nào trước đó");
 });

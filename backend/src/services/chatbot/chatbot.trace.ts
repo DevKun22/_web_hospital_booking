@@ -33,6 +33,8 @@ export type ChatbotTrace = {
   /** Lượt ghi phiên bị từ chối vì có yêu cầu khác của cùng phiên ghi trước (đồng thời). */
   conflict: boolean;
   numericRejected: boolean;
+  /** Câu nối tiếp được viết lại cho đủ ý trước khi tra kho. */
+  rewritten: boolean;
 };
 
 export const createTrace = (input: { sessionBinding: SessionBinding; authenticated: boolean; stateBefore: string | null }): ChatbotTrace => ({
@@ -53,4 +55,5 @@ export const createTrace = (input: { sessionBinding: SessionBinding; authenticat
   mutated: false,
   conflict: false,
   numericRejected: false,
+  rewritten: false,
 });

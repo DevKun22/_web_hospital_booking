@@ -2,7 +2,7 @@ import { z } from "zod";
 import { foldVietnamese } from "../rules/text-normalizer.js";
 import geminiAdapter from "../ai/gemini.adapter.js";
 import { articleTextForKun } from "../../../utils/articleText.js";
-import { spokenCoverage } from "./retriever.js";
+import { spokenCoverage, type RetrievalConfidence } from "./retriever.js";
 import { excerptOf, tidyNames } from "./excerpt.js";
 import type { GenerateReplyInput } from "../ai/ai.adapter.js";
 import { logger } from "../../../observability/logger.js";
@@ -21,6 +21,8 @@ const answerSchema = z.object({
   answerable: z.boolean(),
   reply: z.string().trim().max(MAX_REPLY_CHARS).default(""),
   sources: z.array(z.string()).max(8).default([]),
+  // Trích sai dạng thì coi như không trích, không làm hỏng cả câu trả lời.
+  quotes: z.array(z.object({ source: z.string(), text: z.string().max(400) })).max(8).default([]).catch([]),
 });
 
 const parseJson = (text: string) =>
@@ -40,8 +42,19 @@ Quy tắc bắt buộc:
 - "Giờ làm việc/giờ mở cửa" (thông tin liên hệ) khác "lịch khám có thể đặt online" (ca của bác sĩ): hỏi ngày nào khám được hay đặt lịch được thì dựa vào đoạn lịch khám; hai nguồn khác nhau thì nêu cả hai, không tự gộp.
 - Không bao giờ nói còn hay hết lịch trống ở một giờ cụ thể, và không nói đã giữ chỗ hay đã đặt lịch cho người dùng.
 - Mỗi thông tin nêu ra phải có trong ít nhất một đoạn; liệt kê mã các đoạn đã dùng ở "sources" (ví dụ ["S1","S3"]).
-- Chỉ trả JSON hợp lệ: {"answerable":true|false,"reply":"...","sources":["S1"]}.
+- Với mỗi nguồn đã dùng, chép NGUYÊN VĂN từng chữ một cụm 4 đến 20 từ liền nhau làm căn cứ cho câu trả lời vào "quotes". Không tìm được cụm nào nói đúng điều được hỏi thì answerable=false.
+- Chỉ trả JSON hợp lệ: {"answerable":true|false,"reply":"...","sources":["S1"],"quotes":[{"source":"S1","text":"..."}]}.
 `;
+
+const MIN_QUOTE_WORDS = 3;
+const wordsOf = (text: string) => ` ${(text.normalize("NFC").toLowerCase().match(/[\p{L}\p{N}]+/gu) ?? []).join(" ")} `;
+
+/** Câu trích có thật trong đoạn nguồn không. So từng chữ có dấu, chỉ bỏ qua hoa thường, dấu câu và chỗ AI rút gọn bằng dấu ba chấm. */
+export const isQuotedFrom = (quote: string, source: string) => {
+  const parts = quote.split(/\.{3}|…/).map(wordsOf).filter((part) => part.trim());
+  const known = wordsOf(source);
+  return parts.reduce((sum, part) => sum + part.trim().split(" ").length, 0) >= MIN_QUOTE_WORDS && parts.every((part) => known.includes(part));
+};
 
 const label = (index: number) => `S${index + 1}`;
 
@@ -49,6 +62,8 @@ const label = (index: number) => `S${index + 1}`;
 export const answerFromSources = async (input: {
   question: string;
   chunks: RetrievedChunk[];
+  /** Tìm được đoạn chỉ hơi gần (PARTIAL): AI phải chép được nguyên văn chỗ làm căn cứ thì mới tin. */
+  confidence?: RetrievalConfidence;
   model?: string;
   generate?: Generate;
 }): Promise<GroundedAnswer | null> => {
@@ -72,6 +87,16 @@ export const answerFromSources = async (input: {
     const sourceIds = [...new Set(parsed.sources.map((name) => byLabel.get(name)).filter((id): id is string => Boolean(id)))];
     // Câu trả lời không dẫn nguồn hợp lệ nào thì không kiểm chứng được: bỏ.
     if (!sourceIds.length || sourceIds.length !== new Set(parsed.sources).size) return null;
+    if (input.confidence === "PARTIAL") {
+      const quoted = parsed.quotes.some(({ source, text }) => {
+        const chunk = input.chunks.find((item) => item.chunk.id === byLabel.get(source))?.chunk;
+        return Boolean(chunk && sourceIds.includes(chunk.id) && isQuotedFrom(text, `${chunk.title}\n${chunk.content}`));
+      });
+      if (!quoted) {
+        logger.info("[CHATBOT_RAG] Nguồn chỉ hơi gần mà AI không trích được nguyên văn căn cứ, bỏ câu trả lời.");
+        return null;
+      }
+    }
     return { reply: parsed.reply, sourceIds };
   } catch (error) {
     logger.warn("[CHATBOT_RAG] Phản hồi của AI không đúng định dạng, bỏ qua:", error);

@@ -65,6 +65,8 @@ export const nluResultSchema = z.object({
   correction: z.object({
     clearFields: z.array(z.unknown()).max(12).default([]).transform((items) => items.filter((item): item is ClearField => (CLEAR_FIELDS as readonly unknown[]).includes(item)).slice(0, 6)),
   }).default({ clearFields: [] }),
+  // Câu nối tiếp viết lại cho đủ ý; máy chủ kiểm lại từng chữ trước khi dùng (acceptedRewrite).
+  standaloneQuestion: z.string().trim().min(1).max(300).optional().nullable().catch(null),
   confidence: z.number().min(0).max(1).catch(0.5),
 });
 
