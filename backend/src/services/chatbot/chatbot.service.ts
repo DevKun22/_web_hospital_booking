@@ -323,7 +323,8 @@ class ChatbotService {
       trace.operation = "CHANGE_SELECTION";
       trace.operationSource = "RULE";
       trace.handler = "BOOKING";
-      return finish({ output: await this.askName({ ...wanted, status: wanted.status }, baseDraft), source: "SYSTEM" });
+      const asking = await this.askName({ ...wanted, status: wanted.status }, baseDraft);
+      return finish({ output: { ...asking, draft: { ...baseDraft, focus: asking.draft.focus } }, source: "SYSTEM" });
     }
     if (missing && names.length === 1) {
       trace.operation = "SEARCH_DEPARTMENT";
@@ -592,7 +593,7 @@ class ChatbotService {
     const names = readNames(message, catalog);
     const time = parseVietnameseDateTime(names.length ? withoutNames(message, names) : message, getVietnamNowParts().date, names.length > 0);
     const saysTime = Boolean(time.date || time.preferredTime || time.timePeriod);
-    const change = readChange(message, names, draft, saysTime, /^(CHOOSING_(SLOT|DATE)|READY_TO_BOOK)$/.test(lastState ?? "")) ?? (picking ? readPick(message, names) : null);
+    const change = readChange(message, names, draft, saysTime, /^(CHOOSING_|SUGGESTING_PACKAGE|READY_TO_BOOK)/.test(lastState ?? "")) ?? (picking ? readPick(message, names) : null);
     if (!change) return null;
     if (!change.leftId && !change.action) return null;
     // Kể thêm triệu chứng thì để bước gợi ý khoa trả lời.

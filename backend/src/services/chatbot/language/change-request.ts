@@ -70,7 +70,7 @@ export const mayChange = (message: string) => /\b(khac|doi|thay|chuyen|bo|huy|xo
 /** Phần còn lại sau khi bỏ tên chỉ là "đổi sang", "chuyển qua". */
 export const isOnlyChanging = (said: string) => {
   const text = ` ${readWords(said).words.join(" ")} `;
-  return !KEEPING.test(text) && TO_NAME.test(text) && isGlue(text.replace(TO_NAME, " "));
+  return !KEEPING.test(text) && !understand(said).available && TO_NAME.test(text) && isGlue(text.replace(TO_NAME, " "));
 };
 
 /** Kun đang mời chọn mà người dùng chỉ gõ đúng một tên ("khoa mắt"): như bấm chọn tên đó. */
@@ -93,6 +93,8 @@ export const readChange = (message: string, mentions: Mention[], draft: ChatBook
   if (KEEPING.test(text)) return null;
 
   if (names.length) {
+    // "Khoa nhi còn giờ không", "đổi sang khoa mắt mai còn chỗ không": đang hỏi giờ trống, luồng tra giờ tự theo tên mới.
+    if (saysTime || understand(message).available) return null;
     if (names.some((item) => item.status !== "CLEAR" || item.kind !== names[0].kind)) return null;
     if (names.length === 2) {
       // "Khoa mắt chứ không phải khoa nhi": lấy cái không bị phủ định.

@@ -57,7 +57,7 @@ test("kèm lý do vẫn đổi; hỏi giờ trống của bác sĩ khác thì ch
 test("không nhầm: muốn giữ nguyên, hỏi thông tin, đổi lịch hẹn đã đặt, việc khác", () => {
   for (const say of [
     "không cần đổi khoa nữa", "tôi không muốn đổi bác sĩ", "đổi lịch hẹn", "đổi lịch khám sang thứ năm", "đổi lịch có mất phí không", "tôi có thể đổi lịch mấy lần", "nút đổi mật khẩu",
-    "chuyên khoa", "chuyen khoa", "xem chuyên khoa", "hai gói khám khác nhau thế nào", "bác sĩ khác gì nhau", "cho tôi xem hóa đơn của người khác", "bỏ lịch hẹn giúp tôi", "đặt lịch cho người khác", "đổi khoa răng", "đổi sang bác sĩ Bình", "có khoa mắt không", "không",  "thôi", "tôi có thể đặt lịch cho người khác không", "khoa mắt và khoa nhi", "xóa tài khoản", "hủy lịch hẹn", "khoa mắt mai còn giờ không", "bác sĩ Thể còn lịch không",
+    "chuyên khoa", "chuyen khoa", "xem chuyên khoa", "hai gói khám khác nhau thế nào", "bác sĩ khác gì nhau", "cho tôi xem hóa đơn của người khác", "bỏ lịch hẹn giúp tôi", "đặt lịch cho người khác", "đổi khoa răng", "đổi sang bác sĩ Bình", "có khoa mắt không", "không", "khoa mắt còn giờ không", "khoa mat con gio khong", "bác sĩ Phượng còn giờ không", "khoa mắt còn chỗ không", "bác sĩ Phượng có rảnh không", "đổi sang khoa mắt còn giờ không",  "thôi", "tôi có thể đặt lịch cho người khác không", "khoa mắt và khoa nhi", "xóa tài khoản", "hủy lịch hẹn", "khoa mắt mai còn giờ không", "bác sĩ Thể còn lịch không",
     "đổi bác sĩ có mất phí không", "thông tin của tôi có bị bán cho bên khác không", "nốt ruồi đổi màu có nên đi khám không", "điều khoản thay đổi thì tôi có được báo không",
   ]) assert.equal(read(say), null, say);
   // Chưa ở bước chọn giờ thì "đổi giờ khám" là đổi lịch hẹn đã đặt.
