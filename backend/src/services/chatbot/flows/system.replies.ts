@@ -126,6 +126,16 @@ export const keepAppointmentOutput = (draft: ChatBookingDraft): AIChatbotOutput 
   suggestedActions: [{ type: "LOOKUP_APPOINTMENT", label: "Xem lịch hẹn", payload: {} }],
 });
 
+export const keepChoiceOutput = (draft: ChatBookingDraft, names: string[]): AIChatbotOutput => ({
+  reply: chatbotReplies.keptChoice(names),
+  intent: "GENERAL_HOSPITAL_INFO",
+  state: "BOOKING_GUIDE",
+  nextStep: "SHOW_BOOKING_GUIDE",
+  confidence: 1,
+  draft,
+  suggestedActions: [],
+});
+
 /** Nhờ kê đơn, chọn thuốc hoặc hỏi liều: luôn từ chối và hướng tới bác sĩ, cùng một lời dù AI có hoạt động hay không. */
 export const medicineRefusalOutput = (draft: ChatBookingDraft): AIChatbotOutput => ({
   reply:

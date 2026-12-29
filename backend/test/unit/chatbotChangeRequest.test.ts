@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import test from "node:test";
-import { readChange } from "../../src/services/chatbot/language/change-request.js";
+import { isKeepingChoice, readChange } from "../../src/services/chatbot/language/change-request.js";
 import { readNames } from "../../src/services/chatbot/language/name-reader.js";
 import { department, doctor, packages } from "../support/kunCatalog.js";
 import { foldVietnamese } from "../../src/services/chatbot/rules/text-normalizer.js";
@@ -52,6 +52,18 @@ test("kèm lý do vẫn đổi; hỏi giờ trống của bác sĩ khác thì ch
   assert.equal(read("khoa này đông quá, cho tôi khoa khác")?.action?.type, "VIEW_DEPARTMENTS");
   for (const say of ["đổi người khác", "bác sĩ này không hợp, đổi người khác", "còn ai khác không"]) assert.equal(read(say)?.action?.type, "CHANGE_DOCTOR", say);
   assert.deepEqual(read("bác sĩ khác mai còn giờ không", true, true), { leftId: "Phan Thị Thể" });
+});
+
+test("xin giữ nguyên: nhiều cách nói, có dấu và không dấu; câu có hỏi thêm hoặc nhắc nơi khác thì không phải", () => {
+  const keeps = (say: string) => isKeepingChoice(say, readNames(say, catalog), draft);
+  for (const thing of ["khoa", "chuyên khoa", "bác sĩ", "gói", "ngày", "giờ"])
+    for (const way of ["không cần đổi {} nữa", "tôi không muốn đổi {}", "thôi khỏi đổi {}", "đừng đổi {} nhé", "giữ nguyên {} này", "vẫn {} này", "cứ {} đó đi", "không đổi {} nữa đâu"])
+      for (const say of [way.replace("{}", thing), foldVietnamese(way.replace("{}", thing))]) assert.ok(keeps(say), say);
+  for (const say of ["giữ nguyên", "thôi không đổi nữa", "giữ nguyên bác sĩ Thể", "vẫn khám khoa nhi", "không đổi khoa nhi nữa"]) assert.ok(keeps(say), say);
+  for (const say of [
+    "tôi không muốn đổi khoa, chiều mai còn giờ không", "khoa nhi vẫn còn giờ không", "cứ khoa mắt đi", "đổi khoa", "khoa khác", "tôi không muốn đổi lịch nữa", "không cần đổi lịch hẹn nữa",
+    "giữ lịch bao nhiêu phút", "không khám khoa nhi nữa", "không phải khoa này", "không", "tôi vẫn bị đau đầu", "đừng hủy lịch của tôi",
+  ]) assert.ok(!keeps(say), say);
 });
 
 test("không nhầm: muốn giữ nguyên, hỏi thông tin, đổi lịch hẹn đã đặt, việc khác", () => {
