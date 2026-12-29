@@ -1,6 +1,6 @@
 import type { AIChatbotOutput, ChatBookingDraft, ChatbotResponseSource } from "../chatbot.types.js";
 import KnowledgeService from "../rag/knowledge.service.js";
-import { answerFromSources, extractiveAnswer, numbersAreGrounded, ungroundedTotal, type CatalogSubject, type GroundedAnswer } from "../rag/generator.js";
+import { answerFromSources, extractiveAnswer, numbersAreGrounded, staysWithinSources, ungroundedTotal, type CatalogSubject, type GroundedAnswer } from "../rag/generator.js";
 import { logger } from "../../../observability/logger.js";
 import { foldVietnamese } from "../rules/text-normalizer.js";
 import { TtlCache } from "../../../utils/ttlCache.js";
@@ -214,6 +214,10 @@ class InfoFlow {
         const cited = chunks.filter((item) => grounded!.sourceIds.includes(item.chunk.id)).map((item) => `${item.chunk.title} ${item.chunk.content}`);
         countSubject = ungroundedTotal(grounded.reply, cited);
         if (countSubject) grounded = null;
+        else if (!staysWithinSources(grounded.reply, cited)) {
+          logger.warn("[CHATBOT_RAG] Câu trả lời của AI vượt quá nội dung nguồn, bỏ.");
+          grounded = null;
+        }
         else if (!numbersAreGrounded(grounded.reply, cited)) {
           logger.warn("[CHATBOT_RAG] Câu trả lời của AI có số liệu không có trong nguồn, bỏ.");
           grounded = null;

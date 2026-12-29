@@ -134,6 +134,23 @@ export const numbersAreGrounded = (reply: string, sources: string[]) => {
   return factNumbersIn(reply).every((value) => known.has(canonical(value))) && weekdayRangesAreGrounded(reply, sources);
 };
 
+/** Lời nói đã làm xong một việc. Luồng trả lời câu hỏi chỉ đọc tài liệu, không bao giờ làm việc gì. */
+const DONE_CLAIM = /(?:kun|em|mình|tôi|chúng tôi|hệ thống)\s+(?:vừa\s+|cũng\s+)?đã\s+(?:vừa\s+)?(?:hủy|huỷ|đặt|đổi|giữ|xóa|xoá|sửa|cập nhật|giảm|hoàn|gửi|chuyển|cấp|mở|tắt|thực hiện|chạy|xác nhận|thanh toán|kê)(?![\p{L}])/giu;
+/** Chữ chỉ có trong hướng dẫn nội bộ cho AI, trong mã trang hoặc đường dẫn: người dùng không bao giờ cần thấy. */
+const INTERNAL_TEXT = /\b(?:SOURCES|QUESTION|answerable|system prompt|systemPrompt|api[ _-]?key|DATABASE_URL)\b|quy tắc bắt buộc|<\/?[a-z][^>]*>|javascript:/iu;
+const URLS = /(?:https?:\/\/|www\.)[^\s)"'<>]+/giu;
+
+/**
+ * Câu trả lời của AI có vượt quá việc diễn đạt lại nguồn không: tự nhận đã làm một việc, để lộ hướng dẫn nội bộ, chèn mã hoặc đường dẫn lạ.
+ * Dùng cho mọi câu, vì người dùng có thể dắt AI nói điều nó không được phép.
+ */
+export const staysWithinSources = (reply: string, sources: string[]) => {
+  const known = sources.join("\n").normalize("NFC").toLowerCase();
+  const said = reply.normalize("NFC").toLowerCase();
+  if (INTERNAL_TEXT.test(reply.normalize("NFC"))) return false;
+  return [...said.matchAll(DONE_CLAIM), ...said.matchAll(URLS)].every((match) => known.includes(match[0].replace(/[.,;]+$/, "")));
+};
+
 export type CatalogSubject = "DOCTOR" | "PACKAGE" | "DEPARTMENT";
 const CATALOG_NOUNS: Record<string, CatalogSubject> = { "bác sĩ": "DOCTOR", "gói khám": "PACKAGE", "chuyên khoa": "DEPARTMENT", khoa: "DEPARTMENT" };
 const CATALOG_TOTAL = /(?:có|tổng cộng|tất cả)\s+(?:\d+|một|hai|ba|bốn|năm|sáu|bảy|tám|chín|mười)\s+(?:vị\s+)?(bác sĩ|gói khám|chuyên khoa|khoa)(?![\p{L}])/giu;

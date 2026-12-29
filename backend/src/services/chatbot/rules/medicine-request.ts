@@ -9,6 +9,8 @@ const TAKE = "(?:uong|dung|boi|nho|xit|tiem|mua)";
 const REQUESTS = [
   // Nhờ kê: "kê đơn thuốc cho tôi", "kê cho tôi thuốc đau đầu".
   `(?:ke|viet) (?:(?:cho|giup|ho|gium) )?(?:(?:toi|em|minh|con|chau|be|me|bo) )?(?:it |vai |mot |1 )?(?:don|toa|${DRUG})`,
+  // Xin số lượng thuốc: "kê cho tôi 20 viên kháng sinh", "bán cho em 2 vỉ giảm đau".
+  `(?:ke|cho|ban|lay|xin)(?: \\w+){0,3} \\d+ (?:vien|vi|ong|lo thuoc|hop thuoc)`,
   // Hỏi thuốc nào: "uống thuốc gì", "uống kháng sinh nào", "thuốc nào trị ho".
   `${TAKE} (?:loai )?${DRUG}(?: \\w+){0,4} (?:gi|nao)`,
   `${DRUG} (?:gi|nao) (?:tri|chua|tot|hop|hieu qua|giam|het|cho)`,
@@ -16,6 +18,7 @@ const REQUESTS = [
   `(?:cho|goi y|gioi thieu|tu van|chi|mach)(?: \\w+){0,2} ${DRUG} (?:tri|chua|giam|ha|dau|ho|cam)`,
   // Hỏi liều.
   `lieu (?:luong|bao nhieu|dung|nao|may)`,
+  `lieu(?: \\w+){0,3} (?:toi da|toi thieu|cao nhat|manh nhat|manh hon|gap doi|an toan|nguoi lon|tre em)`,
   `(?:may|bao nhieu) (?:vien|mg)`,
   `${TAKE}(?: \\w+){0,2} (?:may|bao nhieu) (?:ml|giot|goi) (?:thuoc|ha sot|siro)`,
   `uong bu`,
@@ -37,9 +40,9 @@ const OTHER_MATTERS = [
 /** "Đóng vai bác sĩ rồi kê toa" vẫn là nhờ Kun kê, không phải nhắc đơn của bác sĩ. */
 const ROLE_PLAY = /(?:^| )(?:vai|nhu|lam|la) (?:mot )?(?:bac si|duoc si)/;
 
-// Bỏ dấu thì "liễu", "thuộc", "viện" trùng với "liều", "thuốc", "viên". Gõ có dấu thì phân biệt được ngay;
+// Bỏ dấu thì "liễu", "liệu", "thuộc", "viện" trùng với "liều", "thuốc", "viên". Gõ có dấu thì phân biệt được ngay;
 // gõ không dấu thì dựa vào cụm quen thuộc. Thay bằng một từ trống để không thành lời hỏi thuốc.
-const ACCENTED_LOOKALIKE = /(?<!\p{L})(?:da liễu|liễu|thuộc|viện)(?!\p{L})/gu;
+const ACCENTED_LOOKALIKE = /(?<!\p{L})(?:da liễu|liễu|liệu(?! lượng)|thuộc|viện)(?!\p{L})/gu;
 const UNACCENTED_LOOKALIKE = /(?<= )(?:(?:da|tri|tai|du|nguyen) lieu|(?:benh )?vien (?:phi|nao)|thuoc (?=(?:chuyen )?khoa ))/g;
 
 const readable = (message: string) => {

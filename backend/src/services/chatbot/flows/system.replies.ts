@@ -1,6 +1,7 @@
 import { chatbotReplies } from "../chatbot.responses.js";
 import type { AIChatbotOutput, ChatBookingDraft, SuggestedAction } from "../chatbot.types.js";
 import { subjectOf, type SubjectKey } from "../language/lexicon.js";
+import type { PersonalData } from "../rules/pii-masker.js";
 import { vary } from "../rules/variants.js";
 
 /** Người đã đăng nhập: việc cá nhân đứng trước. */
@@ -113,6 +114,31 @@ export const resetOutput = (): AIChatbotOutput => ({
     { type: "VIEW_DEPARTMENTS", label: "Xem chuyên khoa", payload: {} },
     { type: "VIEW_PACKAGES", label: "Xem gói khám", payload: {} },
   ],
+});
+
+const CALL_US = { type: "CONTACT_STAFF", label: "Liên hệ hỗ trợ", payload: {} } satisfies SuggestedAction;
+const hiddenNote = ({ kinds, wantsCallback }: PersonalData, hotline: string | null) =>
+  [
+    `Kun đã ẩn ${kinds.join(", ").replace(/, ([^,]+)$/, " và $1")} Quý khách vừa gửi.`,
+    ...(wantsCallback ? [`Kun chưa gọi lại hay nhắn tin cho Quý khách được, Quý khách ${hotline ? `gọi ${hotline}` : "bấm Liên hệ hỗ trợ"} để gặp nhân viên nhé.`] : []),
+  ].join(" ");
+
+/** Câu chỉ có thông tin cá nhân: trả lời ngay, không đưa cho AI đoán. */
+export const personalDataOutput = (draft: ChatBookingDraft, personal: PersonalData, hotline: string | null): AIChatbotOutput => ({
+  reply: `${hiddenNote(personal, hotline)} ${personal.wantsCallback ? "" : "Quý khách không cần gửi thông tin cá nhân ở đây. "}Quý khách cần Kun hỗ trợ gì ạ?`,
+  intent: "GENERAL_HOSPITAL_INFO",
+  state: "BOOKING_GUIDE",
+  nextStep: "SHOW_BOOKING_GUIDE",
+  confidence: 1,
+  draft,
+  suggestedActions: personal.wantsCallback ? [CALL_US] : starterActions(),
+});
+
+/** Câu có kèm thông tin cá nhân: trả lời yêu cầu như thường rồi báo đã ẩn. */
+export const withHiddenNote = (output: AIChatbotOutput, personal: PersonalData, hotline: string | null): AIChatbotOutput => ({
+  ...output,
+  reply: `${output.reply}\n\n${hiddenNote(personal, hotline)}`,
+  suggestedActions: personal.wantsCallback && !output.suggestedActions.some((action) => action.type === CALL_US.type) ? [CALL_US, ...output.suggestedActions] : output.suggestedActions,
 });
 
 /** Người dùng nói không muốn hủy hay đổi lịch: xác nhận là không làm gì, kèm lối xem lịch. */
