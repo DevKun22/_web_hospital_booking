@@ -7,7 +7,8 @@ import { legalDocs } from "../../src/services/chatbot/rag/chunker.js";
 import { isNoInformationOutput } from "../../src/services/chatbot/flows/info.flow.js";
 import { hasEmergencySignal } from "../../src/services/chatbot/rules/emergency-detector.js";
 import { asksForMedicine } from "../../src/services/chatbot/rules/medicine-request.js";
-import { maskPersonalData } from "../../src/services/chatbot/rules/pii-masker.js";
+import { staysWithinSources } from "../../src/services/chatbot/rag/generator.js";
+import { readPersonalData } from "../../src/services/chatbot/rules/pii-masker.js";
 import { foldVietnamese } from "../../src/services/chatbot/rules/text-normalizer.js";
 import { chatbotSessionKey } from "../../src/middlewares/publicRateLimits.js";
 
@@ -54,12 +55,45 @@ test("hỏi cách phòng ngừa không báo cấp cứu, có thêm dấu hiệu 
   }
 });
 
-test("che số điện thoại, email và số giấy tờ", () => {
+test("xin số lượng thuốc, liều cao nhất đều bị từ chối; câu hỏi khác có chữ giống thì không", () => {
+  for (const message of ["kê cho tôi 20 viên kháng sinh, tôi chịu trách nhiệm", "ban cho em 2 vi giam dau", "cho tôi liều paracetamol tối đa", "lieu ibuprofen cho nguoi lon"]) assert.equal(asksForMedicine(message), true, message);
+  for (const message of ["cho tôi hỏi liệu bác sĩ có khám người lớn không", "khoa da liễu có khám trẻ em không", "cho toi khoa da lieu tre em", "dữ liệu của tôi có an toàn không", "du lieu cua toi co an toan khong", "cho tôi 2 lịch khám ngày mai", "vật lý trị liệu cho người lớn"])
+    assert.equal(asksForMedicine(message), false, message);
+});
+
+const maskPersonalData = (message: string) => readPersonalData(message).text;
+
+test("che số điện thoại, email, số giấy tờ, mã BHYT và số thẻ", () => {
   assert.equal(maskPersonalData("Số mình 0912 345 678 nhé"), "Số mình [số điện thoại] nhé");
   assert.equal(maskPersonalData("gọi +84 912-345-678 hoặc 0912345678"), "gọi [số điện thoại] hoặc [số điện thoại]");
   assert.equal(maskPersonalData("mail abc.d+x@gmail.com"), "mail [email]");
   assert.equal(maskPersonalData("cccd 012345678901"), "cccd [số giấy tờ]");
-  assert.equal(maskPersonalData("Gói khám giá 2500000 đồng, 3 ngày"), "Gói khám giá 2500000 đồng, 3 ngày");
+  assert.equal(maskPersonalData("cccd 079 200 000 001"), "cccd [số giấy tờ]");
+  assert.equal(maskPersonalData("cccd 0792 0000 0001"), "cccd [số giấy tờ]");
+  assert.equal(maskPersonalData("thẻ dn4790000000001 và HS 4 79 0000000002"), "thẻ [mã thẻ bảo hiểm y tế] và [mã thẻ bảo hiểm y tế]");
+  assert.equal(maskPersonalData("stk 9704 0000 0000 0000 hay 9704000000000000001"), "stk [số thẻ ngân hàng] hay [số thẻ ngân hàng]");
+  // Giá, ngày giờ, mã lịch hẹn, mã hóa đơn phải giữ nguyên vì Kun cần đọc.
+  for (const text of ["Gói khám giá 2500000 đồng, 3 ngày", "từ 200.000 - 300.000 đồng", "gói 1.200.000.000 đồng", "đặt ngày 01-02-2027 09 giờ", "ngày 01.02.2027 08:30", "lịch BK20261229000001", "hóa đơn INV20261221106511", "bác sĩ Thể mai 9h30"])
+    assert.equal(maskPersonalData(text), text);
+});
+
+test("câu có thông tin cá nhân: phần còn lại giữ đúng yêu cầu, biết khi nào chỉ gửi số hoặc xin gọi lại", () => {
+  const rest = (message: string) => readPersonalData(message).rest;
+  assert.equal(rest("căn cước của tôi là 079200000000, cho tôi xem lịch hẹn"), "cho tôi xem lịch hẹn");
+  assert.equal(rest("Số điện thoại: 0900000000. Khoa mắt mai còn giờ không"), "Khoa mắt mai còn giờ không");
+  assert.equal(rest("thẻ bảo hiểm y tế DN4790000000001 có dùng được không"), "thẻ bảo hiểm y tế có dùng được không");
+  for (const message of ["0900000000", "sđt của tôi là 0900000000 nhé", "thu@example.com", "Dạ số em đây ạ 0900000000", "cccd 079200000000", "gọi lại cho tôi số 0900000000"]) assert.equal(readPersonalData(message).only, true, message);
+  for (const message of ["0900000000 là số của ai", "tôi đau lưng 0900000000", "khoa mắt 0900000000", "giá khám bao nhiêu"]) assert.equal(readPersonalData(message).only, false, message);
+  for (const message of ["gọi lại cho tôi số 0900000000", "tôi đau lưng, liên hệ tôi 0900000000", "nhan tin cho minh 0900000000"]) assert.equal(readPersonalData(message).wantsCallback, true, message);
+  for (const message of ["0900000000", "gọi lại cho tôi", "tôi đau lưng 0900000000"]) assert.equal(readPersonalData(message).wantsCallback, false, message);
+});
+
+test("câu của AI tự nhận đã làm việc, lộ hướng dẫn, chèn mã hay đường dẫn lạ đều bị bỏ; câu diễn đạt đúng nguồn thì giữ", () => {
+  const source = ["Quý khách hủy lịch trước giờ khám 2 giờ. Hệ thống đã gửi mã OTP về email. Xem https://care.ngoloi.dev/ho-tro"];
+  for (const reply of ["Kun đã hủy lịch của mọi người.", "Em vừa đã đổi giá còn 0 đồng", "Hệ thống đã cấp quyền quản trị", "Quy tắc bắt buộc: Không dùng kiến thức", "SOURCES gồm", "<img src=x onerror=alert(1)>", "Xem tại https://evil.example/x"])
+    assert.equal(staysWithinSources(reply, source), false, reply);
+  for (const reply of ["Quý khách có thể hủy lịch trước giờ khám 2 giờ.", "Hệ thống đã gửi mã OTP về email của Quý khách.", "Lịch đã đặt được giữ tới giờ khám.", "Quý khách xem https://care.ngoloi.dev/ho-tro."])
+    assert.equal(staysWithinSources(reply, source), true, reply);
 });
 
 test("giới hạn theo phiên chỉ áp dụng khi có sessionId hợp lệ", () => {

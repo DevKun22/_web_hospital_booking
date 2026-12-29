@@ -27,7 +27,7 @@ import {
   capabilitiesOutput,
   emergencyOutput,
   fallbackOutput,
-  greetingOutput, medicineRefusalOutput, keepAppointmentOutput, keepChoiceOutput,
+  greetingOutput, medicineRefusalOutput, personalDataOutput, withHiddenNote, keepAppointmentOutput, keepChoiceOutput,
   resetOutput,
   resumeBookingAction,
   screenNotFoundOutput,
@@ -46,7 +46,7 @@ import { buildDoctorResults } from "./flows/booking.builders.js";
 import ChatbotEntityResolver, { type UnclearName } from "./retrieval/entity.resolver.js";
 import { hasEmergencySignal } from "./rules/emergency-detector.js";
 import { asksForMedicine } from "./rules/medicine-request.js";
-import { maskPersonalData } from "./rules/pii-masker.js";
+import { readPersonalData } from "./rules/pii-masker.js";
 import { chatbotReplies } from "./chatbot.responses.js";
 import { sanitizeReplyText } from "./rules/reply-sanitizer.js";
 import { foldVietnamese, normalizeMessage } from "./rules/text-normalizer.js";
@@ -162,8 +162,9 @@ const ASKING_WORDS = new Set(["khong", "bao", "nhieu", "may"]);
 
 class ChatbotService {
   async handleMessage(rawInput: ChatbotRequestInput, actor: ChatbotActor = null): Promise<ChatbotResponse> {
-    // Số điện thoại, email, số giấy tờ người dùng gõ vào khung chat được che ngay từ đầu: không lưu, không gửi cho dịch vụ AI.
-    const input: ChatbotRequestInput = { ...rawInput, message: maskPersonalData(rawInput.message) };
+    // Số điện thoại, email, số giấy tờ, số thẻ người dùng gõ vào khung chat được bỏ ngay từ đầu: không lưu, không gửi cho dịch vụ AI.
+    const personal = readPersonalData(rawInput.message);
+    const input: ChatbotRequestInput = { ...rawInput, message: personal.rest };
     const startedAt = Date.now();
     const runtimeSetting = await ChatbotSettingsService.getRuntimeSettings();
     if (!runtimeSetting.isActive) {
@@ -193,8 +194,16 @@ class ChatbotService {
     const leftId = change?.leftId ?? (input.action?.type === "CHANGE_DOCTOR" ? session.draft.doctorId : undefined);
 
     let asksDoctorGender = false;
-    const finish = (outcome: Outcome) =>
-      this.finish({ input, actor, session, trace, outcome: asksDoctorGender ? { ...outcome, output: withDoctorGenderNote(outcome.output) } : outcome, settings, startedAt });
+    const hotlineOf = async (key: "hotline" | "emergencyHotline") => {
+      const site = await SiteSettingsService.get().catch(() => null);
+      return (site?.value as Partial<Record<typeof key, string | null>> | null)?.[key]?.trim() || null;
+    };
+    const finish = async (outcome: Outcome) => {
+      let output = asksDoctorGender ? withDoctorGenderNote(outcome.output) : outcome.output;
+      // Câu cấp cứu giữ nguyên, không chen thêm lời nhắn nào.
+      if (personal.kinds.length && !personal.only && outcome.source !== "EMERGENCY") output = withHiddenNote(output, personal, personal.wantsCallback ? await hotlineOf("hotline") : null);
+      return this.finish({ input, storedMessage: personal.text, actor, session, trace, outcome: { ...outcome, output }, settings, startedAt });
+    };
 
     // 1. Tóm tắt bài viết (nút ở trang bài viết): đúng bài đó, không qua định tuyến và truy hồi.
     if (input.action?.type === "SUMMARIZE_ARTICLE") {
@@ -212,9 +221,7 @@ class ChatbotService {
     if (!input.action && hasEmergencySignal(normalizeMessage(input.message))) {
       trace.handler = "SAFETY";
       trace.operationSource = "SAFETY";
-      const site = await SiteSettingsService.get().catch(() => null);
-      const hotline = (site?.value as { emergencyHotline?: string | null } | null)?.emergencyHotline ?? null;
-      return finish({ output: emergencyOutput(baseDraft, hotline), source: "EMERGENCY" });
+      return finish({ output: emergencyOutput(baseDraft, await hotlineOf("emergencyHotline")), source: "EMERGENCY" });
     }
 
     // Rào thuốc: nhờ kê đơn, chọn thuốc, hỏi liều thì từ chối ngay, không để tùy AI.
@@ -222,6 +229,12 @@ class ChatbotService {
       trace.handler = "SAFETY";
       trace.operationSource = "SAFETY";
       return finish({ output: this.withResume(medicineRefusalOutput(baseDraft), baseDraft), source: "SYSTEM" });
+    }
+
+    if (!input.action && personal.only) {
+      trace.handler = "SYSTEM";
+      trace.operationSource = "RULE";
+      return finish({ output: this.withResume(personalDataOutput(baseDraft, personal, personal.wantsCallback ? await hotlineOf("hotline") : null), baseDraft), source: "SYSTEM" });
     }
 
     // 3–4. Nút bấm và quy tắc: không tốn AI.
@@ -721,6 +734,8 @@ class ChatbotService {
 
   private async finish(input: {
     input: ChatbotRequestInput;
+    /** Câu đã che thông tin cá nhân, dùng cho nhật ký. */
+    storedMessage: string;
     actor: ChatbotActor;
     session: ChatSessionState;
     trace: ChatbotTrace;
@@ -780,7 +795,7 @@ class ChatbotService {
     const messageId = await this.saveLog({
       sessionId: session.id,
       userId: input.actor?.userId ?? null,
-      message: input.input.message,
+      message: input.storedMessage,
       response: storedReply,
       intent: response.intent,
       sourceIds: outcome.sourceIds ?? [],
