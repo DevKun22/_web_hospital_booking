@@ -1,7 +1,7 @@
 import type { Prisma } from "../../../generated/prisma/client.js";
 import { prisma } from "../../config/prisma.js";
 import { AppError } from "../../utils/appError.js";
-import { cancelDeadlineOf } from "../../utils/cancelDeadline.js";
+import { cancelDeadlineOf, isPatientChangeDeadlineReached } from "../../utils/cancelDeadline.js";
 import BookingWindowService from "../bookingWindow.service.js";
 import PolicyService from "../policy.service.js";
 import BookingLimits from "./bookingLimits.js";
@@ -68,7 +68,7 @@ const PatientReschedule = {
     if (maxPatientReschedules === 0) {
       throw new AppError("Đổi giờ trực tuyến đang tắt. Vui lòng liên hệ cơ sở khám.", 409, "PATIENT_RESCHEDULE_DISABLED");
     }
-    if (now.getTime() >= new Date(cancelDeadlineOf(current, patientCancelCutoffHours)).getTime()) {
+    if (isPatientChangeDeadlineReached(current, patientCancelCutoffHours, now)) {
       throw new AppError("Đã quá hạn tự đổi lịch này. Vui lòng liên hệ cơ sở khám.", 409, "PATIENT_RESCHEDULE_CUTOFF");
     }
     if ((await usedCount(tx, current.id)) >= maxPatientReschedules) {

@@ -5,10 +5,10 @@ test.describe.configure({ timeout: 90_000 });
 async function mockConfiguration(page: Page, edit: boolean) {
   const policy = { bookingOpenDays: 14, otpValidityMinutes: 5, otpResendSeconds: 60, patientWebIdleMinutes: 30 };
   const limits = {
-    bookingOpenDays: { min: 7, max: 60, group: "booking", label: "Số ngày mở đặt lịch", unit: "ngày", hint: "Tính cả hôm nay." },
-    otpValidityMinutes: { min: 2, max: 10, group: "otp", label: "Hiệu lực mã OTP", unit: "phút", hint: "Áp dụng với mã cấp mới." },
-    otpResendSeconds: { min: 30, max: 180, group: "otp", label: "Chờ giữa hai lần gửi mã", unit: "giây", hint: "Khoảng chờ tối thiểu." },
-    patientWebIdleMinutes: { min: 5, max: 120, group: "sessions", label: "Web tự đăng xuất", unit: "phút", hint: "Tính thời gian không hoạt động." },
+    bookingOpenDays: { min: 7, max: 60, group: "booking", section: "Thời gian mở đặt lịch", label: "Số ngày mở đặt lịch", unit: "ngày", hint: "Tính cả hôm nay." },
+    otpValidityMinutes: { min: 2, max: 10, group: "otp", section: "Hiệu lực và gửi lại mã", label: "Hiệu lực mã OTP", unit: "phút", hint: "Áp dụng với mã cấp mới." },
+    otpResendSeconds: { min: 30, max: 180, group: "otp", section: "Hiệu lực và gửi lại mã", label: "Chờ giữa hai lần gửi mã", unit: "giây", hint: "Khoảng chờ tối thiểu." },
+    patientWebIdleMinutes: { min: 5, max: 120, group: "sessions", section: "Phiên người khám", label: "Web tự đăng xuất", unit: "phút", hint: "Tính thời gian không hoạt động." },
   };
   const defaults = { ...policy };
   const relations = [{ lower: "otpResendSeconds", lowerFactor: 1, upper: "otpValidityMinutes", upperFactor: 60, message: "Thời gian chờ gửi lại mã không được dài hơn hiệu lực mã OTP." }];
@@ -38,13 +38,15 @@ async function mockConfiguration(page: Page, edit: boolean) {
 test("quản trị xem mô tả, sửa nhiều nhóm và chỉ lưu các số hợp lệ đã thay đổi", async ({ page }) => {
   const writes = await mockConfiguration(page, true);
   await page.getByRole("spinbutton", { name: "Số ngày mở đặt lịch" }).fill("30");
-  await page.getByRole("tab", { name: "Xác thực OTP" }).click();
+  await page.getByRole("button", { name: "Xác thực và bảo mật" }).click();
   const otp = page.getByRole("spinbutton", { name: "Hiệu lực mã OTP" });
   await expect(otp).toHaveAccessibleDescription(/Áp dụng với mã cấp mới/);
   await otp.fill("0");
   await expect(page.getByRole("button", { name: "Lưu thay đổi (2)" })).toBeDisabled();
   await otp.fill("7");
   await page.getByRole("button", { name: "Lưu thay đổi (2)" }).click();
+  await expect(page.getByRole("dialog", { name: "Xác nhận thay đổi cấu hình" })).toBeVisible();
+  await page.getByRole("button", { name: "Xác nhận lưu" }).click();
   await expect.poll(() => writes).toEqual([{ bookingOpenDays: 30, otpValidityMinutes: 7 }]);
   await expect(otp).toHaveValue("7");
   await expect(page.getByRole("button", { name: "Lưu thay đổi" })).toBeDisabled();
@@ -52,7 +54,7 @@ test("quản trị xem mô tả, sửa nhiều nhóm và chỉ lưu các số h�
 
 test("hai số mâu thuẫn nhau thì báo rõ và chưa cho lưu, sửa lại thì lưu được", async ({ page }) => {
   const writes = await mockConfiguration(page, true);
-  await page.getByRole("tab", { name: "Xác thực OTP" }).click();
+  await page.getByRole("button", { name: "Xác thực và bảo mật" }).click();
   await page.getByRole("spinbutton", { name: "Hiệu lực mã OTP" }).fill("2");
   const resend = page.getByRole("spinbutton", { name: "Chờ giữa hai lần gửi mã" });
   await resend.fill("180");
@@ -62,6 +64,8 @@ test("hai số mâu thuẫn nhau thì báo rõ và chưa cho lưu, sửa lại t
   await resend.fill("90");
   await expect(warning).toHaveCount(0);
   await page.getByRole("button", { name: "Lưu thay đổi (2)" }).click();
+  await expect(page.getByRole("dialog", { name: "Xác nhận thay đổi cấu hình" })).toBeVisible();
+  await page.getByRole("button", { name: "Xác nhận lưu" }).click();
   await expect.poll(() => writes).toEqual([{ otpValidityMinutes: 2, otpResendSeconds: 90 }]);
 });
 
@@ -82,8 +86,26 @@ test("nhật ký hiện giá trị cũ và mới của tham số", async ({ page
 
 test("tài khoản có quyền xem đọc được mô tả nhưng không thể lưu cấu hình", async ({ page }) => {
   const writes = await mockConfiguration(page, false);
-  await page.getByRole("tab", { name: "Phiên và đăng nhập" }).click();
+  await page.getByRole("button", { name: "Phiên và đăng nhập" }).click();
   await expect(page.getByRole("spinbutton", { name: "Web tự đăng xuất" })).toHaveAttribute("readonly", "");
   await expect(page.getByRole("button", { name: "Lưu thay đổi" })).toHaveCount(0);
   expect(writes).toEqual([]);
+});
+
+
+test("đặt nhóm về mặc định chỉ sửa bản nháp của nhóm đang mở", async ({ page }) => {
+  const writes = await mockConfiguration(page, true);
+  const booking = page.getByRole("spinbutton", { name: "Số ngày mở đặt lịch" });
+  await booking.fill("30");
+  await page.getByRole("button", { name: "Xác thực và bảo mật" }).click();
+  await page.getByRole("spinbutton", { name: "Hiệu lực mã OTP" }).fill("7");
+  await page.getByRole("button", { name: "Đặt nhóm về mặc định" }).click();
+  await expect(page.getByRole("spinbutton", { name: "Hiệu lực mã OTP" })).toHaveValue("5");
+  expect(writes).toEqual([]);
+  await page.getByRole("button", { name: /Chính sách đặt lịch/ }).click();
+  await expect(booking).toHaveValue("30");
+  await page.getByRole("button", { name: "Lưu thay đổi (1)" }).click();
+  await expect(page.getByRole("dialog")).toContainText("14 → 30");
+  await page.getByRole("button", { name: "Xác nhận lưu" }).click();
+  await expect.poll(() => writes).toEqual([{ bookingOpenDays: 30 }]);
 });

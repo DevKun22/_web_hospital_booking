@@ -1,3 +1,4 @@
+import { isPatientChangeDeadlineReached } from "../../utils/cancelDeadline.js";
 import { packageCost } from "../../utils/packageCost.js";
 import PolicyService from "../policy.service.js";
 import { emailUnavailableError } from "../emailAvailability.js";
@@ -838,17 +839,11 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
     }
 
     const { patientCancelCutoffHours } = await PolicyService.get();
-    if (
-      patientCancelCutoffHours > 0 &&
-      Date.now() >
-        this.getAppointmentStartAt(
-          appointment.appointmentDate,
-          appointment.startTime,
-        ).getTime() -
-          patientCancelCutoffHours * 3_600_000
-    ) {
+    if (isPatientChangeDeadlineReached(appointment, patientCancelCutoffHours)) {
       throw new AppError(
-        `Không thể tự hủy trong ${patientCancelCutoffHours} giờ trước giờ khám. Vui lòng liên hệ cơ sở khám để được hỗ trợ.`,
+        patientCancelCutoffHours === 0
+          ? "Đã đến giờ khám, không thể tự hủy lịch. Vui lòng liên hệ cơ sở khám để được hỗ trợ."
+          : `Không thể tự hủy trong ${patientCancelCutoffHours} giờ trước giờ khám. Vui lòng liên hệ cơ sở khám để được hỗ trợ.`,
         409,
         "PATIENT_CANCEL_CUTOFF",
       );

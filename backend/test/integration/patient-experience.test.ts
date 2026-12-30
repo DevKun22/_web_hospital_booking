@@ -167,6 +167,16 @@ test("policy parameters are bounded, admin-only to change and drive patient canc
       "CANCELLED_BY_PATIENT",
     );
 
+    // Đặt hạn về 0 vẫn phải từ chối khi đã qua giờ bắt đầu khám.
+    const past = await createStoredAppointment({ status: "CONFIRMED", bookingCode: "POLICY-PAST", phone: "0911111112" });
+    await moveAppointmentStart(past.id, -60 * 60 * 1000);
+    await assert.rejects(
+      () => AppointmentService.cancelByPatient(past.id, past.patientId, "Bận việc"),
+      (error: { statusCode?: number; code?: string }) =>
+        error.statusCode === 409 && error.code === "PATIENT_CANCEL_CUTOFF",
+    );
+    assert.equal((await prisma.appointment.findUniqueOrThrow({ where: { id: past.id } })).status, "CONFIRMED");
+
     // Khôi phục mặc định.
     const reset = await call("DELETE", adminCookie);
     assert.equal(reset.status, 200);

@@ -17,6 +17,10 @@ test("cấu hình: chặn hai số mâu thuẫn nhau, sửa cả cặp cùng lú
     assert.equal((await put({ maxActiveAppointments: 10 })).status, 400, "vượt trần có người thân đang là 8");
     assert.equal((await put({ maxActiveAppointments: 10, maxActiveWithDependents: 12 })).status, 200);
     assert.equal((await put({ maxActiveWithDependents: 9 })).status, 400, "so với giá trị đang lưu, không chỉ giá trị vừa gửi");
+    assert.equal((await put({ bookingRequestsPerEmailFallback: 11 })).status, 400);
+    assert.equal((await put({ bookingRequestsPerEmail: 12, bookingRequestsPerEmailFallback: 11 })).status, 200);
+    assert.equal((await put({ dashboardAccessTokenSeconds: 300, dashboardAccessCookieSeconds: 600 })).status, 400);
+    assert.equal((await put({ dashboardAccessTokenSeconds: 600, dashboardAccessCookieSeconds: 300 })).status, 200);
   } finally {
     await PolicyService.reset();
   }
