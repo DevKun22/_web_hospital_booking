@@ -339,6 +339,11 @@
 .ds .ds-panel__head { display: flex; align-items: center; gap: 12px; padding: 14px 18px; border-bottom: 1px solid var(--ds-line); }
 .ds .ds-panel__title { margin: 0; font-size: 14px; font-weight: 600; flex: 1; min-width: 0; }
 .ds .ds-panel__body { padding: 18px; }
+/* Màn hẹp: nút không vừa một hàng với tiêu đề thì xuống dòng, không ép tiêu đề vỡ thành nhiều dòng. */
+@media (max-width: 640px) {
+  .ds .ds-panel__head { flex-wrap: wrap; }
+  .ds .ds-panel__title { flex-basis: auto; }
+}
 
 .ds .ds-page-head { display: flex; align-items: center; gap: 12px; flex-wrap: wrap; padding: 6px 0 18px; }
 .ds .ds-page-head__text { flex: 1 1 260px; min-width: 0; }

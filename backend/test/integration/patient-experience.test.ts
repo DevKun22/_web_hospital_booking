@@ -168,7 +168,7 @@ test("policy parameters are bounded, admin-only to change and drive patient canc
     );
 
     // Đặt hạn về 0 vẫn phải từ chối khi đã qua giờ bắt đầu khám.
-    const past = await createStoredAppointment({ status: "CONFIRMED", bookingCode: "POLICY-PAST" });
+    const past = await createStoredAppointment({ status: "CONFIRMED", bookingCode: "POLICY-PAST", phone: "0911111112" });
     await moveAppointmentStart(past.id, -60 * 60 * 1000);
     await assert.rejects(
       () => AppointmentService.cancelByPatient(past.id, past.patientId, "Bận việc"),

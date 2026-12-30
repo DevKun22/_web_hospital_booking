@@ -137,7 +137,7 @@ export function PolicyPanel({ canEdit }: { canEdit: boolean }) {
     }
     if (section === "Chính sách đổi và hủy lịch" && ["patientCancelCutoffHours", "maxPatientReschedules"].every((key) => data?.limits[key] && !invalid.has(key))) {
       const cutoff = valueOf("patientCancelCutoffHours");
-      return <DsNotice>Hạn tự đổi hoặc hủy: {cutoff === 0 ? "trước giờ bắt đầu khám" : `trước giờ khám ít nhất ${cutoff} giờ (không tính đúng mốc hết hạn)`}. {valueOf("maxPatientReschedules") === 0 ? "Đã tắt tự đổi lịch." : `Tối đa ${valueOf("maxPatientReschedules")} lần tự đổi trên một chuỗi lịch.`}</DsNotice>;
+      return <DsNotice>Hạn tự đổi hoặc hủy: {cutoff === 0 ? "trước giờ bắt đầu khám" : `trước giờ khám hơn ${cutoff} giờ`}. {valueOf("maxPatientReschedules") === 0 ? "Đã tắt tự đổi lịch." : `Tối đa ${valueOf("maxPatientReschedules")} lần tự đổi trên một chuỗi lịch.`}</DsNotice>;
     }
     return null;
   };

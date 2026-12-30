@@ -275,7 +275,11 @@ test("trang bác sĩ: chọn ngày trên bảng lịch tháng, chọn giờ rồ
   await expect(card.getByText(/^Tháng \d+, \d{4}$/)).toHaveCount(0);
   await card.getByRole("button", { name: /^Ngày khám/ }).click();
   await expect(card.getByText(/^Tháng \d+, \d{4}$/)).toBeVisible();
-  await card.getByRole("button", { name: /còn \d+ giờ trống/ }).nth(1).click();
+  const openDays = card.getByRole("button", { name: /còn \d+ giờ trống/ });
+  await expect(openDays.first()).toBeVisible();
+  // API giả mở ba ngày kế tiếp: cuối tháng thì ngày thứ hai nằm ở tháng sau.
+  if ((await openDays.count()) < 2) await card.getByRole("button", { name: "Tháng sau" }).click();
+  await openDays.nth(1).click();
   await expect(card.getByText(/^Tháng \d+, \d{4}$/)).toHaveCount(0);
   const withoutSlot = new URL((await card.getByRole("link", { name: "Đặt lịch với bác sĩ này" }).getAttribute("href"))!, "http://localhost");
   expect(withoutSlot.searchParams.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
