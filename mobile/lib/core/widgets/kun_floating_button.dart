@@ -79,7 +79,7 @@ class _KunFloatingButtonState extends State<KunFloatingButton>
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final tint = colors.zone(AppZone.violet);
+    final tint = colors.zone(AppZone.care);
     final visible = _showHint && !widget.quiet;
     final duration = AppMotion.responsive(context, AppMotion.deliberate);
     if (widget.docked) {

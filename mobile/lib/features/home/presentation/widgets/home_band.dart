@@ -1,5 +1,6 @@
 import 'package:hospital_booking_mobile/core/widgets/kun_mark.dart';
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/design/app_icon.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 
@@ -161,11 +162,11 @@ class HomeSearchPill extends StatelessWidget {
                     width: 38,
                     height: 38,
                     decoration: BoxDecoration(
-                      color: colors.primarySoft,
+                      color: colors.careSoft,
                       shape: BoxShape.circle,
                     ),
                     child: Center(
-                      child: KunMark(size: 21, color: colors.primary),
+                      child: KunMark(size: 21, color: colors.care),
                     ),
                   ),
                 ),
@@ -202,7 +203,7 @@ class _BellButton extends StatelessWidget {
                   : '$unreadCount thông báo chưa đọc',
               child: SizedBox.square(
                 dimension: _controlSize,
-                child: Icon(
+                child: AppIcon(
                   Icons.notifications_none_outlined,
                   color: colors.primary,
                   size: 22,

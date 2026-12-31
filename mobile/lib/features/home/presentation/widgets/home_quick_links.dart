@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/design/app_icon.dart';
 import 'package:go_router/go_router.dart';
 import 'package:hospital_booking_mobile/features/services/presentation/utilities_sheet.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -21,7 +22,7 @@ class HomeServiceCard extends StatelessWidget {
         children: [
           _QuickAction(
             key: const Key('home-link-doctors'),
-            glyph: const Icon(Icons.groups_2_outlined),
+            glyph: const AppIcon(Icons.medical_information_outlined),
             label: 'Bác sĩ',
             tint: colors.zone(AppZone.care),
             onTap: () => unawaited(context.push<void>('/doctors')),
@@ -29,7 +30,7 @@ class HomeServiceCard extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
             key: const Key('home-link-departments'),
-            glyph: const Icon(Icons.medical_services_outlined),
+            glyph: const AppIcon(Icons.medical_services_outlined),
             label: 'Chuyên khoa',
             tint: colors.zone(AppZone.primary),
             onTap: () => unawaited(context.push<void>('/departments')),
@@ -37,17 +38,17 @@ class HomeServiceCard extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
             key: const Key('home-link-packages'),
-            glyph: const Icon(Icons.inventory_2_outlined),
+            glyph: const AppIcon(Icons.inventory_2_outlined),
             label: 'Gói khám',
-            tint: colors.zone(AppZone.warning),
+            tint: colors.zone(AppZone.primary),
             onTap: () => unawaited(context.push<void>('/packages')),
           ),
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
             key: const Key('home-link-utilities'),
-            glyph: const Icon(Icons.apps_outlined),
+            glyph: const AppIcon(Icons.apps_outlined),
             label: 'Tiện ích',
-            tint: colors.zone(AppZone.violet),
+            tint: colors.zone(AppZone.care),
             onTap: () => unawaited(showUtilitiesSheet(context)),
           ),
         ],
@@ -82,16 +83,16 @@ class HomeCareRow extends StatelessWidget {
         children: [
           _QuickAction(
             key: const Key('home-care-invoices'),
-            glyph: const Icon(Icons.receipt_long_outlined),
+            glyph: const AppIcon(Icons.receipt_long_outlined),
             label: 'Hóa đơn',
             badge: dueInvoices,
-            tint: colors.zone(AppZone.warning),
+            tint: colors.zone(AppZone.primary),
             onTap: () => unawaited(context.push<void>('/invoices')),
           ),
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
             key: const Key('home-care-records'),
-            glyph: const Icon(Icons.folder_shared_outlined),
+            glyph: const AppIcon(Icons.folder_shared_outlined),
             label: 'Kết quả',
             badge: newRecords,
             tint: colors.zone(AppZone.primary),
@@ -100,16 +101,16 @@ class HomeCareRow extends StatelessWidget {
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
             key: const Key('home-care-prescriptions'),
-            glyph: const Icon(Icons.medication_outlined),
+            glyph: const AppIcon(Icons.medication_outlined),
             label: 'Đơn thuốc',
             badge: newPrescriptions,
-            tint: colors.zone(AppZone.violet),
+            tint: colors.zone(AppZone.care),
             onTap: onOpenPrescriptions,
           ),
           const SizedBox(width: AppSpacing.xs),
           _QuickAction(
             key: const Key('home-care-dependents'),
-            glyph: const Icon(Icons.family_restroom_outlined),
+            glyph: const AppIcon(Icons.family_restroom_outlined),
             label: 'Người thân',
             tint: colors.zone(AppZone.care),
             onTap: () => unawaited(context.push<void>('/dependents')),

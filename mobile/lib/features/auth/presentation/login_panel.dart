@@ -176,8 +176,13 @@ class _LoginPanelState extends ConsumerState<LoginPanel> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const Center(
-          child: AppBrandLogo(variant: AppBrandLogoVariant.full, width: 200),
+        Center(
+          child: onOtpStep
+              ? const AppBrandLogo(height: 32)
+              : const AppBrandLogo(
+                  variant: AppBrandLogoVariant.full,
+                  width: 220,
+                ),
         ),
         const SizedBox(height: AppSpacing.md),
         Text(

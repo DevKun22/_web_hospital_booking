@@ -17,3 +17,9 @@ Biểu tượng Android khớp với:
 
 - `android/app/src/main/res/drawable/ic_launcher_foreground.xml` và `ic_launcher_monochrome.xml` (vector dựng từ `adaptive-foreground.svg`), nền `ic_launcher_background` = `#0369A1`.
 - `android/app/src/main/res/mipmap-*/ic_launcher.png`: biểu tượng dự phòng cho Android dưới 8.0 (minSdk 24).
+
+## Mobile Modern Healthcare A
+
+The rounded DK mark uses a negative-space medical cross. Keep its proportions; use the horizontal variant at 32 logical px in headers and OTP, the full variant at 220 logical px on login, and the square symbol for compact contexts. White variants are for dark surfaces. Android adaptive/monochrome and legacy densities share the same shape.
+
+Use AppIcon for common navigation and healthcare glyphs (24-unit grid, rounded 1.85-unit stroke). Use primary/care for informational categories and keep warning, danger and success for actual status. KunMark remains the dedicated assistant mark.
