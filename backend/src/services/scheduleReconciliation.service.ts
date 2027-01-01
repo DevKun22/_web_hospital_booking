@@ -44,8 +44,8 @@ class ScheduleReconciliationService {
         WHERE appointment."status"::text IN (${Prisma.join([...RELEASED_APPOINTMENT_STATUSES])})
           OR appointment."doctorId" IS DISTINCT FROM slot."doctorId"
           OR appointment."appointmentDate" IS DISTINCT FROM slot."date"
-          OR appointment."startTime" < slot."startTime"
-          OR appointment."endTime" > slot."endTime"
+          OR appointment."startTime" < slot."startTime" OR appointment."startTime" >= slot."endTime"
+          OR appointment."endTime" > slot."endTime" OR appointment."endTime" <= slot."startTime"
         UNION
         SELECT slot."id", slot."updatedAt"
         FROM "DoctorTimeSlot" AS slot
@@ -88,7 +88,9 @@ class ScheduleReconciliationService {
             item.doctorId !== slot.doctorId ||
             item.appointmentDate.getTime() !== slot.date.getTime() ||
             item.startTime < slot.startTime ||
-            item.endTime > slot.endTime,
+            item.startTime >= slot.endTime ||
+            item.endTime > slot.endTime ||
+            item.endTime <= slot.startTime,
         );
         if (mismatched.length) return mismatched.map((item) => finding("APPOINTMENT_SLOT_MISMATCH", item.id, false));
 
