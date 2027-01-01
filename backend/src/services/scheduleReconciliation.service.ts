@@ -41,17 +41,19 @@ class ScheduleReconciliationService {
         SELECT slot."id", slot."updatedAt"
         FROM "Appointment" AS appointment
         INNER JOIN "DoctorTimeSlot" AS slot ON slot."id" = appointment."timeSlotId"
-        WHERE slot."status" <> 'BOOKED'
-          OR appointment."status"::text IN (${Prisma.join([...RELEASED_APPOINTMENT_STATUSES])})
+        WHERE appointment."status"::text IN (${Prisma.join([...RELEASED_APPOINTMENT_STATUSES])})
           OR appointment."doctorId" IS DISTINCT FROM slot."doctorId"
           OR appointment."appointmentDate" IS DISTINCT FROM slot."date"
-          OR appointment."startTime" IS DISTINCT FROM slot."startTime"
-          OR appointment."endTime" IS DISTINCT FROM slot."endTime"
-        UNION ALL
+          OR appointment."startTime" < slot."startTime"
+          OR appointment."endTime" > slot."endTime"
+        UNION
         SELECT slot."id", slot."updatedAt"
         FROM "DoctorTimeSlot" AS slot
-        WHERE slot."status" = 'BOOKED'
-          AND NOT EXISTS (SELECT 1 FROM "Appointment" AS appointment WHERE appointment."timeSlotId" = slot."id")
+        LEFT JOIN (
+          SELECT "timeSlotId", count(*)::int AS "count" FROM "Appointment" WHERE "timeSlotId" IS NOT NULL GROUP BY "timeSlotId"
+        ) AS linked ON linked."timeSlotId" = slot."id"
+        WHERE slot."bookedCount" <> COALESCE(linked."count", 0)
+          OR (slot."status" = 'BOOKED') <> (COALESCE(linked."count", 0) >= slot."capacity")
       ) AS found
       ORDER BY found."updatedAt" ASC
       LIMIT ${batchSize}
@@ -65,15 +67,11 @@ class ScheduleReconciliationService {
         startTime: true,
         endTime: true,
         status: true,
-        appointment: {
-          select: {
-            id: true,
-            doctorId: true,
-            appointmentDate: true,
-            startTime: true,
-            endTime: true,
-            status: true,
-          },
+        capacity: true,
+        bookedCount: true,
+        appointments: {
+          select: { id: true, doctorId: true, appointmentDate: true, startTime: true, endTime: true, status: true },
+          orderBy: { createdAt: "asc" },
         },
       },
     });
@@ -81,64 +79,39 @@ class ScheduleReconciliationService {
     const results = await mapWithConcurrency(
       slots,
       getReconciliationConcurrency(),
-      async (slot): Promise<ReconciliationFinding | null> => {
-        const appointment = slot.appointment;
-        const mismatched = Boolean(
-          appointment &&
-            (appointment.doctorId !== slot.doctorId ||
-              appointment.appointmentDate.getTime() !== slot.date.getTime() ||
-              appointment.startTime !== slot.startTime ||
-              appointment.endTime !== slot.endTime),
+      async (slot): Promise<ReconciliationFinding[]> => {
+        const finding = (type: FindingType, appointmentId: string | null, repaired: boolean) => ({ type, slotId: slot.id, appointmentId, repaired });
+
+        // Lịch không khớp bác sĩ, ngày hoặc nằm ngoài khung giờ: chỉ báo, không tự sửa.
+        const mismatched = slot.appointments.filter(
+          (item) =>
+            item.doctorId !== slot.doctorId ||
+            item.appointmentDate.getTime() !== slot.date.getTime() ||
+            item.startTime < slot.startTime ||
+            item.endTime > slot.endTime,
         );
+        if (mismatched.length) return mismatched.map((item) => finding("APPOINTMENT_SLOT_MISMATCH", item.id, false));
 
-        if (mismatched) {
-          return {
-            type: "APPOINTMENT_SLOT_MISMATCH",
-            slotId: slot.id,
-            appointmentId: appointment?.id || null,
-            repaired: false,
-          };
+        const ended = slot.appointments.filter((item) => RELEASED_APPOINTMENT_STATUSES.has(item.status));
+        if (ended.length) {
+          const repaired = repair ? await this.recount(slot.id) : false;
+          return ended.map((item) => finding("TERMINAL_APPOINTMENT_STILL_LINKED", item.id, repaired));
         }
 
-        if (!appointment && slot.status === "BOOKED") {
-          return {
-            type: "ORPHAN_BOOKED_SLOT",
-            slotId: slot.id,
-            appointmentId: null,
-            repaired: repair ? await this.releaseOrphanSlot(slot.id) : false,
-          };
-        }
-
-        if (!appointment) return null;
-
-        if (RELEASED_APPOINTMENT_STATUSES.has(appointment.status)) {
-          return {
-            type: "TERMINAL_APPOINTMENT_STILL_LINKED",
-            slotId: slot.id,
-            appointmentId: appointment.id,
-            repaired: repair
-              ? await this.detachTerminalAppointment(slot.id, appointment.id)
-              : false,
-          };
-        }
-
-        if (slot.status !== "BOOKED") {
-          return {
-            type: "LINKED_SLOT_NOT_BOOKED",
-            slotId: slot.id,
-            appointmentId: appointment.id,
-            repaired: repair
-              ? await this.markLinkedSlotBooked(slot.id, appointment.id)
-              : false,
-          };
-        }
-
-        return null;
+        const linked = slot.appointments.length;
+        const full = linked >= slot.capacity;
+        if (slot.bookedCount === linked && (slot.status === "BOOKED") === full) return [];
+        const missing = linked > 0 && (slot.bookedCount < linked || slot.status !== "BOOKED");
+        return [
+          finding(
+            missing ? "LINKED_SLOT_NOT_BOOKED" : "ORPHAN_BOOKED_SLOT",
+            missing ? slot.appointments[0]!.id : null,
+            repair ? await this.recount(slot.id) : false,
+          ),
+        ];
       },
     );
-    const findings = results.filter(
-      (finding): finding is ReconciliationFinding => finding !== null,
-    );
+    const findings = results.flat();
 
     return {
       policy: {
@@ -153,37 +126,26 @@ class ScheduleReconciliationService {
     };
   }
 
-  private async releaseOrphanSlot(slotId: string) {
-    const result = await prisma.doctorTimeSlot.updateMany({
-      where: { id: slotId, status: "BOOKED", appointment: { is: null } },
-      data: { status: "AVAILABLE", lockReason: null },
-    });
-    return result.count === 1;
-  }
-
-  private async markLinkedSlotBooked(slotId: string, appointmentId: string) {
-    const result = await prisma.doctorTimeSlot.updateMany({
-      where: { id: slotId, appointment: { is: { id: appointmentId } } },
-      data: { status: "BOOKED", lockReason: null },
-    });
-    return result.count === 1;
-  }
-
-  private async detachTerminalAppointment(slotId: string, appointmentId: string) {
+  /**
+   * Gỡ lịch đã kết thúc khỏi khung giờ rồi tính lại số người đã đặt và trạng thái từ các lịch đang gắn. Khóa dòng khung giờ
+   * trước khi đếm nên không đếm sót người đang đặt dở. Số lịch vượt số chỗ thì để nguyên cho người xem lại.
+   */
+  private async recount(slotId: string) {
     return prisma.$transaction(async (tx) => {
-      const detached = await tx.appointment.updateMany({
-        where: {
-          id: appointmentId,
-          timeSlotId: slotId,
-          status: { in: [...RELEASED_APPOINTMENT_STATUSES] },
-        },
-        data: { timeSlotId: null },
+      const [slot] = await tx.$queryRaw<Array<{ capacity: number; status: string }>>(
+        Prisma.sql`SELECT "capacity", "status"::text AS "status" FROM "DoctorTimeSlot" WHERE "id" = ${slotId} FOR UPDATE`,
+      );
+      if (!slot) return false;
+      await tx.appointment.updateMany({
+        where: { timeSlotId: slotId, status: { in: [...RELEASED_APPOINTMENT_STATUSES] } },
+        data: { timeSlotId: null, queueNumber: null },
       });
-      if (detached.count !== 1) return false;
-
+      const linked = await tx.appointment.count({ where: { timeSlotId: slotId } });
+      if (linked > slot.capacity) return false;
+      const reopen = slot.status === "BOOKED";
       await tx.doctorTimeSlot.update({
         where: { id: slotId },
-        data: { status: "AVAILABLE", lockReason: null },
+        data: { bookedCount: linked, ...(linked === slot.capacity ? { status: "BOOKED", lockReason: null } : reopen ? { status: "AVAILABLE", lockReason: null } : {}) },
       });
       return true;
     });

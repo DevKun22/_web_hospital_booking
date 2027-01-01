@@ -6,6 +6,7 @@ import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { apiRequest } from "@/lib/api";
 import { formatVietnamDate } from "@/lib/date";
 import { usePublicAvailableSlots } from "@/lib/public-slots-query";
+import { isSharedSlot, seatsLeftText } from "@/lib/slot-seat";
 import type { Appointment } from "@/lib/types";
 import { today } from "./appointment-model";
 
@@ -109,10 +110,11 @@ export function RescheduleDialog({
         ) : (slotsQuery.data?.length || 0) === 0 ? (
           <p className="ds-hint">Bác sĩ chưa còn khung giờ trống trong ngày này.</p>
         ) : (
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fill, minmax(110px, 1fr))", gap: 8, marginTop: 8 }}>
+          <div style={{ display: "grid", gridTemplateColumns: `repeat(auto-fill, minmax(${slotsQuery.data?.some(isSharedSlot) ? 190 : 110}px, 1fr))`, gap: 8, marginTop: 8 }}>
             {slotsQuery.data?.map((slot) => (
               <DsButton key={slot.id} variant={slotId === slot.id ? "primary" : "default"} aria-pressed={slotId === slot.id} onClick={() => setSlotId(slot.id)}>
                 {slot.startTime} - {slot.endTime}
+                {isSharedSlot(slot) ? ` (${seatsLeftText(slot).toLowerCase()})` : ""}
               </DsButton>
             ))}
           </div>

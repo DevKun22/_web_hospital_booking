@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -29,9 +30,24 @@ class DoctorRecordContentSection extends StatelessWidget {
     title: 'Nội dung khám',
     actionLabel: editable ? (record.hasContent ? 'Sửa' : 'Ghi') : null,
     onAction: () => context.push('/doctor/records/${record.id}/edit'),
-    child: record.hasContent
+    child: record.hasContent || record.followUpOf != null
         ? Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
+              if (record.followUpOf case final previous?) ...[
+                DoctorInfoRow(
+                  'Tái khám theo hẹn',
+                  [
+                    'Khám lần trước ngày ${formatDateVi(previous.date)}',
+                    ?previous.diagnosis,
+                  ].join(' · '),
+                ),
+                TextButton(
+                  onPressed: () =>
+                      context.push('/doctor/records/${previous.id}'),
+                  child: Text('Mở hồ sơ ${previous.recordCode}'),
+                ),
+              ],
               if (record.symptoms != null)
                 DoctorInfoRow('Triệu chứng', record.symptoms!),
               if (record.diagnosis != null)
@@ -40,6 +56,14 @@ class DoctorRecordContentSection extends StatelessWidget {
                 DoctorInfoRow('Hướng điều trị', record.treatment!),
               if (record.doctorNotes != null)
                 DoctorInfoRow('Ghi chú', record.doctorNotes!),
+              if (record.followUpDate != null)
+                DoctorInfoRow(
+                  'Hẹn tái khám',
+                  [
+                    formatDateVi(record.followUpDate!),
+                    ?record.followUpNote,
+                  ].join(' · '),
+                ),
             ],
           )
         : Text(

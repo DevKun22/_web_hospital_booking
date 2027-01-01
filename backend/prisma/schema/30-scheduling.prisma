@@ -36,6 +36,8 @@ model DoctorSchedule {
   endTime   String
 
   slotDuration Int     @default(30) // phút
+  // Số người nhận trong mỗi khung giờ.
+  slotCapacity Int     @default(1)
   isActive     Boolean @default(true)
 
   // Cơ sở nơi bác sĩ làm theo ca này (null: cơ sở mặc định).
@@ -72,6 +74,7 @@ model ScheduleChangeRequest {
   startTime     String
   endTime       String
   slotDuration  Int
+  slotCapacity  Int       @default(1)
   isActive      Boolean   @default(true)
   effectiveFrom DateTime
   reason        String
@@ -100,7 +103,10 @@ model DoctorTimeSlot {
   startTime String
   endTime   String
 
-  status TimeSlotStatus @default(AVAILABLE)
+  // AVAILABLE: còn chỗ. BOOKED: đã đủ chỗ (bookedCount = capacity).
+  status      TimeSlotStatus @default(AVAILABLE)
+  capacity    Int            @default(1)
+  bookedCount Int            @default(0)
 
   // Lý do khóa/hủy slot, ví dụ: bác sĩ nghỉ đột xuất, họp chuyên môn
   lockReason String?
@@ -109,7 +115,7 @@ model DoctorTimeSlot {
   scheduleId String?
   schedule   DoctorSchedule? @relation(fields: [scheduleId], references: [id], onDelete: SetNull)
 
-  appointment Appointment?
+  appointments Appointment[]
 
   // Cơ sở của khung giờ, chép từ ca mẫu lúc sinh khung giờ (null: cơ sở mặc định).
   facilityId String?

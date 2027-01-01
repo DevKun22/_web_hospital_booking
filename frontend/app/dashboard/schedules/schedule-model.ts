@@ -16,6 +16,7 @@ export type ScheduleForm = {
   startTime: string;
   endTime: string;
   slotDuration: string;
+  slotCapacity: string;
   isActive: boolean;
   facilityId: string;
 };
@@ -53,24 +54,35 @@ export const reconciliationFindingLabels: Record<SlotReconciliationFinding["type
   APPOINTMENT_SLOT_MISMATCH: "Thông tin lịch hẹn và khung giờ không khớp",
 };
 
-export const emptyScheduleForm: ScheduleForm = { doctorId: "", dayOfWeek: "1", startTime: "08:00", endTime: "11:30", slotDuration: "30", isActive: true, facilityId: "" };
+export const emptyScheduleForm: ScheduleForm = { doctorId: "", dayOfWeek: "1", startTime: "08:00", endTime: "11:30", slotDuration: "30", slotCapacity: "1", isActive: true, facilityId: "" };
 
 
 export const slotStatusOptions: { value: "" | TimeSlotStatus; label: string }[] = [
   { value: "", label: "Mọi trạng thái" },
-  { value: "AVAILABLE", label: "Còn trống" },
-  { value: "BOOKED", label: "Đã đặt" },
+  { value: "AVAILABLE", label: "Còn chỗ" },
+  { value: "BOOKED", label: "Đã đủ chỗ" },
   { value: "LOCKED", label: "Đã khoá" },
   { value: "CANCELLED", label: "Đã huỷ" },
 ];
 
-export const slotLabel: Record<TimeSlotStatus, string> = { AVAILABLE: "Còn trống", BOOKED: "Đã đặt", LOCKED: "Đã khoá", CANCELLED: "Đã huỷ" };
+export const slotLabel: Record<TimeSlotStatus, string> = { AVAILABLE: "Còn chỗ", BOOKED: "Đã đủ chỗ", LOCKED: "Đã khoá", CANCELLED: "Đã huỷ" };
 export const slotTone: Record<TimeSlotStatus, DsTone> = { AVAILABLE: "good", BOOKED: "info", LOCKED: "warn", CANCELLED: "neutral" };
 
 export const effectiveSlotStatus = (slot: DoctorTimeSlot) =>
   slot.status === "AVAILABLE" && isVietnamSlotStartInPast(slot.date, slot.startTime)
     ? { label: "Đã qua giờ", tone: "neutral" as DsTone, note: "Ẩn trên website người dùng" }
     : { label: slotLabel[slot.status], tone: slotTone[slot.status], note: "" };
+
+/** Số người đã đặt trên số chỗ của khung. */
+export const seatCountText = (slot: Pick<DoctorTimeSlot, "capacity" | "bookedCount">) => `${slot.bookedCount}/${slot.capacity} người`;
+
+/** "60 phút, 4 người mỗi khung · khoảng 15 phút một người". */
+export const slotRuleText = ({ slotDuration, slotCapacity }: { slotDuration: number; slotCapacity: number }) =>
+  slotCapacity > 1 ? `${slotDuration} phút, ${slotCapacity} người mỗi khung · khoảng ${Math.floor(slotDuration / slotCapacity)} phút một người` : `${slotDuration} phút, 1 người mỗi khung`;
+
+/** Tên người hoặc mã lịch của các lịch trong khung. */
+export const slotVisitsText = (slot: DoctorTimeSlot) =>
+  slot.appointments.map((item) => [item.queueNumber ? `${item.queueNumber}.` : "", item.patientName || item.bookingCode].filter(Boolean).join(" ")).join(", ");
 
 export const requestStatusLabel: Record<ScheduleChangeRequestStatus, string> = { PENDING: "Chờ duyệt", APPROVED: "Đã duyệt", REJECTED: "Từ chối", CANCELLED: "Đã hủy" };
 export const requestStatusTone: Record<ScheduleChangeRequestStatus, DsTone> = { PENDING: "warn", APPROVED: "good", REJECTED: "bad", CANCELLED: "neutral" };
@@ -110,6 +122,7 @@ export const toScheduleForm = (schedule: DoctorSchedule): ScheduleForm => ({
   startTime: schedule.startTime,
   endTime: schedule.endTime,
   slotDuration: String(schedule.slotDuration),
+  slotCapacity: String(schedule.slotCapacity),
   isActive: schedule.isActive,
   facilityId: schedule.facilityId ?? "",
 });
@@ -119,6 +132,7 @@ export const buildUpdateSchedulePayload = (form: ScheduleForm) => ({
   startTime: form.startTime,
   endTime: form.endTime,
   slotDuration: Number(form.slotDuration || 30),
+  slotCapacity: Number(form.slotCapacity || 1),
   isActive: form.isActive,
   // Để trống: giữ cơ sở hiện tại (ca mới nhận cơ sở mặc định).
   facilityId: form.facilityId || undefined,

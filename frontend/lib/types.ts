@@ -189,6 +189,8 @@ export type DoctorSchedule = {
   startTime: string;
   endTime: string;
   slotDuration: number;
+  /** Số người nhận trong mỗi khung giờ. */
+  slotCapacity: number;
   isActive: boolean;
   /** Cơ sở của ca (null: cơ sở mặc định). */
   facilityId?: string | null;
@@ -222,15 +224,20 @@ export type DoctorTimeSlot = {
   startTime: string;
   endTime: string;
   status: TimeSlotStatus;
+  /** Số chỗ của khung và số người đã đặt. */
+  capacity: number;
+  bookedCount: number;
   lockReason: string | null;
   createdAt: string;
   updatedAt: string;
-  appointment: {
+  appointments: {
     id: string;
     bookingCode: string;
     status: string;
     patientName: string | null;
-  } | null;
+    queueNumber: number | null;
+    startTime: string;
+  }[];
   doctor: DoctorSchedule["doctor"];
 };
 
@@ -252,6 +259,7 @@ export type ScheduleChangeRequest = {
   startTime: string;
   endTime: string;
   slotDuration: number;
+  slotCapacity: number;
   isActive: boolean;
   effectiveFrom: string;
   reason: string;
@@ -291,6 +299,8 @@ export type Appointment = {
   appointmentDate: string;
   startTime: string;
   endTime: string;
+  /** Số thứ tự trong khung giờ nhận nhiều người; khi đó giờ của lịch là giờ dự kiến của số này. */
+  queueNumber?: number | null;
   status: AppointmentStatus;
   reason: string | null;
   patientName: string;
@@ -637,6 +647,9 @@ export type MedicalRecord = {
   doctorNotes: string | null;
   status: MedicalResultStatus;
   resultPdfUrl: string | null;
+  /** Ngày bác sĩ hẹn tái khám và lời dặn cho người khám. */
+  followUpDate: string | null;
+  followUpNote: string | null;
   publishedAt: string | null;
   createdAt: string;
   updatedAt: string;
@@ -668,6 +681,8 @@ export type MedicalRecord = {
     startTime: string;
     endTime: string;
     status: AppointmentStatus;
+    /** Lịch tái khám: hồ sơ của lần khám đã hẹn. */
+    followUpRecord: { id: string; recordCode: string; diagnosis: string | null; appointment: { appointmentDate: string } } | null;
     patientName: string;
     patientPhone: string;
     reason: string | null;

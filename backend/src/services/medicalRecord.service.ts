@@ -6,10 +6,11 @@ import type {
 } from "../../generated/prisma/enums.js";
 import { prisma } from "../config/prisma.js";
 import { AppError } from "../utils/appError.js";
-import { parseDateOnly } from "../utils/time.js";
+import { parseDateOnly, toDateOnly } from "../utils/time.js";
 import { CODE_PREFIX, generateDatedCode } from "../utils/datedCode.js";
 import { withoutSignature } from "../utils/privateFileUrl.js";
 import MediaAssetService from "./mediaAsset.service.js";
+import FollowUpService from "./followUp.service.js";
 import PatientEventNotificationService from "./patientEventNotification.service.js";
 import { normalizeOptionalString } from "../utils/text.js";
 import { generateUniqueCode } from "../utils/uniqueCode.js";
@@ -23,6 +24,8 @@ type UpdateMedicalRecordInput = {
   treatment?: string | null;
   doctorNotes?: string | null;
   resultPdfUrl?: string | null;
+  followUpDate?: string | null;
+  followUpNote?: string | null;
   previous?: Partial<Record<RecordField, string | null>>;
 };
 
@@ -31,6 +34,8 @@ const recordFieldLabel = {
   diagnosis: "Chẩn đoán",
   treatment: "Hướng điều trị",
   doctorNotes: "Ghi chú",
+  followUpDate: "Ngày tái khám",
+  followUpNote: "Lời dặn tái khám",
   resultPdfUrl: "Tệp kết quả",
 };
 type RecordField = keyof typeof recordFieldLabel;
@@ -51,6 +56,8 @@ export const medicalRecordSelect = {
   diagnosis: true,
   treatment: true,
   doctorNotes: true,
+  followUpDate: true,
+  followUpNote: true,
   status: true,
   resultPdfUrl: true,
   publishedAt: true,
@@ -92,6 +99,9 @@ export const medicalRecordSelect = {
       appointmentDate: true,
       startTime: true,
       endTime: true,
+      queueNumber: true,
+      // Lịch tái khám: hồ sơ của lần khám đã hẹn.
+      followUpRecord: { select: { id: true, recordCode: true, diagnosis: true, appointment: { select: { appointmentDate: true } } } },
       status: true,
       patientName: true,
       patientPhone: true,
@@ -314,14 +324,15 @@ class MedicalRecordService {
 
   async update(id: string, input: UpdateMedicalRecordInput, actor: Actor) {
     const current = await this.getById(id, actor);
+    const followUpDate = FollowUpService.parseDate(input.followUpDate, current.appointment.appointmentDate);
 
     const result = await prisma.$transaction(async (tx) => {
       await tx.$queryRaw(Prisma.sql`SELECT "id" FROM "MedicalRecord" WHERE "id" = ${id} FOR UPDATE`);
       const stored = await tx.medicalRecord.findUniqueOrThrow({
         where: { id },
-        select: { symptoms: true, diagnosis: true, treatment: true, doctorNotes: true, resultPdfUrl: true },
+        select: { symptoms: true, diagnosis: true, treatment: true, doctorNotes: true, followUpDate: true, followUpNote: true, resultPdfUrl: true },
       });
-      this.assertFieldsUnchanged(stored, input);
+      this.assertFieldsUnchanged({ ...stored, followUpDate: stored.followUpDate && toDateOnly(stored.followUpDate) }, input);
       const updated = await tx.medicalRecord.update({
         where: { id },
         data: {
@@ -330,6 +341,9 @@ class MedicalRecordService {
           treatment: normalizeOptionalString(input.treatment),
           doctorNotes: normalizeOptionalString(input.doctorNotes),
           resultPdfUrl: normalizeOptionalString(input.resultPdfUrl),
+          followUpDate,
+          // Bỏ ngày hẹn thì lời dặn cũng bỏ theo.
+          followUpNote: followUpDate === null ? null : normalizeOptionalString(input.followUpNote),
         },
         select: medicalRecordSelect,
       });
@@ -339,6 +353,7 @@ class MedicalRecordService {
         medicalRecordId: id,
         note: "Cập nhật hồ sơ khám",
       });
+      if (followUpDate !== undefined) await FollowUpService.syncReminder(tx, id);
       if (input.resultPdfUrl !== undefined) {
         await MediaAssetService.syncMedicalFile({ ownerId: id, url: updated.resultPdfUrl, previousUrl: stored.resultPdfUrl }, tx);
       }
@@ -432,6 +447,7 @@ class MedicalRecordService {
         { userId: record.patientId, recordId: record.id, recordCode: record.recordCode, bookingCode: record.bookingCode },
         tx,
       );
+      await FollowUpService.syncReminder(tx, record.id);
       return true;
     });
   }
@@ -453,6 +469,7 @@ class MedicalRecordService {
         medicalRecordId: id,
         note: "Lưu trữ hồ sơ khám",
       });
+      await FollowUpService.syncReminder(tx, id);
       return archived;
     });
   }

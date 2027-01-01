@@ -13,6 +13,7 @@ import {
   type Actor,
   type RescheduleAppointmentInput,
 } from "./appointment.shared.js";
+import { claimSeat, releaseSeat } from "./slotSeats.js";
 import { AppointmentServiceSupport } from "./appointment.support.js";
 import { runInBackground } from "../../utils/backgroundWork.js";
 export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
@@ -134,14 +135,13 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
           endTime: true,
           status: true,
           facilityId: true,
-          appointment: { select: { id: true } },
         },
       });
       if (
         !targetSlot ||
         targetSlot.doctorId !== current.doctorId ||
         targetSlot.status !== "AVAILABLE" ||
-        targetSlot.appointment ||
+        targetSlot.id === current.timeSlotId ||
         isSlotStartInPastVietnamTime(targetSlot.date, targetSlot.startTime)
       ) {
         throw new AppError(
@@ -151,22 +151,16 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
         );
       }
 
-      if (actor.role === "PATIENT") await PatientReschedule.assertAllowed(tx, current, targetSlot);
-
-      const reserved = await tx.doctorTimeSlot.updateMany({
-        where: {
-          id: targetSlot.id,
-          doctorId: current.doctorId,
-          status: "AVAILABLE",
-        },
-        data: { status: "BOOKED" },
-      });
-      if (reserved.count !== 1) {
+      const seat = await claimSeat(tx, targetSlot.id, current.doctorId);
+      if (!seat) {
         throw new AppError(
-          "Khung giờ đổi lịch vừa được người khác chọn",
+          "Khung giờ đổi lịch vừa đủ người đặt",
           409,
           "APPOINTMENT_SLOT_CONFLICT",
         );
+      }
+      if (actor.role === "PATIENT") {
+        await PatientReschedule.assertAllowed(tx, current, { date: targetSlot.date, slotStartTime: targetSlot.startTime, ...seat });
       }
 
       const claimed = await tx.appointment.updateMany({
@@ -178,6 +172,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
         data: {
           status: "RESCHEDULED",
           timeSlotId: null,
+          queueNumber: null,
         },
       });
       if (claimed.count !== 1) {
@@ -188,12 +183,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
         );
       }
 
-      if (current.timeSlotId) {
-        await tx.doctorTimeSlot.update({
-          where: { id: current.timeSlotId },
-          data: { status: "AVAILABLE", lockReason: null },
-        });
-      }
+      if (current.timeSlotId) await releaseSeat(tx, current.timeSlotId);
       await this.cancelAppointmentReminders(tx, current.id);
       await this.createTransitionLog(tx, {
         appointmentId: current.id,
@@ -207,8 +197,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
         data: {
           bookingCode: await this.generateUniqueBookingCode(tx),
           appointmentDate: targetSlot.date,
-          startTime: targetSlot.startTime,
-          endTime: targetSlot.endTime,
+          ...seat,
           status: "CONFIRMED",
           reason: current.reason,
           patientName: current.patientName,
@@ -246,6 +235,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
           departmentId: current.departmentId,
           packageId: current.packageId,
           timeSlotId: targetSlot.id,
+          followUpRecordId: current.followUpRecordId,
           rescheduledFromId: current.id,
           rescheduledReason: reason,
           rescheduledAt,
@@ -270,7 +260,7 @@ export class AppointmentTransitionUseCases extends AppointmentServiceSupport {
           userId: current.patientId,
           type: "APPOINTMENT_RESCHEDULED",
           title: "Lịch khám đã được đổi",
-          body: `Lịch ${current.bookingCode} đã được đổi sang mã ${created.bookingCode}, ngày ${this.formatNotificationDate(targetSlot.date)} lúc ${targetSlot.startTime}.`,
+          body: `Lịch ${current.bookingCode} đã được đổi sang mã ${created.bookingCode}, ngày ${this.formatNotificationDate(targetSlot.date)} lúc ${seat.startTime}.`,
           entityType: "APPOINTMENT",
           entityId: created.id,
           payload: {

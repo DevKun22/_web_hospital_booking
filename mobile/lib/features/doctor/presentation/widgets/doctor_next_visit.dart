@@ -73,7 +73,7 @@ class _DoctorNextVisitState extends ConsumerState<DoctorNextVisit> {
           const SizedBox(height: AppSpacing.xs),
           Text(item.patientName, style: text.titleLarge),
           Text(
-            ['${item.startTime} - ${item.endTime}', ?item.reason].join(' · '),
+            [item.timeLabel, ?item.reason].join(' · '),
             style: text.bodyMedium?.copyWith(color: colors.textSoft),
           ),
           const SizedBox(height: AppSpacing.sm),

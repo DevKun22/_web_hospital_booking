@@ -185,6 +185,14 @@ class BookingSuccessScreen extends ConsumerWidget {
                       value:
                           '${formatTimeShort(appointment.startTime)} – ${formatTimeShort(appointment.endTime)}',
                     ),
+                    if (appointment.queueNumber != null)
+                      _DetailRow(
+                        icon: Icons.confirmation_number_outlined,
+                        tint: colors.zone(AppZone.primary),
+                        label: 'Số thứ tự ${appointment.queueNumber}',
+                        value:
+                            'Dự kiến khám lúc ${formatTimeShort(appointment.startTime)}',
+                      ),
                     _DetailRow(
                       icon: Icons.medical_services_outlined,
                       tint: colors.zone(AppZone.danger),

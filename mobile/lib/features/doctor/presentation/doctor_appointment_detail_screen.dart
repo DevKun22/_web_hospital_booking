@@ -128,7 +128,7 @@ class _Body extends ConsumerWidget {
             if (record?.value case final value?)
               DoctorRecordBadge(record: value),
             Text(
-              '${item.startTime} - ${item.endTime}'
+              '${item.timeLabel}'
               '${date == null ? '' : ' · ${formatDateVi(formatApiDate(date))}'}',
               style: text.bodyMedium?.copyWith(color: colors.textSoft),
             ),

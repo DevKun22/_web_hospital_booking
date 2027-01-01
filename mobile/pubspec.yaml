@@ -2,7 +2,7 @@ name: hospital_booking_mobile
 description: "Ứng dụng người khám DevKunCare (Android) cho hệ thống Hospital Booking."
 publish_to: 'none'
 
-version: 1.0.4+5
+version: 1.0.5+6
 
 environment:
   sdk: ^3.10.7

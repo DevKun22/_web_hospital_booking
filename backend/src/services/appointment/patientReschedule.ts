@@ -61,7 +61,8 @@ const PatientReschedule = {
   async assertAllowed(
     tx: Prisma.TransactionClient,
     current: Current,
-    target: { date: Date; startTime: string; endTime: string },
+    /** startTime và endTime là giờ dự kiến của người khám; slotStartTime là giờ mở đầu cả khung. */
+    target: { date: Date; slotStartTime: string; startTime: string; endTime: string },
     now = new Date(),
   ) {
     const { patientCancelCutoffHours, maxPatientReschedules } = await PolicyService.get();
@@ -78,7 +79,7 @@ const PatientReschedule = {
         "PATIENT_RESCHEDULE_LIMIT",
       );
     }
-    await BookingWindowService.assertOpen(target);
+    await BookingWindowService.assertOpen({ date: target.date, startTime: target.slotStartTime });
     await BookingLimits.assertNoClash(
       tx,
       {

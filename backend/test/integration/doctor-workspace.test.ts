@@ -93,12 +93,12 @@ test("khung giờ đã qua không khóa được, khung có lịch hiện tên n
   assert.equal(locked.status, 409);
   const slotsOf = async (date: Date) => {
     const response = await dashboardCall("GET", `/api/v1/dashboard/doctor-time-slots?date=${toDateOnly(date)}&limit=200`, cookie);
-    return response.body.data.items as { id: string; isPast: boolean; appointment: { patientName: string } | null }[];
+    return response.body.data.items as { id: string; isPast: boolean; appointments: { patientName: string }[] }[];
   };
   assert.equal((await slotsOf(past.date)).find((slot) => slot.id === past.id)?.isPast, true);
   const booked = (await slotsOf(fixture.slotOne.date)).find((slot) => slot.id === fixture.slotOne.id);
   assert.equal(booked?.isPast, false);
-  assert.ok(booked?.appointment?.patientName);
+  assert.ok(booked?.appointments[0]?.patientName);
 });
 
 test("bác sĩ báo nghỉ không phải gửi mã bác sĩ, quản trị thì phải chọn", async () => {

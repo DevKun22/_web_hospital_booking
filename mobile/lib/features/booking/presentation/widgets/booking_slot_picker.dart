@@ -70,7 +70,12 @@ class BookingSlotPicker extends StatelessWidget {
     final periods = SlotPeriod.values
         .where(groups.containsKey)
         .toList(growable: false);
+    final nextSeat = items
+        .where((slot) => slot.id == selectedId)
+        .firstOrNull
+        ?.nextSeatLabel;
     return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         for (var i = 0; i < periods.length; i += 1) ...[
           if (i > 0) const SizedBox(height: AppSpacing.sm),
@@ -79,6 +84,16 @@ class BookingSlotPicker extends StatelessWidget {
             slots: groups[periods[i]]!,
             selectedId: selectedId,
             onSelected: onSelected,
+          ),
+        ],
+        if (nextSeat != null) ...[
+          const SizedBox(height: AppSpacing.sm),
+          Text(
+            'Đặt ngay bạn nhận $nextSeat.',
+            key: const Key('booking-next-seat'),
+            style: Theme.of(
+              context,
+            ).textTheme.bodyMedium?.copyWith(color: colors.primary),
           ),
         ],
       ],
@@ -116,12 +131,14 @@ class _PeriodCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
-            Text(
-              low
-                  ? 'Sắp hết · ${slots.length} khung giờ'
-                  : '${slots.length} khung giờ',
-              style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                color: low ? colors.warning : colors.muted,
+            Flexible(
+              child: Text(
+                low
+                    ? 'Sắp hết · ${slots.length} khung giờ'
+                    : '${slots.length} khung giờ',
+                style: Theme.of(context).textTheme.labelMedium?.copyWith(
+                  color: low ? colors.warning : colors.muted,
+                ),
               ),
             ),
           ],
@@ -130,7 +147,10 @@ class _PeriodCard extends StatelessWidget {
         LayoutBuilder(
           builder: (context, constraints) {
             const gap = 8.0;
-            final width = (constraints.maxWidth - gap * 3) / 4;
+            // Ô có thêm số chỗ còn lại thì cần rộng hơn.
+            final columns = slots.any((slot) => slot.isShared) ? 2 : 4;
+            final width =
+                (constraints.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
               spacing: gap,
               runSpacing: gap,
@@ -168,8 +188,9 @@ class _SlotTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final label =
-        '${formatTimeShort(slot.startTime)} – ${formatTimeShort(slot.endTime)}';
+    final hours = formatTimeRange(slot.startTime, slot.endTime);
+    final label = slot.isShared ? '$hours, ${slot.seatsLeftLabel}' : hours;
+    final ink = selected ? colors.onPrimary : colors.ink;
     return Semantics(
       key: ValueKey('booking-slot-${slot.id}'),
       button: true,
@@ -188,16 +209,31 @@ class _SlotTile extends StatelessWidget {
             onTap: onTap,
             child: Padding(
               padding: const EdgeInsets.symmetric(vertical: AppSpacing.sm),
-              child: Text(
-                formatTimeShort(slot.startTime),
-                textAlign: TextAlign.center,
-                maxLines: 1,
-                style: Theme.of(context).textTheme.labelLarge?.copyWith(
-                  color: selected ? colors.onPrimary : colors.ink,
-                  fontWeight: selected
-                      ? AppFontWeight.strong
-                      : AppFontWeight.medium,
-                ),
+              child: Column(
+                children: [
+                  Text(
+                    slot.isShared ? hours : formatTimeShort(slot.startTime),
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.labelLarge?.copyWith(
+                      color: ink,
+                      fontWeight: selected
+                          ? AppFontWeight.strong
+                          : AppFontWeight.medium,
+                    ),
+                  ),
+                  if (slot.isShared)
+                    Text(
+                      slot.seatsLeftLabel,
+                      textAlign: TextAlign.center,
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                        color: selected
+                            ? colors.onPrimary
+                            : slot.remaining == 1
+                            ? colors.warning
+                            : colors.muted,
+                      ),
+                    ),
+                ],
               ),
             ),
           ),

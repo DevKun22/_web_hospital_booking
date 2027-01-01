@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/network/json_readers.dart';
 
 enum BookingServiceMode { doctor, package }
@@ -15,10 +16,15 @@ class BookingSlot {
     required this.endTime,
     this.facilityName,
     this.facilityAddress,
+    this.capacity = 1,
+    this.remaining = 1,
+    this.nextQueueNumber,
+    this.nextStartTime,
   });
 
   factory BookingSlot.fromJson(Map<String, dynamic> json) {
     final facility = jsonMap(json['facility']);
+    final nextSeat = jsonMap(json['nextSeat']);
     return BookingSlot(
       id: json['id']?.toString() ?? '',
       date: jsonDateOnly(json['date']?.toString() ?? ''),
@@ -26,6 +32,12 @@ class BookingSlot {
       endTime: json['endTime']?.toString() ?? '',
       facilityName: jsonNullableString(facility['name']),
       facilityAddress: jsonNullableString(facility['address']),
+      capacity: jsonInt(json['capacity'], fallback: 1),
+      remaining: jsonInt(json['remaining'], fallback: 1),
+      nextQueueNumber: nextSeat.isEmpty
+          ? null
+          : jsonInt(nextSeat['queueNumber']),
+      nextStartTime: jsonNullableString(nextSeat['startTime']),
     );
   }
 
@@ -37,6 +49,22 @@ class BookingSlot {
   /// Nơi khám của khung giờ (thiếu: cơ sở mặc định).
   final String? facilityName;
   final String? facilityAddress;
+
+  /// Số người khung giờ nhận và số chỗ còn lại.
+  final int capacity;
+  final int remaining;
+
+  /// Số thứ tự và giờ dự kiến sẽ nhận nếu đặt ngay; null với khung một người.
+  final int? nextQueueNumber;
+  final String? nextStartTime;
+
+  bool get isShared => capacity > 1;
+
+  String get seatsLeftLabel => 'Còn $remaining/$capacity chỗ';
+
+  String? get nextSeatLabel => nextQueueNumber == null || nextStartTime == null
+      ? null
+      : 'số $nextQueueNumber, khám khoảng ${formatTimeShort(nextStartTime!)}';
 }
 
 class BookingSelection {

@@ -12,7 +12,7 @@ import { doctorDisplayName } from "@/lib/doctor";
 export function ConfirmPanel({ flow }: { flow: BookingFlow }) {
   const { state, dispatch, actions, termsRequired, skipsOtp } = flow;
   const { draft, submitting } = state;
-  const { department, doctor, pack, when, cost } = useBookingSummaryData(flow);
+  const { department, doctor, pack, when, seat, cost } = useBookingSummaryData(flow);
   const [triedWithoutTerms, setTriedWithoutTerms] = useState(false);
   const termsInvalid = termsRequired && triedWithoutTerms && !draft.termsAccepted;
 
@@ -28,8 +28,9 @@ export function ConfirmPanel({ flow }: { flow: BookingFlow }) {
   const rows: [string, string][] = [
     ["Người khám", draft.patientName.trim()],
     ["Bác sĩ", doctor ? doctorDisplayName(doctor) : ""],
-    ["Dịch vụ", [department?.name, pack?.name].filter(Boolean).join(" · ")],
+    ["Dịch vụ", [state.selection.followUpRecordId ? "Tái khám" : "", department?.name, pack?.name].filter(Boolean).join(" · ")],
     ["Thời gian", when],
+    ["Số thứ tự", seat],
     ["Nơi khám", state.slot?.facility?.name ?? ""],
   ];
 

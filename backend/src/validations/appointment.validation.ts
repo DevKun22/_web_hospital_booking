@@ -7,6 +7,7 @@ const dateOnlySchema = z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày phải có
 export const createAppointmentSchema = z.object({
   dependentProfileId: z.string().uuid("Hồ sơ người thân không hợp lệ").nullable().optional(),
   packageId: z.string().uuid("Gói khám không hợp lệ").nullable().optional(),
+  followUpRecordId: z.string().uuid("Lời hẹn tái khám không hợp lệ").nullable().optional(),
   departmentId: z.string().uuid("Chuyên khoa không hợp lệ"),
   doctorId: z.string().uuid("Bác sĩ không hợp lệ"),
   timeSlotId: z.string().uuid("Khung giờ không hợp lệ"),

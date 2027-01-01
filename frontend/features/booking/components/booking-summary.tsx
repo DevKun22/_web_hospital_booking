@@ -5,9 +5,8 @@ import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { doctorDisplayName } from "@/lib/doctor";
 import { formatCurrency } from "@/lib/format";
 import { VisitCost } from "@/components/public/visit-cost";
+import { nextSeatText, slotHours } from "@/lib/slot-seat";
 import { SmartImage } from "@/components/ui/smart-image";
-
-const formatTime = (value: string) => value.slice(0, 5);
 
 // Dữ liệu tóm tắt dùng chung cho phiếu bên phải (máy tính) và dòng tóm tắt ở thanh dưới (điện thoại).
 export function useBookingSummaryData(flow: BookingFlow) {
@@ -16,8 +15,8 @@ export function useBookingSummaryData(flow: BookingFlow) {
   const department = catalog.departments.find((item) => item.id === selection.departmentId);
   const doctor = catalog.doctors.find((item) => item.id === selection.doctorId);
   const pack = catalog.packages.find((item) => item.id === selection.packageId);
-  const when = slot ? `${formatTime(slot.startTime)}, ${formatDayShort(slot.date.slice(0, 10))}` : draft.date ? formatDayShort(draft.date) : "";
-  return { selection, department, doctor, pack, when, hasTime: Boolean(slot), cost };
+  const when = slot ? `${slotHours(slot)}, ${formatDayShort(slot.date.slice(0, 10))}` : draft.date ? formatDayShort(draft.date) : "";
+  return { selection, department, doctor, pack, when, seat: slot ? nextSeatText(slot) : "", hasTime: Boolean(slot), cost };
 }
 
 // Dòng ngắn trên thanh hành động ở điện thoại: giờ đã chọn và giá, hoặc bác sĩ đang chọn.
@@ -42,7 +41,7 @@ function Row({ label, children }: { label: string; children: React.ReactNode }) 
 }
 
 export function BookingSummary({ flow, hotline }: { flow: BookingFlow; hotline: string }) {
-  const { selection, department, doctor, pack, when, hasTime, cost } = useBookingSummaryData(flow);
+  const { selection, department, doctor, pack, when, seat, hasTime, cost } = useBookingSummaryData(flow);
   const { pending, verified } = flow.state;
   const status = verified ? "Đã xác thực" : pending ? "Chờ xác thực OTP" : "Đang chọn";
   const link = "underline underline-offset-2 hover:text-[var(--public-primary)]";
@@ -84,6 +83,7 @@ export function BookingSummary({ flow, hotline }: { flow: BookingFlow; hotline: 
                 : unset}
           </Row>
           <Row label="Thời gian">{hasTime ? <span className="inline-flex items-center gap-1.5">{when}<CircleCheck className="h-4 w-4 text-[var(--public-success)]" aria-label="Đã chọn giờ" /></span> : unset}</Row>
+          {seat ? <Row label="Số thứ tự">{seat.charAt(0).toUpperCase() + seat.slice(1)}</Row> : null}
           {flow.state.slot?.facility ? <Row label="Nơi khám">{flow.state.slot.facility.name}<span className="mt-0.5 block text-xs font-normal text-[var(--public-muted)]">{flow.state.slot.facility.address}</span></Row> : null}
         </dl>
         <div className="mt-1 border-t border-[var(--public-border)] pt-3">

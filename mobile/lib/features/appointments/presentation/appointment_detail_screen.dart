@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/follow_up_card.dart';
 import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
@@ -112,6 +113,10 @@ class AppointmentDetailScreen extends ConsumerWidget {
                       .read(appointmentsControllerProvider.notifier)
                       .dismissError,
                 ),
+              ],
+              if (appointment.followUp case final offer?) ...[
+                const SizedBox(height: AppSpacing.md),
+                FollowUpCard(offer: offer),
               ],
               const SizedBox(height: AppSpacing.md),
               // Còn đúng một việc thì lời nhắc và nút phía trên đã nói đủ.

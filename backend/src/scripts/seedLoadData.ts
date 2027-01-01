@@ -242,11 +242,11 @@ async function main() {
 
   // Khung giờ: chỉ tránh khung đang gắn với lịch không thuộc bộ mẫu.
   const slotKey = (doctorId: string, date: Date, startTime: string) => `${doctorId}|${ymd(date)}|${startTime}`;
-  const notSample = { appointment: { is: { patientEmail: { not: SAMPLE_EMAIL } } } };
+  const notSample = { appointments: { some: { patientEmail: { not: SAMPLE_EMAIL } } } };
   const takenPast = new Set((await prisma.doctorTimeSlot.findMany({ where: { date: { lt: today }, ...notSample }, select: { doctorId: true, date: true, startTime: true } })).map((s) => slotKey(s.doctorId, s.date, s.startTime)));
   const openSlots: Slot[] = [
     ...(await prisma.doctorTimeSlot.findMany({
-      where: { date: { gte: addDays(today, 1), lt: addDays(today, DAYS_AHEAD) }, doctorId: { in: [...doctorById.keys()] }, OR: [{ status: "AVAILABLE", appointment: null }, { status: "BOOKED", appointment: { is: { patientEmail: SAMPLE_EMAIL } } }] },
+      where: { date: { gte: addDays(today, 1), lt: addDays(today, DAYS_AHEAD) }, doctorId: { in: [...doctorById.keys()] }, capacity: 1, OR: [{ status: "AVAILABLE", appointments: { none: {} } }, { status: "BOOKED", appointments: { some: { patientEmail: SAMPLE_EMAIL } } }] },
       select: { id: true, doctorId: true, facilityId: true, date: true, startTime: true, endTime: true }, orderBy: { id: "asc" },
     })),
     ...doctorPlan.slots.filter((s) => (s.date as Date) > today).map((s) => ({ id: s.id!, doctorId: s.doctorId, facilityId: s.facilityId ?? null, date: s.date as Date, startTime: s.startTime, endTime: s.endTime })),
@@ -342,7 +342,7 @@ async function main() {
     let timeSlotId: string | null = null;
     if (holds && isPast) {
       timeSlotId = randomUUID();
-      pastSlots.push({ id: timeSlotId, doctorId: doctor.id, facilityId: visit.facilityId, date: visit.date, startTime: visit.startTime, endTime: visit.endTime, status: "BOOKED" });
+      pastSlots.push({ id: timeSlotId, doctorId: doctor.id, facilityId: visit.facilityId, date: visit.date, startTime: visit.startTime, endTime: visit.endTime, status: "BOOKED", bookedCount: 1 });
     } else if (holds) {
       timeSlotId = visit.id;
       bookedSlotIds.push(visit.id);
@@ -477,12 +477,12 @@ async function main() {
     for (let index = 0; index < oldSlots.length; index += 5000) {
       const id = { in: oldSlots.slice(index, index + 5000) };
       await tx.doctorTimeSlot.deleteMany({ where: { id, date: { lt: today } } });
-      await tx.doctorTimeSlot.updateMany({ where: { id, status: "BOOKED" }, data: { status: "AVAILABLE" } });
+      await tx.doctorTimeSlot.updateMany({ where: { id, status: "BOOKED" }, data: { status: "AVAILABLE", bookedCount: 0 } });
     }
     const removedPatients = await tx.user.deleteMany({ where: { email: SAMPLE_EMAIL, role: "PATIENT" } });
     console.log(`  đã bỏ bộ cũ: ${removed.count} lịch, ${removedPatients.count} người khám`);
     // Khung giờ đã qua, còn trống, trùng chỗ với lịch sắp ghi.
-    await tx.doctorTimeSlot.deleteMany({ where: { date: { lt: today, gte: addDays(today, -DAYS_BACK) }, appointment: null } });
+    await tx.doctorTimeSlot.deleteMany({ where: { date: { lt: today, gte: addDays(today, -DAYS_BACK) }, appointments: { none: {} } } });
 
     await tx.medicine.updateMany({ where: { code: { in: RETIRED_MEDICINE_CODES } }, data: { isActive: false } });
     for (const item of SAMPLE_MEDICINES) {
@@ -507,7 +507,7 @@ async function main() {
     await insert("hồ sơ người khám", profiles, (data) => tx.patientProfile.createMany({ data }));
     await insert("người thân", dependents, (data) => tx.dependentProfile.createMany({ data }));
     await insert("khung giờ đã khám", pastSlots, (data) => tx.doctorTimeSlot.createMany({ data }));
-    const booked = await tx.doctorTimeSlot.updateMany({ where: { id: { in: bookedSlotIds }, status: "AVAILABLE" }, data: { status: "BOOKED" } });
+    const booked = await tx.doctorTimeSlot.updateMany({ where: { id: { in: bookedSlotIds }, status: "AVAILABLE" }, data: { status: "BOOKED", bookedCount: 1 } });
     if (booked.count !== bookedSlotIds.length) throw new Error("Có khung giờ vừa được người khác đặt. Chạy lại lệnh.");
     await insert("lịch khám", rows.appointments, (data) => tx.appointment.createMany({ data }));
     for (const link of rows.links) await tx.appointment.update({ where: { id: link.id }, data: { rescheduledFromId: link.from, rescheduledReason: link.reason } });

@@ -15,21 +15,28 @@ class DoctorSlot {
     required this.endTime,
     required this.status,
     this.lockReason,
-    this.appointmentId,
-    this.patientName,
+    this.capacity = 1,
+    this.visits = const [],
     this.isPast = false,
   });
 
   factory DoctorSlot.fromJson(Map<String, dynamic> json) {
-    final appointment = jsonMap(json['appointment']);
     return DoctorSlot(
       id: jsonString(json['id']),
       startTime: jsonString(json['startTime']),
       endTime: jsonString(json['endTime']),
       status: jsonString(json['status']),
       lockReason: jsonNullableString(json['lockReason']),
-      appointmentId: jsonNullableString(appointment['id']),
-      patientName: jsonNullableString(appointment['patientName']),
+      capacity: jsonInt(json['capacity'], fallback: 1),
+      visits: decodeJsonList(
+        json['appointments'],
+        (item) => (
+          id: jsonString(item['id']),
+          patientName: jsonString(item['patientName']),
+          startTime: jsonString(item['startTime']),
+          queueNumber: jsonNullableInt(item['queueNumber']),
+        ),
+      ),
       isPast: json['isPast'] == true,
     );
   }
@@ -39,8 +46,13 @@ class DoctorSlot {
   final String endTime;
   final String status;
   final String? lockReason;
-  final String? appointmentId;
-  final String? patientName;
+
+  /// Số người khung giờ nhận và các lịch đang giữ chỗ.
+  final int capacity;
+  final List<
+    ({String id, String patientName, String startTime, int? queueNumber})
+  >
+  visits;
 
   /// Đã qua giờ bắt đầu (máy chủ xét theo giờ Việt Nam): không khóa hay mở được nữa.
   final bool isPast;
@@ -54,6 +66,7 @@ class DoctorSlot {
   bool get isAvailable => status == 'AVAILABLE';
   bool get isLocked => status == 'LOCKED';
   bool get isBooked => status == 'BOOKED';
+  bool get isShared => capacity > 1;
 }
 
 /// Kết quả báo nghỉ: số khung giờ trống đã đóng và các lịch đã đặt cần nhân viên liên hệ đổi lịch.
@@ -91,6 +104,7 @@ class DoctorShift {
     required this.endTime,
     required this.slotDuration,
     required this.isActive,
+    this.slotCapacity = 1,
     this.facilityName,
   });
 
@@ -101,6 +115,7 @@ class DoctorShift {
     endTime: jsonString(json['endTime']),
     slotDuration: jsonInt(json['slotDuration'], fallback: 30),
     isActive: json['isActive'] != false,
+    slotCapacity: jsonInt(json['slotCapacity'], fallback: 1),
     facilityName: jsonNullableString(jsonMap(json['facility'])['name']),
   );
 
@@ -110,10 +125,14 @@ class DoctorShift {
   final String endTime;
   final int slotDuration;
   final bool isActive;
+  final int slotCapacity;
   final String? facilityName;
 
   String get label =>
-      '${weekdayLabel(dayOfWeek)}, $startTime - $endTime ($slotDuration phút/ca)';
+      '${weekdayLabel(dayOfWeek)}, $startTime - $endTime ($ruleLabel)';
+
+  /// Ví dụ "60 phút, 4 người mỗi khung".
+  String get ruleLabel => '$slotDuration phút, $slotCapacity người mỗi khung';
 }
 
 enum ScheduleChangeType {
@@ -196,6 +215,7 @@ class ScheduleChangeInput {
     required this.slotDuration,
     required this.effectiveFrom,
     required this.reason,
+    this.slotCapacity = 1,
     this.scheduleId,
   });
 
@@ -205,6 +225,7 @@ class ScheduleChangeInput {
   final String startTime;
   final String endTime;
   final int slotDuration;
+  final int slotCapacity;
 
   /// Ngày áp dụng dạng yyyy-MM-dd.
   final String effectiveFrom;
@@ -217,6 +238,7 @@ class ScheduleChangeInput {
     'startTime': startTime,
     'endTime': endTime,
     'slotDuration': slotDuration,
+    'slotCapacity': slotCapacity,
     'isActive': type != ScheduleChangeType.deactivate,
     'effectiveFrom': effectiveFrom,
     'reason': reason,

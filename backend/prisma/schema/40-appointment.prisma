@@ -58,8 +58,15 @@ model Appointment {
   packageId String?
   package   Package? @relation(fields: [packageId], references: [id], onDelete: SetNull)
 
-  timeSlotId String?         @unique
+  timeSlotId String?
   timeSlot   DoctorTimeSlot? @relation(fields: [timeSlotId], references: [id], onDelete: SetNull)
+
+  // Số thứ tự trong khung giờ nhận nhiều người; startTime và endTime là giờ dự kiến của số này. Null khi khung chỉ một chỗ.
+  queueNumber Int?
+
+  // Hồ sơ khám mà bác sĩ đã hẹn tái khám; null khi không phải lịch tái khám theo hẹn.
+  followUpRecordId String?
+  followUpRecord   MedicalRecord? @relation("FollowUpAppointments", fields: [followUpRecordId], references: [id], onDelete: SetNull)
 
   // Nếu lịch này được dời từ lịch cũ, lưu lại lịch gốc để truy vết
   rescheduledFromId String?
@@ -72,7 +79,7 @@ model Appointment {
   cancelledById   String?
   cancelledReason String?
 
-  medicalRecord MedicalRecord?
+  medicalRecord MedicalRecord? @relation("AppointmentRecord")
   patientInfo   AppointmentPatientInfo?
   prescriptions Prescription[]
   invoice       Invoice?
@@ -85,6 +92,8 @@ model Appointment {
   createdAt DateTime @default(now())
   updatedAt DateTime @updatedAt
 
+  @@unique([timeSlotId, queueNumber])
+  @@index([followUpRecordId])
   @@index([doctorId, appointmentDate])
   @@index([departmentId])
   @@index([appointmentDate])

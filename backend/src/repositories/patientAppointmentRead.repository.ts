@@ -10,6 +10,8 @@ type AppointmentReadRow = {
   appointmentDate: Date;
   startTime: string;
   endTime: string;
+  queueNumber: number | null;
+  followUpRecordId: string | null;
   status: AppointmentStatus;
   patientName: string;
   dependentProfileId: string | null;
@@ -48,6 +50,8 @@ const appointmentProjection = Prisma.sql`
   a."appointmentDate",
   a."startTime",
   a."endTime",
+  a."queueNumber",
+  a."followUpRecordId",
   a."status",
   a."patientName",
   a."dependentProfileId",
@@ -110,6 +114,8 @@ const mapAppointment = (row: AppointmentReadRow) => ({
   appointmentDate: row.appointmentDate,
   startTime: row.startTime,
   endTime: row.endTime,
+  queueNumber: row.queueNumber,
+  followUpRecordId: row.followUpRecordId,
   status: row.status,
   patientName: row.patientName,
   dependentProfileId: row.dependentProfileId,

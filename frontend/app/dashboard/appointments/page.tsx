@@ -272,6 +272,7 @@ export default function AppointmentsPage() {
           <strong>{formatVietnamDate(row.appointmentDate)}</strong>
           <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>
             {row.startTime} - {row.endTime}
+            {row.queueNumber ? ` · số ${row.queueNumber}` : ""}
           </div>
         </div>
       ),
@@ -472,7 +473,7 @@ export default function AppointmentsPage() {
       onClose={closeDetail}
     >
       <div style={{ padding: "12px 16px 0", color: "var(--ds-muted)", fontSize: 13 }}>
-        {formatVietnamDate(selected.appointmentDate)} · {selected.startTime} - {selected.endTime} · {doctorName(selected.doctor)} · {selected.department.name} ·{" "}
+        {formatVietnamDate(selected.appointmentDate)} · {selected.startTime} - {selected.endTime}{selected.queueNumber ? ` · số ${selected.queueNumber}` : ""} · {doctorName(selected.doctor)} · {selected.department.name} ·{" "}
         {selected.package?.name || "Khám bác sĩ"}
         {selected.createdAt ? ` · đặt lúc ${formatVietnamDateTime(selected.createdAt)}` : ""}
       </div>

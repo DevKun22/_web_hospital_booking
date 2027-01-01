@@ -16,6 +16,8 @@ export const updateMedicalRecordSchema = z.object({
   treatment: optionalText("Hướng điều trị", LIMIT.clinical),
   doctorNotes: optionalText("Ghi chú của bác sĩ", LIMIT.clinical),
   resultPdfUrl: medicalFileUrl.nullable().optional(),
+  followUpDate: z.string().regex(/^\d{4}-\d{2}-\d{2}$/, "Ngày hẹn tái khám không hợp lệ").nullable().optional(),
+  followUpNote: optionalText("Lời dặn tái khám", LIMIT.note),
   // Nội dung các ô ngay trước khi người dùng sửa, để máy chủ biết ô đó có vừa bị nơi khác đổi hay không.
   previous: z
     .object({
@@ -24,6 +26,8 @@ export const updateMedicalRecordSchema = z.object({
       treatment: z.string().nullable(),
       doctorNotes: z.string().nullable(),
       resultPdfUrl: z.string().nullable(),
+      followUpDate: z.string().nullable(),
+      followUpNote: z.string().nullable(),
     })
     .partial()
     .optional(),

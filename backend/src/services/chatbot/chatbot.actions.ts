@@ -221,7 +221,7 @@ class ChatbotActionService {
   private async isSlotBookable(timeSlotId: string) {
     if (!UUID.test(timeSlotId)) return false;
     const slot = await prisma.doctorTimeSlot.findFirst({
-      where: { id: timeSlotId, status: "AVAILABLE", appointment: { is: null } },
+      where: { id: timeSlotId, status: "AVAILABLE" },
       select: { date: true, startTime: true },
     });
     return Boolean(slot) && isOpenForBooking(await BookingWindowService.current(), slot!.date, slot!.startTime);

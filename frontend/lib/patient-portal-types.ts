@@ -43,7 +43,23 @@ export type AppointmentGuide = {
   preparation: { id: string; title: string; description: string }[];
 };
 
+/** Lời hẹn tái khám của bác sĩ; máy chủ quyết định còn đặt được không. */
+export type FollowUpOffer = {
+  recordId: string;
+  date: string;
+  note: string | null;
+  doctor: { id: string; fullName: string; departmentId: string };
+  patientName: string;
+  dependentProfileId: string | null;
+  appointment: { id: string; bookingCode: string; date: string; startTime: string } | null;
+  canBook: boolean;
+};
+
 export type PatientAppointment = {
+  /** Chỉ có ở màn chi tiết, khi đã khám xong và bác sĩ có hẹn. */
+  followUp?: FollowUpOffer | null;
+  /** Số thứ tự trong khung giờ nhận nhiều người; giờ của lịch là giờ dự kiến của số này. */
+  queueNumber?: number | null;
   /** Chỉ có ở màn chi tiết. */
   guide?: AppointmentGuide;
   /** Chỉ có ở màn chi tiết. */
@@ -88,6 +104,8 @@ export type PatientAppointment = {
 };
 
 export type PatientMedicalRecord = {
+  /** Chỉ có ở màn chi tiết. */
+  followUp?: FollowUpOffer | null;
   /** Chỉ có ở màn chi tiết. */
   related?: RelatedRecords;
   /** Chỉ có ở màn chi tiết. */

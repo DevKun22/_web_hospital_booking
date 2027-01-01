@@ -172,6 +172,9 @@ class DoctorRecord {
     this.diagnosis,
     this.treatment,
     this.doctorNotes,
+    this.followUpDate,
+    this.followUpNote,
+    this.followUpOf,
     this.publishedAt,
     this.hasResultFile = false,
     this.labResults = const [],
@@ -183,6 +186,7 @@ class DoctorRecord {
   factory DoctorRecord.fromJson(Map<String, dynamic> json) {
     final appointment = jsonMap(json['appointment']);
     final patient = jsonMap(json['patient']);
+    final previous = jsonMap(appointment['followUpRecord']);
     return DoctorRecord(
       id: jsonString(json['id']),
       recordCode: jsonString(json['recordCode']),
@@ -200,6 +204,18 @@ class DoctorRecord {
       diagnosis: jsonNullableString(json['diagnosis']),
       treatment: jsonNullableString(json['treatment']),
       doctorNotes: jsonNullableString(json['doctorNotes']),
+      followUpDate: jsonNullableDateOnly(json['followUpDate']),
+      followUpNote: jsonNullableString(json['followUpNote']),
+      followUpOf: previous.isEmpty
+          ? null
+          : (
+              id: jsonString(previous['id']),
+              recordCode: jsonString(previous['recordCode']),
+              date: jsonDateOnly(
+                jsonMap(previous['appointment'])['appointmentDate'],
+              ),
+              diagnosis: jsonNullableString(previous['diagnosis']),
+            ),
       publishedAt: jsonDateTime(json['publishedAt']),
       hasResultFile: jsonNullableString(json['resultPdfUrl']) != null,
       labResults: decodeJsonList(json['labResults'], DoctorLabResult.fromJson),
@@ -230,6 +246,14 @@ class DoctorRecord {
   final String? diagnosis;
   final String? treatment;
   final String? doctorNotes;
+
+  /// Ngày hẹn tái khám dạng yyyy-MM-dd và lời dặn người khám đọc được.
+  final String? followUpDate;
+  final String? followUpNote;
+
+  /// Hồ sơ lần trước đã hẹn lần khám này; null khi không phải tái khám theo hẹn.
+  final ({String id, String recordCode, String date, String? diagnosis})?
+  followUpOf;
   final DateTime? publishedAt;
 
   /// Có tệp kết quả chung của hồ sơ (tải lên trên web).
@@ -279,7 +303,8 @@ class DoctorRecord {
       symptoms != null ||
       diagnosis != null ||
       treatment != null ||
-      doctorNotes != null;
+      doctorNotes != null ||
+      followUpDate != null;
 }
 
 /// Thuốc trong danh mục để chọn khi kê đơn. [availability]: IN_STOCK còn, LOW sắp hết, OUT hết.

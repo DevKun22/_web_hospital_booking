@@ -10,6 +10,11 @@ export type PublicSlot = {
   date: string;
   startTime: string;
   endTime: string;
+  /** Số chỗ của khung và số chỗ còn lại; khung một chỗ thì không có số thứ tự. */
+  capacity?: number;
+  remaining?: number;
+  /** Số thứ tự và giờ dự kiến nếu đặt ngay lúc này. */
+  nextSeat?: { queueNumber: number; startTime: string; endTime: string } | null;
   /** Nơi khám của khung giờ; thiếu thì là cơ sở mặc định. */
   facility?: { id: string; name: string; address: string } | null;
 };

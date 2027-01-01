@@ -405,7 +405,6 @@ class ChatbotContextService {
     const baseWhere: Prisma.DoctorTimeSlotWhereInput = {
       ...(draft.doctorId ? { doctorId: draft.doctorId } : {}),
       status: "AVAILABLE",
-      appointment: { is: null },
       doctor: {
         ...(draft.departmentId ? { departmentId: draft.departmentId } : {}),
         isAvailable: true,

@@ -76,13 +76,15 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
         departmentId: prefill.departmentId || "",
         doctorId,
         packageId,
-        dependentId: state.selection.dependentId,
+        dependentId: prefill.followUpDependentId ?? state.selection.dependentId,
+        followUpRecordId: prefill.followUpRecordId || "",
         serviceMode: prefill.serviceMode ?? (packageId ? "PACKAGE" : doctorId ? "DOCTOR_ONLY" : ""),
       };
       const sameSelection =
         selection.departmentId === state.selection.departmentId &&
         selection.doctorId === state.selection.doctorId &&
         selection.packageId === state.selection.packageId &&
+        selection.followUpRecordId === state.selection.followUpRecordId &&
         selection.serviceMode === state.selection.serviceMode;
       const date = prefill.date || state.draft.date;
       if (prefill.browseSlots || prefill.continueKun) {
@@ -241,18 +243,18 @@ function reduceBooking(state: BookingState, action: BookingAction): BookingState
       // Đổi sang tài khoản khác: bỏ phần thông tin của người trước, chỉ giữ ngày và giờ đã chọn.
       const switched = Boolean(state.profileOwnerId && state.profileOwnerId !== action.ownerId);
       const base = switched ? { ...createInitialDraft(state.draft.date), timeSlotId: state.draft.timeSlotId } : state.draft;
-      return { ...state, draft: { ...base, ...action.patch }, profileOwnerId: action.ownerId, selection: switched ? { ...state.selection, dependentId: "" } : state.selection };
+      return { ...state, draft: { ...base, ...action.patch }, profileOwnerId: action.ownerId, selection: switched ? { ...state.selection, dependentId: "", followUpRecordId: "" } : state.selection };
     }
     case "person_chosen":
       // Đổi người khám: thông tin cá nhân thay hẳn theo người mới (không lẫn dữ liệu người trước), giữ ngày, giờ và lý do khám.
-      return { ...dropFlowState(state), selection: { ...state.selection, dependentId: action.dependentId }, draft: { ...state.draft, ...action.patch }, touched: [], submitAttempts: 0, emailError: "" };
+      return { ...dropFlowState(state), selection: { ...state.selection, dependentId: action.dependentId, followUpRecordId: action.dependentId === state.selection.dependentId ? state.selection.followUpRecordId : "" }, draft: { ...state.draft, ...action.patch }, touched: [], submitAttempts: 0, emailError: "" };
     case "profile_cleared":
       if (!state.profileOwnerId) return state;
       return {
         ...state,
         draft: { ...createInitialDraft(state.draft.date), timeSlotId: state.draft.timeSlotId },
         profileOwnerId: null,
-        selection: { ...state.selection, dependentId: "" },
+        selection: { ...state.selection, dependentId: "", followUpRecordId: "" },
       };
     case "reset":
       return createInitialState();

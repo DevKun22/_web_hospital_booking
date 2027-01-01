@@ -20,6 +20,7 @@ export async function createAppointment(
     packageId: selection.packageId || null,
     departmentId: selection.departmentId,
     dependentProfileId: selection.dependentId || null,
+    followUpRecordId: selection.followUpRecordId || null,
     doctorId: selection.doctorId,
     timeSlotId: draft.timeSlotId,
     patientName: draft.patientName.trim(),

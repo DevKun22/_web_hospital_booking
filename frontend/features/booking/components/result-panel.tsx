@@ -5,6 +5,7 @@ import { downloadCalendarFile } from "@/features/booking/calendar";
 import { copyBookingCode } from "@/features/booking/components/copy-code";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { formatWeekdayDate } from "@/lib/format";
+import { queueText } from "@/lib/slot-seat";
 import { endPatientSession } from "@/lib/patient-auth";
 import { PATIENT_APPOINTMENTS_PATH } from "@/lib/patient-session-client";
 
@@ -40,6 +41,7 @@ export function ResultPanel({ flow }: { flow: BookingFlow }) {
       </div>
       <div className="text-sm leading-6">
         {when ? <p className="font-semibold">{when}</p> : null}
+        {queueText(verified) ? <p className="font-semibold text-[var(--public-primary-dark)]">{queueText(verified)}</p> : null}
         {doctorName || facility ? <p>{[doctorName, facility].filter(Boolean).join(" · ")}</p> : null}
         <p className="mt-1 text-[var(--public-muted)]">Lịch hẹn đã được xác nhận{email ? `. Email xác nhận sẽ gửi tới ${email}` : ""}.</p>
       </div>

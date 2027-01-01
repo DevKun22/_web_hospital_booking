@@ -148,7 +148,7 @@ test("phiên: bản nháp của client bị bỏ qua; đăng nhập thì xoay ph
 
 test("xin khám kèm ngày: Kun nói rõ ngày đó còn giờ hay không, và ngày gần nhất còn giờ", async () => {
   const [open, full] = [futureDate(9), futureDate(8)];
-  await prisma.doctorTimeSlot.deleteMany({ where: { date: { in: [dateOnly(open), dateOnly(full)] }, appointment: { is: null } } });
+  await prisma.doctorTimeSlot.deleteMany({ where: { date: { in: [dateOnly(open), dateOnly(full)] }, appointments: { none: {} } } });
   await prisma.doctorTimeSlot.createMany({ data: ["08:00", "14:00"].map((startTime) => ({ doctorId: fixture.doctorOne.id, date: dateOnly(open), startTime, endTime: `${startTime.slice(0, 3)}30` })) });
   const label = (value: string) => value.split("-").reverse().join("/");
   const weekday = (value: string) => ["Chủ nhật", "thứ Hai", "thứ Ba", "thứ Tư", "thứ Năm", "thứ Sáu", "thứ Bảy"][dateOnly(value).getUTCDay()];

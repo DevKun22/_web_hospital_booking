@@ -24,6 +24,7 @@ import {
 import { VietnamDateInput } from "@/components/ui/vietnam-date-input";
 import { apiRequest } from "@/lib/api";
 import { LIMIT } from "@/lib/person-fields";
+import { FollowUpFields } from "./follow-up-fields";
 import { useAuth } from "@/lib/auth";
 import {
   useDashboardMedicalRecord,
@@ -520,6 +521,16 @@ export default function MedicalRecordsPage() {
       </div>
       <div className="ds-exam">
         <div className="ds-exam__col" data-hidden={examTab !== "record"}>
+          {selected.appointment.followUpRecord ? (
+            <DsNotice tone="info">
+              Tái khám theo hẹn từ{" "}
+              <a href={`/dashboard/medical-records?recordCode=${selected.appointment.followUpRecord.recordCode}`} target="_blank" rel="noreferrer">
+                phiếu {selected.appointment.followUpRecord.recordCode}
+              </a>
+              , khám ngày {formatVietnamDate(selected.appointment.followUpRecord.appointment.appointmentDate)}
+              {selected.appointment.followUpRecord.diagnosis ? `. Chẩn đoán lần trước: ${selected.appointment.followUpRecord.diagnosis}` : ""}
+            </DsNotice>
+          ) : null}
           <form onSubmit={saveRecord} id="record-form" aria-label="Nội dung chuyên môn" style={{ display: "flex", flexDirection: "column", gap: 10 }}>
             {textFields.map((field) => (
               <DsField key={field.key} label={field.label} htmlFor={`rf-${field.key}`} hint={field.hint}>
@@ -535,6 +546,13 @@ export default function MedicalRecordsPage() {
                 />
               </DsField>
             ))}
+            <FollowUpFields
+              visitDate={selected.appointment.appointmentDate.slice(0, 10)}
+              date={recordForm.followUpDate}
+              note={recordForm.followUpNote}
+              disabled={!canEdit}
+              onChange={(patch) => setRecordForm((current) => ({ ...current, ...patch }))}
+            />
           </form>
 
           <LabResultsCard

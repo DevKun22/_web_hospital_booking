@@ -14,6 +14,8 @@ export type RescheduleAppointmentInput = {
 export type CreateAppointmentInput = {
   dependentProfileId?: string | null;
   packageId?: string | null;
+  /** Hồ sơ khám có lời hẹn tái khám mà lịch này đặt theo. */
+  followUpRecordId?: string | null;
   departmentId: string;
   doctorId: string;
   timeSlotId: string;
@@ -231,6 +233,8 @@ export const appointmentSelect = {
   appointmentDate: true,
   startTime: true,
   endTime: true,
+  queueNumber: true,
+  followUpRecord: { select: { id: true, recordCode: true, appointment: { select: { appointmentDate: true } } } },
   status: true,
   holdExpiresAt: true,
   reason: true,

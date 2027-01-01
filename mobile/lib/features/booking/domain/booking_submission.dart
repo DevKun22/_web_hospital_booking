@@ -17,6 +17,7 @@ class BookingPatientDraft {
     this.healthInsuranceCode,
     this.registeredHospital,
     this.dependentProfileId,
+    this.followUpRecordId,
   });
 
   final String patientName;
@@ -34,8 +35,12 @@ class BookingPatientDraft {
   final String? registeredHospital;
   final String? dependentProfileId;
 
+  /// Hồ sơ có lời hẹn tái khám mà lịch này đặt theo.
+  final String? followUpRecordId;
+
   Map<String, dynamic> toRequestJson(BookingSelection selection) => {
     'dependentProfileId': jsonNullableString(dependentProfileId),
+    'followUpRecordId': ?followUpRecordId,
     'packageId': selection.serviceMode == BookingServiceMode.package
         ? selection.packageId
         : null,
@@ -171,6 +176,7 @@ class BookedAppointment {
     required this.departmentName,
     required this.finalAmount,
     this.packageName,
+    this.queueNumber,
   });
 
   factory BookedAppointment.fromJson(Map<String, dynamic> json) {
@@ -194,6 +200,7 @@ class BookedAppointment {
       departmentName: department['name']?.toString() ?? '',
       packageName: jsonNullableString(packageItem['name']),
       finalAmount: jsonNumber(json['finalAmount']),
+      queueNumber: jsonNullableInt(json['queueNumber']),
     );
   }
 
@@ -209,4 +216,7 @@ class BookedAppointment {
   final String departmentName;
   final String? packageName;
   final double finalAmount;
+
+  /// Số thứ tự trong khung giờ nhận nhiều người.
+  final int? queueNumber;
 }

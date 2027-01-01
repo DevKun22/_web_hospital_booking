@@ -42,7 +42,7 @@ class DoctorAppointmentCard extends StatelessWidget {
     ].join(' · ');
     return AppRecordCard(
       title: item.patientName,
-      lead: '${item.startTime} - ${item.endTime}',
+      lead: item.timeLabel,
       badge: DoctorStatusBadge(item: item),
       subtitles: [
         if (person.isNotEmpty) person,

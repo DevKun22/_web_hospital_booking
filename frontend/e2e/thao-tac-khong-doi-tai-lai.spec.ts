@@ -7,7 +7,7 @@ const CORS = { "Access-Control-Allow-Origin": "http://localhost:3200", "Access-C
 
 test("mở khóa khung giờ: không gửi trùng, đổi trạng thái ngay không đợi tải lại", async ({ page }) => {
   const slot = {
-    id: "s1", date: "2099-12-24T00:00:00.000Z", startTime: "08:00", endTime: "08:30", status: "LOCKED", lockReason: "Bận họp", appointment: null, facility: null,
+    id: "s1", date: "2099-12-24T00:00:00.000Z", startTime: "08:00", endTime: "08:30", status: "LOCKED", lockReason: "Bận họp", capacity: 1, bookedCount: 0, appointments: [], facility: null,
     doctor: { id: "d1", title: "BS.", user: { fullName: "Bác Sĩ Thử" }, department: { id: "dep", name: "Khoa tổng quát" } },
   };
   let unlocks = 0;

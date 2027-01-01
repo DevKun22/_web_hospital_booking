@@ -117,7 +117,8 @@ class PatientNotification {
       return '/appointments/$encodedEntityId?$query';
     }
     if (normalizedEntityType == 'MEDICAL_RECORD' &&
-        type == PatientNotificationType.medicalResultPublished) {
+        (type == PatientNotificationType.medicalResultPublished ||
+            type == PatientNotificationType.appointmentReminder)) {
       return '/medical-records/$encodedEntityId';
     }
     if (normalizedEntityType == 'PRESCRIPTION' &&

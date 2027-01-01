@@ -114,6 +114,7 @@ class SlotPlannerService {
       date: Date;
       startTime: string;
       endTime: string;
+      capacity: number;
     }[] = [];
     for (let index = 0; index < days; index += 1) {
       const date = addDays(from, index);
@@ -129,7 +130,7 @@ class SlotPlannerService {
               overlaps(slot.startTime, slot.endTime, item.startTime, item.endTime),
           );
           if (clash) continue;
-          data.push({ doctorId, scheduleId: schedule.id, facilityId: schedule.facilityId, date, startTime: slot.startTime, endTime: slot.endTime });
+          data.push({ doctorId, scheduleId: schedule.id, facilityId: schedule.facilityId, date, startTime: slot.startTime, endTime: slot.endTime, capacity: schedule.slotCapacity });
         }
       }
     }
@@ -186,23 +187,25 @@ class SlotPlannerService {
    */
   async releaseSchedule(scheduleId: string, tx: Prisma.TransactionClient): Promise<{ removedSlots: number; affected: AffectedAppointment[] }> {
     const upcoming = { scheduleId, date: { gte: getVietnamToday() } };
-    const removed = await tx.doctorTimeSlot.deleteMany({ where: { ...upcoming, status: { not: "BOOKED" }, appointment: { is: null } } });
+    const removed = await tx.doctorTimeSlot.deleteMany({ where: { ...upcoming, status: { not: "BOOKED" }, appointments: { none: {} } } });
+    // Khung đã có người đặt thì giữ lại cho họ nhưng ngừng nhận thêm: giờ này không còn trong lịch làm việc mới.
+    await tx.doctorTimeSlot.updateMany({ where: { ...upcoming, status: "AVAILABLE" }, data: { status: "LOCKED", lockReason: "Đã đổi lịch làm việc" } });
     // Đọc sau khi gỡ để lịch vừa được đặt cũng có trong danh sách cần báo.
     return { removedSlots: removed.count, affected: await this.bookedIn(tx, upcoming) };
   }
 
   private async bookedIn(tx: Prisma.TransactionClient, where: Prisma.DoctorTimeSlotWhereInput): Promise<AffectedAppointment[]> {
-    const booked = await tx.doctorTimeSlot.findMany({
-      where: { ...where, appointment: { isNot: null } },
-      select: { date: true, startTime: true, appointment: { select: { id: true, bookingCode: true, patientName: true } } },
-      orderBy: [{ date: "asc" }, { startTime: "asc" }],
+    const booked = await tx.appointment.findMany({
+      where: { timeSlot: { is: where } },
+      select: { id: true, bookingCode: true, patientName: true, appointmentDate: true, startTime: true },
+      orderBy: [{ appointmentDate: "asc" }, { startTime: "asc" }],
     });
-    return booked.map((slot) => ({
-      appointmentId: slot.appointment!.id,
-      bookingCode: slot.appointment!.bookingCode,
-      patientName: slot.appointment!.patientName,
-      date: toDateOnly(slot.date),
-      startTime: slot.startTime,
+    return booked.map((item) => ({
+      appointmentId: item.id,
+      bookingCode: item.bookingCode,
+      patientName: item.patientName,
+      date: toDateOnly(item.appointmentDate),
+      startTime: item.startTime,
     }));
   }
 
@@ -258,7 +261,7 @@ class SlotPlannerService {
     return doctor.id;
   }
 
-  /** Bác sĩ nghỉ (phép, họp, việc đột xuất) trong một khoảng ngày: khóa các khung giờ còn trống, báo lịch đã đặt. */
+  /** Bác sĩ nghỉ (phép, họp, việc đột xuất) trong một khoảng ngày: khóa các khung giờ còn chỗ, báo lịch đã đặt. */
   async closeRange(
     request: { doctorId?: string; from: string; to: string; reason: string },
     actor: Actor,
@@ -277,7 +280,7 @@ class SlotPlannerService {
       await this.generateRange(input.doctorId, from, to, tx);
       const range = { doctorId: input.doctorId, date: { gte: from, lte: to } };
       const locked = await tx.doctorTimeSlot.updateMany({
-        where: { ...range, status: "AVAILABLE", appointment: { is: null } },
+        where: { ...range, status: "AVAILABLE" },
         data: { status: "LOCKED", lockReason: reason },
       });
       await AuditLogService.record(
@@ -296,7 +299,7 @@ class SlotPlannerService {
     return { lockedSlots: locked.count, affected };
   }
 
-  /** Mở lại các khung giờ đã khóa trong khoảng ngày (không đụng khung giờ đã có lịch). */
+  /** Mở lại các khung giờ đã khóa trong khoảng ngày (khung đã đủ người không bị khóa nên không đổi). */
   async reopenRange(request: { doctorId?: string; from: string; to: string }, actor: Actor) {
     const input = { ...request, doctorId: await this.targetDoctor(request.doctorId, actor) };
     const today = getVietnamToday();
@@ -309,7 +312,6 @@ class SlotPlannerService {
         doctorId: input.doctorId,
         date: { gte: from < today ? today : from, lte: to },
         status: "LOCKED",
-        appointment: { is: null },
       },
       data: { status: "AVAILABLE", lockReason: null },
     });

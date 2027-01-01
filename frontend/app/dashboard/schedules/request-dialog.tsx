@@ -6,7 +6,7 @@ import { requestTypeLabels, scheduleDays } from "@/components/schedules/schedule
 import { apiRequest } from "@/lib/api";
 import { formatVietnamDate } from "@/lib/date";
 import type { ScheduleChangeRequest } from "@/lib/types";
-import { doctorName, impactText, requestStatusLabel, requestStatusTone, type ScheduleImpact } from "./schedule-model";
+import { doctorName, impactText, slotRuleText, requestStatusLabel, requestStatusTone, type ScheduleImpact } from "./schedule-model";
 
 // Chi tiết một yêu cầu đổi lịch: người duyệt duyệt hoặc từ chối (kèm lý do), bác sĩ hủy yêu cầu đang chờ.
 
@@ -85,7 +85,7 @@ export function RequestDialog({
           items={[
             ...(!isDoctor ? [{ label: "Loại yêu cầu", value: requestTypeLabels[request.type] }] : []),
             { label: "Lịch mẫu đề xuất", value: `${dayLabel(request.dayOfWeek)} · ${request.startTime} - ${request.endTime}` },
-            { label: "Khung giờ", value: `${request.slotDuration} phút / khung giờ` },
+            { label: "Khung giờ", value: slotRuleText(request) },
             { label: "Áp dụng từ", value: formatVietnamDate(request.effectiveFrom) },
             { label: "Lý do", value: request.reason },
             ...(request.reviewerNote ? [{ label: "Phản hồi", value: request.reviewerNote }] : []),
@@ -124,7 +124,7 @@ export function RequestDialog({
           ) : null
         ) : null}
         <p className="ds-hint" style={{ margin: 0 }}>
-          Duyệt yêu cầu sẽ cập nhật lịch mẫu; khung giờ đã sinh và lịch đã đặt không tự thay đổi.
+          Duyệt yêu cầu sẽ cập nhật lịch mẫu và các khung giờ chưa có người đặt; lịch đã đặt giữ nguyên.
         </p>
       </div>
     </DsEditDialog>
