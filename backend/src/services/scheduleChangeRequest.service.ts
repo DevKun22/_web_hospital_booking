@@ -1,5 +1,6 @@
 import { Prisma } from "../../generated/prisma/client.js";
 import AuditLogService from "./auditLog.service.js";
+import { assertSeatMinutes } from "./appointment/slotSeats.js";
 import SlotPlannerService from "./slotPlanner.service.js";
 import StaffNotificationService from "./staffNotification.service.js";
 import type { ScheduleChangeRequestStatus, ScheduleChangeRequestType } from "../../generated/prisma/enums.js";
@@ -16,6 +17,7 @@ type CreateInput = {
   startTime: string;
   endTime: string;
   slotDuration: number;
+  slotCapacity?: number;
   isActive?: boolean;
   effectiveFrom: string;
   reason: string;
@@ -29,6 +31,7 @@ const requestSelect = {
   startTime: true,
   endTime: true,
   slotDuration: true,
+  slotCapacity: true,
   isActive: true,
   effectiveFrom: true,
   reason: true,
@@ -89,10 +92,12 @@ class ScheduleChangeRequestService {
 
     const needsSchedule = input.type !== "CREATE_WEEKLY_SCHEDULE";
     let scheduleId: string | null = null;
+    let currentCapacity = 1;
     if (needsSchedule) {
-      const schedule = await prisma.doctorSchedule.findFirst({ where: { id: input.scheduleId || "", doctorId: doctor.id }, select: { id: true } });
+      const schedule = await prisma.doctorSchedule.findFirst({ where: { id: input.scheduleId || "", doctorId: doctor.id }, select: { id: true, slotCapacity: true } });
       if (!schedule) throw new AppError("Không tìm thấy lịch mẫu thuộc bác sĩ", 404);
       scheduleId = schedule.id;
+      currentCapacity = schedule.slotCapacity;
     }
 
     if (
@@ -108,6 +113,8 @@ class ScheduleChangeRequestService {
       });
     }
 
+    const slotCapacity = input.slotCapacity ?? currentCapacity;
+    if (input.type !== "DEACTIVATE_WEEKLY_SCHEDULE") assertSeatMinutes(input.slotDuration, slotCapacity);
     const created = await prisma.scheduleChangeRequest.create({
       data: {
         doctorId: doctor.id,
@@ -118,6 +125,7 @@ class ScheduleChangeRequestService {
         startTime: input.startTime,
         endTime: input.endTime,
         slotDuration: input.slotDuration,
+        slotCapacity,
         isActive: input.type === "DEACTIVATE_WEEKLY_SCHEDULE" ? false : (input.isActive ?? true),
         effectiveFrom,
         reason: input.reason.trim(),
@@ -172,7 +180,7 @@ class ScheduleChangeRequestService {
           await this.ensureNoOverlap({ doctorId: request.doctorId, dayOfWeek: request.dayOfWeek, startTime: request.startTime, endTime: request.endTime }, tx);
         }
         const schedule = await tx.doctorSchedule.create({
-          data: { doctorId: request.doctorId, dayOfWeek: request.dayOfWeek, startTime: request.startTime, endTime: request.endTime, slotDuration: request.slotDuration, isActive: request.isActive },
+          data: { doctorId: request.doctorId, dayOfWeek: request.dayOfWeek, startTime: request.startTime, endTime: request.endTime, slotDuration: request.slotDuration, slotCapacity: request.slotCapacity, isActive: request.isActive },
           select: { id: true },
         });
         scheduleId = schedule.id;
@@ -186,7 +194,7 @@ class ScheduleChangeRequestService {
           where: { id: current.id },
           data: request.type === "DEACTIVATE_WEEKLY_SCHEDULE"
             ? { isActive: false }
-            : { dayOfWeek: request.dayOfWeek, startTime: request.startTime, endTime: request.endTime, slotDuration: request.slotDuration, isActive: request.isActive },
+            : { dayOfWeek: request.dayOfWeek, startTime: request.startTime, endTime: request.endTime, slotDuration: request.slotDuration, slotCapacity: request.slotCapacity, isActive: request.isActive },
         });
         scheduleId = current.id;
       }

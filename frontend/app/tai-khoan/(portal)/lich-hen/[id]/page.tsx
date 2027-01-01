@@ -6,6 +6,7 @@ import { useState, type ReactNode } from "react";
 import { ArrowLeft, CalendarClock, CheckCircle2, ClipboardList, MapPin, Package, ShieldCheck, Stethoscope, UserRound } from "lucide-react";
 import { AppointmentReviewCard } from "@/components/patient/appointment-review-card";
 import { CancelAppointment } from "@/components/patient/cancel-appointment";
+import { FollowUpCard } from "@/components/patient/follow-up-card";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
 import { PATHS, RelatedLinks, VisitTodos } from "@/components/patient/related-links";
 import { RescheduleDialog } from "@/components/patient/reschedule-dialog";
@@ -17,6 +18,7 @@ import { formatVietnamDateTime } from "@/lib/date";
 import { doctorDisplayName } from "@/lib/doctor";
 import { formatWeekdayDate } from "@/lib/format";
 import { patientInsuranceText } from "@/lib/health-insurance";
+import { queueText } from "@/lib/slot-seat";
 import type { AppointmentGuide, PatientAppointment } from "@/lib/patient-portal-types";
 import { appointmentStatusDisplay } from "@/lib/patient-status";
 
@@ -99,6 +101,7 @@ export default function AppointmentDetailPage() {
         <section aria-labelledby="lich-kham" className={CARD}>
           <span className={`inline-flex rounded-full px-3 py-1.5 text-xs font-bold ${status.style}`}>{status.label}</span>
           <h1 id="lich-kham" className="mt-3 text-2xl font-bold">{item.startTime}–{item.endTime}, {formatWeekdayDate(item.appointmentDate)}</h1>
+          {queueText(item) ? <p className="mt-1 text-base font-semibold text-[var(--public-primary-dark)]">{queueText(item)}</p> : null}
           <p className="mt-1 text-sm text-[var(--public-muted)]">Mã {item.bookingCode} · khám cho {item.patientName}</p>
           {guide ? <p className="mt-3 break-words text-base">{guide.message}</p> : null}
           {guide?.progress ? <Progress progress={guide.progress} /> : null}
@@ -134,6 +137,7 @@ export default function AppointmentDetailPage() {
         ) : null}
 
         <div className="grid gap-5 lg:col-start-1">
+          {item.followUp ? <FollowUpCard offer={item.followUp} /> : null}
           {(item.related?.todos?.length ?? 0) > 1 ? <VisitTodos related={item.related} /> : null}
           <RelatedLinks related={item.related} current="appointment" />
           <section aria-labelledby="thong-tin" className={CARD}>

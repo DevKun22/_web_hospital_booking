@@ -300,19 +300,28 @@ class _SlotRow extends StatelessWidget {
     final text = Theme.of(context).textTheme;
     final colors = context.colors;
     final (label, tone) = switch (slot) {
-      DoctorSlot(isBooked: true) => ('Đã có lịch', AppStatusTone.info),
+      DoctorSlot(isBooked: true) => (
+        slot.isShared ? 'Đủ ${slot.capacity} người' : 'Đã có lịch',
+        AppStatusTone.info,
+      ),
       DoctorSlot(isLocked: true) => ('Đã khóa', AppStatusTone.warning),
-      DoctorSlot(isAvailable: true) => ('Trống', AppStatusTone.success),
+      DoctorSlot(isAvailable: true) => (
+        slot.isShared
+            ? 'Còn ${slot.capacity - slot.visits.length}/${slot.capacity} chỗ'
+            : 'Trống',
+        AppStatusTone.success,
+      ),
       _ => ('Đã đóng', AppStatusTone.danger),
     };
-    final opensVisit = slot.isBooked && slot.appointmentId != null;
+    final onlyVisit = slot.isShared ? null : slot.visits.firstOrNull;
+    final opensVisit = onlyVisit != null;
     final action =
         canLock && !slot.isPast && (slot.isAvailable || slot.isLocked);
     return Padding(
       padding: const EdgeInsets.only(bottom: AppSpacing.xs),
       child: AppSurfaceCard(
         onTap: opensVisit
-            ? () => context.push('/doctor/appointments/${slot.appointmentId}')
+            ? () => context.push('/doctor/appointments/${onlyVisit.id}')
             : null,
         child: Row(
           children: [
@@ -336,8 +345,25 @@ class _SlotRow extends StatelessWidget {
                       slot.lockReason!,
                       style: text.bodySmall?.copyWith(color: colors.muted),
                     ),
-                  if (slot.isBooked && slot.patientName != null)
-                    Text(slot.patientName!, style: text.bodyMedium),
+                  if (onlyVisit != null)
+                    Text(onlyVisit.patientName, style: text.bodyMedium)
+                  else
+                    for (final visit in slot.visits)
+                      InkWell(
+                        onTap: () =>
+                            context.push('/doctor/appointments/${visit.id}'),
+                        child: Padding(
+                          padding: const EdgeInsets.symmetric(
+                            vertical: AppSpacing.sm,
+                          ),
+                          child: Text(
+                            'Số ${visit.queueNumber ?? '-'} · ${visit.startTime} · ${visit.patientName}',
+                            style: text.bodyMedium?.copyWith(
+                              color: colors.primary,
+                            ),
+                          ),
+                        ),
+                      ),
                 ],
               ),
             ),

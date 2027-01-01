@@ -14,6 +14,8 @@ export type BookingSelection = {
   serviceMode: ServiceMode;
   // Người khám: rỗng là bản thân, có giá trị là mã hồ sơ người thân của tài khoản đang đăng nhập.
   dependentId: string;
+  // Lời hẹn tái khám đang đặt theo (mã hồ sơ khám cũ); rỗng khi đặt lịch thường.
+  followUpRecordId: string;
 };
 
 export type BookingDraft = {
@@ -138,6 +140,7 @@ export const initialSelection: BookingSelection = {
   packageId: "",
   serviceMode: "",
   dependentId: "",
+  followUpRecordId: "",
 };
 
 // Ngày mặc định để rỗng khi dựng giao diện trên máy chủ; trình duyệt điền ngày hôm nay sau khi tải (tránh lệch khi hydrate).

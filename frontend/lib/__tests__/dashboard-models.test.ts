@@ -40,11 +40,11 @@ describe("lịch hẹn: thông tin người khám", () => {
 
 describe("hồ sơ khám: dữ liệu gửi đi", () => {
   it("chuỗi trống hoặc chỉ khoảng trắng thành null, còn lại được cắt khoảng trắng", () => {
-    const saved = { symptoms: "ho", diagnosis: "", treatment: "", doctorNotes: "", resultPdfUrl: "" };
+    const saved = { symptoms: "ho", diagnosis: "", treatment: "", doctorNotes: "", followUpDate: "", followUpNote: "", resultPdfUrl: "" };
     assert.deepEqual(buildRecordChanges({ ...saved, symptoms: "ho ", diagnosis: "viêm" }, saved), { diagnosis: "viêm" });
     assert.deepEqual(buildRecordChanges({ ...saved, symptoms: "" }, saved), { symptoms: null });
-    const record = buildRecordPayload({ symptoms: "  ho  ", diagnosis: "   ", treatment: "", doctorNotes: "ghi chú", resultPdfUrl: "" });
-    assert.deepEqual(record, { symptoms: "ho", diagnosis: null, treatment: null, doctorNotes: "ghi chú", resultPdfUrl: null });
+    const record = buildRecordPayload({ symptoms: "  ho  ", diagnosis: "   ", treatment: "", doctorNotes: "ghi chú", followUpDate: "", followUpNote: "", resultPdfUrl: "" });
+    assert.deepEqual(record, { symptoms: "ho", diagnosis: null, treatment: null, doctorNotes: "ghi chú", followUpDate: null, followUpNote: null, resultPdfUrl: null });
     const lab = buildLabPayload({ testName: " Công thức máu ", resultValue: "7,2", unit: "", referenceRange: " ", conclusion: "", fileUrl: "" });
     assert.equal(lab.testName, "Công thức máu");
     assert.equal(lab.resultValue, "7,2");
@@ -67,7 +67,7 @@ describe("gói khám: hạng mục", () => {
 });
 
 describe("hồ sơ khám: nạp lại từ máy chủ không làm mất phần đang gõ", () => {
-  const baseline = { symptoms: "ho", diagnosis: "", treatment: "", doctorNotes: "", resultPdfUrl: "" };
+  const baseline = { symptoms: "ho", diagnosis: "", treatment: "", doctorNotes: "", followUpDate: "", followUpNote: "", resultPdfUrl: "" };
 
   it("giữ ô bác sĩ đã sửa chưa lưu, kể cả tệp kết quả vừa tải lên", () => {
     const current = { ...baseline, diagnosis: "TEST140", treatment: "TEST140", resultPdfUrl: "/uploads/a.pdf" };

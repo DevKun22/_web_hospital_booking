@@ -56,6 +56,9 @@ import {
   impactText,
   doctorName,
   toScheduleForm,
+  seatCountText,
+  slotRuleText,
+  slotVisitsText,
   buildUpdateSchedulePayload,
   buildCreateSchedulePayload,
   viewTabs,
@@ -265,7 +268,16 @@ export default function SchedulesPage() {
         );
       },
     },
-    { key: "appointment", header: "Lịch hẹn", cell: (row) => (row.appointment?.bookingCode ? <span className="ds-mono">{row.appointment.bookingCode}</span> : "-") },
+    {
+      key: "appointment",
+      header: "Lịch hẹn",
+      cell: (row) => (
+        <div>
+          <strong>{seatCountText(row)}</strong>
+          {row.appointments.length ? <div style={{ color: "var(--ds-muted)", fontSize: 12 }}>{slotVisitsText(row)}</div> : null}
+        </div>
+      ),
+    },
   ];
 
   const scheduleColumns: DsColumn<DoctorSchedule>[] = [
@@ -281,7 +293,7 @@ export default function SchedulesPage() {
     },
     { key: "day", header: "Thứ", cell: (row) => dayLabel(row.dayOfWeek) },
     { key: "hours", header: "Giờ", cell: (row) => `${row.startTime} - ${row.endTime}` },
-    { key: "slot", header: "Khung giờ", cell: (row) => `${row.slotDuration} phút / khung giờ` },
+    { key: "slot", header: "Khung giờ", cell: (row) => slotRuleText(row) },
     { key: "active", header: "Trạng thái", cell: (row) => <DsStatusPill tone={row.isActive ? "good" : "neutral"}>{row.isActive ? "Đang dùng" : "Tạm tắt"}</DsStatusPill> },
   ];
 
@@ -391,7 +403,7 @@ export default function SchedulesPage() {
                     <strong>
                       {formatVietnamDate(slot.date)} · {slot.startTime} - {slot.endTime}
                     </strong>
-                    <small>{isDoctor ? slot.appointment ? slot.appointment.patientName || slot.appointment.bookingCode : "Chưa có lịch hẹn" : doctorName(slot.doctor)}</small>
+                    <small>{isDoctor ? [seatCountText(slot), slotVisitsText(slot)].filter(Boolean).join(" · ") : `${doctorName(slot.doctor)} · ${seatCountText(slot)}`}</small>
                   </span>
                   <DsStatusPill tone={status.tone}>{status.label}</DsStatusPill>
                 </button>
@@ -448,7 +460,7 @@ export default function SchedulesPage() {
                   <strong>
                     {dayLabel(schedule.dayOfWeek)} · {schedule.startTime} - {schedule.endTime}
                   </strong>
-                  <small>{isDoctor ? `${schedule.slotDuration} phút / khung` : doctorName(schedule.doctor)}</small>
+                  <small>{isDoctor ? slotRuleText(schedule) : doctorName(schedule.doctor)}</small>
                 </span>
                 <DsStatusPill tone={schedule.isActive ? "good" : "neutral"}>{schedule.isActive ? "Đang dùng" : "Tạm tắt"}</DsStatusPill>
               </button>
@@ -577,6 +589,9 @@ export default function SchedulesPage() {
         <DsField label="Thời lượng khung giờ (phút)" htmlFor="sf-duration">
           <DsInput id="sf-duration" inputMode="numeric" value={scheduleForm.slotDuration} required onChange={(event) => setScheduleForm((current) => ({ ...current, slotDuration: event.target.value.replace(/\D/g, "") }))} />
         </DsField>
+        <DsField label="Số người mỗi khung" htmlFor="sf-capacity" hint="Đủ số này thì khung tự khóa. Mỗi người cần ít nhất 5 phút.">
+          <DsInput id="sf-capacity" type="number" min={1} max={20} value={scheduleForm.slotCapacity} required onChange={(event) => setScheduleForm((current) => ({ ...current, slotCapacity: event.target.value.replace(/\D/g, "").slice(0, 2) }))} />
+        </DsField>
       </div>
       <label className="ds-check" style={{ cursor: "pointer" }}>
         <input type="checkbox" checked={scheduleForm.isActive} onChange={(event) => setScheduleForm((current) => ({ ...current, isActive: event.target.checked }))} style={{ marginTop: 3 }} />
@@ -631,7 +646,7 @@ export default function SchedulesPage() {
                 { label: "Bác sĩ", value: doctorName(selectedSchedule.doctor) },
                 { label: "Thứ", value: dayLabel(selectedSchedule.dayOfWeek) },
                 { label: "Giờ", value: `${selectedSchedule.startTime} - ${selectedSchedule.endTime}` },
-                { label: "Khung giờ", value: `${selectedSchedule.slotDuration} phút / khung giờ` },
+                { label: "Khung giờ", value: slotRuleText(selectedSchedule) },
               ]}
             />
             {isDoctor ? (

@@ -8,24 +8,24 @@ import { AppError } from "../../utils/appError.js";
 import { CODE_PREFIX, generateDatedCode } from "../../utils/datedCode.js";
 import NotificationService from "../notification.service.js";
 import OutboxEventService from "../outboxEvent.service.js";
+import FollowUpService from "../followUp.service.js";
+import { releaseSeat } from "./slotSeats.js";
 import { appointmentSelect, flattenPatientInfo, type Actor } from "./appointment.shared.js";
 export class AppointmentServiceSupport {
   protected async releasePendingAppointment(appointmentId: string) {
     await prisma.$transaction(async (tx) => {
       const appointment = await tx.appointment.findUnique({
         where: { id: appointmentId },
-        select: { timeSlotId: true },
+        select: { timeSlotId: true, followUpRecordId: true },
       });
 
       if (!appointment) return;
 
       await tx.appointment.delete({ where: { id: appointmentId } });
       if (appointment.timeSlotId) {
-        await tx.doctorTimeSlot.update({
-          where: { id: appointment.timeSlotId },
-          data: { status: "AVAILABLE", lockReason: null },
-        });
+        await releaseSeat(tx, appointment.timeSlotId);
       }
+      if (appointment.followUpRecordId) await FollowUpService.syncReminder(tx, appointment.followUpRecordId);
     });
   }
 
@@ -48,7 +48,7 @@ export class AppointmentServiceSupport {
 
     const detached = await tx.appointment.updateMany({
       where: { id: appointmentId, timeSlotId },
-      data: { timeSlotId: null },
+      data: { timeSlotId: null, queueNumber: null },
     });
     if (detached.count !== 1) {
       throw new AppError(
@@ -58,10 +58,11 @@ export class AppointmentServiceSupport {
       );
     }
 
-    await tx.doctorTimeSlot.update({
-      where: { id: timeSlotId },
-      data: { status: "AVAILABLE", lockReason: null },
-    });
+    await releaseSeat(tx, timeSlotId);
+
+    // Bỏ lịch tái khám thì lời hẹn của bác sĩ còn đó: xếp lại lời nhắc.
+    const released = await tx.appointment.findUnique({ where: { id: appointmentId }, select: { followUpRecordId: true } });
+    if (released?.followUpRecordId) await FollowUpService.syncReminder(tx, released.followUpRecordId);
   }
 
   protected getActorScopedAppointmentWhere(id: string, actor?: Actor) {

@@ -115,6 +115,13 @@ class AppointmentInformationCard extends StatelessWidget {
         label: 'Khung giờ',
         value: formatTimeRange(appointment.startTime, appointment.endTime),
       ),
+      if (appointment.queueNumber != null)
+        _DetailRow(
+          icon: Icons.confirmation_number_outlined,
+          label: 'Số thứ tự',
+          value:
+              '${appointment.queueNumber} · dự kiến khám lúc ${formatTimeShort(appointment.startTime)}',
+        ),
       if (appointment.facilityName != null)
         _DetailRow(
           icon: Icons.place_outlined,

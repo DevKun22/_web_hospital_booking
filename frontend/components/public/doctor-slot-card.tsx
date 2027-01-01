@@ -11,9 +11,9 @@ import { formatVietnamDate } from "@/lib/date";
 import { formatWeekdayDate } from "@/lib/format";
 import { buildBookingHref } from "@/lib/chatbot-ui";
 import { type PublicSlot, usePublicAvailableDates, usePublicAvailableSlots } from "@/lib/public-slots-query";
+import { isSharedSlot, slotHours } from "@/lib/slot-seat";
 import type { DoctorProfile } from "@/lib/types";
 
-const formatTime = (value: string) => value.slice(0, 5);
 const formatQuickDate = (value: string, today: string, tomorrow: string) => {
   if (value === today) return "Hôm nay";
   if (value === tomorrow) return "Ngày mai";
@@ -100,7 +100,7 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
       ) : null}
 
       <div className="mt-3 border-t border-[var(--public-divider)] pt-3 lg:min-h-32 lg:flex-1 lg:overflow-y-auto" aria-live="polite">
-        {slots.length ? <p className="text-sm font-semibold">{slots.length} giờ trống</p> : null}
+        {slots.length ? <p className="text-sm font-semibold">{slots.length} {slots.some(isSharedSlot) ? "khung giờ còn chỗ" : "giờ trống"}</p> : null}
         <div className="mt-2">
           {loading ? (
             <p className="flex items-center gap-2 text-sm text-[var(--public-muted)]" role="status"><Loader2 className="h-4 w-4 animate-spin" aria-hidden="true" />{findingNearest ? "Đang tìm ngày có lịch trống" : "Đang tải khung giờ"}</p>
@@ -121,7 +121,7 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
       </div>
 
       <Link href={bookingHref} className="public-button-primary mt-3 inline-flex min-h-12 w-full shrink-0 items-center justify-center rounded-lg px-4 text-base font-semibold">
-        {selected ? `Đặt lịch ${formatTime(selected.startTime)}, ${formatVietnamDate(selected.date).slice(0, 5)}` : "Đặt lịch với bác sĩ này"}
+        {selected ? `Đặt lịch ${slotHours(selected)}, ${formatVietnamDate(selected.date).slice(0, 5)}` : "Đặt lịch với bác sĩ này"}
       </Link>
     </aside>
   );

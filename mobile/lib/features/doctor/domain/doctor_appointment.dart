@@ -22,6 +22,7 @@ class DoctorAppointment {
     this.allergyAlert,
     this.medicalHistory,
     this.familyHistory,
+    this.queueNumber,
   });
 
   factory DoctorAppointment.fromJson(Map<String, dynamic> json) =>
@@ -45,6 +46,7 @@ class DoctorAppointment {
         allergyAlert: jsonNullableString(json['allergyAlert']),
         medicalHistory: jsonNullableString(json['medicalHistory']),
         familyHistory: jsonNullableString(json['familyHistory']),
+        queueNumber: jsonNullableInt(json['queueNumber']),
       );
 
   final String id;
@@ -52,6 +54,15 @@ class DoctorAppointment {
   final String status;
   final String startTime;
   final String endTime;
+
+  /// Số thứ tự trong khung giờ nhận nhiều người.
+  final int? queueNumber;
+
+  /// Giờ khám, kèm số thứ tự khi khung giờ nhận nhiều người.
+  String get timeLabel => [
+    '$startTime - $endTime',
+    if (queueNumber != null) 'số $queueNumber',
+  ].join(' · ');
   final String patientName;
 
   /// Nhóm lịch do máy chủ xếp theo giờ khám; app không tự tính lại.

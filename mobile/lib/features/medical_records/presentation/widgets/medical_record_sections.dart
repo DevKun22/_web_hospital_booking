@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/follow_up_card.dart';
 import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
@@ -22,6 +23,10 @@ class MedicalRecordDetailContent extends StatelessWidget {
     children: [
       MedicalRecordHeader(record: record),
       const SizedBox(height: AppSpacing.md),
+      if (record.followUp case final offer?) ...[
+        FollowUpCard(offer: offer),
+        const SizedBox(height: AppSpacing.md),
+      ],
       RecordInfoSection(
         title: 'Kết luận khám',
         icon: Icons.medical_information_outlined,

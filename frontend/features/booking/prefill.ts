@@ -1,4 +1,4 @@
-import type { PatientDependent, PatientUser } from "@/lib/patient-portal-types";
+import type { FollowUpOffer, PatientDependent, PatientUser } from "@/lib/patient-portal-types";
 import type { BookingCatalog, BookingDraft, BookingSelection } from "@/features/booking/model";
 
 // Tự điền từ hồ sơ tài khoản: chỉ điền ô đang trống, không ghi đè điều người dùng đã nhập.
@@ -65,6 +65,8 @@ export const buildDependentPatch = (dependent: PatientDependent, user: PatientUs
 export type UrlPrefill = Partial<BookingSelection> & Partial<Pick<BookingDraft, "date" | "timeSlotId" | "timePeriod">> & {
   browseSlots?: boolean;
   continueKun?: boolean;
+  /** Người khám của lời hẹn tái khám: rỗng là bản thân, có giá trị là hồ sơ người thân. */
+  followUpDependentId?: string;
 };
 
 const dateOnly = (value?: string | null) => value?.match(/^(\d{4}-\d{2}-\d{2})/)?.[1] || "";
@@ -86,6 +88,7 @@ export function resolveUrlPrefill(params: URLSearchParams, catalog: BookingCatal
     packageId: pack?.id || "",
     date: dateOnly(params.get("date")),
     timeSlotId: params.get("timeSlotId") || "",
+    ...(params.get("taiKham") ? { followUpRecordId: params.get("taiKham")!, followUpDependentId: params.get("nguoiThan") || "" } : {}),
     ...(continueKun ? { continueKun } : {}),
     ...(browseSlots ? {
       browseSlots,
@@ -93,6 +96,17 @@ export function resolveUrlPrefill(params: URLSearchParams, catalog: BookingCatal
     } : {}),
   };
 }
+
+/** Liên kết "Đặt lịch tái khám": đúng bác sĩ, đúng người, mở sẵn ngày bác sĩ hẹn (ngày đã qua thì mở từ hôm nay). */
+export const followUpHref = (offer: FollowUpOffer, today: string) =>
+  `/dat-lich?${new URLSearchParams({
+    departmentId: offer.doctor.departmentId,
+    doctorId: offer.doctor.id,
+    date: offer.date < today ? today : offer.date,
+    browseSlots: "1",
+    taiKham: offer.recordId,
+    ...(offer.dependentProfileId ? { nguoiThan: offer.dependentProfileId } : {}),
+  })}`;
 
 /** Có ít nhất một giá trị hợp lệ trong danh mục; URL chỉ chứa mã lạ thì không đổi gì ở phiếu đang soạn. */
 export const hasUrlPrefill = (prefill: UrlPrefill) =>

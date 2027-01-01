@@ -29,7 +29,7 @@ function notificationDestination(item: PatientNotification) {
   const id = encodeURIComponent(item.entityId);
   const entityType = item.entityType?.toUpperCase();
   if (entityType === "APPOINTMENT" && item.type.startsWith("APPOINTMENT_")) return `/tai-khoan/lich-hen/${id}`;
-  if (entityType === "MEDICAL_RECORD" && item.type === "MEDICAL_RESULT_PUBLISHED") return `/tai-khoan/ho-so-suc-khoe/ket-qua/${id}`;
+  if (entityType === "MEDICAL_RECORD" && ["MEDICAL_RESULT_PUBLISHED", "APPOINTMENT_REMINDER"].includes(item.type)) return `/tai-khoan/ho-so-suc-khoe/ket-qua/${id}`;
   if (entityType === "PRESCRIPTION" && ["PRESCRIPTION_ISSUED", "PRESCRIPTION_DISPENSED"].includes(item.type)) return `/tai-khoan/ho-so-suc-khoe/don-thuoc/${id}`;
   if (entityType === "INVOICE" && ["INVOICE_CREATED", "PAYMENT_SUCCEEDED", "PAYMENT_REFUNDED"].includes(item.type)) return `/tai-khoan/hoa-don/${id}`;
   return null;

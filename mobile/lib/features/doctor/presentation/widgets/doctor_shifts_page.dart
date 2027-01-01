@@ -102,7 +102,7 @@ class _ShiftCard extends StatelessWidget {
               children: [
                 Text(weekdayLabel(shift.dayOfWeek), style: text.titleSmall),
                 Text(
-                  '${shift.startTime} - ${shift.endTime} · ${shift.slotDuration} phút/ca',
+                  '${shift.startTime} - ${shift.endTime} · ${shift.ruleLabel}',
                   style: text.bodyMedium?.copyWith(color: colors.textSoft),
                 ),
                 if (shift.facilityName != null)

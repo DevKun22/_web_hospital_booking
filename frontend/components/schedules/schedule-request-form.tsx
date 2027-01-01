@@ -17,9 +17,9 @@ export const requestTypeLabels: Record<ScheduleChangeRequestType, string> = {
   DEACTIVATE_WEEKLY_SCHEDULE: "Tạm ngừng lịch mẫu",
 };
 
-type Proposal = { dayOfWeek: number; startTime: string; endTime: string; slotDuration: number };
+type Proposal = { dayOfWeek: number; startTime: string; endTime: string; slotDuration: number; slotCapacity: number };
 
-const initialProposal: Proposal = { dayOfWeek: 1, startTime: "08:00", endTime: "11:30", slotDuration: 30 };
+const initialProposal: Proposal = { dayOfWeek: 1, startTime: "08:00", endTime: "11:30", slotDuration: 30, slotCapacity: 1 };
 
 const proposalFrom = (schedule: DoctorSchedule | undefined): Proposal =>
   schedule
@@ -28,6 +28,7 @@ const proposalFrom = (schedule: DoctorSchedule | undefined): Proposal =>
         startTime: schedule.startTime,
         endTime: schedule.endTime,
         slotDuration: schedule.slotDuration,
+        slotCapacity: schedule.slotCapacity,
       }
     : initialProposal;
 
@@ -126,6 +127,9 @@ export function ScheduleRequestForm({
         </DsField>
         <DsField label="Thời lượng khung giờ (phút)" htmlFor="req-duration">
           <DsInput id="req-duration" type="number" min={5} max={240} value={proposal.slotDuration} required onChange={(event) => update("slotDuration", Number(event.target.value) || 0)} />
+        </DsField>
+        <DsField label="Số người mỗi khung" htmlFor="req-capacity" hint="Đủ số này thì khung tự khóa.">
+          <DsInput id="req-capacity" type="number" min={1} max={20} value={proposal.slotCapacity} required onChange={(event) => update("slotCapacity", Number(event.target.value) || 0)} />
         </DsField>
         <DsField label="Bắt đầu" htmlFor="req-start">
           <DsInput id="req-start" type="time" value={proposal.startTime} required onChange={(event) => update("startTime", event.target.value)} />

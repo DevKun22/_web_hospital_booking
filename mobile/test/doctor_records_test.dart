@@ -635,6 +635,8 @@ void main() {
       find.byKey(const Key('record-diagnosis')),
       'Viêm phế quản',
     );
+    await tester.ensureVisible(find.byKey(const Key('record-save')));
+    await tester.pumpAndSettle();
     await tester.tap(find.byKey(const Key('record-save')));
     await tester.pumpAndSettle();
     expect(world.log, ['content:Viêm phế quản']);

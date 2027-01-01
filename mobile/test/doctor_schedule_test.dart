@@ -40,8 +40,14 @@ class _FakeRepository extends DoctorScheduleRepository {
       startTime: '09:00',
       endTime: '09:30',
       status: 'BOOKED',
-      appointmentId: 'a1',
-      patientName: 'Trần Thị Mai',
+      visits: [
+        (
+          id: 'a1',
+          patientName: 'Trần Thị Mai',
+          startTime: '09:00',
+          queueNumber: null,
+        ),
+      ],
     ),
     DoctorSlot(
       id: 's4',
@@ -203,10 +209,12 @@ void main() {
       'startTime': '08:00',
       'endTime': '08:30',
       'status': 'BOOKED',
-      'appointment': {'id': 'a', 'patientName': 'Mai'},
+      'appointments': [
+        {'id': 'a', 'patientName': 'Mai'},
+      ],
     });
     expect(slot.isBooked, isTrue);
-    expect(slot.patientName, 'Mai');
+    expect(slot.visits.single.patientName, 'Mai');
     expect(weekdayLabel(0), 'Chủ nhật');
     expect(weekdayLabel(1), 'Thứ 2');
     final request = ScheduleChangeRequest.fromJson({

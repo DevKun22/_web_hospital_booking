@@ -7,7 +7,7 @@ import { apiRequest } from "@/lib/api";
 import { showUpdatedItem } from "@/lib/live-query";
 import { formatVietnamDate, isVietnamSlotStartInPast } from "@/lib/date";
 import type { DoctorTimeSlot, TimeSlotStatus } from "@/lib/types";
-import { doctorName, effectiveSlotStatus } from "./schedule-model";
+import { seatCountText, doctorName, effectiveSlotStatus } from "./schedule-model";
 
 // Chi tiết một khung giờ: khóa và mở khóa, đặt lại trạng thái, xóa. Khung giờ đã có lịch hẹn hoặc đã qua thì chỉ xem.
 
@@ -36,7 +36,9 @@ export function SlotDialog({
 
   const status = effectiveSlotStatus(slot);
   const past = isVietnamSlotStartInPast(slot.date, slot.startTime);
-  const editable = canManageSlots && !slot.appointment && slot.status !== "BOOKED" && !past;
+  const editable = canManageSlots && slot.status !== "BOOKED" && !past;
+  // Đã có người đặt thì chỉ khóa để ngừng nhận thêm; hủy hoặc xóa khung phải chờ trống.
+  const empty = slot.bookedCount === 0;
 
   // Thao tác một bước: báo kết quả, làm mới danh sách; lỗi hiện thành thông báo.
   const act = async (request: () => Promise<DoctorTimeSlot>, success: string, failure: string, after?: () => void) => {
@@ -105,14 +107,15 @@ export function SlotDialog({
           items={[
             { label: "Bác sĩ", value: doctorName(slot.doctor) },
             { label: "Khoa", value: slot.doctor.department.name },
-            { label: "Lịch hẹn", value: slot.appointment ? [slot.appointment.patientName, slot.appointment.bookingCode].filter(Boolean).join(" · ") : "Chưa có" },
+            { label: "Đã đặt", value: seatCountText(slot) },
+            ...slot.appointments.map((item) => ({ label: item.queueNumber ? `Số ${item.queueNumber} · ${item.startTime}` : "Lịch hẹn", value: [item.patientName, item.bookingCode].filter(Boolean).join(" · ") })),
             ...(slot.lockReason ? [{ label: "Lý do khóa", value: slot.lockReason }] : []),
           ]}
         />
         {status.note ? <DsNotice tone="info">{status.note}</DsNotice> : null}
         {!editable ? (
           <DsNotice tone="info">
-            {slot.appointment || slot.status === "BOOKED" ? "Khung giờ đã có lịch hẹn nên không thay đổi được ở đây; đổi lịch hoặc hủy từ trang Lịch hẹn." : past ? "Khung giờ đã qua nên không thay đổi được." : "Tài khoản không có quyền thay đổi khung giờ."}
+            {slot.status === "BOOKED" ? "Khung giờ đã đủ người nên không thay đổi được ở đây; đổi lịch hoặc hủy từ trang Lịch hẹn." : past ? "Khung giờ đã qua nên không thay đổi được." : "Tài khoản không có quyền thay đổi khung giờ."}
           </DsNotice>
         ) : (
           <>
@@ -125,7 +128,7 @@ export function SlotDialog({
                 style={{ display: "grid", gap: 8 }}
                 aria-label="Khóa khung giờ"
               >
-                <DsField label="Lý do khóa" htmlFor="lock-reason" required hint="Khung giờ chưa có lịch hẹn sẽ tạm ẩn khỏi luồng đặt lịch; có thể mở khóa lại.">
+                <DsField label="Lý do khóa" htmlFor="lock-reason" required hint={empty ? "Khung giờ sẽ tạm ẩn khỏi luồng đặt lịch; có thể mở khóa lại." : "Khung giờ ngừng nhận thêm người; lịch đã đặt vẫn giữ nguyên."}>
                   <DsTextarea id="lock-reason" rows={3} value={lockReason} placeholder="Ví dụ: bận họp chuyên môn" onChange={(event) => setLockReason(event.target.value.slice(0, 300))} />
                 </DsField>
                 <div style={{ display: "flex", gap: 8, justifyContent: "flex-end" }}>
@@ -144,11 +147,11 @@ export function SlotDialog({
                 ) : (
                   <DsButton onClick={() => { setLockOpen(true); setLockReason(slot.lockReason || ""); }}>Khóa khung giờ</DsButton>
                 )}
-                {canWrite && slot.status !== "AVAILABLE" ? <DsButton disabled={saving} onClick={() => setStatusTo("AVAILABLE")}>Đặt lại còn trống</DsButton> : null}
-                {canWrite && slot.status !== "CANCELLED" ? <DsButton disabled={saving} onClick={() => setStatusTo("CANCELLED")}>Huỷ khung giờ</DsButton> : null}
+                {canWrite && slot.status !== "AVAILABLE" ? <DsButton disabled={saving} onClick={() => setStatusTo("AVAILABLE")}>Đặt lại còn chỗ</DsButton> : null}
+                {canWrite && empty && slot.status !== "CANCELLED" ? <DsButton disabled={saving} onClick={() => setStatusTo("CANCELLED")}>Huỷ khung giờ</DsButton> : null}
               </div>
             )}
-            {canWrite ? (
+            {canWrite && empty ? (
               <div>
                   <DsButton variant="ghost" disabled={saving} onClick={() => void askDelete()}>
                     Xoá khung giờ

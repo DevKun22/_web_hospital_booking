@@ -113,7 +113,7 @@ export function DoctorHome() {
   };
 
   const columns: DsColumn<Appointment>[] = [
-    { key: "time", header: "Giờ", cell: (row) => row.startTime, mono: true, width: "72px" },
+    { key: "time", header: "Giờ", cell: (row) => (row.queueNumber ? `${row.startTime} · ${row.queueNumber}` : row.startTime), mono: true, width: "92px" },
     {
       key: "patient",
       header: "Người khám",

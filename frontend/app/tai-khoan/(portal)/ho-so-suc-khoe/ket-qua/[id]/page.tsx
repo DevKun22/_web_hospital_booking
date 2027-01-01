@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { useParams } from "next/navigation";
 import { ArrowLeft, Download, Stethoscope } from "lucide-react";
+import { FollowUpCard } from "@/components/patient/follow-up-card";
 import { PrescriptionRow } from "@/components/patient/prescription-row";
 import { RelatedLinks } from "@/components/patient/related-links";
 import { PatientPageError, PatientPageLoading } from "@/components/patient/patient-page-ui";
@@ -46,6 +47,8 @@ export default function MedicalRecordDetailPage() {
           </a>
         ) : null}
       </header>
+
+      {record.followUp ? <FollowUpCard offer={record.followUp} /> : null}
 
       <div className="grid gap-5 lg:grid-cols-[minmax(0,1.4fr)_minmax(0,1fr)]">
         <div className="space-y-5">

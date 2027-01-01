@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/features/appointments/domain/follow_up_offer.dart';
 import 'package:hospital_booking_mobile/core/state/related_records.dart';
 import 'package:hospital_booking_mobile/core/formatters/professional_name_formatter.dart';
 
@@ -94,6 +95,8 @@ class PatientAppointment {
   const PatientAppointment({
     this.related,
     this.guide,
+    this.followUp,
+    this.queueNumber,
     required this.id,
     required this.bookingCode,
     required this.appointmentDate,
@@ -136,6 +139,12 @@ class PatientAppointment {
   /// Lời nhắc và nút chính theo trạng thái; máy chủ chỉ gửi ở màn chi tiết.
   final AppointmentGuide? guide;
 
+  /// Lời hẹn tái khám; máy chủ chỉ gửi ở màn chi tiết, khi đã khám xong và bác sĩ có hẹn.
+  final FollowUpOffer? followUp;
+
+  /// Số thứ tự trong khung giờ nhận nhiều người; giờ của lịch là giờ dự kiến của số này.
+  final int? queueNumber;
+
   factory PatientAppointment.fromJson(Map<String, dynamic> json) {
     final doctor = jsonMap(json['doctor']);
     final doctorUser = jsonMap(doctor['user']);
@@ -145,6 +154,8 @@ class PatientAppointment {
     return PatientAppointment(
       related: RelatedRecords.fromJson(json['related']),
       guide: AppointmentGuide.fromJson(json['guide']),
+      followUp: FollowUpOffer.fromJson(json['followUp']),
+      queueNumber: jsonNullableInt(json['queueNumber']),
       id: jsonString(json['id']),
       bookingCode: jsonString(json['bookingCode']),
       appointmentDate: jsonDateOnly(jsonString(json['appointmentDate'])),

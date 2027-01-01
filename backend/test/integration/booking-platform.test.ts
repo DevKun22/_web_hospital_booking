@@ -782,7 +782,7 @@ test("doctor schedule: rolling slots, schedule changes keep booked visits, range
     http.request(path, { method: "POST", headers: dashboardHeaders(cookie), body });
 
   // Dọn lịch mẫu và khung giờ của fixture để đếm chính xác.
-  await prisma.doctorTimeSlot.deleteMany({ where: { doctorId: fixture.doctorOne.id, appointment: { is: null } } });
+  await prisma.doctorTimeSlot.deleteMany({ where: { doctorId: fixture.doctorOne.id, appointments: { none: {} } } });
   await prisma.doctorSchedule.deleteMany({ where: { doctorId: fixture.doctorOne.id } });
 
   // Tạo ca mẫu cho cả 7 ngày trong tuần: cửa sổ 14 ngày phải có đúng 2 ngày mỗi thứ (trừ giờ đã qua hôm nay).

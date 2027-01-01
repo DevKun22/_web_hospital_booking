@@ -9,6 +9,7 @@
  * Chạy lại an toàn: kịch bản nào đã có (đánh dấu trong lý do khám bắt đầu bằng "[DEMO] <mã>") thì bỏ qua.
  */
 import { prisma } from "../config/prisma.js";
+import { claimSeat } from "../services/appointment/slotSeats.js";
 import InvoiceService from "../services/invoice.service.js";
 import MedicalRecordService from "../services/medicalRecord.service.js";
 import PrescriptionService from "../services/prescription.service.js";
@@ -120,13 +121,13 @@ async function main() {
 
     const now = new Date();
     const appointment = await prisma.$transaction(async (tx) => {
-      await tx.doctorTimeSlot.update({ where: { id: slot.id }, data: { status: "BOOKED" } });
+      const seat = await claimSeat(tx, slot.id, doctor.id);
+      if (!seat) throw new Error("Khung giờ vừa đủ người. Chạy lại lệnh.");
       return tx.appointment.create({
         data: {
+          ...seat,
           bookingCode: generateDatedCode(CODE_PREFIX.booking),
           appointmentDate: slot.date,
-          startTime: slot.startTime,
-          endTime: slot.endTime,
           status: scenario.status,
           reason: `${marker(scenario.key)} ${scenario.title}`,
           patientName: patient.fullName,

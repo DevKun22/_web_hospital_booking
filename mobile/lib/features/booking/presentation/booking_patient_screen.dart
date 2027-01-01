@@ -28,10 +28,17 @@ import 'package:hospital_booking_mobile/features/booking/presentation/widgets/bo
 import 'package:hospital_booking_mobile/features/booking/presentation/widgets/booking_compact_selection_card.dart';
 
 class BookingPatientScreen extends ConsumerStatefulWidget {
-  const BookingPatientScreen({super.key, this.dependentId});
+  const BookingPatientScreen({
+    super.key,
+    this.dependentId,
+    this.followUpRecordId,
+  });
 
   /// Người thân đã chọn sẵn từ màn Người thân; null là đặt cho bản thân.
   final String? dependentId;
+
+  /// Hồ sơ có lời hẹn tái khám; chỉ gắn vào lịch khi vẫn đặt cho đúng người được hẹn.
+  final String? followUpRecordId;
 
   @override
   ConsumerState<BookingPatientScreen> createState() =>
@@ -203,8 +210,10 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
                 departmentName: selectedDoctor.departmentName,
                 packageName: selectedPackage?.name,
                 date: selectedSlot.date,
-                time:
-                    '${formatTimeShort(selectedSlot.startTime)} – ${formatTimeShort(selectedSlot.endTime)}',
+                time: [
+                  formatTimeRange(selectedSlot.startTime, selectedSlot.endTime),
+                  ?selectedSlot.nextSeatLabel,
+                ].join(' · '),
               ),
               const SizedBox(height: AppSpacing.sm),
               Card(
@@ -458,7 +467,12 @@ class _BookingPatientScreenState extends ConsumerState<BookingPatientScreen> {
           selection: selection,
           authenticated: authenticated,
           termsVersion: terms?.version,
-          patient: _form.toDraft(dependentProfileId: _selectedDependent?.id),
+          patient: _form.toDraft(
+            dependentProfileId: _selectedDependent?.id,
+            followUpRecordId: _selectedDependent?.id == widget.dependentId
+                ? widget.followUpRecordId
+                : null,
+          ),
         );
     if (!mounted) return;
     final code = ref.read(bookingSubmissionControllerProvider).error?.code;

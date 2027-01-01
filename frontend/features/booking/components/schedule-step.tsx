@@ -8,8 +8,7 @@ import { StepFrame } from "@/features/booking/components/step-frame";
 import { todayInVietnam } from "@/features/booking/model";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { formatVietnamDate, getVietnamTimeInput } from "@/lib/date";
-
-const formatTime = (value: string) => value.slice(0, 5);
+import { nextSeatText, slotHours } from "@/lib/slot-seat";
 
 // Bước chọn ngày và giờ: bảng lịch tháng (chấm xanh là ngày còn giờ) ở trái, khung giờ của ngày đang chọn ở phải;
 // điện thoại xếp dọc. Giờ đã chọn nền xanh có dấu tích, bấm giờ khác để đổi.
@@ -29,7 +28,7 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
   const pickDate = (value: string) => dispatch({ type: "draft_changed", patch: { date: value, timeSlotId: "" } });
 
   return (
-    <StepFrame error={state.stepError} title="Chọn ngày và giờ khám" description="Chỉ hiển thị khung giờ còn trống của bác sĩ đã chọn. Giờ theo múi giờ Việt Nam.">
+    <StepFrame error={state.stepError} title="Chọn ngày và giờ khám" description={selection.followUpRecordId ? "Lịch tái khám theo lời hẹn của bác sĩ. Ngày hẹn đã mở sẵn, bạn đổi được nếu cần." : "Chỉ hiển thị khung giờ còn trống của bác sĩ đã chọn. Giờ theo múi giờ Việt Nam."}>
       {!selection.doctorId ? (
         <EmptyNote>Chọn bác sĩ ở bước trước để xem lịch.</EmptyNote>
       ) : (
@@ -73,7 +72,7 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
               <div className="mt-2 space-y-4">
                 <SlotPicker slots={slots} selectedId={draft.timeSlotId} onPick={(slot) => dispatch({ type: "slot_chosen", slot })} />
                 <p className="text-sm text-[var(--public-text-soft)]">
-                  {chosen ? <>Đã chọn <strong className="font-semibold tabular-nums text-[var(--public-ink)]">{formatTime(chosen.startTime)}</strong>. Bấm giờ khác để đổi.</> : "Bấm vào một giờ để chọn."}
+                  {chosen ? <>Đã chọn <strong className="font-semibold tabular-nums text-[var(--public-ink)]">{slotHours(chosen)}</strong>{nextSeatText(chosen) ? `: ${nextSeatText(chosen)}` : ""}. Bấm giờ khác để đổi.</> : "Bấm vào một giờ để chọn."}
                 </p>
               </div>
             ) : (

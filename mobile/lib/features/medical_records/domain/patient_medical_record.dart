@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/features/appointments/domain/follow_up_offer.dart';
 import 'package:hospital_booking_mobile/core/state/related_records.dart';
 import 'dart:typed_data';
 
@@ -60,6 +61,7 @@ class PatientLabResult {
 class PatientMedicalRecord {
   const PatientMedicalRecord({
     this.related,
+    this.followUp,
     required this.id,
     required this.recordCode,
     required this.status,
@@ -88,6 +90,9 @@ class PatientMedicalRecord {
 
   final RelatedRecords? related;
 
+  /// Lời hẹn tái khám; null khi bác sĩ không hẹn.
+  final FollowUpOffer? followUp;
+
   factory PatientMedicalRecord.fromJson(Map<String, dynamic> json) {
     final appointment = jsonMap(json['appointment']);
     final doctor = jsonMap(json['doctor']);
@@ -97,6 +102,7 @@ class PatientMedicalRecord {
     final rawPrescriptions = json['prescriptions'];
     return PatientMedicalRecord(
       related: RelatedRecords.fromJson(json['related']),
+      followUp: FollowUpOffer.fromJson(json['followUp']),
       id: jsonText(json['id']),
       recordCode: jsonText(json['recordCode']),
       symptoms: jsonNullableString(json['symptoms']),

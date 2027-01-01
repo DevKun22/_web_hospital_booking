@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { slotCapacityField } from "./doctorSchedule.validation.js";
 
 const timeSchema = z
   .string()
@@ -30,6 +31,8 @@ export const createScheduleChangeRequestSchema = z
     startTime: timeSchema,
     endTime: timeSchema,
     slotDuration: z.number().int().min(5).max(240),
+    // Bản app cũ chưa có ô này: máy chủ giữ số chỗ hiện có của ca.
+    slotCapacity: slotCapacityField.optional(),
     isActive: z.boolean().optional(),
     effectiveFrom: dateSchema,
     reason: z

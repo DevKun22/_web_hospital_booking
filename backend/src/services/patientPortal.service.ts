@@ -8,6 +8,7 @@ import { parseDateOnly } from "../utils/time.js";
 import PatientAppointmentReadRepository from "../repositories/patientAppointmentRead.repository.js";
 import AppointmentService, { HEALTH_CONSENT_VERSION } from "./appointment.service.js";
 import { assertHealthConsent, insuranceDataOf } from "../utils/patientHealth.js";
+import FollowUpService from "./followUp.service.js";
 import PolicyService from "./policy.service.js";
 import PatientReschedule from "./appointment/patientReschedule.js";
 import { activeUntilOf } from "../utils/appointmentValidity.js";
@@ -378,7 +379,7 @@ class PatientPortalService {
   async getAppointment(patientId: string, id: string) {
     const item = await PatientAppointmentReadRepository.findById(patientId, id);
     if (!item) throw new AppError("Không tìm thấy lịch hẹn", 404);
-    const [{ patientCancelCutoffHours }, related, movedTo, arrival] = await Promise.all([
+    const [{ patientCancelCutoffHours }, related, movedTo, arrival, followUp] = await Promise.all([
       PolicyService.get(),
       visitSummaryOf(patientId, item.id),
       item.status === "RESCHEDULED"
@@ -387,10 +388,12 @@ class PatientPortalService {
       item.status === "CHECKED_IN"
         ? prisma.auditLog.findFirst({ where: { targetType: "APPOINTMENT", targetId: item.id, action: "APPOINTMENT_CHECKED_IN" }, orderBy: { createdAt: "desc" }, select: { createdAt: true } })
         : null,
+      item.status === "COMPLETED" ? FollowUpService.forPatient(patientId, { appointmentId: item.id }) : null,
     ]);
     return {
       ...item,
       related,
+      followUp,
       guide: appointmentGuideOf(item, { checkedInAt: arrival?.createdAt ?? null, movedTo, recordId: related.recordId, todos: related.todos }),
       activeUntil: activeUntilOf(item),
       cancelDeadline: cancelDeadlineOf(item, patientCancelCutoffHours),
@@ -444,6 +447,7 @@ class PatientPortalService {
     return {
       ...mapMedicalRecord(record),
       related: await visitSummaryOf(patientId, record.appointment.id),
+      followUp: await FollowUpService.forPatient(patientId, { recordId: record.id }),
       prescriptions: await describePrescriptions(prescriptions),
     };
   }

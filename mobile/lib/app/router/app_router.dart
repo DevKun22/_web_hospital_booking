@@ -297,18 +297,8 @@ final appRouterProvider = Provider<GoRouter>((ref) {
                   key: ValueKey(state.uri.toString()),
                   child: MainBranchBackScope(
                     controller: mainNavigationHistory,
-                    child: BookingStartScreen(
-                      packageId: state.uri.queryParameters['packageId'],
-                      departmentId: state.uri.queryParameters['departmentId'],
-                      doctorId: state.uri.queryParameters['doctorId'],
-                      date: state.uri.queryParameters['date'],
-                      timeSlotId: state.uri.queryParameters['timeSlotId'],
-                      timePeriod: state.uri.queryParameters['timePeriod'],
-                      dependentId: state.uri.queryParameters['dependentId'],
-                      browseSlots:
-                          state.uri.queryParameters['browseSlots'] == '1',
-                      continueKun:
-                          state.uri.queryParameters['continueKun'] == '1',
+                    child: BookingStartScreen.fromQuery(
+                      state.uri.queryParameters,
                       returnTo:
                           safeReturnLocation(
                             state.uri.queryParameters['returnTo'],
@@ -415,6 +405,7 @@ final appRouterProvider = Provider<GoRouter>((ref) {
         path: '/booking/patient',
         builder: (_, state) => BookingPatientScreen(
           dependentId: state.uri.queryParameters['dependentId'],
+          followUpRecordId: state.uri.queryParameters['followUpRecordId'],
         ),
       ),
       GoRoute(

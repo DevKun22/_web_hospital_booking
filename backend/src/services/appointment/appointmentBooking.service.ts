@@ -36,6 +36,8 @@ import {
   type CreateAppointmentInput,
   type PatientBookingActor,
 } from "./appointment.shared.js";
+import FollowUpService from "../followUp.service.js";
+import { claimSeat } from "./slotSeats.js";
 import { AppointmentServiceSupport } from "./appointment.support.js";
 import type { AppointmentLifecycleUseCases } from "./appointmentLifecycle.service.js";
 import { logger } from "../../observability/logger.js";
@@ -180,25 +182,28 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
         endTime: true,
         status: true,
         facilityId: true,
-        appointment: { select: { id: true } },
       },
     });
 
     // Gửi lặp (bấm đúp, mất mạng rồi thử lại): khung giờ đang được CHÍNH email này giữ chờ OTP thì trả lại lịch giữ chỗ đó thay vì báo
     // "không khả dụng". Không gửi thêm OTP; người dùng dùng mã đã gửi hoặc bấm gửi lại.
-    if (timeSlot?.appointment && timeSlot.doctorId === input.doctorId) {
-      const resumed = await this.resumeOwnOpenHold(timeSlot.appointment.id, input.patientEmail.trim().toLowerCase(), input.patientPhone);
+    if (timeSlot && timeSlot.doctorId === input.doctorId) {
+      const resumed = await this.resumeOwnOpenHold(timeSlot, {
+        patientEmail: input.patientEmail.trim().toLowerCase(),
+        patientPhone: input.patientPhone,
+        patientName: input.patientName,
+        dependentProfileId: bookingIdentity.dependentProfileId,
+      });
       if (resumed) return resumed;
       // Người đã đăng nhập không có bước OTP: lần gửi trước có thể đã đặt xong mà phản hồi bị mất. Trả lại đúng lịch đó.
-      const booked = await this.findOwnRecentBooking(timeSlot.appointment.id, bookingIdentity);
+      const booked = await this.findOwnRecentBooking(timeSlot.id, bookingIdentity);
       if (booked) return booked;
     }
 
     if (
       !timeSlot ||
       timeSlot.doctorId !== input.doctorId ||
-      timeSlot.status !== "AVAILABLE" ||
-      timeSlot.appointment
+      timeSlot.status !== "AVAILABLE"
     ) {
       throw new AppError("Khung giờ không khả dụng", 409, "SLOT_UNAVAILABLE");
     }
@@ -260,19 +265,8 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
 
     try {
       const appointment = await prisma.$transaction(async (tx) => {
-        const slotUpdate = await tx.doctorTimeSlot.updateMany({
-          where: {
-            id: input.timeSlotId,
-            status: "AVAILABLE",
-          },
-          data: {
-            status: "BOOKED",
-          },
-        });
-
-        if (slotUpdate.count !== 1) {
-          throw new AppError("Khung giờ đã được đặt", 409, "SLOT_UNAVAILABLE");
-        }
+        const seat = await claimSeat(tx, input.timeSlotId, input.doctorId);
+        if (!seat) throw new AppError("Khung giờ đã đủ người đặt", 409, "SLOT_UNAVAILABLE");
 
         const patient = bookingIdentity.patientId
           ? await tx.user.findUniqueOrThrow({
@@ -308,16 +302,22 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
           dependentProfileId: bookingIdentity.dependentProfileId ?? null,
           doctorId: input.doctorId,
           date: timeSlot.date,
-          startTime: timeSlot.startTime,
-          endTime: timeSlot.endTime,
+          startTime: seat.startTime,
+          endTime: seat.endTime,
         });
+
+        if (input.followUpRecordId) {
+          await FollowUpService.assertBookable(tx, input.followUpRecordId, {
+            patientId: bookingIdentity.patientId,
+            dependentProfileId: bookingIdentity.dependentProfileId,
+          });
+        }
 
         const createdAppointment = await tx.appointment.create({
           data: {
             bookingCode: await this.generateUniqueBookingCode(tx),
             appointmentDate: timeSlot.date,
-            startTime: timeSlot.startTime,
-            endTime: timeSlot.endTime,
+            ...seat,
             status: "PENDING_OTP",
             holdExpiresAt,
             reason: normalizeOptionalString(input.reason),
@@ -359,6 +359,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
             departmentId: input.departmentId,
             packageId: input.packageId || null,
             timeSlotId: input.timeSlotId,
+            followUpRecordId: input.followUpRecordId ?? null,
             facilityId: timeSlot.facilityId,
           },
           select: {
@@ -372,6 +373,7 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
           action: "APPOINTMENT_CREATED",
           note: "Người khám tạo lịch hẹn và chờ xác thực OTP",
         });
+        if (input.followUpRecordId) await FollowUpService.syncReminder(tx, input.followUpRecordId);
 
         return createdAppointment;
       });
@@ -470,11 +472,11 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
     }
   }
 
-  private async findOwnRecentBooking(appointmentId: string, identity: { patientId?: string; dependentProfileId: string | null }) {
+  private async findOwnRecentBooking(timeSlotId: string, identity: { patientId?: string; dependentProfileId: string | null }) {
     if (!canSkipBookingOtp({ isAuthenticated: Boolean(identity.patientId), dependentProfileId: identity.dependentProfileId })) return null;
     const appointment = await prisma.appointment.findFirst({
       where: {
-        id: appointmentId,
+        timeSlotId,
         patientId: identity.patientId,
         dependentProfileId: null,
         status: "CONFIRMED",
@@ -493,20 +495,21 @@ export class AppointmentBookingUseCases extends AppointmentServiceSupport {
     };
   }
 
-  private async resumeOwnOpenHold(appointmentId: string, patientEmail: string, patientPhone: string) {
-    const existing = await prisma.appointment.findUnique({
-      where: { id: appointmentId },
-      select: { id: true, bookingCode: true, status: true, patientEmail: true, holdExpiresAt: true },
+  private async resumeOwnOpenHold(
+    slot: { id: string; status: string },
+    who: { patientEmail: string; patientPhone: string; patientName: string; dependentProfileId: string | null },
+  ) {
+    const { patientEmail, patientPhone } = who;
+    const holds = await prisma.appointment.findMany({
+      where: { timeSlotId: slot.id, status: "PENDING_OTP", patientEmail: { equals: patientEmail, mode: "insensitive" }, holdExpiresAt: { gt: new Date() } },
+      select: { id: true, bookingCode: true, holdExpiresAt: true, patientName: true, dependentProfileId: true },
+      orderBy: { createdAt: "desc" },
     });
-    if (
-      !existing ||
-      existing.status !== "PENDING_OTP" ||
-      existing.patientEmail.toLowerCase() !== patientEmail ||
-      !existing.holdExpiresAt ||
-      existing.holdExpiresAt <= new Date()
-    ) {
-      return null;
-    }
+    // Khung còn chỗ thì một email có thể đặt cho hai người: chỉ trả lại chỗ của đúng người được khám. Khung đã đủ thì trả chỗ đang giữ.
+    const existing =
+      holds.find((hold) => hold.dependentProfileId === who.dependentProfileId && isSamePersonName(hold.patientName, who.patientName)) ??
+      (slot.status === "BOOKED" ? holds[0] : undefined);
+    if (!existing?.holdExpiresAt) return null;
 
     const latestOtp = await prisma.otpCode.findFirst({
       where: { email: patientEmail, purpose: "BOOK_APPOINTMENT" },

@@ -213,6 +213,18 @@ export function useBookingFlow(catalog: BookingCatalog) {
     }
   }, [patient, sessionResolved, profileOwnerId, dispatch]);
 
+  // Đặt theo lời hẹn tái khám: liên kết đã chọn sẵn người khám, điền đúng hồ sơ của người đó một lần.
+  const followUpApplied = useRef("");
+  useEffect(() => {
+    const { followUpRecordId, dependentId } = selection;
+    if (!followUpRecordId || followUpApplied.current === followUpRecordId || !patient || profileOwnerId !== patient.id || !dependentsQuery.isSuccess) return;
+    followUpApplied.current = followUpRecordId;
+    const dependent = dependentId ? dependents.find((item) => item.id === dependentId) : null;
+    if (dependentId && !dependent) return;
+    const current = useBookingStore.getState().state.draft;
+    dispatch({ type: "person_chosen", dependentId, patch: dependent ? buildDependentPatch(dependent, patient) : buildSelfPatch(current, patient) });
+  }, [selection, patient, profileOwnerId, dependents, dependentsQuery.isSuccess, dispatch]);
+
   const profilePrefilled = !selection.dependentId && Boolean(
     patient && ((patient.fullName && draft.patientName === patient.fullName) || (patient.email && draft.patientEmail === patient.email)),
   );

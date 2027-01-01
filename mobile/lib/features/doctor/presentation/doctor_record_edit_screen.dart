@@ -1,3 +1,6 @@
+import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
+import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
+import 'package:hospital_booking_mobile/features/doctor/presentation/widgets/doctor_follow_up_fields.dart';
 import 'dart:async';
 
 import 'package:flutter/material.dart';
@@ -62,6 +65,12 @@ class _FormState extends ConsumerState<_Form> {
   late final _diagnosis = TextEditingController(text: widget.record.diagnosis);
   late final _treatment = TextEditingController(text: widget.record.treatment);
   late final _notes = TextEditingController(text: widget.record.doctorNotes);
+  late final _followUpDate = TextEditingController(
+    text: widget.record.followUpDate,
+  );
+  late final _followUpNote = TextEditingController(
+    text: widget.record.followUpNote,
+  );
   bool _saving = false;
   ApiException? _error;
 
@@ -74,6 +83,8 @@ class _FormState extends ConsumerState<_Form> {
     'diagnosis': 'Chẩn đoán',
     'treatment': 'Hướng điều trị',
     'doctorNotes': 'Ghi chú',
+    'followUpDate': 'Ngày tái khám',
+    'followUpNote': 'Lời dặn tái khám',
   };
 
   Map<String, TextEditingController> get _fields => {
@@ -81,6 +92,8 @@ class _FormState extends ConsumerState<_Form> {
     'diagnosis': _diagnosis,
     'treatment': _treatment,
     'doctorNotes': _notes,
+    'followUpDate': _followUpDate,
+    'followUpNote': _followUpNote,
   };
 
   static Map<String, String?> _contentOf(DoctorRecord record) => {
@@ -88,6 +101,8 @@ class _FormState extends ConsumerState<_Form> {
     'diagnosis': record.diagnosis,
     'treatment': record.treatment,
     'doctorNotes': record.doctorNotes,
+    'followUpDate': record.followUpDate,
+    'followUpNote': record.followUpNote,
   };
 
   /// Đang khám thì ngừng gõ một chút là tự lưu, giống web. Lưu lỗi thì chờ bác sĩ gõ tiếp hoặc bấm Lưu.
@@ -157,6 +172,8 @@ class _FormState extends ConsumerState<_Form> {
     _diagnosis.dispose();
     _treatment.dispose();
     _notes.dispose();
+    _followUpDate.dispose();
+    _followUpNote.dispose();
     super.dispose();
   }
 
@@ -219,7 +236,7 @@ class _FormState extends ConsumerState<_Form> {
       title: 'Hồ sơ vừa được sửa ở nơi khác',
       message: [
         for (final it in changed)
-          '${it.value} đang lưu: ${latest[it.key] ?? '(trống)'}',
+          '${it.value} đang lưu: ${formatDateVi(latest[it.key] ?? '(trống)')}',
         'Lưu sẽ thay bằng nội dung bạn đang ghi.',
       ].join('\n'),
       confirmLabel: 'Lưu nội dung của tôi',
@@ -283,6 +300,13 @@ class _FormState extends ConsumerState<_Form> {
             key: const Key('record-treatment'),
           ),
           _field('Ghi chú của bác sĩ', _notes, key: const Key('record-notes')),
+          DoctorFollowUpFields(
+            visitDate: widget.record.appointmentDate ?? vietnamToday(),
+            date: _followUpDate,
+            note: _followUpNote,
+            onChanged: () => _changed(''),
+          ),
+          const SizedBox(height: AppSpacing.sm),
           if (widget.record.autoSaves)
             Text(
               _saving

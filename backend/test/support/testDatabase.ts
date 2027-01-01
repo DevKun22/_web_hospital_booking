@@ -58,6 +58,11 @@ export const buildIntegrationEnvironment = () => {
     TEST_REDIS_URL: process.env.QUEUE_REDIS_URL || process.env.REDIS_URL || "",
     QUEUE_REDIS_URL: "",
     REDIS_URL: "",
+    // Máy của người phát triển có khóa thật trong .env: bài thử không được gửi email hay thông báo ra ngoài, giống CI.
+    RESEND_API_KEY: "",
+    FIREBASE_SERVICE_ACCOUNT_BASE64: "",
+    FIREBASE_PROJECT_ID: "",
+    GOOGLE_APPLICATION_CREDENTIALS: "",
     OTP_DEBUG_ENABLED: "true",
     JWT_SECRET: "phase0_test_jwt_secret_at_least_32_chars",
     OTP_SECRET: "phase0_test_otp_secret_at_least_32_chars",

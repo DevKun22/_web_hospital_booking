@@ -37,7 +37,24 @@ class BookingStartScreen extends ConsumerStatefulWidget {
     this.continueKun = false,
     this.returnTo,
     this.dependentId,
+    this.followUpRecordId,
   });
+
+  /// Đọc ý định đặt lịch từ đường dẫn.
+  BookingStartScreen.fromQuery(
+    Map<String, String> query, {
+    super.key,
+    this.returnTo,
+  }) : packageId = query['packageId'],
+       departmentId = query['departmentId'],
+       doctorId = query['doctorId'],
+       date = query['date'],
+       timeSlotId = query['timeSlotId'],
+       timePeriod = query['timePeriod'],
+       dependentId = query['dependentId'],
+       followUpRecordId = query['followUpRecordId'],
+       browseSlots = query['browseSlots'] == '1',
+       continueKun = query['continueKun'] == '1';
 
   final String? packageId;
   final String? departmentId;
@@ -51,6 +68,9 @@ class BookingStartScreen extends ConsumerStatefulWidget {
 
   /// Người thân được đặt lịch hộ, mang từ màn Người thân.
   final String? dependentId;
+
+  /// Hồ sơ có lời hẹn tái khám, mang từ nút "Đặt lịch tái khám".
+  final String? followUpRecordId;
 
   @override
   ConsumerState<BookingStartScreen> createState() => _BookingStartScreenState();
@@ -93,14 +113,23 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
     }
   }
 
-  String get _patientLocation => widget.dependentId == null
-      ? '/booking/patient'
-      : '/booking/patient?dependentId=${widget.dependentId}';
+  String get _patientLocation {
+    final query = {
+      'dependentId': ?widget.dependentId,
+      'followUpRecordId': ?widget.followUpRecordId,
+    };
+    return Uri(
+      path: '/booking/patient',
+      queryParameters: query.isEmpty ? null : query,
+    ).toString();
+  }
 
   /// Bỏ người thân đã chọn sẵn, giữ nguyên các lựa chọn khác.
   void _clearDependent() {
     final uri = GoRouterState.of(context).uri;
-    final query = {...uri.queryParameters}..remove('dependentId');
+    final query = {...uri.queryParameters}
+      ..remove('dependentId')
+      ..remove('followUpRecordId');
     context.go(
       Uri(
         path: uri.path,

@@ -4,6 +4,7 @@ import { AppError } from "../utils/appError.js";
 import { runInBackground } from "../utils/backgroundWork.js";
 import { getVietnamToday, hasTimeOverlap, validateTimeRange } from "../utils/time.js";
 import FacilityService from "./facility.service.js";
+import { assertSeatMinutes } from "./appointment/slotSeats.js";
 import SlotPlannerService from "./slotPlanner.service.js";
 import type { Actor } from "../types/actor.js";
 
@@ -14,6 +15,7 @@ type CreateDoctorScheduleInput = {
   startTime: string;
   endTime: string;
   slotDuration?: number;
+  slotCapacity?: number;
   isActive?: boolean;
   facilityId?: string | null;
 };
@@ -23,6 +25,7 @@ type UpdateDoctorScheduleInput = {
   startTime?: string;
   endTime?: string;
   slotDuration?: number;
+  slotCapacity?: number;
   isActive?: boolean;
   facilityId?: string | null;
 };
@@ -33,6 +36,7 @@ const doctorScheduleSelect = {
   startTime: true,
   endTime: true,
   slotDuration: true,
+  slotCapacity: true,
   isActive: true,
   facilityId: true,
   facility: { select: { id: true, name: true } },
@@ -135,6 +139,7 @@ class DoctorScheduleService {
 
   async create(input: CreateDoctorScheduleInput) {
     validateTimeRange(input.startTime, input.endTime);
+    assertSeatMinutes(input.slotDuration ?? 30, input.slotCapacity ?? 1);
     const doctor = await prisma.doctorProfile.findUnique({
       where: { id: input.doctorId },
       select: { id: true },
@@ -154,6 +159,7 @@ class DoctorScheduleService {
           startTime: input.startTime,
           endTime: input.endTime,
           slotDuration: input.slotDuration ?? 30,
+          slotCapacity: input.slotCapacity ?? 1,
           isActive: input.isActive ?? true,
           facilityId,
         },
@@ -181,6 +187,7 @@ class DoctorScheduleService {
         isActive: input.isActive ?? current.isActive,
       };
       validateTimeRange(next.startTime, next.endTime);
+      assertSeatMinutes(input.slotDuration ?? current.slotDuration, input.slotCapacity ?? current.slotCapacity);
       if (next.isActive) await this.ensureNoOverlap({ ...next, excludeId: id }, tx);
 
       const structural =
@@ -188,7 +195,8 @@ class DoctorScheduleService {
         next.startTime !== current.startTime ||
         next.endTime !== current.endTime ||
         next.isActive !== current.isActive ||
-        (input.slotDuration !== undefined && input.slotDuration !== current.slotDuration);
+        (input.slotDuration !== undefined && input.slotDuration !== current.slotDuration) ||
+        (input.slotCapacity !== undefined && input.slotCapacity !== current.slotCapacity);
       const released = structural ? await SlotPlannerService.releaseSchedule(id, tx) : { removedSlots: 0, affected: [] };
       const updated = await tx.doctorSchedule.update({
         where: { id },

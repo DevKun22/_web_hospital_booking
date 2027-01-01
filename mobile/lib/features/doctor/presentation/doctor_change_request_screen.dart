@@ -31,7 +31,7 @@ class DoctorChangeRequestScreen extends ConsumerStatefulWidget {
 
 class _DoctorChangeRequestScreenState
     extends ConsumerState<DoctorChangeRequestScreen> {
-  static const _durations = [15, 20, 30, 45, 60];
+  static const _durations = [15, 20, 30, 45, 60, 90, 120];
 
   late ScheduleChangeType _type;
   String? _shiftId;
@@ -39,6 +39,7 @@ class _DoctorChangeRequestScreenState
   TimeOfDay _start = const TimeOfDay(hour: 8, minute: 0);
   TimeOfDay _end = const TimeOfDay(hour: 11, minute: 30);
   int _duration = 30;
+  int _capacity = 1;
   late DateTime _effectiveFrom;
   final _reason = TextEditingController();
   bool _submitting = false;
@@ -76,9 +77,8 @@ class _DoctorChangeRequestScreenState
       _dayOfWeek = shift.dayOfWeek;
       _start = _parse(shift.startTime);
       _end = _parse(shift.endTime);
-      _duration = _durations.contains(shift.slotDuration)
-          ? shift.slotDuration
-          : 30;
+      _duration = shift.slotDuration;
+      _capacity = shift.slotCapacity;
     });
   }
 
@@ -88,6 +88,9 @@ class _DoctorChangeRequestScreenState
     if (_needsShift && _shiftId == null) return 'Chọn ca cần thay đổi.';
     if (_end.hour * 60 + _end.minute <= _start.hour * 60 + _start.minute) {
       return 'Giờ kết thúc phải sau giờ bắt đầu.';
+    }
+    if (_duration ~/ _capacity < 5) {
+      return 'Mỗi người cần ít nhất 5 phút: giảm số người hoặc kéo dài khung giờ.';
     }
     if (_reason.text.trim().length < 5) return 'Lý do tối thiểu 5 ký tự.';
     return null;
@@ -109,6 +112,7 @@ class _DoctorChangeRequestScreenState
               startTime: _time(_start),
               endTime: _time(_end),
               slotDuration: _duration,
+              slotCapacity: _capacity,
               effectiveFrom: formatApiDate(_effectiveFrom),
               reason: _reason.text.trim(),
             ),
@@ -253,18 +257,41 @@ class _DoctorChangeRequestScreenState
                 ),
                 const SizedBox(height: AppSpacing.sm),
                 DropdownButtonFormField<int>(
+                  key: ValueKey('change-duration-$_shiftId'),
                   initialValue: _duration,
                   decoration: const InputDecoration(
-                    labelText: 'Thời lượng mỗi ca khám',
+                    labelText: 'Độ dài mỗi khung giờ',
                   ),
                   items: [
-                    for (final value in _durations)
+                    for (final value in {
+                      ..._durations,
+                      _duration,
+                    }.toList()..sort())
                       DropdownMenuItem(
                         value: value,
                         child: Text('$value phút'),
                       ),
                   ],
                   onChanged: (value) => setState(() => _duration = value ?? 30),
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                DropdownButtonFormField<int>(
+                  key: ValueKey('change-capacity-$_shiftId'),
+                  initialValue: _capacity,
+                  decoration: InputDecoration(
+                    labelText: 'Số người mỗi khung',
+                    helperText: _capacity > 1
+                        ? 'Khoảng ${_duration ~/ _capacity} phút một người.'
+                        : null,
+                  ),
+                  items: [
+                    for (var value = 1; value <= 20; value += 1)
+                      DropdownMenuItem(
+                        value: value,
+                        child: Text('$value người'),
+                      ),
+                  ],
+                  onChanged: (value) => setState(() => _capacity = value ?? 1),
                 ),
               ],
               const SizedBox(height: AppSpacing.sm),

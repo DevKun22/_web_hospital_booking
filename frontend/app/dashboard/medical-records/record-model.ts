@@ -8,6 +8,8 @@ export type RecordForm = {
   diagnosis: string;
   treatment: string;
   doctorNotes: string;
+  followUpDate: string;
+  followUpNote: string;
   resultPdfUrl: string;
 };
 
@@ -20,7 +22,7 @@ export type LabForm = {
   fileUrl: string;
 };
 
-export const emptyRecordForm: RecordForm = { symptoms: "", diagnosis: "", treatment: "", doctorNotes: "", resultPdfUrl: "" };
+export const emptyRecordForm: RecordForm = { symptoms: "", diagnosis: "", treatment: "", doctorNotes: "", followUpDate: "", followUpNote: "", resultPdfUrl: "" };
 export const emptyLabForm: LabForm = { testName: "", resultValue: "", unit: "", referenceRange: "", conclusion: "", fileUrl: "" };
 
 export const statusLabel: Record<MedicalResultStatus, string> = {
@@ -43,6 +45,8 @@ export const toRecordForm = (record: MedicalRecord): RecordForm => ({
   diagnosis: record.diagnosis || "",
   treatment: record.treatment || "",
   doctorNotes: record.doctorNotes || "",
+  followUpDate: record.followUpDate?.slice(0, 10) || "",
+  followUpNote: record.followUpNote || "",
   resultPdfUrl: record.resultPdfUrl || "",
 });
 
@@ -58,7 +62,7 @@ export const rebaseRecordForm = (current: RecordForm, baseline: RecordForm, fres
   return next;
 };
 
-export const fieldLabel: Record<keyof RecordForm, string> = { symptoms: "Triệu chứng", diagnosis: "Chẩn đoán", treatment: "Hướng điều trị", doctorNotes: "Ghi chú", resultPdfUrl: "Tệp kết quả" };
+export const fieldLabel: Record<keyof RecordForm, string> = { symptoms: "Triệu chứng", diagnosis: "Chẩn đoán", treatment: "Hướng điều trị", doctorNotes: "Ghi chú", followUpDate: "Ngày tái khám", followUpNote: "Lời dặn tái khám", resultPdfUrl: "Tệp kết quả" };
 
 /** Tên các ô đã sửa mà chưa lưu, để dải trạng thái nói rõ phần nào còn chưa lưu. */
 export const changedFieldLabels = (current: RecordForm, saved: RecordForm) =>
@@ -78,6 +82,8 @@ export const buildRecordPayload = (form: RecordForm) => ({
   diagnosis: form.diagnosis.trim() || null,
   treatment: form.treatment.trim() || null,
   doctorNotes: form.doctorNotes.trim() || null,
+  followUpDate: form.followUpDate || null,
+  followUpNote: (form.followUpDate && form.followUpNote.trim()) || null,
   resultPdfUrl: form.resultPdfUrl.trim() || null,
 });
 

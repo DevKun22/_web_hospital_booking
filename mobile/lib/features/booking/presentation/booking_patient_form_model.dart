@@ -147,8 +147,10 @@ class BookingPatientFormModel {
 
   BookingPatientDraft toDraft({
     String? dependentProfileId,
+    String? followUpRecordId,
   }) => BookingPatientDraft(
     dependentProfileId: dependentProfileId,
+    followUpRecordId: followUpRecordId,
     patientName: name.text,
     patientPhone: phone.text,
     patientEmail: email.text,

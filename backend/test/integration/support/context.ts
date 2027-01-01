@@ -292,7 +292,7 @@ export const createStoredAppointment = async (input: {
     : fixture.slotTwo;
   await prisma.doctorTimeSlot.update({
     where: { id: timeSlot.id },
-    data: { status: "BOOKED" },
+    data: { status: "BOOKED", bookedCount: 1 },
   });
 
   return prisma.appointment.create({

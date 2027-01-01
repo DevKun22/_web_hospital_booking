@@ -32,7 +32,7 @@ model MedicalRecord {
   recordCode String @unique // Mã hồ sơ bệnh án
 
   appointmentId String      @unique
-  appointment   Appointment @relation(fields: [appointmentId], references: [id], onDelete: Cascade)
+  appointment   Appointment @relation("AppointmentRecord", fields: [appointmentId], references: [id], onDelete: Cascade)
 
   patientId String
   patient   User   @relation("PatientRecords", fields: [patientId], references: [id])
@@ -44,6 +44,11 @@ model MedicalRecord {
   diagnosis   String?
   treatment   String?
   doctorNotes String?
+
+  // Bác sĩ hẹn tái khám: người khám thấy sau khi công bố kết quả.
+  followUpDate         DateTime?     @db.Date
+  followUpNote         String?
+  followUpAppointments Appointment[] @relation("FollowUpAppointments")
 
   status MedicalResultStatus @default(DRAFT)
 

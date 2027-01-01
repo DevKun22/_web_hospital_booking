@@ -14,6 +14,7 @@ import { doctorLine } from "@/components/patient/appointment-parts";
 import { formatWeekdayDate } from "@/lib/format";
 import type { PatientAppointment } from "@/lib/patient-portal-types";
 import { usePublicAvailableSlots } from "@/lib/public-slots-query";
+import { nextSeatText, queueText, slotHours } from "@/lib/slot-seat";
 import { useDialogA11y } from "@/lib/use-dialog-a11y";
 import { useDialogHistory } from "@/lib/use-dialog-history";
 
@@ -115,7 +116,7 @@ export function RescheduleDialog({ appointment, onClose }: { appointment: Patien
             <>
               <dl className="space-y-2 text-sm">
                 <div className="rounded-lg border border-[var(--public-border)] p-3"><dt className="text-[var(--public-muted)]">Giờ cũ</dt><dd className="line-through">{when(current.startTime, current.appointmentDate)}</dd></div>
-                <div className="rounded-lg border-2 border-[var(--public-primary)] p-3"><dt className="text-[var(--public-muted)]">Giờ mới</dt><dd className="text-base font-semibold">{when(slot.startTime, slot.date)}</dd></div>
+                <div className="rounded-lg border-2 border-[var(--public-primary)] p-3"><dt className="text-[var(--public-muted)]">Giờ mới</dt><dd className="text-base font-semibold">{slotHours(slot)}, {formatWeekdayDate(slot.date)}</dd>{nextSeatText(slot) ? <dd className="mt-0.5">Bạn sẽ là {nextSeatText(slot)}</dd> : null}</div>
               </dl>
               {newFacility ? <p className="rounded-lg bg-[var(--public-warning-soft)] px-3 py-2.5 text-sm text-[var(--public-warning)]">Giờ mới khám tại {newFacility.name}, {newFacility.address}.</p> : null}
               <p className="text-sm text-[var(--public-muted)]">Phí giữ nguyên. Lịch mới có mã mới.</p>
@@ -134,6 +135,7 @@ export function RescheduleDialog({ appointment, onClose }: { appointment: Patien
                 <p className="text-sm text-[var(--public-muted)]">Mã lịch mới</p>
                 <p className="break-all font-mono text-lg font-semibold">{created.bookingCode}</p>
                 <p className="mt-1 text-sm">{when(created.startTime, created.appointmentDate)} · {doctorLine(created)}</p>
+                {queueText(created) ? <p className="mt-1 text-sm font-semibold">{queueText(created)}</p> : null}
               </div>
               <p className="text-sm text-[var(--public-muted)]">Email về giờ mới sẽ gửi tới bạn.</p>
               <div className="flex flex-col gap-2">

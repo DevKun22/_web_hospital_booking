@@ -14,7 +14,7 @@ const appointment = { id: "a1", bookingCode: "BK1", appointmentDate: "2026-12-21
 async function mockWorkspace(page: Page) {
   const state = {
     record: {
-      id: "r1", recordCode: "BK1", gaps: ["CONCLUSION"], symptoms: "ho", diagnosis: null as string | null, treatment: null as string | null, doctorNotes: null as string | null,
+      id: "r1", recordCode: "BK1", gaps: ["CONCLUSION"], symptoms: "ho", diagnosis: null as string | null, treatment: null as string | null, doctorNotes: null as string | null, followUpDate: null as string | null, followUpNote: null as string | null,
       status: "DRAFT", resultPdfUrl: null, publishedAt: null, createdAt: now, updatedAt: now,
       patient: { id: "p1", fullName: "Nguyễn An", phone: "0900000000", email: null }, doctor, appointment,
       labResults: [] as unknown[], prescriptions: [] as unknown[], prescriptionAccess: true,
@@ -240,4 +240,20 @@ test("tệp xét nghiệm: hiện ngay khi chọn, tải lỗi thì thử lại 
     await expect(viewer).toHaveCount(0);
   }
   expect(downloads).toBe(1);
+});
+
+test("bác sĩ hẹn tái khám: chọn nhanh ngày, ghi lời dặn, thấy lần khám trước", async ({ page }) => {
+  const state = await mockWorkspace(page);
+  Object.assign(state.record.appointment, { followUpRecord: { id: "r0", recordCode: "BK0", diagnosis: "viêm họng", appointment: { appointmentDate: "2026-12-07" } } });
+  await page.goto("/dashboard/medical-records?recordCode=BK1");
+  await expect(page.getByText(/Tái khám theo hẹn từ/)).toBeVisible();
+  await page.getByRole("button", { name: "14 ngày" }).click();
+  await page.getByLabel("Lời dặn tái khám").fill("Nhịn ăn sáng");
+  const stored = state.record as unknown as Record<string, string>;
+  await expect.poll(() => stored.followUpNote).toBe("Nhịn ăn sáng");
+  expect(stored.followUpDate).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+  if (process.env.SHOT_DIR) await page.getByRole("dialog").screenshot({ path: `${process.env.SHOT_DIR}/bs-hen.png` });
+  await page.getByRole("button", { name: "Bỏ hẹn" }).click();
+  await expect(page.getByLabel("Lời dặn tái khám")).toHaveCount(0);
+  await expect.poll(() => stored.followUpDate).toBe(null);
 });
