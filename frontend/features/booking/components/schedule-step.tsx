@@ -8,7 +8,7 @@ import { StepFrame } from "@/features/booking/components/step-frame";
 import { todayInVietnam } from "@/features/booking/model";
 import type { BookingFlow } from "@/features/booking/use-booking-flow";
 import { formatVietnamDate, getVietnamTimeInput } from "@/lib/date";
-import { nextSeatText, slotHours } from "@/lib/slot-seat";
+import { seatLine, slotHours } from "@/lib/slot-seat";
 
 // Bước chọn ngày và giờ: bảng lịch tháng (chấm xanh là ngày còn giờ) ở trái, khung giờ của ngày đang chọn ở phải;
 // điện thoại xếp dọc. Giờ đã chọn nền xanh có dấu tích, bấm giờ khác để đổi.
@@ -72,7 +72,7 @@ export function ScheduleStep({ flow }: { flow: BookingFlow }) {
               <div className="mt-2 space-y-4">
                 <SlotPicker slots={slots} selectedId={draft.timeSlotId} onPick={(slot) => dispatch({ type: "slot_chosen", slot })} />
                 <p className="text-sm text-[var(--public-text-soft)]">
-                  {chosen ? <>Đã chọn <strong className="font-semibold tabular-nums text-[var(--public-ink)]">{slotHours(chosen)}</strong>{nextSeatText(chosen) ? `: ${nextSeatText(chosen)}` : ""}. Bấm giờ khác để đổi.</> : "Bấm vào một giờ để chọn."}
+                  {chosen ? <>Đã chọn <strong className="font-semibold tabular-nums text-[var(--public-ink)]">{slotHours(chosen)}</strong>. {seatLine(chosen)}. Bấm giờ khác để đổi.</> : "Bấm vào một giờ để chọn."}
                 </p>
               </div>
             ) : (

@@ -1,18 +1,19 @@
-import { Check } from "lucide-react";
 import { groupSlotsByPeriod } from "@/features/booking/dates";
-import { isSharedSlot, seatsLeftText, slotHours } from "@/lib/slot-seat";
+import { isSharedSlot, seatsLeftText, slotHours, slotLengthText } from "@/lib/slot-seat";
 import type { BookingSlot } from "@/features/booking/model";
 
-// Lưới giờ trống theo buổi, dùng chung cho đặt lịch, đổi lịch và trang bác sĩ. Giờ đã chọn nền xanh có dấu tích.
-// Khung nhận nhiều người hiện cả giờ kết thúc và số chỗ còn lại nên xếp thưa hơn.
-export function SlotPicker({ slots, selectedId, onPick, columns = 3 }: { slots: BookingSlot[]; selectedId: string; onPick: (slot: BookingSlot) => void; columns?: 3 | 4 }) {
-  const shared = slots.some(isSharedSlot);
+// Lưới giờ trống theo buổi, dùng chung cho đặt lịch, đổi lịch và trang bác sĩ. Mọi ô cùng cỡ: giờ bắt đầu và số chỗ;
+// giờ kết thúc, số thứ tự do nơi dùng hiện khi đã chọn.
+export function SlotPicker({ slots, selectedId, onPick }: { slots: BookingSlot[]; selectedId: string; onPick: (slot: BookingSlot) => void }) {
   return (
     <div className="space-y-4">
       {groupSlotsByPeriod(slots).map((group) => (
         <div key={group.key}>
-          <p className="text-sm font-medium text-[var(--public-muted)]">{group.label}</p>
-          <div className={`mt-1.5 grid gap-2 ${shared ? "grid-cols-2" : columns === 4 ? "grid-cols-4" : "grid-cols-3"}`} role="radiogroup" aria-label={group.label}>
+          <div className="flex flex-wrap items-baseline justify-between gap-x-3">
+            <p className="text-sm font-semibold text-[var(--public-ink)]">{group.label}</p>
+            <p className="text-xs text-[var(--public-muted)]">{slotLengthText(group.slots)}</p>
+          </div>
+          <div className="mt-1.5 grid grid-cols-3 gap-2" role="radiogroup" aria-label={group.label}>
             {group.slots.map((slot) => {
               const selected = selectedId === slot.id;
               return (
@@ -21,6 +22,7 @@ export function SlotPicker({ slots, selectedId, onPick, columns = 3 }: { slots: 
                   type="button"
                   role="radio"
                   aria-checked={selected}
+                  aria-label={`${slotHours(slot)}, ${seatsLeftText(slot)}`}
                   onClick={() => onPick(slot)}
                   className={`relative inline-flex min-h-11 flex-col items-center justify-center rounded-lg py-1.5 border text-sm font-semibold tabular-nums transition-colors focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-[var(--public-primary)] ${
                     selected
@@ -28,9 +30,8 @@ export function SlotPicker({ slots, selectedId, onPick, columns = 3 }: { slots: 
                       : "border-[var(--public-border)] bg-[var(--public-surface)] text-[var(--public-ink)] hover:border-[var(--public-primary)] hover:bg-[var(--public-primary-soft)]"
                   }`}
                 >
-                  {selected && columns === 3 && !shared ? <Check className="absolute left-2 h-4 w-4" aria-hidden="true" /> : null}
-                  {slotHours(slot)}
-                  {isSharedSlot(slot) ? <span className={`text-xs font-normal ${selected ? "" : "text-[var(--public-muted)]"}`}>{seatsLeftText(slot)}</span> : null}
+                  {slot.startTime.slice(0, 5)}
+                  <span className={`text-xs font-normal ${selected ? "" : isSharedSlot(slot) && slot.remaining === 1 ? "text-[var(--public-warning)]" : "text-[var(--public-muted)]"}`}>{seatsLeftText(slot)}</span>
                 </button>
               );
             })}

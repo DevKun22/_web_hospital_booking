@@ -68,17 +68,17 @@ void main() {
           scale: scale,
         ),
       );
-      expect(find.text('08:00 – 09:00'), findsOneWidget);
-      expect(find.text('Còn 2/4 chỗ'), findsOneWidget);
-      expect(
-        find.text('Đặt ngay bạn nhận số 3, khám khoảng 08:30.'),
-        findsOneWidget,
-      );
+      expect(find.text('08:00'), findsOneWidget);
+      expect(find.text('Còn 2 chỗ'), findsOneWidget);
+      expect(find.text('Mỗi khung 60 phút'), findsOneWidget);
+      expect(shared.seatLine, 'Bạn nhận số 3, khám khoảng 08:30');
       expect(tester.takeException(), isNull);
     });
   }
 
-  testWidgets('khung một người giữ cách hiện cũ', (tester) async {
+  testWidgets('khung một người cùng kiểu ô, không nói còn bao nhiêu chỗ', (
+    tester,
+  ) async {
     await tester.pumpWidget(
       _app(
         BookingSlotPicker(
@@ -90,7 +90,8 @@ void main() {
     );
     expect(find.text('10:00'), findsOneWidget);
     expect(find.textContaining('chỗ'), findsNothing);
-    expect(find.byKey(const Key('booking-next-seat')), findsNothing);
+    expect(find.text('1 người'), findsOneWidget);
+    expect(single.seatLine, 'Khung riêng cho một người');
   });
 
   test('đặt lịch tái khám điền sẵn đúng người, bác sĩ, ngày', () {

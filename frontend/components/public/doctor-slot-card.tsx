@@ -111,7 +111,7 @@ export function DoctorSlotCard({ doctor, today, initialSlots }: { doctor: Doctor
             </div>
           ) : slots.length ? (
             <>
-              <SlotPicker slots={slots} selectedId={selected?.id ?? ""} columns={4} onPick={(slot) => setSlotId(slot.id === slotId ? "" : slot.id)} />
+              <SlotPicker slots={slots} selectedId={selected?.id ?? ""} onPick={(slot) => setSlotId(slot.id === slotId ? "" : slot.id)} />
               {selected?.facility ? <p className="mt-2 text-sm text-[var(--public-text-soft)]"><strong>{selected.facility.name}</strong>{selected.facility.address ? ` · ${selected.facility.address}` : ""}</p> : null}
             </>
           ) : (

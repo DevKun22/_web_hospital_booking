@@ -46,7 +46,7 @@ const next = (page: Page) => page.getByRole("button", { name: "Tiếp tục" }).
 async function pickSlot(page: Page) {
   await expect(page.getByRole("heading", { name: "Chọn ngày và giờ khám" })).toBeVisible();
   await page.getByRole("button", { name: /còn \d+ giờ trống/ }).first().click();
-  await page.getByRole("radio", { name: "08:00" }).click();
+  await page.getByRole("radio", { name: /^08:00/ }).click();
 }
 
 async function reachDetails(page: Page) {
@@ -251,7 +251,7 @@ test("người khám đổi giờ từ chi tiết lịch hẹn rồi mở lịch
   await reschedule.getByRole("button", { name: "Đổi lịch", exact: true }).click();
   const box = dialog(page);
   await box.getByRole("button", { name: /còn \d+ giờ trống/ }).first().click();
-  await box.getByRole("radio", { name: "08:30" }).click();
+  await box.getByRole("radio", { name: /^08:30/ }).click();
   await box.getByRole("button", { name: "Tiếp tục" }).click();
   await expect(box.getByRole("heading", { name: "Kiểm tra giờ mới" })).toBeVisible();
   // Back từ bước xác nhận quay lại chọn giờ, không rời trang.
@@ -284,8 +284,8 @@ test("trang bác sĩ: chọn ngày trên bảng lịch tháng, chọn giờ rồ
   const withoutSlot = new URL((await card.getByRole("link", { name: "Đặt lịch với bác sĩ này" }).getAttribute("href"))!, "http://localhost");
   expect(withoutSlot.searchParams.get("date")).toMatch(/^\d{4}-\d{2}-\d{2}$/);
   expect(withoutSlot.searchParams.get("timeSlotId")).toBeNull();
-  await card.getByRole("radio", { name: "08:30" }).click();
-  const book = card.getByRole("link", { name: /^Đặt lịch 08:30, \d{2}\/\d{2}$/ });
+  await card.getByRole("radio", { name: /^08:30/ }).click();
+  const book = card.getByRole("link", { name: /^Đặt lịch 08:30–09:00, \d{2}\/\d{2}$/ });
   await expect(book).toHaveAttribute("href", /timeSlotId=slot-0830/);
   const withSlot = new URL((await book.getAttribute("href"))!, "http://localhost");
   expect(withSlot.searchParams.get("date")).toBe(withoutSlot.searchParams.get("date"));

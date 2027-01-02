@@ -17,6 +17,7 @@ class BookingPickRow extends StatelessWidget {
     this.leading,
     this.enabled = true,
     this.locked = false,
+    this.actionLabel,
   });
 
   final IconData icon;
@@ -32,6 +33,9 @@ class BookingPickRow extends StatelessWidget {
 
   /// Giá trị do lựa chọn trước quyết định, không đổi được ở đây.
   final bool locked;
+
+  /// Chữ thay biểu tượng ở cuối dòng, ví dụ "Đổi".
+  final String? actionLabel;
 
   @override
   Widget build(BuildContext context) {
@@ -94,7 +98,7 @@ class BookingPickRow extends StatelessWidget {
                           const SizedBox(height: AppSpacing.hair),
                           Text(
                             value ?? placeholder,
-                            maxLines: 1,
+                            maxLines: 2,
                             overflow: TextOverflow.ellipsis,
                             style: text.titleSmall?.copyWith(
                               color: chosen
@@ -105,7 +109,7 @@ class BookingPickRow extends StatelessWidget {
                           if (detail != null)
                             Text(
                               detail!,
-                              maxLines: 1,
+                              maxLines: 2,
                               overflow: TextOverflow.ellipsis,
                               style: text.bodySmall?.copyWith(
                                 color: colors.muted,
@@ -114,15 +118,21 @@ class BookingPickRow extends StatelessWidget {
                         ],
                       ),
                     ),
-                    Icon(
-                      locked
-                          ? Icons.lock_outline
-                          : (chosen
-                                ? Icons.edit_outlined
-                                : Icons.chevron_right_outlined),
-                      size: 20,
-                      color: colors.muted,
-                    ),
+                    if (actionLabel != null)
+                      Text(
+                        actionLabel!,
+                        style: text.labelLarge?.copyWith(color: colors.primary),
+                      )
+                    else
+                      Icon(
+                        locked
+                            ? Icons.lock_outline
+                            : (chosen
+                                  ? Icons.edit_outlined
+                                  : Icons.chevron_right_outlined),
+                        size: 20,
+                        color: colors.muted,
+                      ),
                   ],
                 ),
               ),

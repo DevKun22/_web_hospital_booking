@@ -223,9 +223,11 @@ void main() {
       ),
     );
 
-    expect(find.byKey(const ValueKey('booking-pick-doctor')), findsOneWidget);
+    expect(find.byKey(const ValueKey('booking-choice')), findsOneWidget);
+    expect(find.byKey(const ValueKey('booking-pick-doctor')), findsNothing);
     expect(find.byKey(const ValueKey('booking-pick-date')), findsOneWidget);
-    expect(find.text('Chọn khung giờ'), findsOneWidget);
+    expect(find.textContaining('Giờ trống ngày'), findsOneWidget);
+    expect(find.byKey(const Key('booking-seat-line')), findsOneWidget);
     expect(
       find.byKey(ValueKey('booking-day-${_tomorrowInVietnam()}')),
       findsOneWidget,
@@ -241,6 +243,11 @@ void main() {
       slotSemantics.getSemanticsData().flagsCollection.isSelected,
       Tristate.isTrue,
     );
+
+    await tester.tap(find.text('Đổi'));
+    await tester.pump();
+    expect(find.byKey(const ValueKey('booking-pick-doctor')), findsOneWidget);
+    expect(find.byKey(const ValueKey('booking-choice')), findsNothing);
   });
 
   testWidgets('renders package mode with locked department and package price', (
@@ -263,9 +270,11 @@ void main() {
       ),
     );
 
-    expect(find.text('Khám theo gói'), findsOneWidget);
     expect(find.text('Gói tim mạch'), findsWidgets);
     expect(find.text('850.000 đ'), findsWidgets);
+    await tester.tap(find.text('Đổi'));
+    await tester.pump();
+    expect(find.text('Khám theo gói'), findsOneWidget);
     expect(find.byKey(const ValueKey('booking-pick-package')), findsOneWidget);
     expect(find.byKey(const Key('booking-sticky-continue')), findsOneWidget);
   });
