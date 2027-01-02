@@ -165,4 +165,58 @@ void main() {
     expect(find.text('Phiên bản $appVersion'), findsOneWidget);
     expect(find.text('Đang dùng bản mới nhất'), findsNothing);
   });
+
+  for (final scale in [1.0, 2.0]) {
+    testWidgets(
+      'bấm dòng phiên bản khi đang dùng bản mới nhất, cỡ chữ $scale',
+      (tester) async {
+        await _open(
+          tester,
+          release: AppRelease(
+            version: appVersion,
+            downloadUrl: _next.downloadUrl,
+            notes: const ['Màn chọn ngày giờ gọn hơn'],
+          ),
+          preferences: MemoryAppPreferences(),
+          textScale: scale,
+        );
+        await tester.tap(find.byKey(const Key('app-version')));
+        await tester.pumpAndSettle();
+        expect(find.text('Bạn đang dùng bản mới nhất.'), findsOneWidget);
+        expect(find.text('• Màn chọn ngày giờ gọn hơn'), findsOneWidget);
+        expect(find.text('Tải bản mới'), findsNothing);
+        expect(tester.takeException(), isNull);
+      },
+    );
+  }
+
+  testWidgets('bấm dòng phiên bản thì hỏi lại máy chủ: mất mạng thử lại được, '
+      'bỏ qua bản mới thì không báo lại ngay', (tester) async {
+    AppRelease? answer;
+    final preferences = MemoryAppPreferences();
+    await tester.pumpWidget(
+      ProviderScope(
+        overrides: [
+          appPreferencesProvider.overrideWithValue(preferences),
+          latestReleaseProvider.overrideWith((_) async => answer),
+        ],
+        child: MaterialApp(
+          theme: AppTheme.light,
+          home: const Scaffold(body: AppVersionRow()),
+        ),
+      ),
+    );
+    await tester.pumpAndSettle();
+    await tester.tap(find.byKey(const Key('app-version')));
+    await tester.pumpAndSettle();
+    expect(find.textContaining('Chưa kiểm tra được bản mới'), findsOneWidget);
+
+    answer = _next;
+    await tester.tap(find.text('Thử lại'));
+    await tester.pumpAndSettle();
+    expect(find.text('Tải bản mới'), findsOneWidget);
+    await tester.tap(find.text('Để sau'));
+    await tester.pumpAndSettle();
+    expect(preferences.updatePromptDismissed, isNotNull);
+  });
 }
