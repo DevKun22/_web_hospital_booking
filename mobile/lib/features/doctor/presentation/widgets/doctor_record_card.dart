@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/core/navigation/open_screen.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/formatters/vietnam_time.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_record_card.dart';
@@ -42,8 +43,10 @@ class DoctorRecordCard extends ConsumerWidget {
         record.isDraft &&
         (ref.watch(doctorAuthControllerProvider).user?.can('record.edit') ??
             false);
-    void openVisit() =>
-        context.push('/doctor/appointments/${record.appointmentId}');
+    void openVisit() => openScreen(
+      GoRouter.of(context),
+      '/doctor/appointments/${record.appointmentId}',
+    );
     return AppRecordCard(
       title: record.patientName,
       code: [

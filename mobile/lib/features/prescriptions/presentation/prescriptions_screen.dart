@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/navigation/open_screen.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
@@ -206,7 +207,8 @@ class _VisitCard extends StatelessWidget {
                       ),
                       TextButton(
                         key: Key('open-visit-${visit.appointmentId}'),
-                        onPressed: () => context.push(
+                        onPressed: () => openScreen(
+                          GoRouter.of(context),
                           '/appointments/${visit.appointmentId}',
                         ),
                         child: const Text('Xem lịch'),

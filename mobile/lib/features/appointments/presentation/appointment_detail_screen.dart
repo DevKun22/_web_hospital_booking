@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/navigation/open_screen.dart';
 import 'package:hospital_booking_mobile/features/appointments/presentation/widgets/follow_up_card.dart';
 import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
@@ -261,7 +262,7 @@ class AppointmentDetailScreen extends ConsumerWidget {
       _ => null,
     };
     if (path != null) {
-      unawaited(context.push<void>(path));
+      openScreen(GoRouter.of(context), path);
       return;
     }
     openBookingFromCurrentRoute(

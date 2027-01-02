@@ -1,3 +1,5 @@
+import 'package:hospital_booking_mobile/app/navigation/app_link.dart';
+import 'package:hospital_booking_mobile/core/navigation/open_screen.dart';
 import 'package:hospital_booking_mobile/app/navigation/app_back_button_dispatcher.dart';
 import 'dart:async';
 
@@ -78,6 +80,19 @@ class _HospitalBookingAppState extends ConsumerState<HospitalBookingApp>
     }
   }
 
+  /// Liên kết từ trang kết quả thanh toán khi app đang chạy: mở theo quy tắc chung để giữ các màn đã đi qua.
+  /// Bộ này đăng ký trước bộ định tuyến nên nhận liên kết trước; trả về false thì bộ định tuyến xử lý như cũ.
+  @override
+  Future<bool> didPushRouteInformation(
+    RouteInformation routeInformation,
+  ) async {
+    final router = _router;
+    final location = appLinkLocation(routeInformation.uri);
+    if (router == null || location == null) return false;
+    openScreen(router, location);
+    return true;
+  }
+
   void _bindRouter(GoRouter router) {
     if (identical(_router, router)) return;
     _router?.routeInformationProvider.removeListener(_dismissSnackBar);
@@ -109,7 +124,7 @@ class _HospitalBookingAppState extends ConsumerState<HospitalBookingApp>
       if (destination == null) return;
       ref.read(doctorPushControllerProvider.notifier).acknowledgeNavigation();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        router.push(destination);
+        openScreen(router, destination);
       });
     });
     ref.listen(pushNotificationsControllerProvider, (previous, next) {
@@ -117,11 +132,12 @@ class _HospitalBookingAppState extends ConsumerState<HospitalBookingApp>
       final previousEvent = previous?.messageEvent ?? 0;
       if (next.messageEvent == previousEvent) return;
 
+      // Xóa đích ngay, không đợi vẽ xong khung hình: thông báo khác đến sát đó sẽ không mở lại đích cũ.
+      final destination = next.navigationDestination;
+      if (destination != null) controller.acknowledgeNavigation();
       WidgetsBinding.instance.addPostFrameCallback((_) {
-        final destination = next.navigationDestination;
         if (destination != null) {
-          controller.acknowledgeNavigation();
-          router.push(destination);
+          openScreen(router, destination);
           return;
         }
 
