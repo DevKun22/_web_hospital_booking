@@ -108,7 +108,7 @@ void main() {
       for (var i = 0; i < arrows.evaluate().length; i += 1)
         tester.getRect(arrows.at(i)).right.round(),
     };
-    expect(arrows, findsNWidgets(5));
+    expect(arrows, findsNWidgets(6));
     expect(rights, hasLength(1));
 
     await pump(

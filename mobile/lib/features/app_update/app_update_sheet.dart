@@ -19,19 +19,151 @@ final releaseLauncherProvider = Provider<Future<bool> Function(Uri url)>(
 );
 
 /// Trả về true khi người dùng đã bấm tải.
-Future<bool> showAppUpdateSheet(
-  BuildContext context,
-  AppRelease release,
-) async =>
+Future<bool> showAppUpdateSheet(BuildContext context, AppRelease release) =>
+    _showSheet(context, _AppUpdateSheet(release));
+
+/// Hỏi lại máy chủ rồi nói rõ: đang dùng bản mới nhất, có bản mới, hoặc chưa kiểm tra được.
+Future<void> showAppVersionSheet(BuildContext context, WidgetRef ref) async {
+  ref.invalidate(latestReleaseProvider);
+  final downloaded = await _showSheet(context, const _AppVersionSheet());
+  if (downloaded || !context.mounted) return;
+  // Vừa xem và bỏ qua bản mới ở đây thì về tab đầu không báo lại ngay.
+  if (ref.read(latestReleaseProvider).value?.isNewer ?? false) {
+    await ref.read(appPreferencesProvider).dismissUpdatePrompt(DateTime.now());
+  }
+}
+
+Future<bool> _showSheet(BuildContext context, Widget sheet) async =>
     await showAppSheet<bool>(
       context: context,
       useRootNavigator: true,
       isScrollControlled: true,
       useSafeArea: true,
       showClose: false,
-      builder: (_) => _AppUpdateSheet(release),
+      builder: (_) => sheet,
     ) ??
     false;
+
+/// Khung chung: tên ở trên, nút đóng bên phải, nội dung bên dưới.
+class _SheetFrame extends StatelessWidget {
+  const _SheetFrame({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) => SafeArea(
+    top: false,
+    child: SingleChildScrollView(
+      padding: const EdgeInsets.fromLTRB(
+        AppSpacing.lg,
+        AppSpacing.sm,
+        AppSpacing.lg,
+        AppSpacing.md,
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: Text(
+                  title,
+                  style: Theme.of(context).textTheme.titleLarge,
+                ),
+              ),
+              IconButton(
+                key: const Key('app-sheet-close'),
+                tooltip: 'Đóng',
+                onPressed: () => Navigator.of(context).pop(),
+                icon: const Icon(Icons.close_outlined),
+              ),
+            ],
+          ),
+          ...children,
+        ],
+      ),
+    ),
+  );
+}
+
+class _ReleaseNotes extends StatelessWidget {
+  const _ReleaseNotes({required this.title, required this.notes});
+
+  final String title;
+  final List<String> notes;
+
+  @override
+  Widget build(BuildContext context) {
+    if (notes.isEmpty) return const SizedBox.shrink();
+    final text = Theme.of(context).textTheme;
+    return Padding(
+      padding: const EdgeInsets.only(bottom: AppSpacing.md),
+      child: AppSurfaceCard(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(title, style: text.titleSmall),
+            for (final note in notes)
+              Padding(
+                padding: const EdgeInsets.only(top: AppSpacing.xs),
+                child: Text('• $note', style: text.bodyMedium),
+              ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+class _AppVersionSheet extends ConsumerWidget {
+  const _AppVersionSheet();
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final latest = ref.watch(latestReleaseProvider);
+    final release = latest.value;
+    final colors = context.colors;
+    final text = Theme.of(context).textTheme;
+    if (!latest.isLoading && release != null && release.isNewer) {
+      return _AppUpdateSheet(release);
+    }
+    return _SheetFrame(
+      title: 'Phiên bản $appVersion',
+      children: [
+        Semantics(
+          liveRegion: true,
+          child: Text(
+            latest.isLoading
+                ? 'Đang kiểm tra bản mới...'
+                : release == null
+                ? 'Chưa kiểm tra được bản mới. Bạn xem lại kết nối mạng rồi thử lại.'
+                : 'Bạn đang dùng bản mới nhất.',
+            style: text.bodyMedium?.copyWith(
+              color: !latest.isLoading && release != null
+                  ? colors.success
+                  : colors.textSoft,
+            ),
+          ),
+        ),
+        const SizedBox(height: AppSpacing.md),
+        if (!latest.isLoading && release?.version == appVersion)
+          _ReleaseNotes(title: 'Có gì trong bản này', notes: release!.notes),
+        if (!latest.isLoading && release == null)
+          AppPrimaryButton(
+            label: 'Thử lại',
+            icon: Icons.refresh_outlined,
+            onPressed: () => ref.invalidate(latestReleaseProvider),
+          ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Đóng'),
+        ),
+      ],
+    );
+  }
+}
 
 class _AppUpdateSheet extends ConsumerWidget {
   const _AppUpdateSheet(this.release);
@@ -63,76 +195,33 @@ class _AppUpdateSheet extends ConsumerWidget {
     final text = Theme.of(context).textTheme;
     final soft = text.bodySmall?.copyWith(color: colors.textSoft);
     final megabytes = (release.sizeBytes / (1024 * 1024)).round();
-    return SafeArea(
-      top: false,
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.fromLTRB(
-          AppSpacing.lg,
-          AppSpacing.sm,
-          AppSpacing.lg,
-          AppSpacing.md,
+    return _SheetFrame(
+      title: 'Có bản mới ${release.version}',
+      children: [
+        Text(
+          [
+            'Máy đang dùng $appVersion.',
+            if (megabytes > 0) 'Khoảng $megabytes MB.',
+          ].join(' '),
+          style: soft,
         ),
-        child: Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Row(
-              children: [
-                Expanded(
-                  child: Text(
-                    'Có bản mới ${release.version}',
-                    style: text.titleLarge,
-                  ),
-                ),
-                IconButton(
-                  key: const Key('app-sheet-close'),
-                  tooltip: 'Đóng',
-                  onPressed: () => Navigator.of(context).pop(),
-                  icon: const Icon(Icons.close_outlined),
-                ),
-              ],
-            ),
-            Text(
-              [
-                'Máy đang dùng $appVersion.',
-                if (megabytes > 0) 'Khoảng $megabytes MB.',
-              ].join(' '),
-              style: soft,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            if (release.notes.isNotEmpty) ...[
-              AppSurfaceCard(
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Text('Có gì mới', style: text.titleSmall),
-                    for (final note in release.notes)
-                      Padding(
-                        padding: const EdgeInsets.only(top: AppSpacing.xs),
-                        child: Text('• $note', style: text.bodyMedium),
-                      ),
-                  ],
-                ),
-              ),
-              const SizedBox(height: AppSpacing.md),
-            ],
-            Text(
-              'Tải xong, mở tệp và bấm Cập nhật để cài đè. Không cần gỡ app cũ.',
-              style: soft,
-            ),
-            const SizedBox(height: AppSpacing.md),
-            AppPrimaryButton(
-              label: 'Tải bản mới',
-              icon: Icons.download_outlined,
-              onPressed: () => unawaited(_download(context, ref)),
-            ),
-            TextButton(
-              onPressed: () => Navigator.of(context).pop(),
-              child: const Text('Để sau'),
-            ),
-          ],
+        const SizedBox(height: AppSpacing.md),
+        _ReleaseNotes(title: 'Có gì mới', notes: release.notes),
+        Text(
+          'Tải xong, mở tệp và bấm Cập nhật để cài đè. Không cần gỡ app cũ.',
+          style: soft,
         ),
-      ),
+        const SizedBox(height: AppSpacing.md),
+        AppPrimaryButton(
+          label: 'Tải bản mới',
+          icon: Icons.download_outlined,
+          onPressed: () => unawaited(_download(context, ref)),
+        ),
+        TextButton(
+          onPressed: () => Navigator.of(context).pop(),
+          child: const Text('Để sau'),
+        ),
+      ],
     );
   }
 }
@@ -189,7 +278,7 @@ class _AppUpdatePromptState extends ConsumerState<AppUpdatePrompt> {
   }
 }
 
-/// Dòng phiên bản ở màn Tài khoản: có bản mới thì bấm vào để tải.
+/// Dòng phiên bản ở màn Tài khoản: bấm vào để kiểm tra lại và xem bản đang dùng có gì.
 class AppVersionRow extends ConsumerWidget {
   const AppVersionRow({super.key});
 
@@ -203,9 +292,7 @@ class AppVersionRow extends ConsumerWidget {
       title: 'Phiên bản $appVersion',
       warning: newer ? 'Có bản mới ${release.version}' : null,
       trailingText: release != null && !newer ? 'Đang dùng bản mới nhất' : null,
-      onTap: newer
-          ? () => unawaited(showAppUpdateSheet(context, release))
-          : null,
+      onTap: () => unawaited(showAppVersionSheet(context, ref)),
     );
   }
 }
