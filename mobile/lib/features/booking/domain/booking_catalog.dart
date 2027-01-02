@@ -60,11 +60,25 @@ class BookingSlot {
 
   bool get isShared => capacity > 1;
 
-  String get seatsLeftLabel => 'Còn $remaining/$capacity chỗ';
+  /// Dòng nhỏ dưới giờ trong ô chọn.
+  String get seatsLeftLabel => isShared ? 'Còn $remaining chỗ' : '1 người';
+
+  int get minutes => _minuteOf(endTime) - _minuteOf(startTime);
+
+  /// Câu nói rõ chỗ sẽ nhận, đặt ở thanh dưới khi đã chọn giờ.
+  String get seatLine => nextSeatLabel == null
+      ? 'Khung riêng cho một người'
+      : 'Bạn nhận $nextSeatLabel';
 
   String? get nextSeatLabel => nextQueueNumber == null || nextStartTime == null
       ? null
       : 'số $nextQueueNumber, khám khoảng ${formatTimeShort(nextStartTime!)}';
+}
+
+int _minuteOf(String time) {
+  final parts = time.split(':');
+  if (parts.length < 2) return 0;
+  return (int.tryParse(parts[0]) ?? 0) * 60 + (int.tryParse(parts[1]) ?? 0);
 }
 
 class BookingSelection {

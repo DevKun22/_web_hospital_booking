@@ -86,6 +86,9 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
   final _slotKey = GlobalKey();
   String? _timePeriod;
   SelectedSlotValidation? _kunSlotResult;
+
+  /// Đang mở lại phần chọn hình thức, gói và bác sĩ; chọn xong bác sĩ thì phần này thu thành một thẻ.
+  bool _changingChoice = false;
   int _presetVersion = 0;
 
   @override
@@ -207,6 +210,9 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
 
   void _revealNextStep(BookingSelection? previous, BookingSelection next) {
     if (previous == null) return;
+    if (_changingChoice && previous.doctorId != next.doctorId) {
+      setState(() => _changingChoice = false);
+    }
     if (next.date != null && previous.date != next.date) _reveal(_slotKey);
   }
 
@@ -406,47 +412,65 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                   ),
                 ),
               ] else ...[
-                BookingServiceModePicker(
-                  selected: state.selection.serviceMode,
-                  onSelected: controller.selectServiceMode,
-                ),
-                const SizedBox(height: AppSpacing.md),
-                if (isPackageMode) ...[
+                if (state.selectedDoctor case final doctor?
+                    when !_changingChoice)
                   BookingPickRow(
-                    key: const ValueKey('booking-pick-package'),
-                    icon: packageIcon(state.selectedPackage?.departmentName),
-                    label: 'Gói khám',
-                    placeholder: 'Chọn gói khám',
-                    value: state.selectedPackage?.name,
-                    detail: state.selectedPackage == null
-                        ? null
-                        : formatVnd(state.selectedPackage!.finalPrice),
-                    enabled: state.packages.isNotEmpty,
-                    onTap: () => _pickPackage(state),
+                    key: const ValueKey('booking-choice'),
+                    icon: Icons.person_search_outlined,
+                    label: isPackageMode
+                        ? state.selectedPackage?.name ?? 'Khám theo gói'
+                        : 'Khám theo bác sĩ',
+                    placeholder: '',
+                    value: doctor.displayName,
+                    detail:
+                        '${doctor.departmentName} · ${formatVnd(isPackageMode ? state.selectedPackage?.finalPrice ?? 0 : doctor.consultationFee)}',
+                    leading: BookingDoctorAvatar(doctor: doctor, radius: 20),
+                    actionLabel: 'Đổi',
+                    onTap: () => setState(() => _changingChoice = true),
+                  )
+                else ...[
+                  BookingServiceModePicker(
+                    selected: state.selection.serviceMode,
+                    onSelected: controller.selectServiceMode,
                   ),
-                  const SizedBox(height: AppSpacing.sm),
+                  const SizedBox(height: AppSpacing.md),
+                  if (isPackageMode) ...[
+                    BookingPickRow(
+                      key: const ValueKey('booking-pick-package'),
+                      icon: packageIcon(state.selectedPackage?.departmentName),
+                      label: 'Gói khám',
+                      placeholder: 'Chọn gói khám',
+                      value: state.selectedPackage?.name,
+                      detail: state.selectedPackage == null
+                          ? null
+                          : formatVnd(state.selectedPackage!.finalPrice),
+                      enabled: state.packages.isNotEmpty,
+                      onTap: () => _pickPackage(state),
+                    ),
+                    const SizedBox(height: AppSpacing.sm),
+                  ],
+                  BookingPickRow(
+                    key: const ValueKey('booking-pick-doctor'),
+                    icon: Icons.person_search_outlined,
+                    label: 'Bác sĩ',
+                    placeholder: 'Chọn bác sĩ',
+                    value: state.selectedDoctor?.displayName,
+                    detail: state.selectedDoctor == null
+                        ? (isPackageMode && state.selectedPackage == null
+                              ? 'Chọn gói khám trước'
+                              : null)
+                        : '${state.selectedDoctor!.departmentName} · '
+                              '${isPackageMode ? 'Đã gồm trong gói' : formatVnd(state.selectedDoctor!.consultationFee)}',
+                    leading: state.selectedDoctor == null
+                        ? null
+                        : BookingDoctorAvatar(
+                            doctor: state.selectedDoctor!,
+                            radius: 20,
+                          ),
+                    enabled: !isPackageMode || state.selectedPackage != null,
+                    onTap: () => _pickDoctor(state),
+                  ),
                 ],
-                BookingPickRow(
-                  key: const ValueKey('booking-pick-doctor'),
-                  icon: Icons.person_search_outlined,
-                  label: 'Bác sĩ',
-                  placeholder: 'Chọn bác sĩ',
-                  value: state.selectedDoctor?.displayName,
-                  detail: state.selectedDoctor == null
-                      ? (isPackageMode && state.selectedPackage == null
-                            ? 'Chọn gói khám trước'
-                            : null)
-                      : '${state.selectedDoctor!.departmentName} · '
-                            '${isPackageMode ? 'Đã gồm trong gói' : formatVnd(state.selectedDoctor!.consultationFee)}',
-                  leading: state.selectedDoctor == null
-                      ? null
-                      : BookingDoctorAvatar(
-                          doctor: state.selectedDoctor!,
-                          radius: 20,
-                        ),
-                  enabled: !isPackageMode || state.selectedPackage != null,
-                  onTap: () => _pickDoctor(state),
-                ),
                 const SizedBox(height: AppSpacing.sm),
                 if (state.selection.doctorId == null)
                   BookingPickRow(
@@ -460,23 +484,33 @@ class _BookingStartScreenState extends ConsumerState<BookingStartScreen> {
                   )
                 else ...[
                   const SizedBox(height: AppSpacing.xs),
-                  Text(
-                    'Chọn ngày khám',
-                    style: Theme.of(context).textTheme.titleMedium,
+                  Wrap(
+                    alignment: WrapAlignment.spaceBetween,
+                    crossAxisAlignment: WrapCrossAlignment.center,
+                    children: [
+                      Text(
+                        'Ngày khám',
+                        style: Theme.of(context).textTheme.titleMedium,
+                      ),
+                      TextButton.icon(
+                        key: const ValueKey('booking-pick-date'),
+                        onPressed: () => _pickDate(state),
+                        icon: const Icon(Icons.calendar_month_outlined),
+                        label: const Text('Xem lịch tháng'),
+                      ),
+                    ],
                   ),
-                  const SizedBox(height: AppSpacing.sm),
                   BookingDayStrip(
                     doctorId: state.selection.doctorId!,
                     selectedDate: state.selection.date,
                     onSelected: controller.selectDate,
-                    onOpenCalendar: () => _pickDate(state),
                   ),
                 ],
                 if (state.selection.doctorId != null &&
                     state.selection.date != null) ...[
                   const SizedBox(height: AppSpacing.lg),
                   Text(
-                    'Chọn khung giờ',
+                    'Giờ trống ngày ${formatDateVi(state.selection.date!)}',
                     key: _slotKey,
                     style: Theme.of(context).textTheme.titleMedium,
                   ),

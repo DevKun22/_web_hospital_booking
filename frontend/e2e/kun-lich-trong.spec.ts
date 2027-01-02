@@ -52,8 +52,8 @@ for (const width of [390, 1280]) test(`${width}px: Kun gom giờ theo bác sĩ v
   expect(params.get("date")).toBe(date);
   expect(params.get("timePeriod")).toBe("AFTERNOON");
   expect(params.get("timeSlotId")).toBeNull();
-  await expect(page.getByRole("radio", { name: "13:00", exact: true })).toBeVisible();
-  await expect(page.getByRole("radio", { name: "08:00", exact: true })).toHaveCount(0);
+  await expect(page.getByRole("radio", { name: /^13:00/ })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /^08:00/ })).toHaveCount(0);
   await page.getByRole("button", { name: "Xem mọi giờ" }).click();
-  await expect(page.getByRole("radio", { name: "08:00", exact: true })).toBeVisible();
+  await expect(page.getByRole("radio", { name: /^08:00/ })).toBeVisible();
 });

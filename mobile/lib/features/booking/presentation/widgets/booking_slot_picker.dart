@@ -1,4 +1,3 @@
-import 'package:hospital_booking_mobile/features/booking/domain/slot_availability.dart';
 import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
@@ -46,8 +45,8 @@ _PeriodStyle _styleOf(SlotPeriod period, AppColors colors) => switch (period) {
   ),
 };
 
-/// Khung giờ chia theo buổi (sáng/chiều/tối), mỗi buổi một thẻ có màu và biểu tượng
-/// riêng, giờ xếp lưới 3 cột để quét nhanh.
+/// Khung giờ chia theo buổi (sáng/chiều/tối). Mọi ô cùng cỡ, xếp 3 cột: giờ bắt đầu và số chỗ;
+/// giờ kết thúc, số thứ tự do nơi dùng hiện khi đã chọn.
 class BookingSlotPicker extends StatelessWidget {
   const BookingSlotPicker({
     super.key,
@@ -70,10 +69,6 @@ class BookingSlotPicker extends StatelessWidget {
     final periods = SlotPeriod.values
         .where(groups.containsKey)
         .toList(growable: false);
-    final nextSeat = items
-        .where((slot) => slot.id == selectedId)
-        .firstOrNull
-        ?.nextSeatLabel;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -84,16 +79,6 @@ class BookingSlotPicker extends StatelessWidget {
             slots: groups[periods[i]]!,
             selectedId: selectedId,
             onSelected: onSelected,
-          ),
-        ],
-        if (nextSeat != null) ...[
-          const SizedBox(height: AppSpacing.sm),
-          Text(
-            'Đặt ngay bạn nhận $nextSeat.',
-            key: const Key('booking-next-seat'),
-            style: Theme.of(
-              context,
-            ).textTheme.bodyMedium?.copyWith(color: colors.primary),
           ),
         ],
       ],
@@ -117,7 +102,7 @@ class _PeriodCard extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final colors = context.colors;
-    final low = SlotAvailability.of(slots.length) == SlotAvailability.low;
+    final minutes = slots.map((slot) => slot.minutes).toSet();
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -131,24 +116,25 @@ class _PeriodCard extends StatelessWidget {
                 style: Theme.of(context).textTheme.titleSmall,
               ),
             ),
-            Flexible(
-              child: Text(
-                low
-                    ? 'Sắp hết · ${slots.length} khung giờ'
-                    : '${slots.length} khung giờ',
-                style: Theme.of(context).textTheme.labelMedium?.copyWith(
-                  color: low ? colors.warning : colors.muted,
+            // Các khung dài ngắn khác nhau thì giờ kết thúc đã có ở thanh dưới khi chọn.
+            if (minutes.length == 1)
+              Expanded(
+                child: Text(
+                  'Mỗi khung ${minutes.single} phút',
+                  textAlign: TextAlign.end,
+                  style: Theme.of(
+                    context,
+                  ).textTheme.bodySmall?.copyWith(color: colors.muted),
                 ),
               ),
-            ),
           ],
         ),
         const SizedBox(height: AppSpacing.sm),
         LayoutBuilder(
           builder: (context, constraints) {
             const gap = 8.0;
-            // Ô có thêm số chỗ còn lại thì cần rộng hơn.
-            final columns = slots.any((slot) => slot.isShared) ? 2 : 4;
+            final scale = MediaQuery.textScalerOf(context).scale(1);
+            final columns = scale > 1.3 ? 2 : 3;
             final width =
                 (constraints.maxWidth - gap * (columns - 1)) / columns;
             return Wrap(
@@ -173,7 +159,7 @@ class _PeriodCard extends StatelessWidget {
   }
 }
 
-/// Ô giờ nhỏ: hiện giờ bắt đầu, chọn thì tô màu chính; trình đọc màn hình đọc cả khoảng giờ.
+/// Ô giờ nhỏ: hiện giờ bắt đầu và số chỗ, chọn thì tô màu chính; trình đọc màn hình đọc cả khoảng giờ.
 class _SlotTile extends StatelessWidget {
   const _SlotTile({
     required this.slot,
@@ -189,7 +175,7 @@ class _SlotTile extends StatelessWidget {
   Widget build(BuildContext context) {
     final colors = context.colors;
     final hours = formatTimeRange(slot.startTime, slot.endTime);
-    final label = slot.isShared ? '$hours, ${slot.seatsLeftLabel}' : hours;
+    final label = '$hours, ${slot.seatsLeftLabel}';
     final ink = selected ? colors.onPrimary : colors.ink;
     return Semantics(
       key: ValueKey('booking-slot-${slot.id}'),
@@ -212,7 +198,7 @@ class _SlotTile extends StatelessWidget {
               child: Column(
                 children: [
                   Text(
-                    slot.isShared ? hours : formatTimeShort(slot.startTime),
+                    formatTimeShort(slot.startTime),
                     textAlign: TextAlign.center,
                     style: Theme.of(context).textTheme.labelLarge?.copyWith(
                       color: ink,
@@ -221,18 +207,17 @@ class _SlotTile extends StatelessWidget {
                           : AppFontWeight.medium,
                     ),
                   ),
-                  if (slot.isShared)
-                    Text(
-                      slot.seatsLeftLabel,
-                      textAlign: TextAlign.center,
-                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                        color: selected
-                            ? colors.onPrimary
-                            : slot.remaining == 1
-                            ? colors.warning
-                            : colors.muted,
-                      ),
+                  Text(
+                    slot.seatsLeftLabel,
+                    textAlign: TextAlign.center,
+                    style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                      color: selected
+                          ? colors.onPrimary
+                          : slot.isShared && slot.remaining == 1
+                          ? colors.warning
+                          : colors.muted,
                     ),
+                  ),
                 ],
               ),
             ),

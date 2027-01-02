@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:hospital_booking_mobile/core/formatters/display_formatters.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_ui.dart';
 import 'package:hospital_booking_mobile/features/booking/application/booking_flow_controller.dart';
@@ -7,30 +8,21 @@ import 'package:hospital_booking_mobile/features/booking/application/booking_flo
 /// Số ô ngày tối đa hiện trên hàng; muốn ngày xa hơn thì mở lịch tháng.
 const _maxDayChips = 14;
 
-String _weekdayLabel(DateTime date) => switch (date.weekday) {
-  DateTime.sunday => 'CN',
-  final day => 'Th ${day + 1}',
-};
-
-/// Hàng ô ngày khám: các ngày còn giờ trống của bác sĩ (lấy từ máy chủ), ngày chọn tô màu chính,
-/// nút lịch ở cuối mở lịch tháng để chọn ngày xa hơn.
+/// Hàng ô ngày khám: các ngày còn giờ trống của bác sĩ (lấy từ máy chủ), ngày chọn tô màu chính.
 class BookingDayStrip extends ConsumerWidget {
   const BookingDayStrip({
     required this.doctorId,
     required this.selectedDate,
     required this.onSelected,
-    required this.onOpenCalendar,
     super.key,
   });
 
   final String doctorId;
   final String? selectedDate;
   final ValueChanged<String> onSelected;
-  final VoidCallback onOpenCalendar;
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final colors = context.colors;
     final available = ref.watch(doctorAvailableDatesProvider(doctorId));
     final dates = <String>{
       ...?available.value?.entries
@@ -42,53 +34,21 @@ class BookingDayStrip extends ConsumerWidget {
     if (selectedDate != null && !shown.contains(selectedDate)) {
       shown.add(selectedDate!);
     }
-    return Row(
-      children: [
-        Expanded(
-          child: SizedBox(
-            height: 72,
-            child: available.isLoading && shown.isEmpty
-                ? const AppLoadingSkeleton(height: 72)
-                : ListView.separated(
-                    scrollDirection: Axis.horizontal,
-                    itemCount: shown.length,
-                    separatorBuilder: (_, _) =>
-                        const SizedBox(width: AppSpacing.xs),
-                    itemBuilder: (context, index) => _DayChip(
-                      date: shown[index],
-                      selected: shown[index] == selectedDate,
-                      onTap: () => onSelected(shown[index]),
-                    ),
-                  ),
-          ),
-        ),
-        const SizedBox(width: AppSpacing.xs),
-        Semantics(
-          button: true,
-          label: 'Mở lịch tháng',
-          child: ExcludeSemantics(
-            child: Material(
-              key: const ValueKey('booking-pick-date'),
-              color: colors.surface,
-              shape: RoundedRectangleBorder(
-                borderRadius: BorderRadius.circular(AppRadius.md),
-                side: BorderSide(color: colors.border),
-              ),
-              clipBehavior: Clip.antiAlias,
-              child: InkWell(
-                onTap: onOpenCalendar,
-                child: SizedBox.square(
-                  dimension: 56,
-                  child: Icon(
-                    Icons.calendar_month_outlined,
-                    color: colors.primary,
-                  ),
-                ),
+    final height = MediaQuery.textScalerOf(context).scale(64).clamp(64, 110);
+    return SizedBox(
+      height: height.toDouble(),
+      child: available.isLoading && shown.isEmpty
+          ? AppLoadingSkeleton(height: height.toDouble())
+          : ListView.separated(
+              scrollDirection: Axis.horizontal,
+              itemCount: shown.length,
+              separatorBuilder: (_, _) => const SizedBox(width: AppSpacing.xs),
+              itemBuilder: (context, index) => _DayChip(
+                date: shown[index],
+                selected: shown[index] == selectedDate,
+                onTap: () => onSelected(shown[index]),
               ),
             ),
-          ),
-        ),
-      ],
     );
   }
 }
@@ -112,7 +72,7 @@ class _DayChip extends StatelessWidget {
     if (parsed == null) return const SizedBox.shrink();
     final day = parsed.day.toString().padLeft(2, '0');
     final month = parsed.month.toString().padLeft(2, '0');
-    final label = '${_weekdayLabel(parsed)}, ngày $day/$month';
+    final label = '${weekdayShort(parsed)}, ngày $day/$month';
     final foreground = selected ? colors.onPrimary : colors.ink;
     return Semantics(
       key: ValueKey('booking-day-$date'),
@@ -131,12 +91,14 @@ class _DayChip extends StatelessWidget {
           child: InkWell(
             onTap: onTap,
             child: SizedBox(
-              width: 64,
+              width: MediaQuery.textScalerOf(
+                context,
+              ).scale(64).clamp(64, 120).toDouble(),
               child: Column(
                 mainAxisAlignment: MainAxisAlignment.center,
                 children: [
                   Text(
-                    _weekdayLabel(parsed),
+                    weekdayShort(parsed),
                     style: text.labelMedium?.copyWith(color: foreground),
                   ),
                   const SizedBox(height: AppSpacing.hair),

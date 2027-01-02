@@ -226,6 +226,13 @@ class _RescheduleSheetState extends ConsumerState<AppointmentRescheduleSheet> {
                 );
           },
         ),
+      if (_slot case final slot?) ...[
+        const SizedBox(height: AppSpacing.sm),
+        Text(
+          '${formatTimeRange(slot.startTime, slot.endTime)}. ${slot.seatLine}.',
+          style: muted,
+        ),
+      ],
       const SizedBox(height: AppSpacing.sm),
       TextField(
         controller: _reason,

@@ -37,15 +37,13 @@ class BookingStickySummary extends StatelessWidget {
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Row(
+            Wrap(
+              alignment: WrapAlignment.spaceBetween,
+              spacing: AppSpacing.sm,
               children: [
-                Expanded(
-                  child: Text(
-                    '${formatDateVi(slot.date)} · ${formatTimeShort(slot.startTime)}',
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: text.titleSmall,
-                  ),
+                Text(
+                  '${formatDayShort(slot.date)} · ${formatTimeRange(slot.startTime, slot.endTime)}',
+                  style: text.titleSmall,
                 ),
                 Text(
                   formatVnd(price),
@@ -56,10 +54,9 @@ class BookingStickySummary extends StatelessWidget {
               ],
             ),
             Text(
-              packageItem?.name ?? doctor.displayName,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              style: text.bodySmall?.copyWith(color: context.colors.muted),
+              slot.seatLine,
+              key: const Key('booking-seat-line'),
+              style: text.bodyMedium?.copyWith(color: context.colors.primary),
             ),
             const SizedBox(height: AppSpacing.xs),
             FilledButton(

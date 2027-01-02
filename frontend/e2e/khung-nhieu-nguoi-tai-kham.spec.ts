@@ -35,7 +35,7 @@ for (const width of [390, 1280]) {
     await sharedSlots(page);
     await page.goto(`/dat-lich?departmentId=${doctor.department.id}&doctorId=${doctor.id}&date=${day(2)}&browseSlots=1`);
     const slot = page.getByRole("radio", { name: /08:00–09:00/ });
-    await expect(slot).toContainText("Còn 2/4 chỗ");
+    await expect(slot).toContainText("Còn 2 chỗ");
     await slot.click();
     await expect(page.getByText(/số 3, khám khoảng 08:30/i).first()).toBeVisible();
     await look(page, `kg-chon-${width}`);

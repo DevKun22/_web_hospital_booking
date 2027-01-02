@@ -4,6 +4,16 @@ String formatDateVi(String value) {
   return '${match.group(3)}/${match.group(2)}/${match.group(1)}';
 }
 
+/// Ngày ngắn kèm thứ, ví dụ "Th 2, 04/01".
+String formatDayShort(String value) {
+  final date = DateTime.tryParse(value);
+  if (date == null) return value;
+  return '${weekdayShort(date)}, ${formatDateVi(value).substring(0, 5)}';
+}
+
+String weekdayShort(DateTime date) =>
+    date.weekday == DateTime.sunday ? 'CN' : 'Th ${date.weekday + 1}';
+
 /// Giờ dạng HH:mm (bỏ phần giây nếu có).
 String formatTimeShort(String value) =>
     value.length >= 5 ? value.substring(0, 5) : value;

@@ -51,7 +51,7 @@ for (const available of [true, false]) {
     } else {
       await expect(page.getByRole("heading", { name: "Chọn ngày và giờ khám" })).toBeVisible();
       await expect(page.getByRole("alert").filter({ hasText: "Giờ đã chọn trong Kun không còn khả dụng" })).toBeVisible();
-      await expect(page.getByRole("radio", { name: "14:00", exact: true })).toBeVisible();
+      await expect(page.getByRole("radio", { name: /^14:00/ })).toBeVisible();
     }
   });
 }
