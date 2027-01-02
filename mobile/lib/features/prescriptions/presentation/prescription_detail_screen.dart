@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/navigation/open_screen.dart';
 import 'package:hospital_booking_mobile/core/widgets/related_links_section.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_load_failure.dart';
 import 'package:flutter/material.dart';
@@ -206,7 +207,10 @@ class _StateCard extends StatelessWidget {
             const SizedBox(height: AppSpacing.sm),
             OutlinedButton(
               key: const Key('prescription-open-invoice'),
-              onPressed: () => context.push('/invoices/${related!.invoiceId}'),
+              onPressed: () => openScreen(
+                GoRouter.of(context),
+                '/invoices/${related!.invoiceId}',
+              ),
               child: const Text('Mở hóa đơn'),
             ),
           ],

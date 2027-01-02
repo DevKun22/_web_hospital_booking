@@ -1,3 +1,4 @@
+import 'package:hospital_booking_mobile/core/navigation/open_screen.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_toast.dart';
 import 'package:flutter/material.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_sheet.dart';
@@ -164,7 +165,7 @@ class _NotificationsScreenState extends ConsumerState<NotificationsScreen>
                   controller.markRead(item.id);
                   final destination = item.safeDestination;
                   if (destination != null) {
-                    context.push(destination);
+                    openScreen(GoRouter.of(context), destination);
                     return;
                   }
                   if (item.isAnnouncement) {

@@ -7,5 +7,9 @@ abstract final class AppBrand {
   static const tagline = 'Đặt lịch trực tuyến';
 
   /// Website của cơ sở: bài viết Kiến thức và trang pháp lý mở ở đây, ứng dụng không dựng lại.
+  /// Liên kết trang web dùng để mở app, khớp với AndroidManifest.
+  static const linkScheme = 'devkuncare';
+  static const linkHost = 'app';
+
   static const webUrl = 'https://care.ngoloi.dev';
 }

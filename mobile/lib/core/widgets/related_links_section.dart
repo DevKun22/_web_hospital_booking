@@ -1,7 +1,6 @@
-import 'dart:async';
-
 import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
+import 'package:hospital_booking_mobile/core/navigation/open_screen.dart';
 import 'package:hospital_booking_mobile/core/design/app_colors.dart';
 import 'package:hospital_booking_mobile/core/state/related_records.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_detail.dart';
@@ -39,7 +38,7 @@ class VisitTodosSection extends StatelessWidget {
                 clipBehavior: Clip.antiAlias,
                 child: InkWell(
                   key: Key('visit-todo-$index'),
-                  onTap: () => unawaited(context.push<void>(todo.location)),
+                  onTap: () => openScreen(GoRouter.of(context), todo.location),
                   child: Padding(
                     padding: const EdgeInsets.all(AppSpacing.md),
                     child: Row(
@@ -132,7 +131,7 @@ class RelatedLinksSection extends StatelessWidget {
                   title: Text(link.label),
                   subtitle: link.note.isEmpty ? null : Text(link.note),
                   trailing: const Icon(Icons.chevron_right_outlined),
-                  onTap: () => unawaited(context.push<void>(location)),
+                  onTap: () => openScreen(GoRouter.of(context), location),
                 );
               },
             ),

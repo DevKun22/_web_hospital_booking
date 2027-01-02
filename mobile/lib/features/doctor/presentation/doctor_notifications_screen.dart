@@ -1,6 +1,7 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:hospital_booking_mobile/core/navigation/open_screen.dart';
 import 'package:hospital_booking_mobile/core/widgets/app_route_back_scope.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
@@ -49,7 +50,9 @@ class _DoctorNotificationsScreenState
       }
     }
     final destination = item.destination;
-    if (destination != null && mounted) unawaited(context.push(destination));
+    if (destination != null && mounted) {
+      openScreen(GoRouter.of(context), destination);
+    }
   }
 
   @override
